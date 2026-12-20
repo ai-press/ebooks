@@ -1,0 +1,322 @@
+[
+  {
+    "term": "autograd",
+    "slug": "term-autograd",
+    "definition": "PyTorch's automatic differentiation engine that records tensor operations on the fly and computes parameter gradients when .backward() is called."
+  },
+  {
+    "term": "automatic mixed precision",
+    "slug": "term-automatic-mixed-precision",
+    "definition": "Running safe matrix operations in 16-bit floating-point formats (Brain Float 16 / BF16 or half-precision FP16) while keeping sensitive reductions and master weights in 32-bit floating-point (FP32) to cut memory and speed up training."
+  },
+  {
+    "term": "backpropagation",
+    "slug": "term-backpropagation",
+    "definition": "The chain-rule algorithm that walks backward through a computational graph from the scalar loss to calculate how much each weight contributed to the error."
+  },
+  {
+    "term": "batch normalization",
+    "slug": "term-batch-normalization",
+    "definition": "A layer that stabilizes hidden activations using batch statistics during training and running population averages during evaluation, requiring explicit train/eval mode switching."
+  },
+  {
+    "term": "byte-pair encoding",
+    "slug": "term-byte-pair-encoding",
+    "definition": "A subword tokenization algorithm that iteratively merges frequent character or byte pairs so common words stay intact while rare words split cleanly without out-of-vocabulary failures."
+  },
+  {
+    "term": "canary deployment",
+    "slug": "term-canary-deployment",
+    "definition": "Rolling a new model or prompt version out to a small fraction of live production traffic while comparing real-time latency, safety, and quality slices against the incumbent."
+  },
+  {
+    "term": "causal self-attention",
+    "slug": "term-causal-self-attention",
+    "definition": "A sequence mechanism where each token computes relevance weights over itself and earlier tokens only—masking future positions—to build context-aware representations."
+  },
+  {
+    "term": "chronological split",
+    "slug": "term-chronological-split",
+    "definition": "Partitioning time-ordered data strictly by timestamp so training always precedes validation and test periods without peeking into the future."
+  },
+  {
+    "term": "class imbalance",
+    "slug": "term-class-imbalance",
+    "definition": "A dataset skew where rare high-impact categories make up only a small fraction of rows, causing plain overall accuracy to mask missed critical cases."
+  },
+  {
+    "term": "computational graph",
+    "slug": "term-computational-graph",
+    "definition": "A directed record of every mathematical operation applied to input tensors during a forward pass so derivatives can be traced backward automatically."
+  },
+  {
+    "term": "context rot",
+    "slug": "term-context-rot",
+    "definition": "The progressive drop in LLM recall and reasoning accuracy as prompt length and semantically similar distractors grow, even well within advertised context limits."
+  },
+  {
+    "term": "cross-encoder reranking",
+    "slug": "term-cross-encoder-reranking",
+    "definition": "A second-stage scoring model that reads the query and each candidate passage jointly to reorder top retrieved chunks with much higher precision before prompting the LLM."
+  },
+  {
+    "term": "cross-entropy loss",
+    "slug": "term-cross-entropy-loss",
+    "definition": "A classification error measure that heavily penalizes confident wrong probability predictions and smoothly rewards higher probability on the true class."
+  },
+  {
+    "term": "data leakage",
+    "slug": "term-data-leakage",
+    "definition": "Information from validation, test, or future records sneaking into training features or preprocessing statistics, inflating offline scores while hurting live generalization."
+  },
+  {
+    "term": "decode phase",
+    "slug": "term-decode-phase",
+    "definition": "The sequential token-by-token generation loop after prefill, dominated by GPU memory bandwidth as weights and cached past keys/values stream from main GPU High-Bandwidth Memory (HBM) on every step."
+  },
+  {
+    "term": "dropout",
+    "slug": "term-dropout",
+    "definition": "A regularization technique that randomly zeroes a fraction of layer activations during training to prevent co-adaptation, and must be disabled via model.eval() at inference."
+  },
+  {
+    "term": "evaluation harness",
+    "slug": "term-evaluation-harness",
+    "definition": "An automated, versioned test suite combining golden datasets, deterministic assertions, slice metrics, and calibrated rubrics that gates every model, prompt, or retrieval release."
+  },
+  {
+    "term": "fail-plausible failure",
+    "slug": "term-fail-plausible-failure",
+    "definition": "A silent LLM or agent failure where an underlying tool, retrieval, or logic error is rewritten into fluent, persuasive prose that passes naive health checks."
+  },
+  {
+    "term": "FlashAttention",
+    "slug": "term-flashattention",
+    "definition": "A memory-access-aware exact attention algorithm that tiles computation inside fast on-chip GPU cache memory (Static RAM, or SRAM) with online softmax, eliminating the quadratic bottleneck of reading and writing main GPU High-Bandwidth Memory (HBM)."
+  },
+  {
+    "term": "gradient boosting",
+    "slug": "term-gradient-boosting",
+    "definition": "An ensemble method that trains decision trees sequentially, where each new tree corrects the residual errors left behind by the combined earlier trees."
+  },
+  {
+    "term": "gradient clipping",
+    "slug": "term-gradient-clipping",
+    "definition": "Capping the combined norm of parameter gradients before an optimizer step to prevent sudden exploding updates from destabilizing training."
+  },
+  {
+    "term": "group relative policy optimization",
+    "slug": "term-group-relative-policy-optimization",
+    "definition": "A critic-free reinforcement learning algorithm (GRPO, introduced in DeepSeekMath) that scores groups of sampled completions relative to the group mean; often paired with verifiable rewards (RLVR) when deterministic verifiers are available."
+  },
+  {
+    "term": "group split",
+    "slug": "term-group-split",
+    "definition": "Partitioning records so all rows belonging to the same entity—such as one customer account—stay entirely in either training or evaluation, preventing memorization across splits."
+  },
+  {
+    "term": "heuristic baseline",
+    "slug": "term-heuristic-baseline",
+    "definition": "A fast, deterministic starting rule—such as majority-class prediction or keyword matching—that sets the minimum performance bar any learned model must beat."
+  },
+  {
+    "term": "hybrid retrieval",
+    "slug": "term-hybrid-retrieval",
+    "definition": "Combining sparse keyword-frequency matching (such as Best Matching 25, or BM25) with dense semantic vector search—typically merged via reciprocal rank fusion—to catch both exact identifiers and paraphrases."
+  },
+  {
+    "term": "KV cache",
+    "slug": "term-kv-cache",
+    "definition": "Stored key and value tensors from already-processed tokens reused during autoregressive decoding so each new token avoids recomputing prior attention states."
+  },
+  {
+    "term": "LLM-as-a-judge",
+    "slug": "term-llm-as-a-judge",
+    "definition": "Using a language model with a structured rubric to score open-ended AI outputs at scale—requiring calibration against human-labeled golden sets to counter position and verbosity bias."
+  },
+  {
+    "term": "LoRA adapter",
+    "slug": "term-lora-adapter",
+    "definition": "A parameter-efficient fine-tuning method that freezes base model weights and injects small trainable low-rank update matrices into linear layers."
+  },
+  {
+    "term": "ML system design rubric",
+    "slug": "term-ml-system-design-rubric",
+    "definition": "A structured engineering framework for scoping production AI architectures across problem framing, data/splits, baselines, model trade-offs, serving budgets, and online monitoring."
+  },
+  {
+    "term": "Model Context Protocol",
+    "slug": "term-model-context-protocol",
+    "definition": "An open vendor-neutral standard (MCP) for exposing tools, data sources, and scoped permissions to AI hosts through uniform server interfaces instead of custom N-by-M glue code."
+  },
+  {
+    "term": "model router",
+    "slug": "term-model-router",
+    "definition": "A serving gateway component that directs simple, high-volume requests to fast classical models or small LLMs and escalates only complex ambiguous cases to larger models."
+  },
+  {
+    "term": "PagedAttention",
+    "slug": "term-pagedattention",
+    "definition": "A virtual-memory-style Key-Value (KV) cache manager (pioneered in vLLM) that allocates fixed-size non-contiguous token blocks on demand, cutting GPU video memory (VRAM) fragmentation waste from 60–80% to near zero."
+  },
+  {
+    "term": "precision-recall curve",
+    "slug": "term-precision-recall-curve",
+    "definition": "A plot tracing the trade-off between alert accuracy (precision) and event coverage (recall) across decision thresholds, preferred over plain accuracy on imbalanced classes."
+  },
+  {
+    "term": "prefill phase",
+    "slug": "term-prefill-phase",
+    "definition": "The initial parallel forward pass over all input prompt tokens in an LLM request, primarily compute-bound and responsible for Time to First Token (TTFT)."
+  },
+  {
+    "term": "preprocessing pipeline",
+    "slug": "term-preprocessing-pipeline",
+    "definition": "An ordered chain of data transforms and a model (such as scikit-learn's Pipeline) that fits imputers, scalers, and encoders strictly on training data before transforming held-out splits."
+  },
+  {
+    "term": "prompt injection",
+    "slug": "term-prompt-injection",
+    "definition": "An attack where untrusted user text or hidden instructions inside retrieved Retrieval-Augmented Generation (RAG) documents hijack a language model's behavior or trigger unauthorized tool calls."
+  },
+  {
+    "term": "QLoRA",
+    "slug": "term-qlora",
+    "definition": "Quantized LoRA fine-tuning that stores frozen base weights in 4-bit NormalFloat precision with double quantization and paged optimizers while training 16-bit adapters."
+  },
+  {
+    "term": "query-key-value projections",
+    "slug": "term-query-key-value-projections",
+    "definition": "Three learned linear transformations inside attention: Queries express what a token seeks, Keys advertise what each token offers, and Values supply the weighted content retrieved."
+  },
+  {
+    "term": "raw logits",
+    "slug": "term-raw-logits",
+    "definition": "Unnormalized final-layer scores emitted by a neural classifier before softmax conversion; PyTorch's CrossEntropyLoss expects raw logits directly for numerical stability."
+  },
+  {
+    "term": "regularization",
+    "slug": "term-regularization",
+    "definition": "A penalty added to a model's training objective (such as L2 weight shrinkage) that discourages overfitting noisy training quirks and improves held-out performance."
+  },
+  {
+    "term": "residual connection",
+    "slug": "term-residual-connection",
+    "definition": "A shortcut pathway that adds a layer's input directly to its output (x + F(x)), preserving clean gradient flow through deep neural architectures."
+  },
+  {
+    "term": "shadow deployment",
+    "slug": "term-shadow-deployment",
+    "definition": "Running a new model, prompt, or retriever silently in parallel on live production traffic without exposing its outputs to users, so teams can verify latency, safety, and quality slices before taking live risk."
+  },
+  {
+    "term": "single-batch overfit test",
+    "slug": "term-single-batch-overfit-test",
+    "definition": "A mandatory debugging sanity check where a neural network trains repeatedly on one tiny batch until loss approaches zero, proving data plumbing, labels, and gradients work."
+  },
+  {
+    "term": "slice-based evaluation",
+    "slug": "term-slice-based-evaluation",
+    "definition": "Measuring model metrics separately on critical subgroups—such as rare categories, enterprise accounts, or short tickets—to uncover failures hidden by global averages."
+  },
+  {
+    "term": "supervised fine-tuning",
+    "slug": "term-supervised-fine-tuning",
+    "definition": "Training a pretrained language model on curated instruction-response demonstrations to teach task formatting, domain tone, and structured behavior."
+  },
+  {
+    "term": "tensor broadcasting",
+    "slug": "term-tensor-broadcasting",
+    "definition": "The automatic rule that aligns arrays or tensors of different shapes during arithmetic by expanding length-1 dimensions—useful when intentional, but a frequent source of silent shape bugs."
+  },
+  {
+    "term": "top-loss error analysis",
+    "slug": "term-top-loss-error-analysis",
+    "definition": "Inspecting the validation examples where a model was most confidently wrong to spot label noise, feature bugs, or missing domain signals before tuning architectures."
+  },
+  {
+    "term": "torch.compile",
+    "slug": "term-torch-compile",
+    "definition": "PyTorch 2.x's native just-in-time graph compiler (TorchDynamo + TorchInductor) that fuses operations and removes Python overhead without rewriting models in legacy TorchScript."
+  },
+  {
+    "term": "training-serving skew",
+    "slug": "term-training-serving-skew",
+    "definition": "A silent discrepancy between how features, prompts, or preprocessing behave during offline training/evaluation versus live production inference."
+  },
+  {
+    "term": "BM25",
+    "slug": "term-bm25",
+    "definition": "Best Matching 25, a sparse lexical ranking algorithm that rewards exact term matches while saturating term frequency and normalizing for document length."
+  },
+  {
+    "term": "cross-validation",
+    "slug": "term-cross-validation",
+    "definition": "Evaluating a model across multiple rotating folds of training data (such as GroupKFold) to estimate variance without peeking at the locked test split."
+  },
+  {
+    "term": "Direct Preference Optimization (DPO)",
+    "slug": "term-direct-preference-optimization-dpo",
+    "definition": "A post-training alignment method that optimizes a language model directly on chosen-versus-rejected response pairs without training a separate reward model."
+  },
+  {
+    "term": "embedding",
+    "slug": "term-embedding",
+    "definition": "A dense, learned vector representation mapping discrete tokens, words, or passages into continuous space where similar items lie closer together."
+  },
+  {
+    "term": "Grouped-Query Attention (GQA)",
+    "slug": "term-grouped-query-attention-gqa",
+    "definition": "An attention design sharing fewer Key/Value heads across multiple Query heads to shrink the KV cache without matching the quality drop of single-head MQA."
+  },
+  {
+    "term": "macro-F1",
+    "slug": "term-macro-f1",
+    "definition": "The unweighted average of per-class F1 scores, ensuring rare high-impact classes carry the same weight as majority classes."
+  },
+  {
+    "term": "overfitting",
+    "slug": "term-overfitting",
+    "definition": "Fitting noise or quirks unique to the training split so training loss drops while held-out validation performance degrades."
+  },
+  {
+    "term": "PR-AUC",
+    "slug": "term-pr-auc",
+    "definition": "Area under the Precision-Recall curve (average precision), preferred over ROC-AUC when positive cases are rare and false alarms are costly."
+  },
+  {
+    "term": "precision and recall",
+    "slug": "term-precision-and-recall",
+    "definition": "Precision is the share of positive alerts that are truly positive; recall is the share of truly positive cases the model catches."
+  },
+  {
+    "term": "quantization",
+    "slug": "term-quantization",
+    "definition": "Storing model weights or KV-cache tensors in lower-precision formats (such as FP8 or INT4) to reduce memory footprint and increase serving throughput."
+  },
+  {
+    "term": "Reciprocal Rank Fusion (RRF)",
+    "slug": "term-reciprocal-rank-fusion-rrf",
+    "definition": "A parameter-light rank-merging formula combining multiple retrieval lists (such as BM25 and dense vectors) without calibrating raw scores."
+  },
+  {
+    "term": "Retrieval-Augmented Generation (RAG)",
+    "slug": "term-retrieval-augmented-generation-rag",
+    "definition": "Grounding an LLM's reply in freshly retrieved external documents fetched at query time so answers cite current facts without retraining weights."
+  },
+  {
+    "term": "Rotary Position Embeddings (RoPE)",
+    "slug": "term-rotary-position-embeddings-rope",
+    "definition": "A positional encoding method that rotates Query and Key vectors by position-dependent angles so attention depends naturally on relative token distance."
+  },
+  {
+    "term": "softmax",
+    "slug": "term-softmax",
+    "definition": "A function that converts raw unnormalized logits into positive probabilities summing to 1."
+  },
+  {
+    "term": "TF-IDF",
+    "slug": "term-tf-idf",
+    "definition": "Term Frequency–Inverse Document Frequency, a classic bag-of-words weighting scheme that emphasizes words frequent in one ticket yet rare across the corpus."
+  }
+]

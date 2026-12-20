@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Glossary — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html" class="active">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="glossary"><h1 id="glossary">Glossary</h1>
+<ul>
+<li id="term-autograd"><strong>autograd</strong> <em>(Chapter 4)</em>: PyTorch’s automatic differentiation engine that records tensor operations on the fly and computes parameter gradients when .backward() is called.</li>
+<li id="term-automatic-mixed-precision"><strong>automatic mixed precision</strong> <em>(Chapter 6)</em>: Running safe matrix operations in 16-bit floating-point formats (Brain Float 16 / BF16 or half-precision FP16) while keeping sensitive reductions and master weights in 32-bit floating-point (FP32) to cut memory and speed up training.</li>
+<li id="term-backpropagation"><strong>backpropagation</strong> <em>(Chapter 4)</em>: The chain-rule algorithm that walks backward through a computational graph from the scalar loss to calculate how much each weight contributed to the error.</li>
+<li id="term-batch-normalization"><strong>batch normalization</strong> <em>(Chapter 5)</em>: A layer that stabilizes hidden activations using batch statistics during training and running population averages during evaluation, requiring explicit train/eval mode switching.</li>
+<li id="term-byte-pair-encoding"><strong>byte-pair encoding</strong> <em>(Chapter 7)</em>: A subword tokenization algorithm that iteratively merges frequent character or byte pairs so common words stay intact while rare words split cleanly without out-of-vocabulary failures.</li>
+<li id="term-canary-deployment"><strong>canary deployment</strong> <em>(Chapter 12)</em>: Rolling a new model or prompt version out to a small fraction of live production traffic while comparing real-time latency, safety, and quality slices against the incumbent.</li>
+<li id="term-causal-self-attention"><strong>causal self-attention</strong> <em>(Chapter 7)</em>: A sequence mechanism where each token computes relevance weights over itself and earlier tokens only—masking future positions—to build context-aware representations.</li>
+<li id="term-chronological-split"><strong>chronological split</strong> <em>(Chapter 1)</em>: Partitioning time-ordered data strictly by timestamp so training always precedes validation and test periods without peeking into the future.</li>
+<li id="term-class-imbalance"><strong>class imbalance</strong> <em>(Chapter 2)</em>: A dataset skew where rare high-impact categories make up only a small fraction of rows, causing plain overall accuracy to mask missed critical cases.</li>
+<li id="term-computational-graph"><strong>computational graph</strong> <em>(Chapter 4)</em>: A directed record of every mathematical operation applied to input tensors during a forward pass so derivatives can be traced backward automatically.</li>
+<li id="term-context-rot"><strong>context rot</strong> <em>(Chapter 9)</em>: The progressive drop in LLM recall and reasoning accuracy as prompt length and semantically similar distractors grow, even well within advertised context limits.</li>
+<li id="term-cross-encoder-reranking"><strong>cross-encoder reranking</strong> <em>(Chapter 9)</em>: A second-stage scoring model that reads the query and each candidate passage jointly to reorder top retrieved chunks with much higher precision before prompting the LLM.</li>
+<li id="term-cross-entropy-loss"><strong>cross-entropy loss</strong> <em>(Chapter 2)</em>: A classification error measure that heavily penalizes confident wrong probability predictions and smoothly rewards higher probability on the true class.</li>
+<li id="term-data-leakage"><strong>data leakage</strong> <em>(Chapter 1)</em>: Information from validation, test, or future records sneaking into training features or preprocessing statistics, inflating offline scores while hurting live generalization.</li>
+<li id="term-decode-phase"><strong>decode phase</strong> <em>(Chapter 10)</em>: The sequential token-by-token generation loop after prefill, dominated by GPU memory bandwidth as weights and cached past keys/values stream from main GPU High-Bandwidth Memory (HBM) on every step.</li>
+<li id="term-dropout"><strong>dropout</strong> <em>(Chapter 5)</em>: A regularization technique that randomly zeroes a fraction of layer activations during training to prevent co-adaptation, and must be disabled via model.eval() at inference.</li>
+<li id="term-evaluation-harness"><strong>evaluation harness</strong> <em>(Chapter 11)</em>: An automated, versioned test suite combining golden datasets, deterministic assertions, slice metrics, and calibrated rubrics that gates every model, prompt, or retrieval release.</li>
+<li id="term-fail-plausible-failure"><strong>fail-plausible failure</strong> <em>(Chapter 11)</em>: A silent LLM or agent failure where an underlying tool, retrieval, or logic error is rewritten into fluent, persuasive prose that passes naive health checks.</li>
+<li id="term-flashattention"><strong>FlashAttention</strong> <em>(Chapter 7)</em>: A memory-access-aware exact attention algorithm that tiles computation inside fast on-chip GPU cache memory (Static RAM, or SRAM) with online softmax, eliminating the quadratic bottleneck of reading and writing main GPU High-Bandwidth Memory (HBM).</li>
+<li id="term-gradient-boosting"><strong>gradient boosting</strong> <em>(Chapter 3)</em>: An ensemble method that trains decision trees sequentially, where each new tree corrects the residual errors left behind by the combined earlier trees.</li>
+<li id="term-gradient-clipping"><strong>gradient clipping</strong> <em>(Chapter 6)</em>: Capping the combined norm of parameter gradients before an optimizer step to prevent sudden exploding updates from destabilizing training.</li>
+<li id="term-group-relative-policy-optimization"><strong>group relative policy optimization</strong> <em>(Chapter 8)</em>: A critic-free reinforcement learning algorithm (GRPO, introduced in DeepSeekMath) that scores groups of sampled completions relative to the group mean; often paired with verifiable rewards (RLVR) when deterministic verifiers are available.</li>
+<li id="term-group-split"><strong>group split</strong> <em>(Chapter 1)</em>: Partitioning records so all rows belonging to the same entity—such as one customer account—stay entirely in either training or evaluation, preventing memorization across splits.</li>
+<li id="term-heuristic-baseline"><strong>heuristic baseline</strong> <em>(Chapter 2)</em>: A fast, deterministic starting rule—such as majority-class prediction or keyword matching—that sets the minimum performance bar any learned model must beat.</li>
+<li id="term-hybrid-retrieval"><strong>hybrid retrieval</strong> <em>(Chapter 9)</em>: Combining sparse keyword-frequency matching (such as Best Matching 25, or BM25) with dense semantic vector search—typically merged via reciprocal rank fusion—to catch both exact identifiers and paraphrases.</li>
+<li id="term-kv-cache"><strong>KV cache</strong> <em>(Chapter 10)</em>: Stored key and value tensors from already-processed tokens reused during autoregressive decoding so each new token avoids recomputing prior attention states.</li>
+<li id="term-llm-as-a-judge"><strong>LLM-as-a-judge</strong> <em>(Chapter 11)</em>: Using a language model with a structured rubric to score open-ended AI outputs at scale—requiring calibration against human-labeled golden sets to counter position and verbosity bias.</li>
+<li id="term-lora-adapter"><strong>LoRA adapter</strong> <em>(Chapter 8)</em>: A parameter-efficient fine-tuning method that freezes base model weights and injects small trainable low-rank update matrices into linear layers.</li>
+<li id="term-ml-system-design-rubric"><strong>ML system design rubric</strong> <em>(Chapter 12)</em>: A structured engineering framework for scoping production AI architectures across problem framing, data/splits, baselines, model trade-offs, serving budgets, and online monitoring.</li>
+<li id="term-model-context-protocol"><strong>Model Context Protocol</strong> <em>(Chapter 9)</em>: An open vendor-neutral standard (MCP) for exposing tools, data sources, and scoped permissions to AI hosts through uniform server interfaces instead of custom N-by-M glue code.</li>
+<li id="term-model-router"><strong>model router</strong> <em>(Chapter 12)</em>: A serving gateway component that directs simple, high-volume requests to fast classical models or small LLMs and escalates only complex ambiguous cases to larger models.</li>
+<li id="term-pagedattention"><strong>PagedAttention</strong> <em>(Chapter 10)</em>: A virtual-memory-style Key-Value (KV) cache manager (pioneered in vLLM) that allocates fixed-size non-contiguous token blocks on demand, cutting GPU video memory (VRAM) fragmentation waste from 60–80% to near zero.</li>
+<li id="term-precision-recall-curve"><strong>precision-recall curve</strong> <em>(Chapter 3)</em>: A plot tracing the trade-off between alert accuracy (precision) and event coverage (recall) across decision thresholds, preferred over plain accuracy on imbalanced classes.</li>
+<li id="term-prefill-phase"><strong>prefill phase</strong> <em>(Chapter 10)</em>: The initial parallel forward pass over all input prompt tokens in an LLM request, primarily compute-bound and responsible for Time to First Token (TTFT).</li>
+<li id="term-preprocessing-pipeline"><strong>preprocessing pipeline</strong> <em>(Chapter 1)</em>: An ordered chain of data transforms and a model (such as scikit-learn’s Pipeline) that fits imputers, scalers, and encoders strictly on training data before transforming held-out splits.</li>
+<li id="term-prompt-injection"><strong>prompt injection</strong> <em>(Chapter 11)</em>: An attack where untrusted user text or hidden instructions inside retrieved Retrieval-Augmented Generation (RAG) documents hijack a language model’s behavior or trigger unauthorized tool calls.</li>
+<li id="term-qlora"><strong>QLoRA</strong> <em>(Chapter 8)</em>: Quantized LoRA fine-tuning that stores frozen base weights in 4-bit NormalFloat precision with double quantization and paged optimizers while training 16-bit adapters.</li>
+<li id="term-query-key-value-projections"><strong>query-key-value projections</strong> <em>(Chapter 7)</em>: Three learned linear transformations inside attention: Queries express what a token seeks, Keys advertise what each token offers, and Values supply the weighted content retrieved.</li>
+<li id="term-raw-logits"><strong>raw logits</strong> <em>(Chapter 5)</em>: Unnormalized final-layer scores emitted by a neural classifier before softmax conversion; PyTorch’s CrossEntropyLoss expects raw logits directly for numerical stability.</li>
+<li id="term-regularization"><strong>regularization</strong> <em>(Chapter 2)</em>: A penalty added to a model’s training objective (such as L2 weight shrinkage) that discourages overfitting noisy training quirks and improves held-out performance.</li>
+<li id="term-residual-connection"><strong>residual connection</strong> <em>(Chapter 6)</em>: A shortcut pathway that adds a layer’s input directly to its output (x + F(x)), preserving clean gradient flow through deep neural architectures.</li>
+<li id="term-shadow-deployment"><strong>shadow deployment</strong> <em>(Chapter 12)</em>: Running a new model, prompt, or retriever silently in parallel on live production traffic without exposing its outputs to users, so teams can verify latency, safety, and quality slices before taking live risk.</li>
+<li id="term-single-batch-overfit-test"><strong>single-batch overfit test</strong> <em>(Chapter 5)</em>: A mandatory debugging sanity check where a neural network trains repeatedly on one tiny batch until loss approaches zero, proving data plumbing, labels, and gradients work.</li>
+<li id="term-slice-based-evaluation"><strong>slice-based evaluation</strong> <em>(Chapter 3)</em>: Measuring model metrics separately on critical subgroups—such as rare categories, enterprise accounts, or short tickets—to uncover failures hidden by global averages.</li>
+<li id="term-supervised-fine-tuning"><strong>supervised fine-tuning</strong> <em>(Chapter 8)</em>: Training a pretrained language model on curated instruction-response demonstrations to teach task formatting, domain tone, and structured behavior.</li>
+<li id="term-tensor-broadcasting"><strong>tensor broadcasting</strong> <em>(Chapter 4)</em>: The automatic rule that aligns arrays or tensors of different shapes during arithmetic by expanding length-1 dimensions—useful when intentional, but a frequent source of silent shape bugs.</li>
+<li id="term-top-loss-error-analysis"><strong>top-loss error analysis</strong> <em>(Chapter 3)</em>: Inspecting the validation examples where a model was most confidently wrong to spot label noise, feature bugs, or missing domain signals before tuning architectures.</li>
+<li id="term-torch-compile"><strong>torch.compile</strong> <em>(Chapter 6)</em>: PyTorch 2.x’s native just-in-time graph compiler (TorchDynamo + TorchInductor) that fuses operations and removes Python overhead without rewriting models in legacy TorchScript.</li>
+<li id="term-training-serving-skew"><strong>training-serving skew</strong> <em>(Chapter 11)</em>: A silent discrepancy between how features, prompts, or preprocessing behave during offline training/evaluation versus live production inference.</li>
+<li id="term-bm25"><strong>BM25</strong> <em>(Chapter 9)</em>: Best Matching 25, a sparse lexical ranking algorithm that rewards exact term matches while saturating term frequency and normalizing for document length.</li>
+<li id="term-cross-validation"><strong>cross-validation</strong> <em>(Chapter 1)</em>: Evaluating a model across multiple rotating folds of training data (such as <code>GroupKFold</code>) to estimate variance without peeking at the locked test split.</li>
+<li id="term-direct-preference-optimization-dpo"><strong>Direct Preference Optimization (DPO)</strong> <em>(Chapter 8)</em>: A post-training alignment method that optimizes a language model directly on chosen-versus-rejected response pairs without training a separate reward model.</li>
+<li id="term-embedding"><strong>embedding</strong> <em>(Chapter 4)</em>: A dense, learned vector representation mapping discrete tokens, words, or passages into continuous space where similar items lie closer together.</li>
+<li id="term-grouped-query-attention-gqa"><strong>Grouped-Query Attention (GQA)</strong> <em>(Chapter 10)</em>: An attention design sharing fewer Key/Value heads across multiple Query heads to shrink the KV cache without matching the quality drop of single-head MQA.</li>
+<li id="term-macro-f1"><strong>macro-F1</strong> <em>(Chapter 2)</em>: The unweighted average of per-class F1 scores, ensuring rare high-impact classes carry the same weight as majority classes.</li>
+<li id="term-overfitting"><strong>overfitting</strong> <em>(Chapter 2)</em>: Fitting noise or quirks unique to the training split so training loss drops while held-out validation performance degrades.</li>
+<li id="term-pr-auc"><strong>PR-AUC</strong> <em>(Chapter 3)</em>: Area under the Precision-Recall curve (average precision), preferred over ROC-AUC when positive cases are rare and false alarms are costly.</li>
+<li id="term-precision-and-recall"><strong>precision and recall</strong> <em>(Chapter 2)</em>: Precision is the share of positive alerts that are truly positive; recall is the share of truly positive cases the model catches.</li>
+<li id="term-quantization"><strong>quantization</strong> <em>(Chapter 10)</em>: Storing model weights or KV-cache tensors in lower-precision formats (such as FP8 or INT4) to reduce memory footprint and increase serving throughput.</li>
+<li id="term-reciprocal-rank-fusion-rrf"><strong>Reciprocal Rank Fusion (RRF)</strong> <em>(Chapter 9)</em>: A parameter-light rank-merging formula combining multiple retrieval lists (such as BM25 and dense vectors) without calibrating raw scores.</li>
+<li id="term-retrieval-augmented-generation-rag"><strong>Retrieval-Augmented Generation (RAG)</strong> <em>(Chapter 9)</em>: Grounding an LLM’s reply in freshly retrieved external documents fetched at query time so answers cite current facts without retraining weights.</li>
+<li id="term-rotary-position-embeddings-rope"><strong>Rotary Position Embeddings (RoPE)</strong> <em>(Chapter 7)</em>: A positional encoding method that rotates Query and Key vectors by position-dependent angles so attention depends naturally on relative token distance.</li>
+<li id="term-softmax"><strong>softmax</strong> <em>(Chapter 2)</em>: A function that converts raw unnormalized logits into positive probabilities summing to 1.</li>
+<li id="term-tf-idf"><strong>TF-IDF</strong> <em>(Chapter 2)</em>: Term Frequency–Inverse Document Frequency, a classic bag-of-words weighting scheme that emphasizes words frequent in one ticket yet rare across the corpus.</li>
+</ul>
+<nav class="chapter-nav"><a href="answers.html">&larr; Answers &amp; Reference Solutions</a><a href="references.html">Further Reading &amp; References &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

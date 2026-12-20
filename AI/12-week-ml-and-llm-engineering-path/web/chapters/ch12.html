@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html" class="active">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~45 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch12"><div class="chapter-kicker">Part 4 · Chapter 12<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="week-12-capstone-deployment-portfolio-proof-and-ml-system-design-interviews">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</h1>
+<div class="chapter-meta">Estimated reading time: ~45 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Architect a multi-tier model router uniting classical Gradient-Boosted Decision Trees (GBDTs), compact PyTorch classifiers, and grounded hybrid Retrieval-Augmented Generation (RAG) Large Language Models (LLMs).</li>
+<li>Design a shadow-to-canary rollout ladder with automatic rollback gates and privacy-safe human feedback loops.</li>
+<li>Package your verified RelayDesk repo into a strong portfolio and defend a full Machine Learning (ML) and LLM system design in 45 minutes.</li>
+</ul></div></aside>
+
+<aside class="callout callout-tip" role="doc-tip"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-2 7.5V11h4V9.5A4 4 0 0 0 8 2zm-1.5 10.5h3v1.3h-3z" fill="currentColor"/></svg>Recommended Two-Session Pacing (8–12 h Total)</div><div class="callout-body"><ul>
+<li><strong>Session A (Core — ~5 h):</strong> Four-tier router architecture (reusing Weeks 2, 3, 6, and 9), temperature calibration, and two-stage canary rollouts.</li>
+<li><strong>Session B (Applied &amp; Stretch — ~4–6 h):</strong> Portfolio/ADR polish, 45-minute ML system design simulation (<code>FinFlow Payments</code>), and clean-room capstone audit.</li>
+</ul></div></aside>
+
+<p>At Tuesday’s architecture review at Northbridge Cloud, Tariq Al-Mansoor pulls up the monthly cloud bill on the shared screen. For example, 10,000 support tickets now cost <code>$121.52</code> in model calls. Tail replies stall at 2,695 ms, and 4 novel post-drift security alerts slipped past the flat prompt.</p>
+<p><em>Tariq:</em> “Our host cut token prices again last quarter, yet our monthly GPU bill tripled. How does cheaper compute cost three times more?”</p>
+<p><em>Hannah:</em> “Our thin wrapper sends every ticket—even password resets and invoice receipts—into one 2,400-token LLM prompt.”</p>
+<p><em>Kenji:</em> “Worse, it’s slow at the tail and misses new security attack wording once policies shift. Check the test trace.”</p>
+<p><em>Tariq:</em> “We built a fast classical classifier in Part I and a compact neural model in Week 6. Why pay frontier-LLM rates on routine queues?”</p>
+<p><em>Hannah:</em> “We bolted our Week 9 RAG bot onto the front door instead of putting a router in charge.”</p>
+<p><em>Kenji:</em> “Good. Today we stop treating ML, deep learning, and LLMs as separate demos. Let’s ship them as one stack.”</p>
+<p>Tariq’s bill matches a widely observed production pattern: per-token inference prices for capable models fell sharply over recent years, yet total enterprise inference spend often grows via the Jevons Paradox as cheaper tokens unlock higher call volume and longer multi-step agent loops.<sup class="fn-ref" id="fnref-ch12-week-12-capstone-deployment-portfoli-1"><a href="#fn-ch12-week-12-capstone-deployment-portfoli-1" role="doc-noteref">1</a></sup></p>
+<p>Over a deployed model’s operating lifetime, ongoing inference compute and energy can easily exceed the one-time training run—making model routing and serving efficiency first-order engineering decisions.</p>
+<p>In Week 11, you added an automated Continuous Integration and Continuous Delivery (CI/CD) <a class="glossary-term" href="glossary.html#term-evaluation-harness" data-term="evaluation harness" data-def="An automated, versioned test suite combining golden datasets, deterministic assertions, slice metrics, and calibrated rubrics that gates every model, prompt, or retrieval release.">evaluation harness</a> to RelayDesk. That gate caught fail-plausible failures—like a courier who drops a fragile box in the rain and still texts <em>“delivered in spotless condition”</em> <a class="cite-ref" href="references.html#ref-28" role="doc-biblioref">[28]</a>.</p>
+<p>Now you face the capstone challenge. How do you unite classical ML, deep learning, and LLMs into one clean production stack? Just as important, how do you turn that work into proof that passes real ML interviews?</p>
+<h2 id="sec-one-continuous-stack">12.1 One Continuous Stack: Routing Tickets Across Classical ML, PyTorch, and LLMs</h2>
+<p>Why pay frontier-LLM token rates on routine tickets when a 2.4 ms classical model already solves them?</p>
+<p>Most newcomers build AI apps backwards. They wire one hosted Large Language Model (LLM) call to every user request. Then they stuff pages of company rules into the prompt and hope the bill stays small. That flat wrapper breaks real Service Level Agreements (SLAs) for cost, tail speed, and safety.</p>
+<p>The Open Worldwide Application Security Project (OWASP) Top 10 for LLM Applications (2026) flags this exact trap as LLM06:2026 (Unbounded Consumption, or <em>“Denial of Wallet”</em>) <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">[29]</a>. When every routine ticket pays full frontier-model rates, a busy Monday can wipe out a month’s cloud budget before lunch.</p>
+<p>Think of shipping a live AI stack like load-testing a suspension bridge with calibrated sensors before opening every lane to rush-hour traffic. You don’t send bikes, vans, and heavy trucks across the exact same pricey span without weighing them first. You weigh each load at the entry gate. Light cars take fast lanes, heavy freight takes the main deck, and hazardous cargo goes straight to an inspection bay.</p>
+<p>Across Weeks 1 to 11, you built each piece of that stack. Weeks 1 to 3 gave you leakage-free splits and fast classical baselines (<code>sklearn</code> pipelines and <code>HistGBDT</code>) <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Next, Part II gave you debugged PyTorch encoders that read word order without silent bugs. Then Part III added Transformer internals, Low-Rank Adaptation (LoRA) formatting, and pre-filtered hybrid RAG plus scoped <a class="glossary-term" href="glossary.html#term-model-context-protocol" data-term="Model Context Protocol" data-def="An open vendor-neutral standard (MCP) for exposing tools, data sources, and scoped permissions to AI hosts through uniform server interfaces instead of custom N-by-M glue code.">Model Context Protocol</a> (MCP) tools. Finally, Part IV added PagedAttention Key-Value (KV) cache sizing and CI/CD eval gates.</p>
+<p>Putting those layers behind one front door takes a <strong><a class="glossary-term" href="glossary.html#term-model-router" data-term="model router" data-def="A serving gateway component that directs simple, high-volume requests to fast classical models or small LLMs and escalates only complex ambiguous cases to larger models.">model router</a></strong>. A model router is a fast gate at the start of your serving stack. It checks risk and model confidence on each request, then sends that request to the cheapest tier that can solve it safely <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<h3 id="watching-the-monolithic-llm-wrapper-break-every-sla">Watching the Monolithic LLM Wrapper Break Every SLA</h3>
+<p>Before you write routing code, test the thin-wrapper anti-pattern on RelayDesk’s locked test set. This runs as an offline deterministic analytical simulation (<code>USE_REAL_API=0</code>). That locked window holds 360 tickets from <code>relaydesk_tickets_v1.csv</code> (rows <code>2040</code>–<code>2399</code>), including 13 minority <code>security_incident</code> tickets. Northbridge Cloud sets three hard budgets: automated model/API cost <code>&lt;= $30.00</code> per 10,000 tickets, <code>p95 &lt;= 900 ms</code>, and security recall <code>&gt;= 85.0%</code>.</p>
+<p>Read <code>monolithic_wrapper_predict</code> in <code>ch12/wrong_way_wrapper_demo.py</code>:</p>
+<p><strong>Listing 12.1 — <code>ch12/wrong_way_wrapper_demo.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">monolithic_wrapper_predict</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Analytical sim: send every ticket to one stuffed prompt."""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'subject'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'body'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">ticket_toks</span> <span class="o">=</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="n">in_toks</span> <span class="o">=</span> <span class="n">SYSTEM_AND_STUFFED_KB_TOKENS</span> <span class="o">+</span> <span class="n">ticket_toks</span>  <span class="err">①</span>
+    <span class="n">out_toks</span> <span class="o">=</span> <span class="n">AVG_OUTPUT_TOKENS</span>
+
+    <span class="n">cost</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">in_toks</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">INPUT_COST_PER_1K</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">out_toks</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">OUTPUT_COST_PER_1K</span>
+    <span class="p">)</span>
+    <span class="c1"># Contiguous monolithic prefill + decode latency model</span>
+    <span class="n">q_pen</span> <span class="o">=</span> <span class="mf">240.0</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"plan_tier"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"enterprise"</span> <span class="k">else</span> <span class="mf">160.0</span>
+    <span class="n">latency_ms</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="mf">980.0</span> <span class="o">+</span> <span class="mf">0.32</span> <span class="o">*</span> <span class="n">in_toks</span> <span class="o">+</span> <span class="mf">2.15</span> <span class="o">*</span> <span class="n">out_toks</span> <span class="o">+</span> <span class="n">q_pen</span>
+    <span class="p">)</span>  <span class="err">②</span>
+
+    <span class="c1"># Stale-rubric prompt proxy (uncalibrated on post-drift)</span>
+    <span class="n">pred</span> <span class="o">=</span> <span class="s2">"api_integration"</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">STALE_PROMPT_RULES</span><span class="p">:</span>  <span class="err">③</span>
+        <span class="k">if</span> <span class="n">pattern</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+            <span class="n">pred</span> <span class="o">=</span> <span class="n">label</span>
+            <span class="k">break</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"pred"</span><span class="p">:</span> <span class="n">pred</span><span class="p">,</span>
+        <span class="s2">"cost"</span><span class="p">:</span> <span class="n">cost</span><span class="p">,</span>
+        <span class="s2">"latency_ms"</span><span class="p">:</span> <span class="n">latency_ms</span><span class="p">,</span>
+        <span class="s2">"in_toks"</span><span class="p">:</span> <span class="n">in_toks</span><span class="p">,</span>
+        <span class="s2">"out_toks"</span><span class="p">:</span> <span class="n">out_toks</span><span class="p">,</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Every ticket—even a short billing note—prepends 2,400 tokens of static rules and stuffed docs (<code>SYSTEM_AND_STUFFED_KB_TOKENS</code>). You pay that token tax on <code>100.0%</code> of requests.</li>
+<li><span class="code-ann-badge">2</span> Analytical latency adds prefill, 320-token verbose decode, and contiguous queue wait time (<code>q_pen</code>) on every call.</li>
+<li><span class="code-ann-badge">3</span> A stale-rubric prompt proxy (<code>STALE_PROMPT_RULES</code>) catches explicit security terms (<code>leaked</code>, <code>exposed live token</code>, <code>ERR_498_KEY_LEAK</code>) yet misses newly drifted attack phrasing.</li>
+</ul>
+<p>Run <code>ch12/wrong_way_wrapper_demo.py</code> on those 360 locked post-drift tickets and inspect the offline analytical audit:</p>
+<div class="codehilite"><pre><span></span><code>Wrong-Way Wrapper Analytical Sim (Test=360, Offline):
+  Routing mix               : 100.0% Frontier LLM
+  Model/API cost per 10k    : $121.52 (SLA &lt;= $30.00)
+  Analytical p50 / p95      : 2610 ms / 2695 ms (SLA &lt;= 900)
+  Stale-rubric 4-class acc  : 72.2%
+  Security incident recall  : 69.2% (9/13, missed=4; SLA &gt;= 85%)
+Traceback (most recent call last):
+  File "ch12\wrong_way_wrapper_demo.py", line 188, in &lt;module&gt;
+    main()
+  File "ch12\wrong_way_wrapper_demo.py", line 181, in main
+    assert not failures, (
+AssertionError: Monolithic wrapper failed production SLAs: cost=$121.52/10k, p95=2695ms, sec_recall=69.2%
+</code></pre></div>
+
+<p>All three SLAs fail in one run. Sending <code>100.0%</code> of tickets to one stuffed LLM prompt burns <code>$121.52</code> per 10,000 tickets in automated API spend—more than four times the <code>$30.00</code> cap. Analytical median (<code>p50</code>) latency sits at 2,610 ms, and <code>p95</code> hits 2,695 ms, nearly triple the 900 ms limit.</p>
+<p>Look closely at the recall line too. Real frontier LLMs show strong zero-shot accuracy on routine tickets. Wrappers fail first on unit economics, tail latency, KV-cache saturation, and security surface area.</p>
+<p>Still, when a monolithic prompt goes stale after a product rename, minority recall slips below SLA. Here the stale rubric catches 9 of 13 security alerts (<code>69.2%</code>). It misses 4 novel post-drift attacks: <code>TKT-2052</code> and <code>TKT-2179</code> (<em>“Unauthorized Flex Credits admin transfer”</em>) plus <code>TKT-2082</code> and <code>TKT-2105</code> (<em>“Suspected <a class="glossary-term" href="glossary.html#term-prompt-injection" data-term="prompt injection" data-def="An attack where untrusted user text or hidden instructions inside retrieved Retrieval-Augmented Generation (RAG) documents hijack a language model&#x27;s behavior or trigger unauthorized tool calls.">prompt injection</a>”</em>).</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>When a Thin Wrapper Is Fine—and When a Router Pays Off</div><div class="callout-body"><p>Skip a multi-tier router on tiny internal tools under 500 requests per day. At low volume, one well-prompted model costs pennies and keeps maintenance light. Once traffic passes roughly 5,000 daily requests—or strict <code>p95</code>, cost, or minority-recall SLAs kick in—routing quickly earns its keep.</p></div></aside>
+
+<h3 id="wiring-the-four-tier-relaydesk-model-router">Wiring the Four-Tier RelayDesk Model Router</h3>
+<p>Now rebuild RelayDesk as a four-tier model router in <code>ch12/relaydesk_router_capstone.py</code>—reusing the <strong>real trained modules</strong> you built in Weeks 2, 3, 6, and 9 rather than stand-in proxies. Every classifier fits strictly on the 1,440 training rows (<code>rows[:1440]</code>) <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Because <code>generate_data.py</code> starts drift at row <code>1920</code>, the 600-row validation set (<code>rows[1440:2040]</code>) holds 120 early post-drift rows. That mirrors live drift monitoring, surfacing terms like <code>Flex Credits</code> and <code>prompt injection</code> before you touch the locked 360-row test set (<code>rows[2040:]</code>).<sup class="fn-ref" id="fnref-ch12-week-12-capstone-deployment-portfoli-2"><a href="#fn-ch12-week-12-capstone-deployment-portfoli-2" role="doc-noteref">2</a></sup></p>
+<p>Before trusting a router’s confidence cutoffs (<code>0.85</code> and <code>0.72</code>), calibrate each classifier’s scores with <strong>post-hoc temperature scaling</strong>. You divide raw class logits by one positive scalar <code>T &gt; 0</code> before applying <code>softmax</code> (<code>T &lt; 1</code> sharpens underconfident probabilities; <code>T &gt; 1</code> softens overconfident ones) and pick <code>T</code> strictly on validation negative log-likelihood (NLL). Measure calibration error with 10-bin <strong>Expected Calibration Error (ECE)</strong>—the weighted gap between predicted confidence and actual accuracy inside each probability bucket. On validation (<code>N=600</code>), temperature scaling sharpens Week 2’s <code>LogisticRegression</code> (<code>T = 0.50</code>: NLL <code>0.214</code> → <code>0.094</code>, ECE <code>0.139</code> → <code>0.042</code>) and gently softens Week 6’s PyTorch <code>Residual 1D-CNN</code> (<code>T = 1.25</code>: NLL <code>0.115</code> → <code>0.114</code>, ECE <code>0.026</code> → <code>0.017</code>).</p>
+<p>Each ticket passes through four lanes, executed in risk-first order (<code>Security Gate</code> → <code>Tier 1</code> → <code>Tier 2</code> → <code>Tier 3</code>), tracking cumulative cascade latency (<code>1.2 ms</code> risk check → <code>+2.4 ms</code> Tier 1 → <code>+18.5 ms</code> Tier 2 → <code>+rag_llm_ms</code> Tier 3):</p>
+<ol>
+<li>Security Gate / Tier 4 — Week 3 <code>HistGBDT</code> + Code Gate (<code>1.2 + 145.0 ms</code>, <code>$0.0022</code> compute/ticket): Runs first so threats never wait behind routine queues. Its <code>145.0 ms</code> and <code>$0.0022</code> compute budget covers calling <code>retrieve_top3</code> plus incident-playbook enrichment for on-call staff—not just the fast risk check. It escalates on high <code>HistGBDT</code> scores (<code>&gt;= 0.30</code>), medium scores (<code>&gt;= sec_thresh</code>) paired via AND with <code>SEC_CUE_RE</code>, or exact machine code <code>ERR_498_KEY_LEAK</code>. On a real unmocked check, a benign invoice mentioning <code>"no unauthorized charge"</code> scores <code>p_sec = 0.0080</code> and bypasses Tier 4 into Tier 1.</li>
+<li>Tier 1 — Week 2 <code>sklearn</code> <code>LogisticRegression</code> (<code>3.6 ms</code> total, <code>$0.00002</code> compute/ticket): Runs on non-policy tickets using calibrated log-probability scores (<code>T = 0.50</code>). Routine tickets reaching <code>conf1 &gt;= 0.85</code> finish immediately.</li>
+<li>Tier 2 — Week 6 PyTorch <code>Residual 1D-CNN</code> (<code>22.1 ms</code> total, <code>$0.00015</code> compute/ticket): Reuses <code>RelayDeskResNetTextTabular</code> directly from Week 6 (<code>T = 1.25</code>, <code>max_len=48</code>). It catches non-policy tickets where Tier 1 confidence falls below <code>0.85</code>, resolving any ticket reaching <code>conf2 &gt;= 0.72</code>.</li>
+<li>Tier 3 — Week 9 Grounded Hybrid-RAG + PagedAttention LLM (<code>685 ms</code> tail, ~<code>$0.0032</code> compute/ticket): Fires directly via short-circuit on policy, refund, SLA, and <code>Flex Credits</code> questions—skipping Tiers 1 and 2 to save <code>20.9 ms</code>—or when Tier 2 stays below <code>0.72</code>. It reuses Week 9’s pre-filtered 162 active customer chunks, fuses Best Matching 25 (BM25) and dense ranks with Reciprocal Rank Fusion (RRF), and passes only the top 3 reranked chunks into a tight prompt.</li>
+</ol>
+<p>Inspect <code>route_ticket</code> in <code>ch12/relaydesk_router_capstone.py</code>:</p>
+<p><strong>Listing 12.2 — <code>ch12/relaydesk_router_capstone.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">route_ticket</span><span class="p">(</span>
+    <span class="n">row</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+    <span class="n">p_sec_gbdt</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">sec_thresh</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">p1_cal</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">p2_cal</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">retrieve_top3</span><span class="p">,</span>
+    <span class="n">t1_conf</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.85</span><span class="p">,</span>
+    <span class="n">t2_conf</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.72</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Route one ticket across 4 real-model tiers with cascade latency accounting."""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'subject'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'body'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">t_ms</span> <span class="o">=</span> <span class="mf">1.2</span>  <span class="c1"># Week 3 HistGBDT risk check runs on every ticket</span>
+
+    <span class="c1"># Security Gate (runs first so high-risk tickets never wait behind routine tiers)</span>
+    <span class="n">high_sec</span> <span class="o">=</span> <span class="n">p_sec_gbdt</span> <span class="o">&gt;=</span> <span class="mf">0.30</span>
+    <span class="n">sec_cue</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">SEC_CUE_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="n">verified_sec</span> <span class="o">=</span> <span class="n">p_sec_gbdt</span> <span class="o">&gt;=</span> <span class="n">sec_thresh</span> <span class="ow">and</span> <span class="n">sec_cue</span>
+    <span class="n">hard_code</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">HARD_SEC_CODE_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">high_sec</span> <span class="ow">or</span> <span class="n">verified_sec</span> <span class="ow">or</span> <span class="n">hard_code</span><span class="p">:</span>  <span class="err">①</span>
+        <span class="n">hits</span> <span class="o">=</span> <span class="n">retrieve_top3</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="n">cite</span> <span class="o">=</span> <span class="n">hits</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="s2">"doc_id"</span><span class="p">]</span> <span class="k">if</span> <span class="n">hits</span> <span class="k">else</span> <span class="s2">"KB-045"</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"tier"</span><span class="p">:</span> <span class="s2">"T4_Security_Esc"</span><span class="p">,</span>
+            <span class="s2">"pred"</span><span class="p">:</span> <span class="s2">"security_incident"</span><span class="p">,</span>
+            <span class="s2">"latency_ms"</span><span class="p">:</span> <span class="n">t_ms</span> <span class="o">+</span> <span class="mf">145.0</span><span class="p">,</span>
+            <span class="s2">"cost"</span><span class="p">:</span> <span class="mf">0.00220</span><span class="p">,</span>
+            <span class="s2">"citation"</span><span class="p">:</span> <span class="n">cite</span><span class="p">,</span>
+        <span class="p">}</span>
+
+    <span class="c1"># Short-circuit policy questions directly to Hybrid-RAG</span>
+    <span class="n">needs_policy_rag</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">POLICY_Q_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="n">c2_fallback</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">needs_policy_rag</span><span class="p">:</span>  <span class="err">②</span>
+        <span class="c1"># Tier 1: Week 2 sklearn LogisticRegression (+2.4 ms)</span>
+        <span class="n">t_ms</span> <span class="o">+=</span> <span class="mf">2.4</span>
+        <span class="n">c1</span><span class="p">,</span> <span class="n">conf1</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">p1_cal</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">conf1</span> <span class="o">&gt;=</span> <span class="n">t1_conf</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"tier"</span><span class="p">:</span> <span class="s2">"T1_W2_Linear"</span><span class="p">,</span>
+                <span class="s2">"pred"</span><span class="p">:</span> <span class="n">c1</span><span class="p">,</span>
+                <span class="s2">"latency_ms"</span><span class="p">:</span> <span class="n">t_ms</span><span class="p">,</span>
+                <span class="s2">"cost"</span><span class="p">:</span> <span class="mf">0.00002</span><span class="p">,</span>
+                <span class="s2">"citation"</span><span class="p">:</span> <span class="s2">"none"</span><span class="p">,</span>
+            <span class="p">}</span>
+
+        <span class="c1"># Tier 2: Week 6 PyTorch Residual 1D-CNN (+18.5 ms)</span>
+        <span class="n">t_ms</span> <span class="o">+=</span> <span class="mf">18.5</span>
+        <span class="n">c2</span><span class="p">,</span> <span class="n">conf2</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">p2_cal</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">c2_fallback</span> <span class="o">=</span> <span class="n">c2</span>
+        <span class="k">if</span> <span class="n">conf2</span> <span class="o">&gt;=</span> <span class="n">t2_conf</span><span class="p">:</span>  <span class="err">③</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"tier"</span><span class="p">:</span> <span class="s2">"T2_W6_ResCNN"</span><span class="p">,</span>
+                <span class="s2">"pred"</span><span class="p">:</span> <span class="n">c2</span><span class="p">,</span>
+                <span class="s2">"latency_ms"</span><span class="p">:</span> <span class="n">t_ms</span><span class="p">,</span>
+                <span class="s2">"cost"</span><span class="p">:</span> <span class="mf">0.00015</span><span class="p">,</span>
+                <span class="s2">"citation"</span><span class="p">:</span> <span class="s2">"none"</span><span class="p">,</span>
+            <span class="p">}</span>
+
+    <span class="c1"># Tier 3: Week 9 Grounded Hybrid-RAG + PagedAttention LLM</span>
+    <span class="n">hits</span> <span class="o">=</span> <span class="n">retrieve_top3</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="n">ctx_toks</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">estimate_tokens</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="s2">"text"</span><span class="p">])</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span><span class="p">)</span>
+    <span class="n">in_toks</span> <span class="o">=</span> <span class="mi">180</span> <span class="o">+</span> <span class="n">ctx_toks</span> <span class="o">+</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="n">out_toks</span> <span class="o">=</span> <span class="mi">135</span>
+    <span class="n">cost</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">in_toks</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">INPUT_COST_PER_1K</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">out_toks</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">OUTPUT_COST_PER_1K</span>
+    <span class="p">)</span>
+    <span class="n">rag_llm_ms</span> <span class="o">=</span> <span class="mf">340.0</span> <span class="o">+</span> <span class="mf">0.28</span> <span class="o">*</span> <span class="n">in_toks</span> <span class="o">+</span> <span class="mf">1.55</span> <span class="o">*</span> <span class="n">out_toks</span>
+    <span class="k">if</span> <span class="n">hits</span><span class="p">:</span>
+        <span class="n">pred</span> <span class="o">=</span> <span class="n">kb_doc_category</span><span class="p">(</span><span class="n">hits</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="s2">"doc_id"</span><span class="p">])</span>
+        <span class="n">cite</span> <span class="o">=</span> <span class="n">hits</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="s2">"doc_id"</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">c2_fallback</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">c2_fallback</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">p2_cal</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">pred</span> <span class="o">=</span> <span class="n">c2_fallback</span>
+        <span class="n">cite</span> <span class="o">=</span> <span class="s2">"none"</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"tier"</span><span class="p">:</span> <span class="s2">"T3_HybridRAG_LLM"</span><span class="p">,</span>
+        <span class="s2">"pred"</span><span class="p">:</span> <span class="n">pred</span><span class="p">,</span>
+        <span class="s2">"latency_ms"</span><span class="p">:</span> <span class="n">t_ms</span> <span class="o">+</span> <span class="n">rag_llm_ms</span><span class="p">,</span>
+        <span class="s2">"cost"</span><span class="p">:</span> <span class="n">cost</span><span class="p">,</span>
+        <span class="s2">"citation"</span><span class="p">:</span> <span class="n">cite</span><span class="p">,</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Safety comes before speed, with zero dead boolean logic. High <code>HistGBDT</code> scores (<code>&gt;= 0.30</code>), <code>sec_thresh</code>-gated cues (<code>p_sec_gbdt &gt;= sec_thresh and sec_cue</code>), and exact machine codes (<code>ERR_498_KEY_LEAK</code>) each cover a distinct risk band, then fetch an incident playbook.</li>
+<li><span class="code-ann-badge">2</span> Policy cues (<code>POLICY_Q_RE</code>) short-circuit straight to Tier 3 without paying <code>20.9 ms</code> on Tiers 1 and 2. Non-policy tickets reaching <code>conf1 &gt;= 0.85</code> exit Tier 1 in <code>3.6 ms</code>.</li>
+<li><span class="code-ann-badge">3</span> Non-policy tickets with <code>conf1 &lt; 0.85</code> enter Tier 2 (<code>22.1 ms</code> total) and resolve whenever <code>conf2 &gt;= 0.72</code>.</li>
+<li><span class="code-ann-badge">4</span> Tier 3 trims LLM context to <code>retrieve_top3(text)</code> (180 prompt tokens plus 3 short chunks) and 135 output tokens under PagedAttention batching (Week 10), then adds all upstream check latency (<code>t_ms + rag_llm_ms</code>).</li>
+</ul>
+<p>Run <code>ch12/relaydesk_router_capstone.py</code> on those 360 locked post-drift tickets and inspect the offline analytical benchmark:</p>
+<div class="codehilite"><pre><span></span><code>1. Post-Hoc Temperature Calibration on Val (N=600):
+   Tier 1 W2 Linear raw (T=1.00) : NLL=0.214, ECE=0.139
+   Tier 1 W2 Linear cal (T=0.50) : NLL=0.094, ECE=0.042
+   Tier 2 W6 ResCNN raw (T=1.00) : NLL=0.115, ECE=0.026
+   Tier 2 W6 ResCNN cal (T=1.25) : NLL=0.114, ECE=0.017
+   Real HistGBDT check           : p_sec=0.0080 -&gt; tier=T1_W2_Linear
+
+2. Offline Analytical Sim (Locked Test N=360, Model/API Cost Only):
+   Metric                        Wrapper     Routed      Delta
+   Model/API cost / 10k       $   121.52 $    18.43     -84.8%
+   Median latency (p50)          2610 ms   685.3 ms     -73.7%
+   Tail latency (p95)            2695 ms     685 ms     -74.6%
+   Overall 4-class accuracy        72.2%      83.3%     +11.1pp
+   Security incident recall        69.2%      92.3%     +23.1pp
+
+3. RelayDesk 4-Tier Traffic &amp; Analyst Escalation Load:
+   Tier 1: W2 Linear LR       74/360 ( 20.6%) | test_api=$0.0015
+   Tier 2: W6 PyTorch CNN     58/360 ( 16.1%) | test_api=$0.0087
+   Tier 3: W9 Hybrid-RAG     160/360 ( 44.4%) | test_api=$0.5037
+   Tier 4: W3 GBDT Gate       68/360 ( 18.9%) | test_api=$0.1496
+   Tier 4 human reviews    : 68/360 (T4_TP=10, T4_FP=58, prec=14.7%, T4_rec=76.9%)
+
+4. Sensitivity Check (t1_conf 0.85 -&gt; 0.65):
+   T1/T2/T3 counts : 74/58/160 -&gt; 145/37/110 | acc 83.3% -&gt; 82.5% | cost $18.43 -&gt; $14.09/10k
+
+5. Two-Stage Canary Gates (5-Min RT + 72h Wilson Gate):
+   5-min RT Cand A : pass=False (['tier4_flood 18.9%'])
+   5-min RT Cand B : pass=False (rollback: p95 1140ms &gt; 900ms; cost $34.80/10k &gt; $30.00; 5xx 2.5% &gt; 1%; acl_leaks=1; tier4_flood 22.0%)
+   72h Qual Cand A : promote=True ([])
+   72h Qual Cand B : promote=False (low_samples 12&lt;50; fail_plausible 4.2%)
+
+Saved figure: ch12_router_cost_latency.svg
+</code></pre></div>
+
+<p>Look at Section 2 of that output. Automated model/API compute cost per 10,000 tickets drops from <code>$121.52</code> to <code>$18.43</code>—an <code>84.8%</code> cut well under the <code>$30.00</code> compute cap. Analytical <code>p50</code> latency drops from 2,610 ms to 685.3 ms (<code>-73.7%</code>), and tail <code>p95</code> latency falls from 2,695 ms to 685 ms (<code>-74.6%</code>), clearing the 900 ms SLA with full cascade time included.</p>
+<p>Security recall climbs <code>+23.1</code> points from <code>69.2%</code> (9 of 13) to <code>92.3%</code> (12 of 13). In this offline proxy run, 4-class accuracy also rises <code>+11.1</code> points (<code>72.2%</code> → <code>83.3%</code>) because the monolithic wrapper uses a stale 3-regex rubric.</p>
+<p>Expect a different trade-off in live production. Routing straightforward tickets away from a live frontier LLM can substantially lower inference cost and latency—measure the exact accuracy delta on your own golden set and slice gates before claiming a percentage win.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch12-ch12_router_cost_latency.svg" alt="Two-panel chart comparing monolithic wrapper against RelayDesk router on automated API cost per 10k tickets, p95 latency, security recall, and four-tier traffic distribution." /><figcaption>Figure 12.2: Offline analytical benchmark on 360 locked post-drift tickets reusing Weeks 2, 3, 6, and 9: automated API cost drops 84.8%, p95 latency drops 74.6%, and security recall hits 92.3%.</figcaption></figure>
+
+<p>Check Panel B of the four-tier benchmark chart above. Tier 1 (<code>20.6%</code>, 74 of 360) and Tier 2 (<code>16.1%</code>, 58 of 360) clear <code>36.7%</code> of tickets in under 23 ms for <code>$0.0102</code> across those 132 test tickets. Add the Security Gate’s <code>18.9%</code> (68 of 360), and <code>55.6%</code> of tickets never touch Tier 3’s LLM. Only <code>44.4%</code> (160 of 360) invoke Hybrid-RAG, each using three tight chunks instead of a 2,400-token dump.</p>
+<p>Now check one real-world economics caveat that separates experienced engineers from demo builders. That <code>$18.43</code> per 10,000 tickets covers <em>automated model and API compute only</em>—not human analyst labor. Section 3 shows Tier 4 escalated <code>68/360</code> tickets (<code>1,889</code> per 10,000): 10 true incidents (<code>76.9%</code> Tier-4-only escalation recall) and 58 false alarms (<code>14.7%</code> precision, <code>~1,611</code> false alarms per 10,000). At <code>$5</code>–<code>$25</code> per human review, analyst triage dwarfs <code>$103.09</code> in API savings—which is exactly why the 5-minute canary flood breaker flags <code>tier4_flood 18.9%</code> below!<sup class="fn-ref" id="fnref-ch12-week-12-capstone-deployment-portfoli-3"><a href="#fn-ch12-week-12-capstone-deployment-portfoli-3" role="doc-noteref">3</a></sup></p>
+<p>Trace a borderline ticket to see how the policy short-circuit behaves. Say an enterprise user asks: <em>“Our Flex Credits downgrade missed invoice 4412—do we get cash back or a ledger offset?”</em> Because <code>p_sec_gbdt</code> stays low, the Security Gate lets it pass in 1.2 ms. Because <code>"Flex Credits"</code> and <code>"downgrade"</code> hit <code>POLICY_Q_RE</code>, the router jumps straight to Tier 3 without calling Tiers 1 or 2. Tier 3 then pulls active 2026 doc <code>KB-001</code> for a grounded reply.</p>
+<p>Once your four-tier stack passes offline checks, the next job is shipping live updates safely.</p>
+<h2 id="sec-safe-rollouts">12.2 Safe Rollouts: Shadow Traffic, Canary Deployments, and Feedback Flywheels</h2>
+<p>Offline test suites only prove a candidate didn’t break yesterday’s tickets. Live users always invent surprises your frozen golden set never saw. A billing policy changes overnight, a burst of huge webhook logs swells KV caches, or odd wording triggers an extra MCP tool call. Pushing <code>100%</code> of live calls onto a fresh model in one click turns one small bug into a full outage.</p>
+<p>That’s why Machine Learning Operations (MLOps) teams ship changes in staged steps, scrubbing Personally Identifiable Information (PII) before any logs reach retraining. Guides like Chip Huyen’s <em>Designing Machine Learning Systems</em> <a class="cite-ref" href="references.html#ref-05" role="doc-biblioref">[5]</a> and <em>AI Engineering</em> <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a> both emphasize staged rollouts. Every release climbs four monitored rungs: offline CI checks, <strong><a class="glossary-term" href="glossary.html#term-shadow-deployment" data-term="shadow deployment" data-def="Running a new model, prompt, or retriever silently in parallel on live production traffic without exposing its outputs to users, so teams can verify latency, safety, and quality slices before taking live risk.">shadow deployment</a></strong>, <strong><a class="glossary-term" href="glossary.html#term-canary-deployment" data-term="canary deployment" data-def="Rolling a new model or prompt version out to a small fraction of live production traffic while comparing real-time latency, safety, and quality slices against the incumbent.">canary deployment</a></strong>, and slice-level A/B tests.</p>
+<figure class="diagram-figure" id="fig-relaydesk-prod-arch"><img src="../assets/diagrams/fig-ch12-week-12-capstone-deployment-portfoli-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch12-week-12-capstone-deployment-portfoli-01.svg" data-dark-src="../assets/diagrams/fig-ch12-week-12-capstone-deployment-portfoli-01-dark.svg" alt="Flowchart of RelayDesk production stack from ingress gateway and HistGBDT risk pre-check into a confidence and risk router branching to Tier 1-2 classical NB and neural encoder models, Tier 3 hybrid-RAG plus scoped MCP on paged serving, and Tier 4 security escalation, all feeding a shadow and 5 percent canary gate with rollback loop and a PII-scrubbed feedback flywheel back into training and CI evaluation." /><figcaption>Figure 12.1: Full RelayDesk production stack uniting the four-tier model router, paged LLM serving, shadow and canary rollback gates, and a PII-scrubbed feedback flywheel.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart of RelayDesk production stack from ingress gateway and HistGBDT risk pre-check into a confidence and risk router branching to Tier 1-2 classical NB and neural encoder models, Tier 3 hybrid-RAG plus scoped MCP on paged serving, and Tier 4 security escalation, all feeding a shadow and 5 percent canary gate with rollback loop and a PII-scrubbed feedback flywheel back into training and CI evaluation.</p></details></figure>
+
+<p>Trace the full loop in <a class="xref" href="#fig-relaydesk-prod-arch" title="Full RelayDesk production stack uniting the four-tier model router, paged LLM serving, shadow and canary rollback gates, and a PII-scrubbed feedback flywheel.">Figure 12.2</a>. The model router isn’t a one-way pipe. Every routed call—across Tiers 1, 2, 3, and 4—sends logs straight to the online gate and drift monitor. That monitor holds two controls: an auto-rollback switch if live metrics slip, and a feedback path feeding agent edits back into evals and training.</p>
+<h3 id="climbing-the-four-step-online-rollout-ladder">Climbing the Four-Step Online Rollout Ladder</h3>
+<p>Every candidate model, chunk index, or prompt edit must pass four gates in strict order. Skipping a gate saves an hour today and costs a weekend outage next week.</p>
+<p>Stage 1 is your Offline CI Evaluation Harness (zero live users). Each pull request runs Week 11’s automated <code>evaluation harness</code> on your versioned golden suite. It checks leakage-free splits <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>, tool-state outputs, active 2026 citations, and OWASP prompt-injection guards <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">[29]</a>. If <code>security_incident</code> recall slips or an <code>internal_only</code> doc leaks, CI blocks the merge right away.</p>
+<p>Stage 2 is a <strong>shadow deployment</strong> (live requests, zero user risk). In a shadow deployment, the gateway copies live incoming requests asynchronously to the new candidate in the background. It logs the candidate’s outputs, speed, token spend, and KV-cache load while returning only the incumbent’s answer to users.</p>
+<p>Shadow mode exposes <a class="glossary-term" href="glossary.html#term-training-serving-skew" data-term="training-serving skew" data-def="A silent discrepancy between how features, prompts, or preprocessing behave during offline training/evaluation versus live production inference.">training-serving skew</a> (Week 11)—quiet gaps between offline training code and live payloads—before a single customer sees a bad reply. Suppose a mobile app starts sending odd Unicode headers or blank <code>account_age_days</code> fields. Shadow logs catch the crash safely in the dark.</p>
+<p>Stage 3 is a <strong>canary deployment</strong> (a small live slice with automatic rollback). Shadow logs prove a model survives live inputs, yet they can’t show how users react to its replies. In a canary deployment, you route a small slice—usually <code>5%</code>, pinned by <code>account_id</code>—to the candidate. The other <code>95%</code> stays safely on the incumbent.</p>
+<p>Pinning by <code>account_id</code> keeps each customer’s thread consistent. Without sticky routing, an enterprise admin sending two messages five minutes apart could get two conflicting <code>Flex Credits</code> refund rules.</p>
+<p>While the <code>5%</code> canary runs, split rollout checks by label speed. Real-time guardrails (<code>p95</code>, API cost, <code>5xx</code> errors, Access Control List (ACL) leaks, and alert floods) run every five minutes for instant rollback. Label-matured quality gates (<code>sec_recall</code> and audited <code>fail_plausible_rate</code>) wait <code>48</code>–<code>72</code> hours. They promote only once <code>min_sec_samples &gt;= 50</code> arrive and clear the lower bound of a two-sided 95% Wilson CI (<code>z=1.96</code>, equivalent to a conservative 97.5% one-sided floor).</p>
+<p>Read both gates in <code>ch12/relaydesk_router_capstone.py</code>:</p>
+<p><strong>Listing 12.3 — <code>ch12/relaydesk_router_capstone.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">check_realtime_canary</span><span class="p">(</span>
+    <span class="n">cand</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">max_p95</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">MAX_P95_LATENCY_MS</span><span class="p">,</span>
+    <span class="n">max_cost</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">MAX_COST_PER_10K</span><span class="p">,</span>
+    <span class="n">max_5xx</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
+    <span class="n">max_tier4_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.15</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""5-minute real-time operational breaker (zero label wait)."""</span>
+    <span class="n">reasons</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"p95_ms"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">max_p95</span><span class="p">:</span>
+        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"p95 </span><span class="si">{</span><span class="n">cand</span><span class="p">[</span><span class="s1">'p95_ms'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">ms &gt; </span><span class="si">{</span><span class="n">max_p95</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">ms"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"cost_per_10k"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">max_cost</span><span class="p">:</span>
+        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"cost $</span><span class="si">{</span><span class="n">cand</span><span class="p">[</span><span class="s1">'cost_per_10k'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">/10k &gt; $</span><span class="si">{</span><span class="n">max_cost</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"error_5xx_rate"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">max_5xx</span><span class="p">:</span>
+        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"5xx </span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">cand</span><span class="p">[</span><span class="s1">'error_5xx_rate'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">% &gt; </span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">max_5xx</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">%"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"acl_leaks"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"acl_leaks=</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">cand</span><span class="p">[</span><span class="s1">'acl_leaks'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"tier4_rate"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">max_tier4_rate</span><span class="p">:</span>
+        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tier4_flood </span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">cand</span><span class="p">[</span><span class="s1">'tier4_rate'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">reasons</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_delayed_quality_gate</span><span class="p">(</span>
+    <span class="n">prod</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">cand</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">min_sec_samples</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50</span><span class="p">,</span>
+    <span class="n">min_sec_sla</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">MIN_SECURITY_RECALL</span><span class="p">,</span>
+    <span class="n">max_drop_pp</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
+    <span class="n">max_fp_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.015</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""72-hour delayed quality gate using Wilson 95% lower bound."""</span>
+    <span class="n">reasons</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">n_sec</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cand</span><span class="p">[</span><span class="s2">"sec_samples"</span><span class="p">])</span>
+    <span class="n">tp_sec</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cand</span><span class="p">[</span><span class="s2">"sec_tp"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">n_sec</span> <span class="o">&lt;</span> <span class="n">min_sec_samples</span><span class="p">:</span>
+        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"low_samples </span><span class="si">{</span><span class="n">n_sec</span><span class="si">}</span><span class="s2">&lt;</span><span class="si">{</span><span class="n">min_sec_samples</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">lo</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">wilson_ci_95</span><span class="p">(</span><span class="n">tp_sec</span><span class="p">,</span> <span class="n">n_sec</span><span class="p">)</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">tp_sec</span> <span class="o">/</span> <span class="n">n_sec</span>
+        <span class="k">if</span> <span class="n">lo</span> <span class="o">&lt;</span> <span class="n">min_sec_sla</span><span class="p">:</span>
+            <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"wilson_lo </span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">lo</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">% &lt; </span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">min_sec_sla</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">rec</span> <span class="o">&lt;</span> <span class="n">prod</span><span class="p">[</span><span class="s2">"sec_recall"</span><span class="p">]</span> <span class="o">-</span> <span class="n">max_drop_pp</span><span class="p">:</span>
+            <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"rec_drop </span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">rec</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">% vs </span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">prod</span><span class="p">[</span><span class="s1">'sec_recall'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%"</span>
+            <span class="p">)</span>
+    <span class="k">if</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"fail_plausible_rate"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">max_fp_rate</span><span class="p">:</span>
+        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"fail_plausible </span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">cand</span><span class="p">[</span><span class="s1">'fail_plausible_rate'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">reasons</span>
+</code></pre></div>
+
+<p>Check Section 5 of the <code>ch12/relaydesk_router_capstone.py</code> trace. On the 5-minute real-time guardrail, Candidate A actually trips the analyst-flood breaker (<code>pass=False</code>, <code>tier4_flood 18.9%</code>) because real scikit-learn <code>HistGBDT</code> escalates extra unfamiliar post-drift rows! Candidate B trips five live breakers (<code>p95 = 1,140 ms</code>, cost <code>$34.80/10k</code>, <code>5xx = 2.5%</code>, <code>acl_leaks = 1</code>, and <code>tier4_flood = 22.0%</code>), triggering instant rollback.</p>
+<p>On the 72-hour quality gate, Candidate A logs <code>49/50</code> reviewed security incidents (<code>98.0%</code> recall, two-sided 95% Wilson CI lower bound <code>89.5% &gt;= 85%</code>, <code>0.8%</code> fail-plausible). A single miss out of 50 no longer aborts promotion falsely, so Candidate A promotes (<code>promote=True</code>). Candidate B fails promotion on three checks: too few samples (<code>12 &lt; 50</code>), recall (<code>75.0%</code>) under the <code>85.0%</code> SLA and <code>5.0pp</code> margin, and <code>4.2%</code> fail-plausible errors <a class="cite-ref" href="references.html#ref-28" role="doc-biblioref">[28]</a>. Separating fast rollbacks from statistically powered delayed gates stops noisy early aborts on rare events.</p>
+<p>Stage 4 is Stratified A/B Slice Testing. Once the <code>5%</code> canary holds green across a full business cycle, widen rollout to <code>25%</code>, <code>50%</code>, and <code>100%</code>. Track slice metrics at every step rather than trusting one blended average.</p>
+<p>Compare candidate against incumbent across <code>plan_tier</code> (<code>enterprise</code> vs. <code>starter</code>), <code>channel</code> (<code>api_webhook</code> vs. <code>email</code>), ticket length, and post-drift terms (<code>Flex Credits</code>, <code>Northbridge Mesh</code>). A prompt edit that gains <code>+1.2%</code> on simple <code>starter</code> tickets while slowing <code>enterprise</code> outages is a net loss.</p>
+<h3 id="two-production-edge-cases-that-break-textbook-rollouts">Two Production Edge Cases That Break Textbook Rollouts</h3>
+<p>Clean MLOps diagrams often hide two sharp failure modes that trip up teams shipping tool-using LLMs for the first time.</p>
+<p>First, watch for shadow side effects and tool-write leaks. For a read-only classifier (Weeks 1–3), shadow mirroring is harmless because the model only returns a score. For a tool-using MCP agent (Week 9), shadow mirroring turns risky if the candidate holds live write keys.</p>
+<p>If Hannah mirrors <code>10%</code> of live billing tickets to a shadow agent with live write keys, every mirrored ticket fires a duplicate refund. Under OWASP LLM03:2026 (Excessive Agency) <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">[29]</a>, shadow agents must point only to read-only MCP endpoints or dry-run stubs. Those stubs log intended tool calls without changing live state.</p>
+<p>Second, watch for delayed labels and skewed feedback loops. A support agent might confirm a routine Tier 1 billing label in ten minutes. Yet a missed <code>security_incident</code> or a fail-plausible policy misquote may not surface until a customer writes back two days later.</p>
+<p>That delay echoes the single-runtime agent audit noted in Week 11, where roughly <code>70%</code> of fail-plausible errors slipped past automated checks and surfaced only under review <a class="cite-ref" href="references.html#ref-28" role="doc-biblioref">[28]</a>.<sup class="fn-ref" id="fnref-ch12-week-12-capstone-deployment-portfoli-4"><a href="#fn-ch12-week-12-capstone-deployment-portfoli-4" role="doc-noteref">4</a></sup></p>
+<p>If your weekly retrain script grabs only fast same-day closures, it misses those slow errors. Over time, your training set starves of the exact rare failures that matter most.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Letting Unscrubbed Logs or Shadow Writes Leak</div><div class="callout-body"><p>Never feed raw live chats or support edits straight into training splits or vector indexes. Scrub PII, live bearer tokens, and <code>internal_only</code> notes before saving rows (OWASP LLM02:2026). Lock shadow MCP agents to read-only dry-run stubs, and wait for a fixed label-maturity window before cutting new splits.</p></div></aside>
+
+<h3 id="designing-relaydesks-privacy-safe-feedback-flywheel">Designing RelayDesk’s Privacy-Safe Feedback Flywheel</h3>
+<p>Chip Huyen notes in <em>AI Engineering</em> Chapter 10 that the lasting edge of an AI product isn’t a secret prompt <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. It’s the feedback flywheel linking live user friction to cleaner datasets and sharper evals. For RelayDesk, Hannah, Kenji, and Tariq wire that loop through four clean steps that protect Week 1’s leakage-free rules <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>:</p>
+<ol>
+<li>Log real agent edits at serving time. Record every queue override, rewritten Tier 3 draft, rejected citation, or manual upgrade to <code>security_incident</code>. Save the exact feature vector, model hash, retrieved <code>doc_id</code> list, and router scores seen live. Never recompute features days later from changed tables, or you invite training-serving skew.</li>
+<li>Scrub PII and secrets before storage. Run a strict redaction pass stripping emails, card digits, <code>ERR_498_KEY_LEAK</code> tokens, and private IDs before rows enter storage. A customer’s leaked key must never land in a LoRA fine-tuning set or shared eval file (OWASP LLM02:2026) <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">[29]</a>.</li>
+<li>Separate golden evals from training rows. Never mix test and training pools. Push the trickiest new edge cases—like fresh prompt-injection wording or renamed products—into your versioned golden eval set first so CI guards against them forever. Send broader, deduplicated, label-matured fixes to the next training pool.</li>
+<li>Re-split forward in time before retraining. Each quarter, lock the newest month as a chronological holdout and fit every transform inside the training pipeline <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Check both returning accounts and unseen cold-start accounts—for instance, catching a drop on newly onboarded <code>Flex Credits</code> accounts before launch. Inside historical cross-validation folds, use temporal-blocked group CV rather than plain <code>GroupKFold</code>, which ignores timestamps and lets future folds train models scored on earlier weeks.</li>
+</ol>
+<p>That closed loop turns day-one launch into a steady habit. Every live failure triggers either a fast rollback or a permanent regression test. Next, you’ll package this verified stack so hiring managers see real engineering proof instead of another weekend chat demo.</p>
+<h2 id="sec-high-signal-portfolio">12.3 Building a High-Signal ML Engineering Portfolio (Not Another Chatbot Wrapper)</h2>
+<p>What separates a substantive engineering portfolio project from a thin Application Programming Interface (API) wrapper demo?</p>
+<p>Hiring bars vary widely across companies and regions, but engineering screens consistently test the same fundamentals: reproducible data pipelines, honest evaluation harnesses, reliable RAG and tool boundaries, and trade-off reasoning backed by logs and tests.</p>
+<p>Entry-level ML roles are competitive, so shipping a reproducible <strong>independent transfer project</strong> on your own public dataset—rather than copying a tutorial—is one of the clearest ways to show engineering judgment.<sup class="fn-ref" id="fnref-ch12-week-12-capstone-deployment-portfoli-5"><a href="#fn-ch12-week-12-capstone-deployment-portfoli-5" role="doc-noteref">5</a></sup></p>
+<p>When a hiring manager opens your GitHub, they aren’t checking if you can paste a hosted model key into a chat box. Anyone can wire up a chat demo in an afternoon. They want proof that you debug silent failures. Show them clean splits <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>, cheap baselines beaten before GPUs, real memory math, and CI gates catching fail-plausible errors <a class="cite-ref" href="references.html#ref-28" role="doc-biblioref">[28]</a>.</p>
+<h3 id="why-hiring-managers-skip-thin-wrappers">Why Hiring Managers Skip Thin Wrappers</h3>
+<p>Most candidate repos lose the reviewer in thirty seconds. They ship one unseeded notebook with broken file paths, hardcode an API key with zero tests, or post one screenshot of an easy prompt. Every missing check tells a Staff reviewer that the author hasn’t owned a live model after day one.</p>
+<p>Compare weak demo signals against the verified production proof that turns RelayDesk—or your own transfer project—into an interview magnet:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Portfolio Dimension</th>
+<th scope="col" style="text-align: left;">Weak Demo Signal (Skipped in 30 Seconds)</th>
+<th scope="col" style="text-align: left;">High-Signal Production Proof (Earns Screens)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Reproducibility</td>
+<td style="text-align: left;">Unseeded notebook with broken paths and hardcoded keys</td>
+<td style="text-align: left;">One-command clean-room runner (<code>pytest</code> + seed <code>42</code>) passing on a fresh clone</td>
+</tr>
+<tr>
+<td style="text-align: left;">Splits &amp; Leakage</td>
+<td style="text-align: left;">Random <code>train_test_split</code> after global scaling; no drift check</td>
+<td style="text-align: left;">Chronological holdout + cold-start <code>account_id</code> slice audits; CI tests blocking leakage <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a></td>
+</tr>
+<tr>
+<td style="text-align: left;">Model Ladder</td>
+<td style="text-align: left;">Straight to a frontier LLM with no simpler baseline</td>
+<td style="text-align: left;">Measured ladder: simple rules → Term Frequency–Inverse Document Frequency (TF-IDF) linear → <code>HistGBDT</code> → PyTorch → Hybrid-RAG router</td>
+</tr>
+<tr>
+<td style="text-align: left;">Serving &amp; Cost Math</td>
+<td style="text-align: left;">Zero latency, Video Random-Access Memory (VRAM), or cost numbers</td>
+<td style="text-align: left;">Measured cost per 10,000 tickets, <code>p50</code>/<code>p95</code> latency, and PagedAttention KV-cache math</td>
+</tr>
+<tr>
+<td style="text-align: left;">Eval &amp; Security</td>
+<td style="text-align: left;">“Looks good on five manual prompts” (vibes-based check)</td>
+<td style="text-align: left;">Golden eval suite, slice recall table, and OWASP prompt-injection and ACL leak tests <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">[29]</a></td>
+</tr>
+<tr>
+<td style="text-align: left;">Trade-Off Clarity</td>
+<td style="text-align: left;">Hype claims like “hallucination-free AI assistant”</td>
+<td style="text-align: left;">Crisp Architecture Decision Record (ADR) showing exact baseline-to-upgrade deltas and failure cases</td>
+</tr>
+</tbody>
+</table></div>
+<p>One trait unites every row on the right: you can test and falsify every claim. A weak demo hides bugs behind a glossy screenshot. A high-signal repo runs the broken version first, names the SLA it broke, and proves the fix with locked test outputs.</p>
+<p>Standout 2026 portfolios lead with concrete system wins instead of tool logos. Think of showing how continuous batching cut <code>p99</code> inference latency roughly <code>42%</code>, or how hybrid RAG and reranking lowered support escalations while halving token spend. Real deltas earn phone screens fast.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Weak Demo README</div><p>“RelayDesk AI Chatbot”
+- Powered by the latest frontier LLM and vector database.
+- Upload your PDFs and ask anything!
+- Achieved <code>94%</code> accuracy on my test split.
+- Screenshot of one friendly billing answer.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; High-Signal Engineering README</div><p>“RelayDesk: Multi-Tier Ticket Triage &amp; Grounded RAG Router”
+- Reproduce in 15s: <code>python run_all.py &amp;&amp; pytest</code> (offline sim, seed <code>42</code>).
+- Offline Analytical Benchmark Deltas (<code>N=360</code>, Model/API Cost Only):
+  - Automated API cost / 10k: <code>$121.52</code> → <code>$18.43</code> (<code>-84.8%</code>).
+  - Analytical <code>p50</code> / <code>p95</code> latency: 2,610 ms → 685.3 ms / 2,695 ms → 685 ms (<code>-74.6%</code>).
+  - Minority <code>security_incident</code> recall: <code>69.2%</code> → <code>92.3%</code> (<code>+23.1pp</code>).
+  - Stale-proxy 4-class acc: <code>72.2%</code> → <code>83.3%</code>.
+- Safety &amp; CI Gates: Zero stale citations, zero <code>internal_only</code> ACL leaks, two-stage <code>5%</code> canary rollback.</p></div></div>
+
+<h3 id="the-clean-room-repository-blueprint">The Clean-Room Repository Blueprint</h3>
+<p>Shape your repo so a busy Staff engineer can scan it in five minutes and run it in under two. Here is a clean layout that packages RelayDesk—or any transfer project—for instant trust:</p>
+<div class="codehilite"><pre><span></span><code>relaydesk-ml-router/
+├── README.md                  # Architecture diagram, verified metrics, 1-command run
+├── docs/
+│   └── adr/
+│       ├── 001-splits-and-leakage-guard.md
+│       ├── 002-four-tier-confidence-router.md
+│       └── 003-pre-filtered-hybrid-rag-and-mcp.md
+├── data/
+│   ├── generate_data.py       # Deterministic synthetic generator (seed=42)
+│   └── schema_contract.json   # Column types, missingness, and drift markers
+├── src/
+│   ├── pipelines/             # Leak-free sklearn preprocessing + HistGBDT security gate
+│   ├── encoders/              # Debugged PyTorch sequence model + safetensors weights
+│   ├── rag_mcp/               # Section chunker, pre-search ACL filters, RRF, read-only MCP
+│   └── router/                # Confidence router + shadow/canary rollback evaluator
+├── evals/
+│   ├── golden_eval_suite.json # Versioned edge cases, paraphrases, and prompt injections
+│   └── run_eval_gate.py       # Offline CI eval harness returning non-zero on breach
+├── tests/
+│   ├── test_no_leakage.py     # Asserts zero future vocab &amp; strict chronological order
+│   └── test_router_slas.py    # Asserts cost, p95 latency, recall, and ACL invariants
+└── .github/workflows/ci.yml   # Runs lint, leakage tests, eval gate, and wrong-way audits
+</code></pre></div>
+
+<p>Two small touches stand out fast to senior reviewers. First, <code>tests/test_no_leakage.py</code> turns data hygiene into runnable code. It asserts that post-drift words like <code>"flex"</code> never leak into training features and timestamps increase strictly across splits <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Inside historical <a class="glossary-term" href="glossary.html#term-cross-validation" data-term="cross-validation" data-def="Evaluating a model across multiple rotating folds of training data (such as GroupKFold) to estimate variance without peeking at the locked test split.">cross-validation</a>, it verifies temporal-blocked group splits on <code>account_id</code>.</p>
+<p>Second, shipping a deterministic data generator (<code>data/generate_data.py</code>) with a <code>USE_REAL_API=0</code> mode removes setup friction. Any reviewer can clone your repo and verify every number in fifteen seconds without paid API keys or huge downloads.</p>
+<h3 id="documenting-trade-offs-with-an-architecture-decision-record">Documenting Trade-Offs With an Architecture Decision Record</h3>
+<p>Code shows <em>what</em> you built. An Architecture Decision Record (ADR)—a one-page memo inside <code>docs/adr/</code>—proves <em>why</em> you turned down flashier options. Interviewers often pull an ADR onto the screen during deep dives because it mirrors real design docs at work <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<p>Keep each ADR to four short parts backed strictly by numbers your scripts printed:</p>
+<ol>
+<li>Context and SLA Limits: Northbridge Cloud’s flat LLM wrapper burned <code>$121.52</code> per 10,000 tickets in automated API spend and hit 2,695 ms at <code>p95</code>. Its stale prompt also missed 4 of 13 post-drift <code>security_incident</code> tickets (<code>69.2%</code> recall). Target SLAs: automated cost <code>&lt;= $30.00/10k</code>, <code>p95 &lt;= 900 ms</code>, and security recall <code>&gt;= 85.0%</code>.</li>
+<li>Decision: Replace the flat wrapper with a four-tier model router (<code>ch12/relaydesk_router_capstone.py</code>) reusing Weeks 2, 3, 6, and 9 directly: Week 3 <code>HistGBDT</code> + machine-code security gate (Tier 4), temperature-scaled Week 2 <code>LogisticRegression</code> (Tier 1) and Week 6 PyTorch <code>Residual 1D-CNN</code> (Tier 2), and Week 9 Hybrid-RAG + reranked LLM replies (Tier 3) behind two-stage <code>5%</code> canary gates.</li>
+<li>Offline Analytical Benchmark (<code>N=360</code>, Model/API Cost Only): Automated API cost fell <code>84.8%</code> (<code>$121.52</code> → <code>$18.43</code>/10k), <code>p50</code> fell <code>73.7%</code> (2,610 ms → 685.3 ms), and <code>p95</code> fell <code>74.6%</code> (2,695 ms → 685 ms). Minority security recall jumped <code>+23.1</code> points (<code>69.2%</code> → <code>92.3%</code>), and <code>55.6%</code> of tickets resolved before reaching the LLM tier. Offline 4-class accuracy rose <code>72.2%</code> → <code>83.3%</code> against the stale-rubric proxy.</li>
+<li>Accepted Trade-Offs: Running four tiers adds temperature-calibration work and sends <code>18.9%</code> (68 of 360) of tickets to Tier 4 human review (10 true alerts at <code>76.9%</code> Tier-4-only escalation recall plus 58 cautious escalations, <code>14.7%</code> precision). Because analyst labor costs far more per ticket than API tokens, the 5-minute canary flood breaker correctly flags <code>tier4_flood 18.9%</code> until a tuned second-stage verifier cuts false alarms.</li>
+</ol>
+<p>That fourth item wins instant trust from hiring managers. Every real design has a cost. Owning the exact false-positive price of a <code>100.0%</code> security recall floor beats pretending your model is flawless.</p>
+<h3 id="picking-a-high-signal-domain-transfer-project">Picking a High-Signal Domain Transfer Project</h3>
+<p>RelayDesk gives you a full twelve-week reference stack. To make your portfolio unmistakably yours, apply that exact spine to one messy real-world domain. Skip Titanic survival, handwritten digits, and generic PDF chat clones.</p>
+<p>Pick a workflow with four built-in constraints. First, include a timestamp column so future drift exists. Second, include a group ID (<code>customer_id</code>, <code>patient_id</code>, <code>merchant_id</code>, or <code>repo_id</code>) so random splits would leak.</p>
+<p>Third, include a rare high-stakes class (<code>1%</code>–<code>5%</code> fraud, safety defect, Sev-1 alert, or compliance flag). Fourth, pair it with changing rules where stale docs cause harm. Good targets include e-commerce return-fraud triage, DevOps alert routing, or clinic intake routing.</p>
+<p>Ship that transfer project with a <code>wrong_way</code> failure trace, a baseline ladder, a CI harness, and a one-page ADR. Now your repo doesn’t ask recruiters to trust your claims—it lets them run the proof themselves. Next, you’ll turn those same habits into a calm verbal defense inside a 45-minute ML and LLM system design loop.</p>
+<h2 id="sec-ml-interview-loop">12.4 Cracking the 5-to-7-Round ML and LLM Engineering Interview Loop</h2>
+<p>When a Staff interviewer hands you a marker and says, <em>“Design a ticket triage and RAG assistant for 10 million daily requests,”</em> where do you start? Turning 45 open minutes into a clear design takes structure.</p>
+<p>Most candidates lose ML system design rounds in the first five minutes. They hear <em>“RAG assistant”</em> and sprint to draw a vector database, a hosted LLM, and a fine-tuning job. They never ask about latency caps, <a class="glossary-term" href="glossary.html#term-class-imbalance" data-term="class imbalance" data-def="A dataset skew where rare high-impact categories make up only a small fraction of rows, causing plain overall accuracy to mask missed critical cases.">class imbalance</a>, repeat accounts, or GPU memory math. Ten minutes later, the interviewer asks what breaks at peak burst or after a policy shift, and the diagram falls apart.</p>
+<p>Senior engineers prevent that spiral with an <strong><a class="glossary-term" href="glossary.html#term-ml-system-design-rubric" data-term="ML system design rubric" data-def="A structured engineering framework for scoping production AI architectures across problem framing, data/splits, baselines, model trade-offs, serving budgets, and online monitoring.">ML system design rubric</a></strong>. It’s a timed six-block checklist you run before picking any neural layer <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. You pin down goals, splits, cheap baselines, justified upgrades, serving memory math, and rollout gates in strict order. Every step maps right to the twelve-week RelayDesk stack you already built.</p>
+<h3 id="the-45-minute-ml-and-llm-system-design-rubric">The 45-Minute ML and LLM System Design Rubric</h3>
+<p>Give roughly seven minutes to each of the six blocks, saving three minutes for follow-up probes. Keep this map on your mental whiteboard:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Time Block</th>
+<th scope="col" style="text-align: left;">Rubric Step</th>
+<th scope="col" style="text-align: left;">Concrete Whiteboard Artifact / Formula</th>
+<th scope="col" style="text-align: left;">Red Flag That Fails the Round</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">0–7 min</td>
+<td style="text-align: left;">1. Goals, SLAs &amp; Non-Goals</td>
+<td style="text-align: left;">Daily volume → avg &amp; peak Queries Per Second (QPS); <code>p95</code>, cost per 10k, and minority recall caps</td>
+<td style="text-align: left;">Naming models before pinning down burst load, cost cap, or safety stakes</td>
+</tr>
+<tr>
+<td style="text-align: left;">7–14 min</td>
+<td style="text-align: left;">2. Data, Splits &amp; Leakage</td>
+<td style="text-align: left;">Chronological holdout + returning vs. cold-start slices; temporal-blocked group CV; transforms inside train folds <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a></td>
+<td style="text-align: left;">Random 80/20 splits on time-series or repeat accounts; ignoring drift</td>
+</tr>
+<tr>
+<td style="text-align: left;">14–21 min</td>
+<td style="text-align: left;">3. Cheap Baselines First</td>
+<td style="text-align: left;">Simple rules → TF-IDF linear / BM25 → <code>HistGBDT</code> with validation-tuned Precision-Recall (PR) threshold</td>
+<td style="text-align: left;">Jumping straight to a frontier LLM with zero baseline to beat</td>
+</tr>
+<tr>
+<td style="text-align: left;">21–28 min</td>
+<td style="text-align: left;">4. Justified Upgrades</td>
+<td style="text-align: left;">Confidence-and-risk model router (GBDT → PyTorch → pre-filtered Hybrid-RAG + rerank); LoRA only for format/style</td>
+<td style="text-align: left;">Saying <em>“I will fine-tune the model to stop hallucinations”</em> instead of fixing retrieval</td>
+</tr>
+<tr>
+<td style="text-align: left;">28–35 min</td>
+<td style="text-align: left;">5. Serving &amp; KV-Cache Math</td>
+<td style="text-align: left;">BF16 KV-cache formula <code>2 * L * H_kv * d * bytes * S</code>; contiguous vs. PagedAttention concurrency</td>
+<td style="text-align: left;">Sizing GPUs from weights alone while ignoring KV-cache growth under load</td>
+</tr>
+<tr>
+<td style="text-align: left;">35–42 min</td>
+<td style="text-align: left;">6. Evals, Security &amp; Rollout</td>
+<td style="text-align: left;">Offline CI golden suite + OWASP LLM01/02/03/06 checks <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">[29]</a> → read-only shadow → <code>5%</code> canary with auto-rollback</td>
+<td style="text-align: left;">Trusting public leaderboards, manual vibe checks, or big-bang <code>100%</code> launches</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="walking-the-rubric-live-on-10-million-daily-requests">Walking the Rubric Live on 10 Million Daily Requests</h3>
+<p>Walk that rubric live on an unseen 10,000,000 daily requests prompt—a payments triage and dispute assistant (<code>FinFlow Payments</code>, which you’ll code in Exercise 2).</p>
+<p>In Minutes 0–7, turn daily volume into real QPS on the board. Dividing 10,000,000 requests by 86,400 seconds gives 115.7 average QPS. A <code>2.5x</code> peak burst hits 289.4 QPS. Lock hard targets before drawing a box: <code>p95 &lt;= 850 ms</code>, cost <code>&lt;= $25.00</code> per 10,000 requests, and <code>fraud_escalation</code> recall (<code>2.8%</code> base rate) <code>&gt;= 90.0%</code>.</p>
+<p>In Minutes 7–28, lock down splits and earn each complex layer. Use a strict chronological holdout on <code>created_at</code> to measure drift across real traffic. Report metrics on returning merchants and unseen cold-start merchants separately—never discarding returning merchants from test. Reserve temporal-blocked group CV on <code>merchant_id</code> for historical training folds so future timestamps never leak backward <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Start with a cheap baseline ladder: simple rules, <a class="glossary-term" href="glossary.html#term-tf-idf" data-term="TF-IDF" data-def="Term Frequency–Inverse Document Frequency, a classic bag-of-words weighting scheme that emphasizes words frequent in one ticket yet rare across the corpus.">TF-IDF</a> linear, and <code>HistGBDT</code> tuned on validation precision-recall.</p>
+<p>Only then add a confidence router. Clear routine disputes in milliseconds and escalate suspected fraud to humans. Send only the <code>25%</code> unclear policy slice to pre-filtered Hybrid-RAG with read-only MCP tools.</p>
+<p>In Minutes 28–35, separate VRAM slot capacity from SLA-compliant throughput on the board. Take a 32-layer 8B Transformer with <code>FP8</code> weights (<code>8.0 GiB</code>), Grouped-Query Attention (GQA), 8 KV heads, and head size 128. Keep Brain Floating-Point 16 (<code>BF16</code>, 2 bytes/value) KV caches, and cap structured triage replies at <code>64</code> output tokens. Each token’s Key and Value cache takes:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{KV bytes per token} = 2 \times 32 \times 8 \times 128 \times 2 = 131,072 \text{ bytes} = 128 \text{ KiB}"><mrow><mtext>KV bytes per token</mtext><mo>=</mo><mn>2</mn><mo>×</mo><mn>32</mn><mo>×</mo><mn>8</mn><mo>×</mo><mn>128</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>131</mn><mo>,</mo><mn>072</mn><mtext> bytes</mtext><mo>=</mo><mn>128</mn><mtext> KiB</mtext></mrow></math></div>
+
+<p>Multiply 128 KiB by a contiguous <code>max_seq = 8,192</code> buffer, and each request locks 1.00 GiB of VRAM (<code>48</code> slots on a 48.0 GiB KV budget). Switch to <a class="glossary-term" href="glossary.html#term-pagedattention" data-term="PagedAttention" data-def="A virtual-memory-style Key-Value (KV) cache manager (pioneered in vLLM) that allocates fixed-size non-contiguous token blocks on demand, cutting GPU video memory (VRAM) fragmentation waste from 60–80% to near zero.">PagedAttention</a> (Week 10) at <code>avg_seq = 1,200</code> (<code>0.1465 GiB</code>, or <code>~0.15 GiB</code>, per request) and <code>96%</code> utilization. VRAM now holds <code>floor(48.0 * 0.96 / 0.1465) = 314</code> slots per GPU—a <code>6.5x</code> slot jump.<sup class="fn-ref" id="fnref-ch12-week-12-capstone-deployment-portfoli-6"><a href="#fn-ch12-week-12-capstone-deployment-portfoli-6" role="doc-noteref">6</a></sup></p>
+<p>Don’t stop at the VRAM slot ceiling! Compare full-slot batching against an SLA-safe batch cap on an H100 (<code>2,400 GB/s</code> effective High-Bandwidth Memory (HBM) speed):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Batch Operating Point</th>
+<th scope="col" style="text-align: left;">Read per Decode Step</th>
+<th scope="col" style="text-align: left;">Time per Token</th>
+<th scope="col" style="text-align: left;" class="num">64-Token Decode</th>
+<th scope="col" style="text-align: left;">Fits 850 ms p95 SLA?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Full VRAM cap (<code>batch = 314</code>)</td>
+<td style="text-align: left;"><code>54.0 GiB</code> (<code>8.0</code> wts + <code>46.0</code> KV)</td>
+<td style="text-align: left;"><code>24.16 ms/tok</code></td>
+<td style="text-align: left;" class="num"><code>1,546 ms</code></td>
+<td style="text-align: left;">No (nearly <code>2x</code> over before RAG/prefill)</td>
+</tr>
+<tr>
+<td style="text-align: left;">SLA-safe cap (<code>batch = 24</code>)</td>
+<td style="text-align: left;"><code>11.52 GiB</code> (<code>8.0</code> wts + <code>3.52</code> KV)</td>
+<td style="text-align: left;"><code>5.15 ms/tok</code></td>
+<td style="text-align: left;" class="num"><code>330 ms</code></td>
+<td style="text-align: left;">Yes (leaves <code>~320 ms</code> for prefill/RAG)</td>
+</tr>
+</tbody>
+</table></div>
+<p>At <code>batch = 24</code>, decode takes just <code>330 ms</code>. That leaves <code>~320 ms</code> for chunked prefill, hybrid-RAG search, and reranking to hit <code>650 ms</code> average latency and <code>&lt;= 850 ms</code> <code>p95</code>, while keeping KV headroom for 8,192-token tail spikes.</p>
+<p>Connect peak load to GPU count via Little’s Law (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = \lambda_{\text{peak}} \cdot W_{\text{avg}}"><mrow><mi>L</mi><mo>=</mo><msub><mi>λ</mi><mtext>peak</mtext></msub><mo>·</mo><msub><mi>W</mi><mtext>avg</mtext></msub></mrow></math>), which gives mean peak occupancy before queueing bursts. With <code>25%</code> of 289.4 peak QPS hitting Tier 3 (<code>72.3</code> peak QPS) at <code>0.65 s</code> average latency, mean occupancy is <code>L = 47.0</code> in-flight requests. You can’t run active GPUs near <code>98%</code> utilization (<code>47 / 48</code>) without queueing spikes. Sizing active GPUs at <code>&lt;= 75%</code> peak utilization (<code>18</code> target in-flight/GPU, ~<code>24.1</code> QPS/GPU with chunked prefill) requires <code>3</code> active H100s plus <code>1</code> spare (<code>4</code> GPUs total) for N+1 resilience.</p>
+<p>In Minutes 35–42, close with verification and rollout safety. Pair an offline CI golden suite and OWASP prompt-injection checks <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">[29]</a> with read-only shadow runs. Then gate rollout behind a merchant-pinned <code>5%</code> canary. Run 5-minute real-time rollbacks (<code>p95</code>, cost, <code>5xx</code>, ACL leaks) alongside a 72-hour quality gate scaled to FinFlow’s volume (<code>fraud_samples &gt;= 500</code>, recall <code>&gt;= 90%</code>, fail-plausible <code>&lt;= 2%</code>) <a class="cite-ref" href="references.html#ref-28" role="doc-biblioref">[28]</a>.</p>
+<h3 id="preparing-across-all-five-to-seven-interview-rounds">Preparing Across All Five to Seven Interview Rounds</h3>
+<p>Modern ML, Applied AI, and LLM hiring loops run five to seven rounds, not one chat. Each round probes one layer of the exact stack you built across Weeks 1 through 11:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Interview Round</th>
+<th scope="col" style="text-align: left;">What Interviewers Test</th>
+<th scope="col" style="text-align: left;">High-Signal Drill From Your 12-Week Path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Applied ML Coding</td>
+<td style="text-align: left;">Bug-free Python/PyTorch without library crutches</td>
+<td style="text-align: left;">Code Precision-Recall Area Under the Curve (PR-AUC), causal self-attention with mask (Week 7), or Byte-Pair Encoding (BPE) merges from scratch</td>
+</tr>
+<tr>
+<td style="text-align: left;">Classical ML &amp; Stats</td>
+<td style="text-align: left;">Leakage, class imbalance, regularization, tree vs. linear</td>
+<td style="text-align: left;">Explain why global scaling leaks cross-validation (CV) folds <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>, why L2 shrinks correlated weights, and how <code>HistGBDT</code> splits nonlinear features</td>
+</tr>
+<tr>
+<td style="text-align: left;">Deep Learning &amp; Transformers</td>
+<td style="text-align: left;">Tensor shapes, autograd, norm order, GPU memory limits</td>
+<td style="text-align: left;">Trace <code>(64,) + (64, 1)</code> broadcasting bugs (Week 4), Pre-LayerNorm residuals (Week 6), and FlashAttention HBM savings (Week 7)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Debugging Silent Failures</td>
+<td style="text-align: left;">Fixing green-running code that outputs bad numbers</td>
+<td style="text-align: left;">Catch <code>nn.Softmax()</code> before <code>nn.CrossEntropyLoss</code> (Week 5), unmasked prompt loss in Supervised Fine-Tuning (SFT) / LoRA adapters (Week 8), and chunk-cut RAG bugs (Week 9)</td>
+</tr>
+<tr>
+<td style="text-align: left;">LLM &amp; ML System Design</td>
+<td style="text-align: left;">Full architecture under cost, latency, and safety caps</td>
+<td style="text-align: left;">Run the six-step ML system design rubric live with KV-cache concurrency math, multi-tier routing, and canary rollback rules</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pay close attention to the fourth row: debugging silent failures. Senior and Staff loops often hand you a 40-line PyTorch loop, a LoRA config, or a RAG script that runs with zero errors yet returns junk metrics.</p>
+<p>Picture a common debugging probe: a LoRA fine-tuning script prints smoothly dropping loss, yet the served model keeps echoing the system prompt back to users. If you practiced Week 8’s failure trace, you spot the cause in ten seconds—unmasked prompt tokens were left inside the <a class="glossary-term" href="glossary.html#term-cross-entropy-loss" data-term="cross-entropy loss" data-def="A classification error measure that heavily penalizes confident wrong probability predictions and smoothly rewards higher probability on the true class.">cross-entropy loss</a> instead of masked with <code>-100</code>. Your weekly habit of running <code>wrong_way</code> scripts builds that exact reflex across every layer of the stack.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Interview Signal: Four Answers That End the Loop Early</div><div class="callout-body"><ol>
+<li>“I will fine-tune the model to stop hallucinations.” Fine-tuning tunes format, tone, and style—not fast-changing facts. Fix stale or fabricated replies with pre-filtered hybrid RAG, reranking, and citation checks first (Weeks 8–9).</li>
+<li>“Our classifier hit 96% accuracy, so it’s ready to ship.” On a <code>3%</code> fraud or security slice, predicting the majority class every time scores <code>97%</code> accuracy with <code>0%</code> recall (Weeks 2–3).</li>
+<li>“We’ll do a random 80/20 split and send it to a frontier LLM.” Random splits leak future drift and repeat accounts. Unrouted wrappers blow cost and tail latency budgets (Weeks 1 and 12).</li>
+<li>“An 8B model in BF16 is 16 GB, so it fits 100 concurrent users on one 24 GB GPU.” Weights leave barely 8 GB for activations and KV caches. Ignoring <code>2 * L * H_kv * d * bytes * S</code> guarantees an out-of-memory crash under load (Week 10).</li>
+</ol></div></aside>
+
+<p>Running this rubric turns interviews from trivia quizzes into calm engineering talks led by real math, cheap baselines, and clear rollback rules. Now you’re ready to run the clean-room audit on RelayDesk, solve the unseen transfer lab, and plan your next ninety days.</p>
+<h2 id="sec-capstone-audit-next-90">12.5 Running the Clean-Room Capstone Audit and Planning Your Next 90 Days</h2>
+<p>Watching lectures feels productive right up until a blank repo or live outage asks you to debug a silent bug from scratch. Before you mark Week 12 done, run a clean-room audit across all four Parts of RelayDesk. Open a fresh shell with <code>seed=42</code> and <code>USE_REAL_API=0</code>. Confirm every <code>wrong_way</code> script still fails for the right reason, run every refactored script and solution, and check that <code>pytest</code> passes cleanly.</p>
+<h3 id="checking-off-all-five-capstone-evidence-criteria">Checking Off All Five Capstone Evidence Criteria</h3>
+<p>Inside <code>companion/</code>, <code>python run_all.py</code> runs <code>data/generate_data.py</code> plus every chapter script (<code>ch01</code> through <code>ch12</code>) and captures stdout. Running <code>pytest</code> afterward executes all chapter scripts and every reference solution under <code>solutions/ch01</code> through <code>solutions/ch12</code>—including <code>solutions/ch12/solution_system_design_sim.py</code>. Use this five-point audit table to check your own independent transfer project before sharing it publicly:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Capstone Evidence Criterion</th>
+<th scope="col" style="text-align: left;">Parts &amp; Weeks</th>
+<th scope="col" style="text-align: left;">Verified Runnable Proof</th>
+<th scope="col" style="text-align: left;">Silent Failure Blocked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">1. Leakage-Free Chronological &amp; Group CV Splits</td>
+<td style="text-align: left;">Part I (Weeks 1–3)</td>
+<td style="text-align: left;"><code>ch01/relaydesk_splits_pipeline.py</code> &amp; <code>ch03/relaydesk_gbdt_slices.py</code></td>
+<td style="text-align: left;">Global scaling before splitting, future vocab leakage (<code>"flex"</code>), and repeat-account CV leakage <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a></td>
+</tr>
+<tr>
+<td style="text-align: left;">2. Minority-Slice PR &amp; Top-Loss Audits</td>
+<td style="text-align: left;">Part I (Weeks 2–3)</td>
+<td style="text-align: left;"><code>ch02/relaydesk_linear_baseline.py</code> &amp; <code>ch03/relaydesk_gbdt_slices.py</code></td>
+<td style="text-align: left;">Shipping <code>96%+</code> headline accuracy that misses rare <code>security_incident</code> alerts on drifted slices</td>
+</tr>
+<tr>
+<td style="text-align: left;">3. Debugged PyTorch, Automatic Mixed Precision (AMP) &amp; Causal-Mask Tests</td>
+<td style="text-align: left;">Parts II–III (Weeks 4–7)</td>
+<td style="text-align: left;"><code>ch05/relaydesk_debug_loop.py</code>, <code>ch06/relaydesk_resnet_text_amp.py</code>, <code>ch07/tiny_gpt_from_scratch.py</code></td>
+<td style="text-align: left;">Double-softmax flatlines, silent broadcasting, unscaled clipping, and future-token attention leaks</td>
+</tr>
+<tr>
+<td style="text-align: left;">4. Split Retrieval/Faithfulness, Injection &amp; Judge Evals</td>
+<td style="text-align: left;">Parts III–IV (Weeks 9 &amp; 11)</td>
+<td style="text-align: left;"><code>ch09/relaydesk_hybrid_rag_mcp.py</code> &amp; Week 11 CI harness</td>
+<td style="text-align: left;">Stale 2024 doc hits, <code>internal_only</code> ACL leaks, prompt injection (OWASP LLM01), and fail-plausible replies <span class="cite-group">[<a class="cite-ref" href="references.html#ref-28" role="doc-biblioref">28</a>, <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">29</a>]</span></td>
+</tr>
+<tr>
+<td style="text-align: left;">5. Exact KV-Cache Sizing, Routing &amp; Design Defense</td>
+<td style="text-align: left;">Part IV (Weeks 10 &amp; 12)</td>
+<td style="text-align: left;"><code>ch12/relaydesk_router_capstone.py</code> &amp; <code>solutions/ch12/solution_system_design_sim.py</code></td>
+<td style="text-align: left;">Contiguous KV-cache OOM crashes, HBM decode saturation, monolithic spend (<code>$121.52</code> → <code>$13.65</code>/10k), and unbudgeted SLAs <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at what that five-row checklist gives you in an interview. You don’t wave at vague slides. You name five real failure classes and point straight to the script that triggers each bug. Then you show the locked test metric before and after your fix, and explain how CI blocks that bug forever.</p>
+<p>Before sharing your repo link, run a 60-second clean-room sanity check from a fresh directory. Clone the repository into a new folder, create a clean virtual environment, and run <code>pytest</code> with <code>USE_REAL_API=0</code>. Watch two things closely: every <code>wrong_way</code> script must fail with its stated exception, and every refactored script and exercise solution must exit cleanly with code <code>0</code>.</p>
+<p>Verify that your generated figures render cleanly from real script outputs—never hand-edited numbers. A clean repo where a reviewer can run your pipeline and tests from scratch sends a far stronger engineering signal than a polished demo notebook without checks.</p>
+<h3 id="week-12-capstone-transfer-exercises">Week 12 Capstone &amp; Transfer Exercises</h3>
+<p>Before picking your next ninety-day track, finish both independent transfer labs below. They pull forward your chronological splits (Week 1), slice error audits (Week 3), hybrid RAG and MCP guards (Week 9), PagedAttention KV-cache math (Week 10), and CI/CD eval gates (Week 11).</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Week 12 Capstone &amp; Transfer Labs</div><div class="callout-body"><ol>
+<li>Verify the Four-Tier Router &amp; Threshold Trade-Off: Run <code>companion/ch12/wrong_way_wrapper_demo.py</code> and <code>companion/ch12/relaydesk_router_capstone.py</code> on the locked 360-ticket post-drift window. Confirm the offline deltas: automated API cost drops from <code>$121.52</code> to <code>$18.43/10k</code> (<code>-84.8%</code>), <code>p95</code> drops from 2,695 ms to 685 ms (<code>-74.6%</code>), and <code>security_incident</code> recall rises from <code>69.2%</code> to <code>92.3%</code>. Next, check Section 4 of the trace: lowering <code>t1_conf</code> from <code>0.85</code> to <code>0.65</code> shifts Tier 1/2/3 counts from <code>74/58/160</code> to <code>145/37/110</code>, trimming <code>$4.34/10k</code> (<code>$18.43</code> → <code>$14.09</code>) while shifting accuracy slightly (<code>83.3%</code> → <code>82.5%</code>).</li>
+<li>Defend an Unseen High-Volume Spec (Transfer — Revisits Weeks 1, 9, 10, and 11): Open <code>companion/exercises/ch12/exercise_system_design_sim.py</code> for the unseen <code>FinFlow Payments</code> spec (10,000,000 daily events, <code>2.8%</code> <code>fraud_escalation</code>, 48.0 GiB KV budget, <code>p95 &lt;= 850 ms</code>, cost <code>&lt;= $25.00/10k</code>). Finish <code>TODOs 1–4</code> to print the chronological holdout plus cold-start slice rule, exact KV/HBM limits (128 KiB/tok, 314 VRAM slots, FP8 <code>330 ms</code> decode at <code>batch=24</code> vs <code>1,546 ms</code> at <code>batch=314</code>, Little’s Law <code>L = 47.0</code> @ <code>&lt;= 75%</code> util → 3 active + 1 spare H100s), separate 5-min RT and 72-hour (<code>&gt;= 500</code> samples) canary gates, and a 6-step brief. Run until every <code>assert</code> passes, then compare with <code>companion/solutions/ch12/solution_system_design_sim.py</code>.</li>
+</ol></div></aside>
+
+<h3 id="planning-your-next-90-days-by-target-career-track">Planning Your Next 90 Days by Target Career Track</h3>
+<p>Frameworks change every six months, yet core engineering habits—clean splits, stable training, memory math, and hard evals—stay steady. Once your clean-room RelayDesk audit passes, pick one primary track for the next ninety days instead of skimming ten open tabs.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Target Track</th>
+<th scope="col" style="text-align: left;">Go-To Courses &amp; Open-Source Guides</th>
+<th scope="col" style="text-align: left;">90-Day High-Signal Build Goal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Applied ML &amp; Tabular Engineering</td>
+<td style="text-align: left;">Stanford CS229, <code>scikit-learn</code> official user guide and common pitfalls <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>, Made With ML production MLOps, DeepLearning.AI Machine Learning Specialization, and <code>fast.ai</code> top-down labs</td>
+<td style="text-align: left;">Ship an unseen chronological + group-split tabular/text pipeline with <code>HistGBDT</code>, slice scorecards, drift monitor, and an automated CI suite</td>
+</tr>
+<tr>
+<td style="text-align: left;">Deep Learning &amp; Pretraining Systems</td>
+<td style="text-align: left;">Stanford CS231n, CS224n, and CS336 (<em>Language Modeling from Scratch</em>), Andrej Karpathy’s <em>Zero to Hero</em> / <code>nanoGPT</code> / <code>llm.c</code>, <em>Dive into Deep Learning</em> (<code>d2l.ai</code>), MIT 6.S191, UC Berkeley CS182/CS189, NYU Deep Learning, CMU ML/NLP, and PyTorch 2.x <code>torch.compile</code> / Fully Sharded Data Parallel v2 (FSDP2) docs</td>
+<td style="text-align: left;">Reproduce a small Transformer training run from scratch with BF16 mixed precision, <code>safetensors</code> weights, gradient-norm logs, and speed profiling</td>
+</tr>
+<tr>
+<td style="text-align: left;">LLM Systems &amp; AI Engineering</td>
+<td style="text-align: left;">Chip Huyen’s <em>Designing Machine Learning Systems</em> <a class="cite-ref" href="references.html#ref-05" role="doc-biblioref">[5]</a> and <em>AI Engineering</em> <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>, Hugging Face LLM Course <a class="cite-ref" href="references.html#ref-16" role="doc-biblioref">[16]</a>, Jay Alammar’s <em>The Illustrated Transformer</em> <a class="cite-ref" href="references.html#ref-10" role="doc-biblioref">[10]</a>, OWASP Top 10 for LLM Applications <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">[29]</a>, and <code>vLLM</code> / <code>SGLang</code> docs <span class="cite-group">[<a class="cite-ref" href="references.html#ref-24" role="doc-biblioref">24</a>, <a class="cite-ref" href="references.html#ref-25" role="doc-biblioref">25</a>]</span></td>
+<td style="text-align: left;">Deploy a confidence-routed Hybrid-RAG + least-privilege MCP assistant behind a paged server, with a golden eval harness, canary rollback gate, and ADR</td>
+</tr>
+</tbody>
+</table></div>
+<p>Break those ninety days into three thirty-day sprints so every study block ends in runnable code.</p>
+<p>Days 1–30 (Transfer Build): Pick one messy non-toy domain outside Northbridge Cloud. Build its clean-room baseline ladder (<code>wrong_way</code> leak check → simple rules → linear/GBDT → neural/RAG router) with automated split tests and a locked post-drift window.</p>
+<p>Days 31–60 (Serving, Evals &amp; ADR): Add real serving math covering KV-cache concurrency, <a class="glossary-term" href="glossary.html#term-quantization" data-term="quantization" data-def="Storing model weights or KV-cache tensors in lower-precision formats (such as FP8 or INT4) to reduce memory footprint and increase serving throughput.">quantization</a> trade-offs, and <code>p95</code> caps. Wire a GitHub Actions CI eval and OWASP security gate, then write two one-page ADRs logging measured deltas and accepted trade-offs.</p>
+<p>Days 61–90 (Timed Mocks &amp; Targeted Study): Run two timed 45-minute ML system design mocks each week using the six-step rubric in <a class="xref" href="#sec-ml-interview-loop" title="Cracking the 5-to-7-Round ML and LLM Engineering Interview Loop">Section 12.4</a>. Pair them with weekly from-scratch Python and PyTorch coding drills—attention, BPE, <a class="glossary-term" href="glossary.html#term-pr-auc" data-term="PR-AUC" data-def="Area under the Precision-Recall curve (average precision), preferred over ROC-AUC when positive cases are rare and false alarms are costly.">PR-AUC</a>, and silent-bug triage. Study one university lecture or systems chapter strictly to close each weak spot your mocks expose.<sup class="fn-ref" id="fnref-ch12-week-12-capstone-deployment-portfoli-7"><a href="#fn-ch12-week-12-capstone-deployment-portfoli-7" role="doc-noteref">7</a></sup></p>
+<p>Every week of this book pushed back against the same twin traps. Academic playlists delay runnable code for months, while thin LLM tutorials skip <a class="glossary-term" href="glossary.html#term-data-leakage" data-term="data leakage" data-def="Information from validation, test, or future records sneaking into training features or preprocessing statistics, inflating offline scores while hurting live generalization.">data leakage</a>, cheap baselines, PyTorch debugging, and eval harnesses. Use the companion repo as your sandbox—then build your own independent project on fresh data to demonstrate you can engineer classical ML, deep learning, and production LLMs as one unified craft.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Closing the 12-Week Path: Lasting Engineering Principles</div><ul>
+<li>Split honestly and beat a dumb baseline first. Chronological and group splits locked inside pipelines beat any flashy model built on leaked data <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</li>
+<li>Treat every silent green run as guilty until verified. From double-softmax PyTorch loops to chunk-cut RAG and fail-plausible agent stories, ML bugs hide behind passing status codes until slice evals expose them <a class="cite-ref" href="references.html#ref-28" role="doc-biblioref">[28]</a>.</li>
+<li>Route for economics, serve for memory, and ship with rollback checks. Match each request to the cheapest safe tier, size GPUs from KV-cache math, and guard tools with OWASP controls <a class="cite-ref" href="references.html#ref-29" role="doc-biblioref">[29]</a>. Climb offline CI, shadow runs, and <code>5%</code> canary gates before exposing all users <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</li>
+</ul>
+<p>When you open your next blank repo or walk into a 45-minute ML system design loop, anchor your first five minutes in measurable baselines, leakage-free splits, and automated checks—never model hype.</p></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch12-week-12-capstone-deployment-portfoli-1" role="doc-footnote">Actual token pricing and energy consumption vary heavily by model family, hosting tier, and workload. Treat this section’s cost and latency values as transparent analytical reference calculations rather than guaranteed vendor quotes. <a class="fn-back" href="#fnref-ch12-week-12-capstone-deployment-portfoli-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-week-12-capstone-deployment-portfoli-2" role="doc-footnote">Don’t rely forever on hardcoded regexes like <code>SEC_CUE_RE</code> or <code>POLICY_Q_RE</code>. Regexes overfit known phrasing and break on new shifts. Use validation cues as a fast interim guard while collecting labeled drift rows to retrain your <code>HistGBDT</code> or compact neural verifier. <a class="fn-back" href="#fnref-ch12-week-12-capstone-deployment-portfoli-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-week-12-capstone-deployment-portfoli-3" role="doc-footnote">Always budget automated compute separately from human analyst labor. If your security team can review at most 300 escalations per 10,000 tickets (<code>3%</code>), add a small second-stage neural or LLM verifier before paging staff. <a class="fn-back" href="#fnref-ch12-week-12-capstone-deployment-portfoli-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-week-12-capstone-deployment-portfoli-4" role="doc-footnote">Production MLOps teams handle delayed labels with a label maturity window, holding closed tickets for 72 hours before export. They also mark open threads <code>unresolved</code> so slow security escalations don’t become false negatives overnight. <a class="fn-back" href="#fnref-ch12-week-12-capstone-deployment-portfoli-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-week-12-capstone-deployment-portfoli-5" role="doc-footnote">Note: Job requirements, demand, and compensation vary heavily by region, experience level, and market cycle. Always consult current, dated labor-market sources rather than relying on static textbook figures. No educational resource guarantees interviews, offers, or specific pay. <a class="fn-back" href="#fnref-ch12-week-12-capstone-deployment-portfoli-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-week-12-capstone-deployment-portfoli-6" role="doc-footnote">Binary <code>GiB</code> (<code>1024^3</code> bytes) exceeds decimal <code>GB</code> (<code>1000^3</code> bytes) by <code>~7.37%</code>. Always check whether GPU vendor datasheets report memory in decimal GB or binary GiB before locking tight KV-cache budgets. <a class="fn-back" href="#fnref-ch12-week-12-capstone-deployment-portfoli-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-week-12-capstone-deployment-portfoli-7" role="doc-footnote">Log every mock-interview blind spot in a plain <code>error_log.md</code> inside your study repo. That turns your own interview prep into the exact top-loss error-analysis habit you used on RelayDesk in Week 3. <a class="fn-back" href="#fnref-ch12-week-12-capstone-deployment-portfoli-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch11.html">&larr; Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a><a href="answers.html">Answers &amp; Reference Solutions &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

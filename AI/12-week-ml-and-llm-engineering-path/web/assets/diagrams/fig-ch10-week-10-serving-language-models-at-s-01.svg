@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diag-title diag-desc" viewBox="0 0 820 540" width="820" height="540">
+<title id="diag-title">LLM serving splits each request into compute-bound parallel prefill (driving TTFT) and memory-bandwidth-bound sequential decode steps (driving TPOT), with shared prefix cache hits skipping redundant prefill work.</title>
+<desc id="diag-desc">Sequence diagram with four participants: RelayDesk Client, Serving Scheduler, GPU Tensor Cores, and GPU HBM holding weights and KV cache. The Client sends a 2,000-token prompt to the Serving Scheduler, which checks GPU HBM for a shared system-prompt prefix hit. For remaining uncached tokens, Tensor Cores execute one parallel matrix-matrix prefill pass, write new key and value states to HBM, and return token 1 (TTFT). Then a sequential decode loop runs for each output token: Tensor Cores read all model weights plus cached keys and values from HBM, emit one token (TPOT), and append its single key-value slice back to HBM.</desc>
+<defs>
+<marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+</marker>
+</defs>
+<rect x="2" y="2" width="816" height="536" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+<line x1="132" y1="64" x2="132" y2="518" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="62" y="26" width="140" height="38" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+<text x="132" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">RelayDesk Client</text>
+<line x1="317" y1="64" x2="317" y2="518" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="247" y="26" width="140" height="38" rx="8" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2"/>
+<text x="317" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Serving Scheduler</text>
+<line x1="502" y1="64" x2="502" y2="518" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="432" y="26" width="140" height="38" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+<text x="502" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">GPU Tensor Cores</text>
+<line x1="687" y1="64" x2="687" y2="518" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="617" y="26" width="140" height="38" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+<text x="687" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">GPU HBM (Weights + K</text>
+<line x1="132" y1="98" x2="317" y2="98" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="224" y="90" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Send 2,000-token ticket prompt</text>
+<line x1="317" y1="144" x2="687" y2="144" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="502" y="136" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Lookup shared system-prompt prefix</text>
+<line x1="687" y1="190" x2="317" y2="190" stroke="#334155" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#seq-arrow)"/>
+<text x="502" y="182" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Prefix hit (reuse cached K, V blocks</text>
+<line x1="317" y1="236" x2="502" y2="236" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="409" y="228" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Parallel prefill on uncached ticket </text>
+<line x1="502" y1="282" x2="687" y2="282" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="594" y="274" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Write new prompt K, V states</text>
+<line x1="502" y1="328" x2="132" y2="328" stroke="#334155" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#seq-arrow)"/>
+<text x="317" y="320" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Emit token 1 (Time to First Token / </text>
+<line x1="687" y1="374" x2="502" y2="374" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="594" y="366" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Stream model weights + read cached K</text>
+<line x1="502" y1="420" x2="687" y2="420" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="594" y="412" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Append 1 new K, V slice</text>
+<line x1="502" y1="466" x2="132" y2="466" stroke="#334155" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#seq-arrow)"/>
+<text x="317" y="458" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Stream next token (TPOT / ITL)</text>
+</svg>

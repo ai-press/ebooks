@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 340" width="740" height="340">
+<style>
+  text { font-family: "DejaVu Sans", Arial, sans-serif; fill: #1E293B; }
+  .title { font-size: 12.5px; font-weight: bold; }
+  .sub { font-size: 10px; fill: #475569; }
+  .lbl { font-size: 10px; }
+  .val { font-size: 9.5px; font-weight: bold; }
+  .axis { stroke: #CBD5E1; stroke-width: 1; }
+  .grid { stroke: #E2E8F0; stroke-width: 0.7; }
+</style>
+<rect width="740" height="340" fill="#FFFFFF"/>
+<text x="46" y="26" class="title">A. Retrieval Recall@3 by Query Slice (%)</text>
+<text x="46" y="42" class="sub">Pre-filtered 162 chunks (active, customer; chunk-rank)</text>
+<rect x="46" y="49" width="9" height="9" rx="2" fill="#475569"/>
+<text x="59" y="57" class="sub">BM25</text>
+<rect x="138" y="49" width="9" height="9" rx="2" fill="#D97706"/>
+<text x="151" y="57" class="sub">Dense</text>
+<rect x="230" y="49" width="9" height="9" rx="2" fill="#2563EB"/>
+<text x="243" y="57" class="sub">Hybrid</text>
+<rect x="322" y="49" width="9" height="9" rx="2" fill="#0D9488"/>
+<text x="335" y="57" class="sub">Rerank</text>
+<line x1="46" y1="264.0" x2="416" y2="264.0" class="grid"/>
+<text x="40" y="267.5" text-anchor="end" class="sub">0%</text>
+<line x1="46" y1="214.5" x2="416" y2="214.5" class="grid"/>
+<text x="40" y="218.0" text-anchor="end" class="sub">25%</text>
+<line x1="46" y1="165.0" x2="416" y2="165.0" class="grid"/>
+<text x="40" y="168.5" text-anchor="end" class="sub">50%</text>
+<line x1="46" y1="115.5" x2="416" y2="115.5" class="grid"/>
+<text x="40" y="119.0" text-anchor="end" class="sub">75%</text>
+<line x1="46" y1="66.0" x2="416" y2="66.0" class="grid"/>
+<text x="40" y="69.5" text-anchor="end" class="sub">100%</text>
+<line x1="46" y1="66" x2="46" y2="264" class="axis"/>
+<line x1="46" y1="264" x2="416" y2="264" class="axis"/>
+<rect x="57.2" y="66.0" width="16" height="198.0" rx="2" fill="#475569"/>
+<rect x="75.2" y="184.8" width="16" height="79.2" rx="2" fill="#D97706"/>
+<rect x="93.2" y="66.0" width="16" height="198.0" rx="2" fill="#2563EB"/>
+<rect x="111.2" y="66.0" width="16" height="198.0" rx="2" fill="#0D9488"/>
+<text x="92.2" y="281" text-anchor="middle" class="lbl">Exact Code</text>
+<rect x="149.8" y="264.0" width="16" height="0.0" rx="2" fill="#475569"/>
+<rect x="167.8" y="99.0" width="16" height="165.0" rx="2" fill="#D97706"/>
+<rect x="185.8" y="165.0" width="16" height="99.0" rx="2" fill="#2563EB"/>
+<rect x="203.8" y="99.0" width="16" height="165.0" rx="2" fill="#0D9488"/>
+<text x="184.8" y="281" text-anchor="middle" class="lbl">Paraphrase</text>
+<rect x="242.2" y="66.0" width="16" height="198.0" rx="2" fill="#475569"/>
+<rect x="260.2" y="66.0" width="16" height="198.0" rx="2" fill="#D97706"/>
+<rect x="278.2" y="66.0" width="16" height="198.0" rx="2" fill="#2563EB"/>
+<rect x="296.2" y="66.0" width="16" height="198.0" rx="2" fill="#0D9488"/>
+<text x="277.2" y="281" text-anchor="middle" class="lbl">Stale/Drift</text>
+<rect x="334.8" y="140.2" width="16" height="123.8" rx="2" fill="#475569"/>
+<rect x="352.8" y="115.5" width="16" height="148.5" rx="2" fill="#D97706"/>
+<rect x="370.8" y="103.1" width="16" height="160.9" rx="2" fill="#2563EB"/>
+<rect x="388.8" y="78.4" width="16" height="185.6" rx="2" fill="#0D9488"/>
+<text x="369.8" y="281" text-anchor="middle" class="lbl">Overall</text>
+<text x="468" y="26" class="title">B. Overall MRR@5 &amp; Recall@5</text>
+<text x="468" y="42" class="sub">Chunk-rank MRR@5 (bar) &amp; R@5 (label)</text>
+<line x1="468" y1="264.0" x2="716" y2="264.0" class="grid"/>
+<text x="462" y="267.5" text-anchor="end" class="sub">0.00</text>
+<line x1="468" y1="214.5" x2="716" y2="214.5" class="grid"/>
+<text x="462" y="218.0" text-anchor="end" class="sub">0.25</text>
+<line x1="468" y1="165.0" x2="716" y2="165.0" class="grid"/>
+<text x="462" y="168.5" text-anchor="end" class="sub">0.50</text>
+<line x1="468" y1="115.5" x2="716" y2="115.5" class="grid"/>
+<text x="462" y="119.0" text-anchor="end" class="sub">0.75</text>
+<line x1="468" y1="66.0" x2="716" y2="66.0" class="grid"/>
+<text x="462" y="69.5" text-anchor="end" class="sub">1.00</text>
+<line x1="468" y1="66" x2="468" y2="264" class="axis"/>
+<line x1="468" y1="264" x2="716" y2="264" class="axis"/>
+<rect x="485.6" y="145.4" width="40" height="118.6" rx="3" fill="#475569"/>
+<text x="505.6" y="139.4" text-anchor="middle" class="val">0.60</text>
+<text x="505.6" y="280" text-anchor="middle" class="lbl">BM25</text>
+<text x="505.6" y="294" text-anchor="middle" class="sub">R@5:69%</text>
+<rect x="543.2" y="150.6" width="40" height="113.4" rx="3" fill="#D97706"/>
+<text x="563.2" y="144.6" text-anchor="middle" class="val">0.57</text>
+<text x="563.2" y="280" text-anchor="middle" class="lbl">Dense</text>
+<text x="563.2" y="294" text-anchor="middle" class="sub">R@5:75%</text>
+<rect x="600.8" y="119.6" width="40" height="144.4" rx="3" fill="#2563EB"/>
+<text x="620.8" y="113.6" text-anchor="middle" class="val">0.73</text>
+<text x="620.8" y="280" text-anchor="middle" class="lbl">Hybrid</text>
+<text x="620.8" y="294" text-anchor="middle" class="sub">R@5:81%</text>
+<rect x="658.4" y="98.0" width="40" height="166.0" rx="3" fill="#0D9488"/>
+<text x="678.4" y="92.0" text-anchor="middle" class="val">0.84</text>
+<text x="678.4" y="280" text-anchor="middle" class="lbl">Rerank</text>
+<text x="678.4" y="294" text-anchor="middle" class="sub">R@5:100%</text>
+</svg>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Further Reading &amp; References — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html" class="active">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="references"><h1 id="further-reading-sources">Further Reading &amp; Sources</h1>
+<h2 id="classical-ml-foundations-pipelines-and-curricula">Classical ML Foundations, Pipelines, and Curricula</h2>
+<ul>
+<li id="ref-01" role="doc-biblioentry"><strong>[1]</strong> fast.ai (2022). <a href="https://course.fast.ai">Practical Deep Learning for Coders (fast.ai)</a>. Top-down teaching curriculum starting with working PyTorch models before unpacking underlying math.</li>
+<li id="ref-02" role="doc-biblioentry"><strong>[2]</strong> scikit-learn Documentation (2025). <a href="https://scikit-learn.org/stable/common_pitfalls.html">Common Pitfalls and Recommended Practices — scikit-learn Documentation</a>. Official reference on preventing inconsistent preprocessing and data leakage by splitting raw data before <code>.fit()</code> and isolating preprocessing inside <code>Pipeline</code> and cross-validation folds.</li>
+<li id="ref-03" role="doc-biblioentry"><strong>[3]</strong> Sayash Kapoor &amp; Arvind Narayanan (2023). <a href="https://doi.org/10.1016/j.patter.2023.100804">Leakage and the Reproducibility Crisis in Machine-Learning-Based Science (<em>Patterns</em>, 4(9))</a>. Taxonomy of data leakage modes across ML pipelines and evaluation pitfalls.</li>
+<li id="ref-04" role="doc-biblioentry"><strong>[4]</strong> Léo Grinsztajn, Edouard Oyallon, &amp; Gaël Varoquaux (2022). <a href="https://arxiv.org/abs/2207.08815">Why Do Tree-Based Models Still Outperform Deep Learning on Typical Tabular Data? (NeurIPS 2022 Datasets &amp; Benchmarks)</a>. Empirical benchmark across 45 medium-sized tabular datasets comparing tree ensembles against neural architectures.</li>
+<li id="ref-05" role="doc-biblioentry"><strong>[5]</strong> Chip Huyen / O’Reilly (2022). <a href="https://www.oreilly.com/library/view/designing-machine-learning/9781098107956/">Designing Machine Learning Systems (<em>O'Reilly Media</em>)</a>. Production ML lifecycle guide covering data distribution shifts, monitoring, feature stores, and iterative deployment.</li>
+<li id="ref-06" role="doc-biblioentry"><strong>[6]</strong> Chip Huyen / O’Reilly (2025). <a href="https://github.com/chiphuyen/aie-book">AI Engineering: Building Applications with Foundation Models (Chip Huyen, O'Reilly)</a>. Comprehensive engineering guide covering evaluation methodology, RAG and agents, LoRA/PEFT, KV-cache optimization, model routers, and production feedback loops.</li>
+</ul>
+<h2 id="neural-networks-deep-learning-debugging-and-transformers">Neural Networks, Deep Learning Debugging, and Transformers</h2>
+<ul>
+<li id="ref-07" role="doc-biblioentry"><strong>[7]</strong> Andrej Karpathy (2023). <a href="https://karpathy.ai/zero-to-hero.html">Neural Networks: Zero to Hero — Andrej Karpathy</a>. Step-by-step code-first series building backpropagation (<code>micrograd</code>), neural language models, tokenizers, and GPT from scratch.</li>
+<li id="ref-08" role="doc-biblioentry"><strong>[8]</strong> Andrej Karpathy (2019). <a href="https://karpathy.github.io/2019/04/25/recipe/">A Recipe for Training Neural Networks (Andrej Karpathy)</a>. Defensive debugging workflow for silent neural network training bugs, including single-batch overfitting and incremental complexity.</li>
+<li id="ref-09" role="doc-biblioentry"><strong>[9]</strong> Ashish Vaswani et al. (2017). <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need (NeurIPS 2017)</a>. Original Transformer architecture introducing scaled dot-product self-attention and multi-head attention.</li>
+<li id="ref-10" role="doc-biblioentry"><strong>[10]</strong> Jay Alammar (2018). <a href="https://jalammar.github.io/illustrated-transformer/">The Illustrated Transformer — Jay Alammar</a>. Visual walkthrough of self-attention, Query-Key-Value projections, multi-head attention, and positional encoding.</li>
+<li id="ref-11" role="doc-biblioentry"><strong>[11]</strong> Jordan Hoffmann et al. (2022). <a href="https://arxiv.org/abs/2203.15556">Training Compute-Optimal Large Language Models (Chinchilla)</a>. Scaling-law study relating model parameters and training tokens under fixed compute budgets.</li>
+<li id="ref-12" role="doc-biblioentry"><strong>[12]</strong> Andrej Karpathy (2024). <a href="https://github.com/karpathy/llm.c/discussions/481">llm.c Discussion #481: Reproducing GPT-2 (124M) in 90 Minutes for $20</a>. Empirical compute benchmarks for GPT-2 (124M) reproduction.</li>
+<li id="ref-13" role="doc-biblioentry"><strong>[13]</strong> Andrej Karpathy (2024). <a href="https://github.com/karpathy/llm.c/discussions/677">llm.c Discussion #677: Reproducing GPT-2 XL (1.5B) in 24 Hours for $672</a>. Empirical compute benchmarks for GPT-2 XL (1.5B) reproduction.</li>
+<li id="ref-14" role="doc-biblioentry"><strong>[14]</strong> Tri Dao (2023). <a href="https://arxiv.org/abs/2307.08691">FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning</a>. IO-aware tiled exact attention algorithm reducing GPU HBM reads/writes.</li>
+<li id="ref-15" role="doc-biblioentry"><strong>[15]</strong> arXiv (2026). <a href="https://arxiv.org/abs/2603.05451">FlashAttention-4: Algorithm and Kernel Pipelining Co-Design for Asymmetric Hardware Scaling</a>. Hardware-aware attention pipelining co-design in CuTe-DSL for NVIDIA Blackwell GPUs.</li>
+</ul>
+<h2 id="post-training-rag-serving-evaluation-and-security">Post-Training, RAG, Serving, Evaluation, and Security</h2>
+<ul>
+<li id="ref-16" role="doc-biblioentry"><strong>[16]</strong> Hugging Face (2025). <a href="https://huggingface.co/learn/llm-course">Hugging Face LLM Course</a>. Hands-on course covering tokenization, Transformers, Datasets, fine-tuning open models, and Accelerate workflows.</li>
+<li id="ref-17" role="doc-biblioentry"><strong>[17]</strong> Edward J. Hu et al. (2021). <a href="https://arxiv.org/abs/2106.09685">LoRA: Low-Rank Adaptation of Large Language Models</a>. Parameter-efficient fine-tuning via frozen base weights and low-rank trainable matrices.</li>
+<li id="ref-18" role="doc-biblioentry"><strong>[18]</strong> Tim Dettmers et al. (2023). <a href="https://arxiv.org/abs/2305.14314">QLoRA: Efficient Finetuning of Quantized LLMs</a>. 4-bit NormalFloat (NF4) quantization, double quantization, and paged optimizers for memory-bounded fine-tuning.</li>
+<li id="ref-19" role="doc-biblioentry"><strong>[19]</strong> Rafael Rafailov et al. (2023). <a href="https://arxiv.org/abs/2305.18290">Direct Preference Optimization (DPO)</a>. Closed-form preference alignment objective optimizing policies directly on preference pairs.</li>
+<li id="ref-20" role="doc-biblioentry"><strong>[20]</strong> Zhihong Shao et al. (2024). <a href="https://arxiv.org/abs/2402.03300">DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</a>. Introduced Group Relative Policy Optimization (GRPO) for critic-free policy updates.</li>
+<li id="ref-21" role="doc-biblioentry"><strong>[21]</strong> DeepSeek-AI (2025). <a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a>. Large-scale RL post-training with verifiable rewards (RLVR) built on GRPO.</li>
+<li id="ref-22" role="doc-biblioentry"><strong>[22]</strong> Gordon V. Cormack, Charles L. A. Clarke, &amp; Stefan Buettcher (2009). <a href="https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf">Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods (SIGIR 2009)</a>. Foundational rank-fusion formula combining lexical and dense retrieval lists without score calibration.</li>
+<li id="ref-23" role="doc-biblioentry"><strong>[23]</strong> Model Context Protocol (2025). <a href="https://modelcontextprotocol.io/specification">Model Context Protocol (MCP) Specification</a>. Open protocol standardizing tool, resource, and authorization contracts for LLM applications.</li>
+<li id="ref-24" role="doc-biblioentry"><strong>[24]</strong> Woosuk Kwon et al. (2023). <a href="https://arxiv.org/abs/2309.06180">Efficient Memory Management for Large Language Model Serving with PagedAttention (vLLM, SOSP 2023)</a>. Non-contiguous paged KV-cache memory management eliminating internal fragmentation.</li>
+<li id="ref-25" role="doc-biblioentry"><strong>[25]</strong> Lianmin Zheng et al. (2024). <a href="https://arxiv.org/abs/2312.07104">SGLang: Efficient Execution of Structured Language Model Programs</a>. Prefix caching via RadixAttention and structured-generation runtime optimizations.</li>
+<li id="ref-26" role="doc-biblioentry"><strong>[26]</strong> Stanford RegLab (2024). <a href="https://arxiv.org/abs/2405.20362">Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools (Stanford RegLab)</a>. Empirical audit demonstrating 17% to 33% hallucination rates in commercial RAG-backed legal tools due to retrieval and interpretation errors.</li>
+<li id="ref-27" role="doc-biblioentry"><strong>[27]</strong> Jiayi Ye et al. (2025). <a href="https://arxiv.org/abs/2410.02736">Justice or Prejudice? Quantifying Biases in LLM-as-a-Judge (CALM, ICLR 2025)</a>. Taxonomy and empirical measurement of position, verbosity, and other biases in LLM judges.</li>
+<li id="ref-28" role="doc-biblioentry"><strong>[28]</strong> arXiv (2026). <a href="https://arxiv.org/abs/2606.14589">When Errors Become Narratives: A Longitudinal Taxonomy of Silent Failures in a Production LLM Agent Runtime</a>. Single-runtime longitudinal study defining “fail-plausible” silent failures where LLM agents mask underlying errors behind fluent prose.</li>
+<li id="ref-29" role="doc-biblioentry"><strong>[29]</strong> OWASP Foundation (2026). <a href="https://genai.owasp.org/llm-top-10/">OWASP Top 10 for Large Language Model Applications (2026)</a>. Security taxonomy covering Prompt Injection (<code>LLM01:2026</code>), Sensitive Information Disclosure, Excessive Agency, Unbounded Consumption, Misinformation, and Vector/Embedding Weaknesses.</li>
+</ul>
+<nav class="chapter-nav"><a href="glossary.html">&larr; Glossary</a><span>End of Book</span></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

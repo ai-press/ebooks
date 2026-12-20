@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 340" width="740" height="340">
+<style>
+  text { font-family: "DejaVu Sans", Arial, sans-serif; fill: #1E293B; }
+  .title { font-size: 12.5px; font-weight: bold; }
+  .sub { font-size: 9.8px; fill: #475569; }
+  .lbl { font-size: 9.6px; }
+  .val { font-size: 9.0px; font-weight: bold; }
+  .axis { stroke: #CBD5E1; stroke-width: 1; }
+  .grid { stroke: #E2E8F0; stroke-width: 0.7; }
+</style>
+<rect width="740" height="340" fill="#FFFFFF"/>
+<text x="46" y="24" class="title">A. Judge Calibration on 120 Golden Pairs</text>
+<text x="46" y="40" class="sub">Pairwise kappa: -0.09 (biased) -> +1.00 (calibrated)</text>
+<rect x="46" y="48" width="9" height="9" rx="2" fill="#DC2626"/>
+<text x="59" y="56" class="sub">Uncalibrated Pairwise</text>
+<rect x="194" y="48" width="9" height="9" rx="2" fill="#0D9488"/>
+<text x="207" y="56" class="sub">Calibrated Binary</text>
+<line x1="46" y1="264.0" x2="351" y2="264.0" class="grid"/>
+<text x="40" y="267.5" text-anchor="end" class="sub">0%</text>
+<line x1="46" y1="215.5" x2="351" y2="215.5" class="grid"/>
+<text x="40" y="219.0" text-anchor="end" class="sub">25%</text>
+<line x1="46" y1="167.0" x2="351" y2="167.0" class="grid"/>
+<text x="40" y="170.5" text-anchor="end" class="sub">50%</text>
+<line x1="46" y1="118.5" x2="351" y2="118.5" class="grid"/>
+<text x="40" y="122.0" text-anchor="end" class="sub">75%</text>
+<line x1="46" y1="70.0" x2="351" y2="70.0" class="grid"/>
+<text x="40" y="73.5" text-anchor="end" class="sub">100%</text>
+<line x1="46" y1="70" x2="46" y2="264" class="axis"/>
+<line x1="46" y1="264" x2="351" y2="264" class="axis"/>
+<rect x="67.8" y="146.0" width="26" height="118.0" rx="2" fill="#DC2626"/>
+<text x="80.8" y="142.0" text-anchor="middle" class="val">60.8%</text>
+<rect x="99.8" y="70.0" width="26" height="194.0" rx="2" fill="#0D9488"/>
+<text x="112.8" y="66.0" text-anchor="middle" class="val">100.0%</text>
+<text x="96.8" y="280" text-anchor="middle" class="lbl">Fwd (A=OK)</text>
+<rect x="169.5" y="205.8" width="26" height="58.2" rx="2" fill="#DC2626"/>
+<text x="182.5" y="201.8" text-anchor="middle" class="val">30.0%</text>
+<rect x="201.5" y="70.0" width="26" height="194.0" rx="2" fill="#0D9488"/>
+<text x="214.5" y="66.0" text-anchor="middle" class="val">100.0%</text>
+<text x="198.5" y="280" text-anchor="middle" class="lbl">Swap (A=Bad)</text>
+<rect x="271.2" y="129.8" width="26" height="134.2" rx="2" fill="#DC2626"/>
+<text x="284.2" y="125.8" text-anchor="middle" class="val">69.2%</text>
+<rect x="303.2" y="70.0" width="26" height="194.0" rx="2" fill="#0D9488"/>
+<text x="316.2" y="66.0" text-anchor="middle" class="val">100.0%</text>
+<text x="300.2" y="280" text-anchor="middle" class="lbl">Consistency</text>
+<text x="408" y="24" class="title">B. RelayDesk CI/CD &amp; Skew Gate Audit</text>
+<text x="408" y="40" class="sub">Pre-check savings, OWASP probes, &amp; skew</text>
+<line x1="408.0" y1="70" x2="408.0" y2="264" class="grid"/>
+<text x="408.0" y="280" text-anchor="middle" class="sub">0%</text>
+<line x1="473.0" y1="70" x2="473.0" y2="264" class="grid"/>
+<text x="473.0" y="280" text-anchor="middle" class="sub">25%</text>
+<line x1="538.0" y1="70" x2="538.0" y2="264" class="grid"/>
+<text x="538.0" y="280" text-anchor="middle" class="sub">50%</text>
+<line x1="603.0" y1="70" x2="603.0" y2="264" class="grid"/>
+<text x="603.0" y="280" text-anchor="middle" class="sub">75%</text>
+<line x1="668.0" y1="70" x2="668.0" y2="264" class="grid"/>
+<text x="668.0" y="280" text-anchor="middle" class="sub">100%</text>
+<line x1="408" y1="70" x2="408" y2="264" class="axis"/>
+<line x1="408" y1="264" x2="668" y2="264" class="axis"/>
+<text x="410" y="85.2" class="lbl">Det. Pre-Check Catch</text>
+<rect x="408" y="89.2" width="195.0" height="20" rx="3" fill="#2563EB"/>
+<text x="608.0" y="102.8" class="val">75.0%</text>
+<text x="410" y="133.8" class="lbl">OWASP + Control Pass</text>
+<rect x="408" y="137.8" width="260.0" height="20" rx="3" fill="#D97706"/>
+<text x="673.0" y="151.2" class="val">100.0%</text>
+<text x="410" y="182.2" class="lbl">Sec. Recall (Clean API)</text>
+<rect x="408" y="186.2" width="235.2" height="20" rx="3" fill="#0D9488"/>
+<text x="648.2" y="199.8" class="val">90.5%</text>
+<text x="410" y="230.8" class="lbl">Sec. Recall (Skewed API)</text>
+<rect x="408" y="234.8" width="198.1" height="20" rx="3" fill="#DC2626"/>
+<text x="611.1" y="248.2" class="val">76.2%</text>
+<text x="46" y="326" class="sub">Computed by ch11/relaydesk_eval_harness_ci.py (seed=42, 120 golden pairs + 2,400 tickets)</text>
+</svg>

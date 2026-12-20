@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Preface — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html" class="active">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="preface"><h1 id="who-this-book-is-for">Who This Book Is For</h1>
+<p>Most paths into Machine Learning (ML) and Large Language Models (LLMs) split into two frustrating extremes. Academic tracks can lock you into months of isolated proofs before you touch a working pipeline. Fast-track tutorials swing the other way, wiring up unmeasured LLM wrappers without teaching data splits, baselines, or debugging. Both leave you stuck when an interview or production incident asks why a model silently failed.</p>
+<p>This book gives you a practical, twelve-week bridge across the full modern stack. Whether you are a software developer adding AI skills, a curious self-learner comfortable with basic Python, or an aspiring ML engineer preparing for technical interviews, you will build one continuous engineering habit from Week 1 through Week 12.</p>
+<p><strong>Prerequisites &amp; realistic weekly pace:</strong> Plan for <strong>8–12 hours per week</strong> (more if you also work through the optional external courses). You should be comfortable reading and writing basic Python, using the command line, and following introductory probability and dot-product math. Every companion script runs on a standard CPU using compact proxy models and deterministic synthetic data.</p>
+<p>Instead of disconnected toy notebooks, every chapter pairs you with <code>RelayDesk</code>, a sample support ticket triage and knowledge assistant. In Part 1 (Weeks 1–3), you prevent data leakage, build deterministic baselines, and run slice-based error analysis. In Part 2 (Weeks 4–6), you implement backpropagation from scratch and debug silent PyTorch failures. In Part 3 (Weeks 7–9), you build a small Transformer, compare LoRA fine-tuning with verifiable-reward post-training, and engineer a retrieval and tool-using assistant. In Part 4 (Weeks 10–12), you size Key-Value (KV) caches, harden evaluation harnesses, and package your own transfer project for system design interviews.</p>
+<aside class="callout callout-tip" role="doc-tip"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-2 7.5V11h4V9.5A4 4 0 0 0 8 2zm-1.5 10.5h3v1.3h-3z" fill="currentColor"/></svg>How to Read This Book</div><div class="callout-body"><ul>
+<li><strong>Follow the weekly cadence:</strong> Treat each chapter as one focused week—read the mental model, inspect the failure mode, and run the companion code yourself. Note that individual chapters use task-appropriate RelayDesk split slices (clearly stated at the top of each chapter’s code).</li>
+<li><strong>Predict before peeking:</strong> Pause at every <em>Pause &amp; Predict</em> prompt and run the <em>Wrong-Way</em> experiments before checking the fixes.</li>
+<li><strong>Use the backmatter:</strong> Look up unfamiliar terms in the Glossary and trace cited studies, papers, and documentation in Further Reading &amp; Sources.</li>
+</ul></div></aside>
+
+<aside class="callout callout-note" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7.2" y="6.7" width="1.6" height="4.6" fill="currentColor"/><circle cx="8" cy="4.7" r="1" fill="currentColor"/></svg>About This Book (AI Disclosure)</div><div class="callout-body"><p>This book and its companion code were created with AI assistance and verified with automated build, test, and real-library execution pipelines (<code>numpy</code>, <code>pandas</code>, <code>scikit-learn</code>, <code>torch</code>, <code>matplotlib</code>, and <code>pytest</code>). It is shared as-is without warranty—no hiring, interview, or compensation outcome is guaranteed. Always double-check fast-moving API versions, security guidance, and hardware benchmarks against primary official documentation.</p></div></aside>
+<nav class="chapter-nav"><a href="../index.html">&larr; Book Home</a><a href="get-the-code.html">Get the Code &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

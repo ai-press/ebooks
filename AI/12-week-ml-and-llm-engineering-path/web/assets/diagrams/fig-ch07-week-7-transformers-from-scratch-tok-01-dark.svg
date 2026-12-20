@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diag-title diag-desc" viewBox="0 0 706 450" width="706" height="450">
+<title id="diag-title">Modern Pre-RMSNorm GPT Transformer block pairing RoPE causal self-attention and a SwiGLU feed-forward network along an unobstructed residual stream.</title>
+<desc id="diag-desc">Flowchart of a Pre-RMSNorm Transformer block showing the input residual stream splitting into an identity skip path and a Pre-RMSNorm plus Q/K/V RoPE causal self-attention branch that rejoin at a first residual addition node, followed by a second split into an identity skip path and a Pre-RMSNorm plus SwiGLU MLP branch rejoining at the output residual addition node.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+</marker>
+</defs>
+<rect x="2" y="2" width="702" height="446" rx="12" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+<line x1="353" y1="94" x2="238" y2="140" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="238" y1="202" x2="123" y2="248" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="94" x2="468" y2="140" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 123 248 Q 585 225 468 202" fill="none" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="468" y1="202" x2="353" y2="248" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="310" x2="353" y2="356" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="468" y1="202" x2="583" y2="248" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 353 356 Q 692 333 583 310" fill="none" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="262" y="32" width="182" height="62" rx="10" fill="#172554" stroke="#60A5FA" stroke-width="2"/><text x="353" y="67" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Input Stream (B, T, C)</text>
+<rect x="147" y="140" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="238" y="175" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Pre-RMSNorm</text>
+<rect x="32" y="248" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="123" y="276" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Q/K/V + RoPE + Causal</text><text x="123" y="291" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Attention</text>
+<rect x="377" y="140" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="468" y="175" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">+ Residual Add</text>
+<rect x="262" y="248" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="353" y="283" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Pre-RMSNorm</text>
+<rect x="262" y="356" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="353" y="384" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">SwiGLU MLP (Gate * Up</text><text x="353" y="399" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">-&gt; Down)</text>
+<rect x="492" y="248" width="182" height="62" rx="10" fill="#064E3B" stroke="#34D399" stroke-width="2"/><text x="583" y="276" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">+ Residual Add Output</text><text x="583" y="291" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">(B, T, C)</text>
+<rect x="363" y="107" width="94" height="18" rx="4" fill="#0F172A" stroke="#334155" stroke-width="1"/><text x="410" y="120" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#CBD5E1">Identity Skip</text>
+<rect x="478" y="215" width="94" height="18" rx="4" fill="#0F172A" stroke="#334155" stroke-width="1"/><text x="525" y="228" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#CBD5E1">Identity Skip</text>
+</svg>

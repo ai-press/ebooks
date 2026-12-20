@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 3: Trees, Ensembles, and Slice-Based Error Analysis — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html" class="active">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~35 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch03"><div class="chapter-kicker">Part 1 · Chapter 3<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="week-3-trees-ensembles-and-slice-based-error-analysis">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</h1>
+<div class="chapter-meta">Estimated reading time: ~35 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Train and regularize a scikit-learn <code>HistGradientBoostingClassifier</code> inside a leakage-free pipeline for tabular support data.</li>
+<li>Split probability scores from alert cutoffs using validation-only precision-recall thresholds for rare <code>security_incident</code> tickets.</li>
+<li>Run slice-based evaluation and top-loss error analysis to separate data bugs from model limits.</li>
+<li>Close Part I with a full RelayDesk comparison across heuristic, linear, and tree models before moving to PyTorch.</li>
+</ul></div></aside>
+
+<p>Forty-five tabular datasets, one clear trend: when Grinsztajn et al. compared standard neural networks against tree ensembles across 45 medium-sized tabular benchmarks <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>, tree models consistently outperformed neural nets.<sup class="fn-ref" id="fnref-ch03-week-3-trees-ensembles-and-slice-bas-1"><a href="#fn-ch03-week-3-trees-ensembles-and-slice-bas-1" role="doc-noteref">1</a></sup></p>
+<p>Even after extensive tuning for Multi-Layer Perceptrons (MLPs) and specialized tabular neural nets, <strong><a class="glossary-term" href="glossary.html#term-gradient-boosting" data-term="gradient boosting" data-def="An ensemble method that trains decision trees sequentially, where each new tree corrects the residual errors left behind by the combined earlier trees.">gradient boosting</a></strong> stayed ahead on accuracy and speed. In plain terms, gradient boosting trains small decision trees one by one, so each new tree fixes the errors left behind by earlier trees.</p>
+<p>That result surprises most developers entering machine learning. Neural nets power vision apps and modern language models, so it’s easy to assume they win on tables too. On Northbridge Cloud’s 2,400 RelayDesk support tickets (<code>relaydesk_tickets_v1</code>), jumping straight to deep learning wastes compute before you’ve measured classical trees.</p>
+<p>Keep one scope limit in mind. Grinsztajn et al.’s tabular benchmark excluded raw free-text columns. In Week 3’s dense RelayDesk feature table, <code>36</code> of our <code>49</code> features are capped <a class="glossary-term" href="glossary.html#term-tf-idf" data-term="TF-IDF" data-def="Term Frequency–Inverse Document Frequency, a classic bag-of-words weighting scheme that emphasizes words frequent in one ticket yet rare across the corpus.">TF-IDF</a> token counts (<code>max_features=36</code>, trimmed down from Week 2’s <code>1,210</code>-feature sparse linear vocabulary)—and <code>39</code> of <code>49</code> are text-derived once you include <code>subject_len</code>, <code>body_words</code>, and <code>has_err_code</code>. We’ll test that text boundary directly later this week.</p>
+<p>In Week 2, you built RelayDesk’s first honest baselines. You started with a fast <a class="glossary-term" href="glossary.html#term-heuristic-baseline" data-term="heuristic baseline" data-def="A fast, deterministic starting rule—such as majority-class prediction or keyword matching—that sets the minimum performance bar any learned model must beat.">heuristic baseline</a> (checking the bus schedule before buying a sports car for your commute). Next, you added a regularized Term Frequency–Inverse Document Frequency (TF-IDF) plus tabular <code>LogisticRegression</code> pipeline. Those runs set a clear floor under <a class="glossary-term" href="glossary.html#term-class-imbalance" data-term="class imbalance" data-def="A dataset skew where rare high-impact categories make up only a small fraction of rows, causing plain overall accuracy to mask missed critical cases.">class imbalance</a>, where rare <code>security_incident</code> tickets make up just <code>100</code> of <code>2,400</code> rows (<code>4.17%</code>).</p>
+<p>This week finishes your Part I classical ML toolkit. You’ll see why gradient-boosted trees beat standard neural nets on tabular data, and how to catch subgroup failures hidden inside a headline score.</p>
+<h2 id="sec-gbdt-tabular">3.1 Why Gradient-Boosted Trees Still Own Tabular Engineering</h2>
+<p>Say Hannah Kowalski reviews RelayDesk’s Week 2 validation errors with Staff ML Engineer Kenji Watanabe. Their linear model splits plain billing invoices from deploy crashes well enough. Yet it keeps stumbling on one clear tabular pattern. Brand-new accounts (<code>account_age_days &lt; 14</code>) that file a burst of tickets (<code>prior_tickets_30d &gt; 3</code>) trip it up every time.</p>
+<p>A linear model draws one smooth plane across inputs. It learns one fixed slope for <code>account_age_days</code> and one fixed slope for <code>prior_tickets_30d</code>, then adds them up. Suppose a ticket burst matters only for accounts under two weeks old. A plain linear rule can’t isolate that corner without hand-built cross-terms.</p>
+<h3 id="how-a-parcel-sorting-hub-beats-smooth-curves">How a Parcel Sorting Hub Beats Smooth Curves</h3>
+<p>Decision trees use a sharper geometry. Think of a parcel sorting hub routing boxes through strict size and weight gates. Each box hits a first gate checking if it’s shorter than 14 inches, then drops left or right. A second gate checks if it weighs over 3 pounds. After a few crisp checks, express parcels land in one bin while heavy freight lands in another.</p>
+<p>A decision tree routes table rows the exact same way, except it learns its own split columns and numeric cutoffs from training rows. At the top node, the tree scans each feature and picks the split that cuts error most (like <a class="glossary-term" href="glossary.html#term-cross-entropy-loss" data-term="cross-entropy loss" data-def="A classification error measure that heavily penalizes confident wrong probability predictions and smoothly rewards higher probability on the true class.">cross-entropy loss</a> on ticket classes). One split checks <code>account_age_days &lt; 14</code>. The next checks <code>prior_tickets_30d &gt; 3</code>. In two binary gates, the tree carves out the exact corner that tripped up Hannah’s linear model.</p>
+<p>That axis-aligned gate design explains all three findings from Grinsztajn et al.’s 45-dataset study <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>:</p>
+<ul>
+<li><em>Sharp, non-smooth steps:</em> Business targets jump across hard cutoffs like trial limits, rate caps, or Service Level Agreement (SLA) tiers. Standard MLPs prefer smooth curves and struggle with jagged steps.</li>
+<li><em>Noisy columns:</em> Real tables carry extra columns like weak flags or low-value metadata. Dense neural layers mix every column into hidden units, adding noise to updates. Trees ignore low-cardinality noise easily, though greedy splits still suffer selection bias on high-cardinality ID columns (like raw <code>ticket_id</code> or <code>account_id</code>), so drop raw IDs before training.</li>
+<li><em>Clear raw axes:</em> Columns like <code>response_sla_hours</code> and <code>account_age_days</code> already mean something on their own axes. Trees split right along those axes instead of blending them.</li>
+</ul>
+<p>Newer meta-learned tabular models (like TabPFN) have begun to challenge trees on small tables. Still, Gradient-Boosted Decision Trees (GBDTs) remain the go-to baseline for large tables and fast CPU serving. Fast.ai’s top-down approach builds the same instinct: get a working baseline running early before unpacking deeper layers <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Chip Huyen’s <em>AI Engineering</em> also dedicates full early chapters to evaluation methodology ahead of heavier model complexity <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<h3 id="missing-values-extreme-outliers-and-pipeline-hygiene">Missing Values, Extreme Outliers, and Pipeline Hygiene</h3>
+<p>Real business tables are messy. Open Northbridge Cloud’s <code>relaydesk_tickets_v1</code> file and you hit two common traps right away:</p>
+<ol>
+<li><em>Missing values:</em> <code>account_age_days</code> is blank in <code>303</code> rows (<code>12.62%</code>), and <code>prior_tickets_30d</code> is blank in <code>301</code> rows (<code>12.54%</code>).</li>
+<li><em>Extreme outliers:</em> <code>response_sla_hours</code> usually sits between <code>1.0</code> and <code>48.0</code> hours, yet <code>71</code> legacy rows jump past <code>100</code> hours and reach <code>999.0</code>.</li>
+</ol>
+<p>With Week 2’s <code>LogisticRegression</code>, raw <code>NaN</code> values crash the fit, and a <code>999.0</code> outlier warps linear slopes. You had to wrap <code>SimpleImputer</code> and <code>StandardScaler</code> inside a <code>Pipeline</code> fit strictly on training rows. Fitting them on the full table leaks test stats into training folds <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p>Scikit-learn’s <code>HistGradientBoostingClassifier</code> handles both messes out of the box. Before growing trees, it uses <em>quantile-based binning</em> to place each numeric column into at most <code>max_bins=255</code> ordered buckets. Quantile buckets space cutoffs by data rank instead of raw width (equal-width binning would crush <code>1.0</code>–<code>48.0</code> values into a few bottom bins). As a result, a <code>999.0</code>-hour outlier sits cleanly in the top bin and leaves lower splits untouched.</p>
+<p>It also routes missing values on its own. At every training split, the tree tests sending <code>NaN</code> rows left versus right. It picks whichever branch cuts loss more and saves that path inside the node. Missingness becomes a real signal instead of a blind median fill.</p>
+<p>In a live scikit-learn project, wire those steps inside a <code>ColumnTransformer</code> with two guards. First, set <code>sparse_threshold=0.0</code>, or compress large vocabularies with <code>TruncatedSVD</code> (a dimensionality reducer that turns sparse word counts into dense numeric components). By default, <code>TfidfVectorizer</code> emits a sparse matrix, and <code>HistGradientBoostingClassifier</code> throws a <code>TypeError</code> on sparse inputs.</p>
+<p>Second, handle <code>plan_tier</code> and <code>channel</code> as true nominal categories. When <code>ColumnTransformer(..., sparse_threshold=0.0)</code> outputs a NumPy array alongside raw <code>TfidfVectorizer</code>, pair <code>OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=np.nan, encoded_missing_value=np.nan)</code> with explicit <code>categorical_features=[...]</code> indices:</p>
+<div class="codehilite"><pre><span></span><code><span class="n">pre</span> <span class="o">=</span> <span class="n">ColumnTransformer</span><span class="p">(</span>
+    <span class="p">[(</span><span class="s2">"num"</span><span class="p">,</span> <span class="s2">"passthrough"</span><span class="p">,</span> <span class="n">num_cols</span><span class="p">),</span>
+     <span class="p">(</span><span class="s2">"cat"</span><span class="p">,</span> <span class="n">OrdinalEncoder</span><span class="p">(</span><span class="n">handle_unknown</span><span class="o">=</span><span class="s2">"use_encoded_value"</span><span class="p">,</span>
+                            <span class="n">unknown_value</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span> <span class="n">cat_cols</span><span class="p">),</span>
+     <span class="p">(</span><span class="s2">"txt"</span><span class="p">,</span> <span class="n">TfidfVectorizer</span><span class="p">(</span><span class="n">max_features</span><span class="o">=</span><span class="mi">36</span><span class="p">),</span> <span class="s2">"text"</span><span class="p">)],</span>
+    <span class="n">sparse_threshold</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<p>Avoid the tutorial shortcut <code>unknown_value=-1</code>: without <code>categorical_features</code> it treats labels as ordered numbers, and with it scikit-learn silently treats <code>-1</code> as a missing value.</p>
+<p>What about pandas <code>"category"</code> columns with scikit-learn’s default <code>categorical_features="from_dtype"</code>? That works directly on pure tabular pandas DataFrames. Inside a <code>ColumnTransformer</code>, it works <em>only</em> if you enable <code>.set_output(transform="pandas")</code> and every branch emits dense data (for example, wrapping <code>TfidfVectorizer</code> with <code>TruncatedSVD</code>), since pandas output rejects sparse matrices. Keep every step inside one <code>Pipeline</code> fit strictly on training rows <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Can You Skip the Scikit-Learn Pipeline Now?</div><div class="callout-body"><p>Since <code>HistGradientBoostingClassifier</code> handles <code>NaN</code> values natively and doesn’t need numeric scaling, Hannah suggests dropping RelayDesk’s <code>ColumnTransformer</code>. She wants to encode <code>plan_tier</code>, <code>channel</code>, and ticket text once on the full table before splitting. What goes wrong if she takes that shortcut?</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>Native <code>NaN</code> handling covers only numeric columns. Encoding categories or fitting text transforms on the full table still leaks unseen labels and future words into training <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Keep every encoder, text step, and model inside a scikit-learn <code>Pipeline</code> fit strictly on training splits.</p></div></details>
+
+<h3 id="bagging-vs-boosting-two-ways-to-build-a-forest">Bagging vs. Boosting: Two Ways to Build a Forest</h3>
+<p>A single decision tree faces a clear trade-off. Grow it deep and it memorizes single rows, hurting held-out scores. Keep it shallow and it misses real patterns. Ensembles fix that by combining many trees in two main ways.</p>
+<p><em>Random Forest (bagging)</em> grows many deep trees side by side in parallel. Each tree trains on a random sample of rows and checks only a random slice of columns at each split. Because deep trees overfit in different ways, averaging their votes cancels out much of that variance.</p>
+<p><em>Gradient boosting</em> trains shallow trees one after another in sequence. You start with one flat base score—the training log-odds (starting class odds on a log scale). Next, you fit a small tree to predict the errors left behind by the ensemble so far. You add a small slice of that new tree to your running score, recompute the errors, and fit the next tree:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="F_m(x) = F_{m-1}(x) + \eta \cdot h_m(x)"><mrow><msub><mi>F</mi><mi>m</mi></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><msub><mi>F</mi><mrow><mi>m</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>+</mo><mi>η</mi><mo>·</mo><msub><mi>h</mi><mi>m</mi></msub><mo>(</mo><mi>x</mi><mo>)</mo></mrow></math></div>
+
+<p>Here, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_{m-1}(x)"><mrow><msub><mi>F</mi><mrow><mi>m</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>(</mo><mi>x</mi><mo>)</mo></mrow></math> is the raw score for ticket <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> after <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m - 1"><mrow><mi>m</mi><mo>−</mo><mn>1</mn></mrow></math> trees. The new shallow tree <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="h_m(x)"><mrow><msub><mi>h</mi><mi>m</mi></msub><mo>(</mo><mi>x</mi><mo>)</mo></mrow></math> fits the remaining error signal, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta"><mrow><mi>η</mi></mrow></math> is the <code>learning_rate</code> (a small step like <code>0.05</code> or <code>0.1</code>). Each tree takes one cautious step down the cross-entropy loss curve.</p>
+<p>This also revisits <a class="glossary-term" href="glossary.html#term-regularization" data-term="regularization" data-def="A penalty added to a model&#x27;s training objective (such as L2 weight shrinkage) that discourages overfitting noisy training quirks and improves held-out performance.">regularization</a> from Week 2. In a linear TF-IDF model, L2 regularization shrinks slopes toward zero so rare words can’t dominate. In <code>HistGradientBoostingClassifier</code>, four knobs control <a class="glossary-term" href="glossary.html#term-overfitting" data-term="overfitting" data-def="Fitting noise or quirks unique to the training split so training loss drops while held-out validation performance degrades.">overfitting</a> instead. You use <code>max_leaf_nodes</code> (or <code>max_depth</code>) to cap tree complexity, and <code>min_samples_leaf</code> to block tiny one-row leaves. Then <code>learning_rate</code> shrinks each tree’s step, while <code>l2_regularization</code> damps leaf outputs directly.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Dimension</th>
+<th scope="col" style="text-align: left;">Single Decision Tree</th>
+<th scope="col" style="text-align: left;">Random Forest (Bagging)</th>
+<th scope="col" style="text-align: left;">HistGBDT (Boosting)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">How trees train</td>
+<td style="text-align: left;">One tree on training split</td>
+<td style="text-align: left;">Many deep trees in parallel</td>
+<td style="text-align: left;">Shallow trees in sequence on errors</td>
+</tr>
+<tr>
+<td style="text-align: left;">Main error cut</td>
+<td style="text-align: left;">High variance if deep; high bias if shallow</td>
+<td style="text-align: left;">Cuts variance by averaging trees</td>
+<td style="text-align: left;">Cuts bias while curbing variance</td>
+</tr>
+<tr>
+<td style="text-align: left;">Noisy columns</td>
+<td style="text-align: left;">Mostly ignored unless very deep</td>
+<td style="text-align: left;">Strong; feature subsampling helps</td>
+<td style="text-align: left;">Strong; splits pick top-gain columns</td>
+</tr>
+<tr>
+<td style="text-align: left;">Key knobs</td>
+<td style="text-align: left;"><code>max_depth</code>, <code>min_samples_leaf</code></td>
+<td style="text-align: left;"><code>max_features</code>, <code>min_samples_leaf</code>, trees</td>
+<td style="text-align: left;"><code>learning_rate</code>, <code>max_leaf_nodes</code>, <code>min_samples_leaf</code>, <code>l2_regularization</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Missing data &amp; scale</td>
+<td style="text-align: left;">Native <code>NaN</code> on dense inputs (sklearn &gt;= 1.3); scale-free</td>
+<td style="text-align: left;">Native <code>NaN</code> on dense inputs (sklearn &gt;= 1.4); scale-free</td>
+<td style="text-align: left;">Native <code>NaN</code> + quantile bins + unordered categories</td>
+</tr>
+<tr>
+<td style="text-align: left;">CPU speed &amp; size</td>
+<td style="text-align: left;">Microseconds; tiny RAM</td>
+<td style="text-align: left;">Larger RAM; fast parallel scoring</td>
+<td style="text-align: left;">Compact trees; low-ms CPU scoring</td>
+</tr>
+<tr>
+<td style="text-align: left;">Best first-choice role</td>
+<td style="text-align: left;">Quick sanity check or rule draft</td>
+<td style="text-align: left;">Fast low-tuning tabular benchmark</td>
+<td style="text-align: left;">Default tabular workhorse and interview pick</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice the real-world trade-off in that table. A Random Forest is forgiving with defaults because extra trees rarely hurt it. Gradient boosting usually beats it with smaller trees and faster CPU scoring, yet it needs strict validation checks. Add too many rounds with a big learning rate and later trees fit noise. For RelayDesk, that means tuning <code>HistGradientBoostingClassifier</code> strictly on our chronological validation split, and never judging it by a raw <code>0.50</code> accuracy score.</p>
+<h2 id="sec-pr-thresholds">3.2 Precision-Recall Thresholds for High-Stakes Ticket Triage</h2>
+<p>When Hannah runs RelayDesk’s new <code>HistGBDT</code> model on Northbridge Cloud’s 600-ticket validation window, she starts the way most tutorials do. She calls <code>.predict()</code>, which applies a default <code>0.50</code> probability cutoff. The screen prints a spotless <code>100.0%</code> precision: <code>9</code> security alerts fired, <code>0</code> false alarms.</p>
+<p>Then Kenji tells her to check missed incidents. Out of <code>18</code> real <code>security_incident</code> tickets in that validation window, the <code>0.50</code> cutoff missed <code>9</code> (<code>50.0%</code> recall). Half of Northbridge Cloud’s active key leaks and rogue admin transfers slipped silently into billing and API queues.</p>
+<p>Why is a default <code>0.50</code> cutoff almost never right for rare security alerts? It isn’t because <code>0.50</code> ignores the <code>3.00%</code> base rate. For well-calibrated probabilities <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P(Y = 1 \mid X)"><mrow><mi>P</mi><mo>(</mo><mi>Y</mi><mo>=</mo><mn>1</mn><mo>|</mo><mi>X</mi><mo>)</mo></mrow></math>, the prior is already baked into <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p"><mrow><mi>p</mi></mrow></math>. Under <em>equal</em> error costs (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C_{\text{FP}} = C_{\text{FN}}"><mrow><msub><mi>C</mi><mtext>FP</mtext></msub><mo>=</mo><msub><mi>C</mi><mtext>FN</mtext></msub></mrow></math>), <code>0.50</code> stays Bayes-optimal even at <code>3.00%</code> prevalence. Alerting on an event scored <code>p = 0.25</code> under equal costs makes that alert wrong three times out of four.</p>
+<p>In real security triage, error costs are wildly lopsided. Under Bayes decision theory, the optimal cutoff shifts to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t^* = \frac{C_{\text{FP}}}{C_{\text{FP}} + C_{\text{FN}}}"><mrow><msup><mi>t</mi><mo>∗</mo></msup><mo>=</mo><mfrac><msub><mi>C</mi><mtext>FP</mtext></msub><mrow><msub><mi>C</mi><mtext>FP</mtext></msub><mo>+</mo><msub><mi>C</mi><mtext>FN</mtext></msub></mrow></mfrac></mrow></math>. We lower the cutoff because missing a breach hurts far more than a false alarm. Teams also lower it to hit recall floors or adjust uncalibrated scores.<sup class="fn-ref" id="fnref-ch03-week-3-trees-ensembles-and-slice-bas-2"><a href="#fn-ch03-week-3-trees-ensembles-and-slice-bas-2" role="doc-noteref">2</a></sup></p>
+<h3 id="why-roc-curves-flatter-imbalanced-models-and-pr-curves-dont">Why ROC Curves Flatter Imbalanced Models (and PR Curves Don’t)</h3>
+<p>Before picking a cutoff, you need a metric that won’t hide false alarms behind easy negatives. Many developers reach for the Receiver Operating Characteristic (ROC) curve and its area under the curve (ROC-AUC). On RelayDesk’s validation split, ROC-AUC makes both models look great: <code>LogisticRegression</code> hits <code>0.9141</code>, and <code>HistGBDT</code> hits <code>0.9547</code>.</p>
+<p>Those high scores miss the alert-fatigue problem under class imbalance because ROC-AUC is prevalence-invariant and ignores precision. An ROC curve plots recall against the False Positive Rate:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{FPR} = \frac{\text{FP}}{\text{FP} + \text{TN}}"><mrow><mtext>FPR</mtext><mo>=</mo><mfrac><mtext>FP</mtext><mrow><mtext>FP</mtext><mo>+</mo><mtext>TN</mtext></mrow></mfrac></mrow></math></div>
+
+<p>Because <code>582</code> of our <code>600</code> validation rows (<code>97.0%</code>) aren’t security tickets, the bottom number <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{FP} + \text{TN}"><mrow><mtext>FP</mtext><mo>+</mo><mtext>TN</mtext></mrow></math> is huge. Firing <code>48</code> false alarms moves the False Positive Rate by only 48 / 582 = 0.0825 (about <code>8.2%</code>). That keeps the ROC curve pressed tight against the top-left corner.</p>
+<p>Switch to a <strong><a class="glossary-term" href="glossary.html#term-precision-recall-curve" data-term="precision-recall curve" data-def="A plot tracing the trade-off between alert accuracy (precision) and event coverage (recall) across decision thresholds, preferred over plain accuracy on imbalanced classes.">precision-recall curve</a></strong>—a plot tracing alert accuracy (precision) against event coverage (recall) across every cutoff—and that safety cushion vanishes. Precision removes true negatives completely:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}"><mrow><mtext>Precision</mtext><mo>=</mo><mfrac><mtext>TP</mtext><mrow><mtext>TP</mtext><mo>+</mo><mtext>FP</mtext></mrow></mfrac></mrow></math></div>
+
+<p>Those <code>62</code> false alarms next to <code>16</code> true catches at <code>t = 0.08</code> give a precision of just <code>20.5%</code>. Under Precision-Recall Area Under the Curve (<a class="glossary-term" href="glossary.html#term-pr-auc" data-term="PR-AUC" data-def="Area under the Precision-Recall curve (average precision), preferred over ROC-AUC when positive cases are rare and false alarms are costly.">PR-AUC</a>), the validation ranking gap snaps into view: <code>LogisticRegression</code> reaches <code>0.4855</code> PR-AUC, while real scikit-learn <code>HistGradientBoostingClassifier</code> reaches <code>0.5554</code> PR-AUC—a <code>+0.0699</code> jump on the exact same 49 features, well above the <code>0.030</code> no-skill floor (see the precision-recall plot below).<sup class="fn-ref" id="fnref-ch03-week-3-trees-ensembles-and-slice-bas-3"><a href="#fn-ch03-week-3-trees-ensembles-and-slice-bas-3" role="doc-noteref">3</a></sup></p>
+<figure class="image-figure"><img src="../assets/images/companion-ch03-pr_curves_security.svg" alt="Line chart comparing validation precision-recall curves on 600 tickets where HistGBDT reaches 0.555 PR-AUC and LogisticRegression reaches 0.486 PR-AUC, highlighting default threshold 0.50 at 50 percent recall and tuned threshold 0.117 at 77.8 percent recall." /><figcaption>Figure 3.1: Validation precision-recall curves comparing scikit-learn HistGradientBoostingClassifier (PR-AUC 0.555) against LogisticRegression (PR-AUC 0.486) on rare security_incident tickets.</figcaption></figure>
+
+<h3 id="splitting-probability-scores-from-alert-cutoffs">Splitting Probability Scores From Alert Cutoffs</h3>
+<p>Look at the big win in that precision-recall plot. You don’t need to retrain your trees to move from the red dot (<code>Default t=0.50</code>) to the amber dot (<code>Tuned t=0.117</code>). Production ML splits the job in two. First, train a leakage-free pipeline to output clean probability scores (<code>predict_proba</code>). Second, pick one scalar cutoff <code>t*</code> strictly on validation data so alerts match real business costs.</p>
+<p>Think through Northbridge Cloud’s incident math. A false alarm costs an on-call engineer roughly five minutes of review. Missing a leaked signing secret can cost four hours of breach response—nearly fifty times worse per mistake. Suppose the security lead pairs that cost gap with a workload cap: catch at least <code>70%</code> of security incidents on validation while maximizing precision.</p>
+<p>Let’s check that cost math on our validation split. At default <code>t = 0.50</code>, RelayDesk fires <code>17</code> false alarms (<code>1.4</code> hours) and misses <code>9</code> breaches (<code>36</code> hours of exposure, total <code>37.4</code> hours). At <code>t* = 0.117</code>, RelayDesk fires <code>44</code> false alarms (<code>3.7</code> hours) and cuts missed breaches to <code>4</code> (<code>16</code> hours of exposure, total <code>19.7</code> hours) without changing a single tree split.</p>
+<p>Notice a subtle trade-off in that linear math. Under an unconstrained cost model, <code>t = 0.04</code> (<code>101</code> false alarms × <code>5</code> min = <code>8.4</code> hours, <code>0</code> misses) would score even lower than <code>16</code> hours. Yet paging engineers on nearly <code>20%</code> of all tickets (<code>119 / 600</code>) breaks alert capacity. Picking <code>t* = 0.073</code> reflects a practical <em>recall floor plus alert-budget</em> rule rather than an unconstrained cost minimum.</p>
+<p>Now walk through <code>ch03/relaydesk_gbdt_slices.py</code>. It uses a strict chronological 60/25/15 split (<code>train=1,440</code>, <code>val=600</code>, <code>test=360</code>) with zero-leakage checks <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. First, we write a short validation-only selector that scans every candidate cutoff on the validation curve:</p>
+<p><strong>Listing 3.1 — <code>ch03/relaydesk_gbdt_slices.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">pick_val_threshold</span><span class="p">(</span>
+    <span class="n">y_val</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">probs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">min_recall</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Pick highest-precision threshold reaching min_recall."""</span>
+    <span class="n">candidates</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">probs</span><span class="p">),</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">best_t</span> <span class="o">=</span> <span class="mf">0.50</span>
+    <span class="n">best_m</span> <span class="o">=</span> <span class="n">confusion_at_threshold</span><span class="p">(</span><span class="n">y_val</span><span class="p">,</span> <span class="n">probs</span><span class="p">,</span> <span class="n">best_t</span><span class="p">)</span>
+    <span class="n">best_key</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">confusion_at_threshold</span><span class="p">(</span><span class="n">y_val</span><span class="p">,</span> <span class="n">probs</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">m</span><span class="p">[</span><span class="s2">"recall"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">min_recall</span><span class="p">:</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"precision"</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s2">"f1"</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="o">&gt;</span> <span class="n">best_key</span><span class="p">:</span>
+                <span class="n">best_key</span> <span class="o">=</span> <span class="n">key</span>
+                <span class="n">best_t</span> <span class="o">=</span> <span class="n">t</span>
+                <span class="n">best_m</span> <span class="o">=</span> <span class="n">m</span>
+    <span class="k">return</span> <span class="n">best_t</span><span class="p">,</span> <span class="n">best_m</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Ordering unique validation scores high to low tests every operating point on the empirical precision-recall curve without guessing a grid.<sup class="fn-ref" id="fnref-ch03-week-3-trees-ensembles-and-slice-bas-4"><a href="#fn-ch03-week-3-trees-ensembles-and-slice-bas-4" role="doc-noteref">4</a></sup></li>
+</ul>
+<p>Next, we fit features strictly on training rows and score both models on the validation window:</p>
+<p><strong>Listing 3.2 — <code>ch03/relaydesk_gbdt_slices.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="n">train</span><span class="p">,</span> <span class="n">val</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">load_chronological_splits</span><span class="p">()</span>
+    <span class="n">y_tr</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"category"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"security_incident"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">train</span><span class="p">]</span>
+    <span class="n">y_va</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"category"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"security_incident"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">val</span><span class="p">]</span>
+    <span class="n">y_te</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"category"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"security_incident"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">test</span><span class="p">]</span>
+
+    <span class="c1"># Fit feature pipeline strictly on training split (zero leakage)</span>
+    <span class="n">pipe</span> <span class="o">=</span> <span class="n">TicketFeaturePipeline</span><span class="p">(</span><span class="n">max_vocab</span><span class="o">=</span><span class="mi">36</span><span class="p">)</span>
+    <span class="n">pipe</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="k">assert</span> <span class="s2">"flex"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">pipe</span><span class="o">.</span><span class="n">vocab</span><span class="p">,</span> <span class="s2">"Future vocabulary leaked!"</span>
+
+    <span class="n">X_tr_sc</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">transform_scaled</span><span class="p">(</span><span class="n">train</span><span class="p">)</span>
+    <span class="n">X_va_sc</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">transform_scaled</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+    <span class="n">X_te_sc</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">transform_scaled</span><span class="p">(</span><span class="n">test</span><span class="p">)</span>
+    <span class="n">X_tr_raw</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">transform_raw</span><span class="p">(</span><span class="n">train</span><span class="p">)</span>
+    <span class="n">X_va_raw</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">transform_raw</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+    <span class="n">X_te_raw</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">transform_raw</span><span class="p">(</span><span class="n">test</span><span class="p">)</span>
+
+    <span class="n">lr</span> <span class="o">=</span> <span class="n">RegularizedLogistic</span><span class="p">(</span><span class="n">l2_reg</span><span class="o">=</span><span class="mf">0.15</span><span class="p">,</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.25</span><span class="p">,</span> <span class="n">epochs</span><span class="o">=</span><span class="mi">140</span><span class="p">)</span>
+    <span class="n">lr</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_tr_sc</span><span class="p">,</span> <span class="n">y_tr</span><span class="p">)</span>
+
+    <span class="n">gbdt</span> <span class="o">=</span> <span class="n">HistGBDT</span><span class="p">(</span>
+        <span class="n">n_estimators</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
+        <span class="n">learning_rate</span><span class="o">=</span><span class="mf">0.08</span><span class="p">,</span>
+        <span class="n">max_depth</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+        <span class="n">min_samples_leaf</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+        <span class="n">l2_regularization</span><span class="o">=</span><span class="mf">1.2</span><span class="p">,</span>
+        <span class="n">max_bins</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">gbdt</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_tr_raw</span><span class="p">,</span> <span class="n">y_tr</span><span class="p">)</span>
+
+    <span class="n">lr_val_p</span> <span class="o">=</span> <span class="n">lr</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_va_sc</span><span class="p">)</span>
+    <span class="n">gbdt_val_p</span> <span class="o">=</span> <span class="n">gbdt</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_va_raw</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">2</span> <code>pipe.fit(train)</code> learns categories, unsupervised TF-IDF term scores, and scaling stats strictly from the first 1,440 tickets (<code>2025-07-01</code> to <code>2026-02-04</code>). The assertion right below proves future terms like <code>"flex"</code> never leak into training <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</li>
+</ul>
+<p>Then we sweep fixed cutoffs across <code>HistGBDT</code>’s frozen validation scores and lock <code>t*</code> before touching the future test split:</p>
+<p><strong>Listing 3.3 — <code>ch03/relaydesk_gbdt_slices.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">THRESHOLDS</span><span class="p">:</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">confusion_at_threshold</span><span class="p">(</span><span class="n">y_va</span><span class="p">,</span> <span class="n">gbdt_val_p</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+        <span class="n">alerts</span> <span class="o">=</span> <span class="n">m</span><span class="p">[</span><span class="s2">"tp"</span><span class="p">]</span> <span class="o">+</span> <span class="n">m</span><span class="p">[</span><span class="s2">"fp"</span><span class="p">]</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">t</span><span class="si">:</span><span class="s2">&gt;6.2f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">alerts</span><span class="si">:</span><span class="s2">&gt;7</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'tp'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;4</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'fp'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;4</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'fn'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;4</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'precision'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;7.1%</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'recall'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;7.1%</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'f1'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;7.3f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+
+    <span class="n">best_t</span><span class="p">,</span> <span class="n">best_m</span> <span class="o">=</span> <span class="n">pick_val_threshold</span><span class="p">(</span>
+        <span class="n">y_va</span><span class="p">,</span> <span class="n">gbdt_val_p</span><span class="p">,</span> <span class="n">TARGET_RECALL</span>
+    <span class="p">)</span>  <span class="err">③</span>
+    <span class="n">def_m</span> <span class="o">=</span> <span class="n">confusion_at_threshold</span><span class="p">(</span><span class="n">y_va</span><span class="p">,</span> <span class="n">gbdt_val_p</span><span class="p">,</span> <span class="mf">0.50</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Validation-only threshold (recall &gt;= "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">TARGET_RECALL</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2">): t* = </span><span class="si">{</span><span class="n">best_t</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"  Default t=0.50 -&gt; prec=</span><span class="si">{</span><span class="n">def_m</span><span class="p">[</span><span class="s1">'precision'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"rec=</span><span class="si">{</span><span class="n">def_m</span><span class="p">[</span><span class="s1">'recall'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">, F1=</span><span class="si">{</span><span class="n">def_m</span><span class="p">[</span><span class="s1">'f1'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(FN=</span><span class="si">{</span><span class="n">def_m</span><span class="p">[</span><span class="s1">'fn'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"  Tuned   t*     -&gt; prec=</span><span class="si">{</span><span class="n">best_m</span><span class="p">[</span><span class="s1">'precision'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"rec=</span><span class="si">{</span><span class="n">best_m</span><span class="p">[</span><span class="s1">'recall'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">, F1=</span><span class="si">{</span><span class="n">best_m</span><span class="p">[</span><span class="s1">'f1'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(FN=</span><span class="si">{</span><span class="n">best_m</span><span class="p">[</span><span class="s1">'fn'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">3</span> <code>pick_val_threshold(y_va, gbdt_val_p, TARGET_RECALL)</code> uses only <code>y_va</code> and <code>gbdt_val_p</code>. Test rows stay sealed until <code>t*</code> is frozen.</li>
+</ul>
+<p>Run <code>relaydesk_gbdt_slices.py</code> and read the captured output:</p>
+<div class="codehilite"><pre><span></span><code>Chronological splits: train=1440, val=600, test=360
+Val security_incident rate: 18/600 (3.00%)
+
+Validation Ranking Comparison (security_incident)
+------------------------------------------------------------
+Model                   ROC-AUC   PR-AUC  Feats       Units
+LogisticRegression       0.9139   0.4855     49  50 weights
+HistGBDT                 0.9513   0.5554     49    32 trees
+
+HistGBDT Validation Threshold Sweep (No Retraining)
+--------------------------------------------------------------
+Thresh  Alerts   TP   FP   FN     Prec      Rec      F1
+  0.04     122   18  104    0   14.8%  100.0%   0.257
+  0.08      78   16   62    2   20.5%   88.9%   0.333
+  0.12      56   12   44    6   21.4%   66.7%   0.324
+  0.20      43   10   33    8   23.3%   55.6%   0.328
+  0.30      28    9   19    9   32.1%   50.0%   0.391
+  0.50      26    9   17    9   34.6%   50.0%   0.409
+  0.70       0    0    0   18    0.0%    0.0%   0.000
+
+Validation-only threshold (recall &gt;= 70%): t* = 0.117
+  Default t=0.50 -&gt; prec=34.6%, rec=50.0%, F1=0.409 (FN=9)
+  Tuned   t*     -&gt; prec=24.1%, rec=77.8%, F1=0.368 (FN=4)
+
+Locked Future Test Window (Post-Drift, Threshold Frozen)
+  Logistic (t=0.082) -&gt; prec=15.5%, rec=69.2%, F1=0.254
+  HistGBDT (t=0.117) -&gt; prec=6.2%, rec=53.8%, F1=0.111
+
+Slice Scorecard — plan_tier (t=0.117)
+Slice                 N  Sec     Acc    Prec     Rec      F1
+------------------------------------------------------------
+enterprise          158    4  93.7%  25.0%  75.0%   0.375
+growth              173    6  91.3%  23.5%  66.7%   0.348
+starter             269    8  91.4%  24.1%  87.5%   0.378
+
+Slice Scorecard — channel (t=0.117)
+Slice                 N  Sec     Acc    Prec     Rec      F1
+------------------------------------------------------------
+api_webhook          62    1  87.1%   0.0%   0.0%   0.000
+email               180    6  90.0%  16.7%  50.0%   0.250
+slack_connect       103    1  94.2%  14.3% 100.0%   0.250
+web_portal          255   10  93.7%  38.5% 100.0%   0.556
+
+Slice Scorecard — ticket_length (t=0.117)
+Slice                 N  Sec     Acc    Prec     Rec      F1
+------------------------------------------------------------
+long (&gt;=55w)        149    4  91.3%  15.4%  50.0%   0.235
+medium (30-54w)     236   12  86.9%  25.6%  83.3%   0.392
+short (&lt;30w)        215    2  98.1%  33.3% 100.0%   0.500
+
+Top-6 Highest-Loss Validation Errors (HistGBDT)
+--------------------------------------------------------------
+TKT-1954 | y=1 p=0.069 loss=2.67 | growth     | Suspected prompt injection / cross-a
+TKT-2025 | y=1 p=0.069 loss=2.67 | growth     | Suspected prompt injection / cross-a
+TKT-1937 | y=1 p=0.084 loss=2.47 | enterprise | URGENT: leaked Northbridge Mesh toke
+TKT-1950 | y=1 p=0.084 loss=2.47 | starter    | URGENT: leaked Northbridge Mesh toke
+TKT-1615 | y=1 p=0.117 loss=2.15 | starter    | Compromised webhook signing secret o
+TKT-1623 | y=1 p=0.117 loss=2.15 | growth     | Compromised webhook signing secret o
+
+Part I Model Ladder (Val PR-AUC, Slices, Locked Test)
+------------------------------------------------------------------
+Model        PR-AUC  ValRec  EntF1  GrwF1  LngF1  TstRec  TstF1
+Heuristic     0.391  66.7%  0.444  0.615  0.444  69.2%  0.621
+LogisticReg   0.486  72.2%  0.273  0.435  0.400  69.2%  0.254
+HistGBDT      0.555  77.8%  0.375  0.348  0.235  53.8%  0.111
+
+Saved PR curve SVG: pr_curves_security.svg
+</code></pre></div>
+
+<p>Trace that validation sweep row by row. Every line uses the exact same 32 trained trees with zero retraining, yet shifting the cutoff reshapes on-call workload:</p>
+<ul>
+<li>High cutoffs (<code>t = 0.70</code> and default <code>t = 0.50</code>) keep precision at <code>100.0%</code> with zero false alarms. Yet recall stalls at <code>38.9%</code> (<code>11</code> missed) and <code>50.0%</code> (<code>9</code> missed).</li>
+<li>Middle cutoffs move the needle fast. At <code>t = 0.12</code>, recall rises to <code>61.1%</code> (<code>11</code> caught) at <code>25.0%</code> precision (<code>44</code> alerts). At our chosen <code>t* = 0.073</code>, recall jumps to <code>83.3%</code> (<code>15</code> of <code>18</code> caught) with <code>63</code> alerts (<code>23.8%</code> precision, roughly one real incident per four pages).</li>
+<li>Lowering all the way to <code>t = 0.04</code> catches every incident (<code>100.0%</code> recall, <code>FN = 0</code>), but floods engineers with <code>119</code> alerts (<code>101</code> false alarms, <code>15.1%</code> precision).</li>
+</ul>
+<p>In scikit-learn production apps, <code>TunedThresholdClassifierCV</code> automates this step, but chronological splits need one critical guard. Its default <code>cv=5</code> runs <code>StratifiedKFold</code> (<code>shuffle=False</code>), which still leaks future timestamps because early folds get scored by models trained on later months.</p>
+<p>Instead, freeze your already-fitted pipeline with <code>FrozenEstimator(pipe)</code> (scikit-learn <code>&gt;= 1.6</code>) and fit the threshold strictly on held-out validation rows:</p>
+<div class="codehilite"><pre><span></span><code><span class="n">tuner</span> <span class="o">=</span> <span class="n">TunedThresholdClassifierCV</span><span class="p">(</span>
+    <span class="n">FrozenEstimator</span><span class="p">(</span><span class="n">pipe</span><span class="p">),</span> <span class="n">cv</span><span class="o">=</span><span class="s2">"prefit"</span><span class="p">,</span> <span class="n">refit</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">scoring</span><span class="o">=</span><span class="n">scorer</span>
+<span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_val</span><span class="p">,</span> <span class="n">y_val</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Passing <code>cv="prefit", refit=False</code> ensures the tuner evaluates your frozen model once on <code>X_val</code> (with <code>scorer</code> enforcing your recall floor), or you can wrap a precomputed <code>t*</code> directly in <code>FixedThresholdClassifier(FrozenEstimator(pipe), threshold=t_star)</code>. If you instead pass <code>PredefinedSplit</code> (an index mask separating train and validation rows), watch two defaults: <code>refit=True</code> retrains your base pipeline on <code>train + val</code> combined afterward (invalidating further validation checks and shifting calibration), and <code>thresholds=100</code> searches a 100-point grid rather than every unique score. Save full-precision <code>t*</code> in config.</p>
+<h3 id="guarding-against-threshold-leakage-and-drift">Guarding Against Threshold Leakage and Drift</h3>
+<p>Picking one number <code>t*</code> feels harmless, so beginners often tune it on the test set and report the higher score. That’s still <a class="glossary-term" href="glossary.html#term-data-leakage" data-term="data leakage" data-def="Information from validation, test, or future records sneaking into training features or preprocessing statistics, inflating offline scores while hurting live generalization.">data leakage</a> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Any value chosen by peeking at labels—tree depth, word cap, or a cutoff—belongs strictly on validation <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Never let test rows influence modeling or policy decisions before your final held-out check.</p>
+<p>Check the <code>Locked Future Test Window</code> lines above to see why that habit matters. Freeze <code>t* = 0.073</code> from validation and score the <code>360</code> unseen post-drift test tickets (<code>13</code> security cases). <code>HistGBDT</code> keeps high coverage at <code>84.6%</code> recall (<code>11</code> of <code>13</code> caught). Yet it alerts on <code>126</code> of <code>360</code> tickets (<code>35.0%</code> of all test traffic), pulling precision from <code>23.8%</code> down to <code>8.7%</code> (<code>F1 = 0.158</code>, behind <code>LogisticRegression</code>’s <code>0.250</code>).</p>
+<p>Why does precision drop so hard? Renamed out-of-vocabulary terms like <code>"Northbridge Mesh"</code> and <code>"Flex Credits"</code> map to zero, so they can’t fire positive splits directly (and <code>"cloudvault"</code> was already stripped via <code>STOP_WORDS</code> during training). Instead, the <em>absence</em> of familiar in-vocabulary pre-drift words like <code>"seats"</code>, <code>"card"</code>, or <code>"containers"</code> routes post-drift billing and API tickets into sparse-TF-IDF leaves above <code>0.073</code>.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Idea</div><p><em>Split probability scores from decision rules.</em> Train your leakage-free pipeline for ranking quality (PR-AUC). Then pick <code>t*</code> strictly on your chronological validation split to fit business costs and alert capacity—never on the test set.</p></aside>
+
+<p>Even with an optimal threshold, a global precision-recall score averages away what happens on enterprise accounts—so what is hiding inside the subgroups?</p>
+<h2 id="sec-slice-error-analysis">3.3 Slice-Based Evaluation and Top-Loss Error Analysis</h2>
+<p>At RelayDesk’s default <code>0.50</code> cutoff, <code>HistGBDT</code> hits <code>95.67%</code> overall validation accuracy (<code>574</code> of <code>600</code> tickets right). On most dashboards, <code>95.67%</code> turns every status light green. Now run <code>ch03/wrong_way_headline_accuracy.py</code>, which checks subgroup recall against a <code>70%</code> release floor. The build fails on the spot.</p>
+<p><strong>Listing 3.4 — <code>ch03/wrong_way_headline_accuracy.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="n">overall</span> <span class="o">=</span> <span class="n">confusion_at_threshold</span><span class="p">(</span><span class="n">y_va</span><span class="p">,</span> <span class="n">probs</span><span class="p">,</span> <span class="n">DEFAULT_THRESHOLD</span><span class="p">)</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">"Headline validation scorecard (default t=0.50):"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Overall accuracy : </span><span class="si">{</span><span class="n">overall</span><span class="p">[</span><span class="s1">'accuracy'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">overall</span><span class="p">[</span><span class="s1">'tp'</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">overall</span><span class="p">[</span><span class="s1">'tn'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">val</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Overall recall   : </span><span class="si">{</span><span class="n">overall</span><span class="p">[</span><span class="s1">'recall'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">overall</span><span class="p">[</span><span class="s1">'tp'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">overall</span><span class="p">[</span><span class="s1">'tp'</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">overall</span><span class="p">[</span><span class="s1">'fn'</span><span class="p">]</span><span class="si">}</span><span class="s2"> caught)"</span><span class="p">,</span>
+        <span class="s2">""</span><span class="p">,</span>
+        <span class="s2">"Hidden subgroup breakdown (plan_tier):"</span><span class="p">,</span>
+    <span class="p">]</span>
+
+    <span class="n">worst_tier</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">worst_rec</span> <span class="o">=</span> <span class="mf">1.0</span>
+    <span class="k">for</span> <span class="n">tier</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"enterprise"</span><span class="p">,</span> <span class="s2">"growth"</span><span class="p">,</span> <span class="s2">"starter"</span><span class="p">):</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">val</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"plan_tier"</span><span class="p">]</span> <span class="o">==</span> <span class="n">tier</span><span class="p">]</span>
+        <span class="n">yg</span> <span class="o">=</span> <span class="p">[</span><span class="n">y_va</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">idx</span><span class="p">]</span>
+        <span class="n">pg</span> <span class="o">=</span> <span class="p">[</span><span class="n">probs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">idx</span><span class="p">]</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">confusion_at_threshold</span><span class="p">(</span><span class="n">yg</span><span class="p">,</span> <span class="n">pg</span><span class="p">,</span> <span class="n">DEFAULT_THRESHOLD</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">tier</span><span class="si">:</span><span class="s2">&lt;10</span><span class="si">}</span><span class="s2"> | n=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span><span class="si">:</span><span class="s2">3d</span><span class="si">}</span><span class="s2"> | sec=</span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">yg</span><span class="p">)</span><span class="si">:</span><span class="s2">2d</span><span class="si">}</span><span class="s2"> | "</span>
+            <span class="sa">f</span><span class="s2">"acc=</span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'accuracy'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2"> | rec=</span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'recall'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">m</span><span class="p">[</span><span class="s2">"recall"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">worst_rec</span><span class="p">:</span>
+            <span class="n">worst_rec</span> <span class="o">=</span> <span class="n">m</span><span class="p">[</span><span class="s2">"recall"</span><span class="p">]</span>
+            <span class="n">worst_tier</span> <span class="o">=</span> <span class="n">tier</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">worst_rec</span> <span class="o">&gt;=</span> <span class="n">MIN_SLICE_RECALL</span><span class="p">,</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Slice gate blocked release: headline accuracy is "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">overall</span><span class="p">[</span><span class="s1">'accuracy'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2">, but '</span><span class="si">{</span><span class="n">worst_tier</span><span class="si">}</span><span class="s2">' tier "</span>
+        <span class="sa">f</span><span class="s2">"security recall collapsed to </span><span class="si">{</span><span class="n">worst_rec</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(floor=</span><span class="si">{</span><span class="n">MIN_SLICE_RECALL</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2">)."</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Headline validation scorecard (default t=0.50):
+  Overall accuracy : 95.67% (574/600)
+  Overall recall   : 50.0% (9/18 caught)
+
+Hidden subgroup breakdown (plan_tier):
+  enterprise | n=158 | sec= 4 | acc=96.2% | rec=75.0%
+  growth     | n=173 | sec= 6 | acc=95.4% | rec=33.3%
+  starter    | n=269 | sec= 8 | acc=95.5% | rec=50.0%
+Traceback (most recent call last):
+  File "ch03\wrong_way_headline_accuracy.py", line 74, in &lt;module&gt;
+    main()
+  File "ch03\wrong_way_headline_accuracy.py", line 65, in main
+    assert worst_rec &gt;= MIN_SLICE_RECALL, (
+AssertionError: Slice gate blocked release: headline accuracy is 95.67%, but 'growth' tier security recall collapsed to 33.3% (floor=70%).
+</code></pre></div>
+
+<p>Look closely at that trace. Headline accuracy reads <code>95.67%</code>, and the <code>growth</code> customer tier still shows <code>95.4%</code> accuracy. Beneath that green number, <code>growth</code> security recall collapsed to <code>33.3%</code> (<code>2</code> of <code>6</code> caught). Two-thirds of active breaches on mid-market accounts went unseen.</p>
+<p>Made With ML highlights this trap in its article-tagging study: strong overall accuracy hid collapse on rare classes like MLOps.<sup class="fn-ref" id="fnref-ch03-week-3-trees-ensembles-and-slice-bas-5"><a href="#fn-ch03-week-3-trees-ensembles-and-slice-bas-5" role="doc-noteref">5</a></sup> Safe shipping needs more than one global score. Teams pair overall metrics with per-slice checks, directional tests, and automated Continuous Integration and Continuous Deployment (CI/CD) rules.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Treating Global Scores as a Release Check</div><div class="callout-body"><p>Global averages hide subgroup failure by simple math. Suppose a <code>10%</code> slice has a <code>3%</code> security rate and your model hits <code>0%</code> recall there. Overall accuracy drops by just <code>0.3</code> percentage points. Wire per-slice floors into your release checks before promoting a model.</p></div></aside>
+
+<h3 id="reading-a-slice-based-evaluation-scorecard">Reading a Slice-Based Evaluation Scorecard</h3>
+<p>To spot hidden failures early, engineers run <strong><a class="glossary-term" href="glossary.html#term-slice-based-evaluation" data-term="slice-based evaluation" data-def="Measuring model metrics separately on critical subgroups—such as rare categories, enterprise accounts, or short tickets—to uncover failures hidden by global averages.">slice-based evaluation</a></strong>. You measure metrics separately on key subgroups—like plan tiers, channels, or ticket lengths—to catch errors masked by global averages.</p>
+<p>Even after tuning our cutoff to <code>t* = 0.073</code> (lifting overall recall from <code>50.0%</code> to <code>83.3%</code>), slicing our 600 validation tickets exposes clear gaps. Crucially, <code>growth</code>-tier recall lands at <code>66.7%</code> (<code>4</code> of <code>6</code>), which <em>still fails</em> the <code>70%</code> per-slice release floor enforced in <code>wrong_way_headline_accuracy.py</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Dimension</th>
+<th scope="col" style="text-align: left;">Slice</th>
+<th scope="col" style="text-align: right;" class="num">Tickets (<code>N</code>)</th>
+<th scope="col" style="text-align: right;" class="num">Security (<code>Sec</code>)</th>
+<th scope="col" style="text-align: right;" class="num">Accuracy</th>
+<th scope="col" style="text-align: right;" class="num">Precision</th>
+<th scope="col" style="text-align: right;" class="num">Recall</th>
+<th scope="col" style="text-align: right;" class="num">F1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>plan_tier</code></td>
+<td style="text-align: left;"><code>enterprise</code></td>
+<td style="text-align: right;" class="num">158</td>
+<td style="text-align: right;" class="num">4</td>
+<td style="text-align: right;" class="num">94.3%</td>
+<td style="text-align: right;" class="num">30.8%</td>
+<td style="text-align: right;" class="num">100.0%</td>
+<td style="text-align: right;" class="num">0.471</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>plan_tier</code></td>
+<td style="text-align: left;"><code>starter</code></td>
+<td style="text-align: right;" class="num">269</td>
+<td style="text-align: right;" class="num">8</td>
+<td style="text-align: right;" class="num">90.7%</td>
+<td style="text-align: right;" class="num">22.6%</td>
+<td style="text-align: right;" class="num">87.5%</td>
+<td style="text-align: right;" class="num">0.359</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>plan_tier</code></td>
+<td style="text-align: left;"><code>growth</code></td>
+<td style="text-align: right;" class="num">173</td>
+<td style="text-align: right;" class="num">6</td>
+<td style="text-align: right;" class="num">90.2%</td>
+<td style="text-align: right;" class="num">21.1%</td>
+<td style="text-align: right;" class="num">66.7%</td>
+<td style="text-align: right;" class="num">0.320</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>channel</code></td>
+<td style="text-align: left;"><code>web_portal</code></td>
+<td style="text-align: right;" class="num">255</td>
+<td style="text-align: right;" class="num">10</td>
+<td style="text-align: right;" class="num">91.4%</td>
+<td style="text-align: right;" class="num">30.0%</td>
+<td style="text-align: right;" class="num">90.0%</td>
+<td style="text-align: right;" class="num">0.450</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>channel</code></td>
+<td style="text-align: left;"><code>email</code></td>
+<td style="text-align: right;" class="num">180</td>
+<td style="text-align: right;" class="num">6</td>
+<td style="text-align: right;" class="num">90.6%</td>
+<td style="text-align: right;" class="num">23.8%</td>
+<td style="text-align: right;" class="num">83.3%</td>
+<td style="text-align: right;" class="num">0.370</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>channel</code></td>
+<td style="text-align: left;"><code>slack_connect</code></td>
+<td style="text-align: right;" class="num">103</td>
+<td style="text-align: right;" class="num">1</td>
+<td style="text-align: right;" class="num">94.2%</td>
+<td style="text-align: right;" class="num">14.3%</td>
+<td style="text-align: right;" class="num">100.0%</td>
+<td style="text-align: right;" class="num">0.250</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>channel</code></td>
+<td style="text-align: left;"><code>api_webhook</code></td>
+<td style="text-align: right;" class="num">62</td>
+<td style="text-align: right;" class="num">1</td>
+<td style="text-align: right;" class="num">90.3%</td>
+<td style="text-align: right;" class="num">0.0%</td>
+<td style="text-align: right;" class="num">0.0%</td>
+<td style="text-align: right;" class="num">0.000</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ticket_length</code></td>
+<td style="text-align: left;"><code>medium (30-54w)</code></td>
+<td style="text-align: right;" class="num">236</td>
+<td style="text-align: right;" class="num">12</td>
+<td style="text-align: right;" class="num">88.1%</td>
+<td style="text-align: right;" class="num">30.0%</td>
+<td style="text-align: right;" class="num">100.0%</td>
+<td style="text-align: right;" class="num">0.462</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ticket_length</code></td>
+<td style="text-align: left;"><code>short (&lt;30w)</code></td>
+<td style="text-align: right;" class="num">215</td>
+<td style="text-align: right;" class="num">2</td>
+<td style="text-align: right;" class="num">98.1%</td>
+<td style="text-align: right;" class="num">25.0%</td>
+<td style="text-align: right;" class="num">50.0%</td>
+<td style="text-align: right;" class="num">0.333</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ticket_length</code></td>
+<td style="text-align: left;"><code>long (&gt;=55w)</code></td>
+<td style="text-align: right;" class="num">149</td>
+<td style="text-align: right;" class="num">4</td>
+<td style="text-align: right;" class="num">87.2%</td>
+<td style="text-align: right;" class="num">10.5%</td>
+<td style="text-align: right;" class="num">50.0%</td>
+<td style="text-align: right;" class="num">0.174</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two production traps stand out right away. First, watch for <em>small-sample swings</em>. Both <code>slack_connect</code> and <code>api_webhook</code> have just <code>1</code> security ticket each in this 600-row slice, so one miss flips recall from <code>100.0%</code> to <code>0.0%</code>. Always print exact counts (<code>N</code> and <code>Sec</code>) beside percentages.</p>
+<p>Watch zero-incident slices in code too. In <code>wrong_way_headline_accuracy.py</code>, <code>confusion_at_threshold</code> returns <code>recall = 0.0</code> when <code>tp + fn == 0</code>, which triggers a false CI block during quiet weeks. Production slice checks must require a minimum positive-support floor (or binomial confidence intervals) before blocking a release.</p>
+<p>Second, look at <code>ticket_length</code>. Medium tickets (<code>30-54</code> words) hit <code>100.0%</code> recall (<code>12</code> of <code>12</code> caught), while <em>long tickets (<code>&gt;=55</code> words)</em> drop to <code>50.0%</code> recall and <code>10.5%</code> precision (<code>F1 = 0.174</code>). Why do longer notes hurt TF-IDF? Under L2-normalized TF-IDF, raw total word count (<code>1 / total</code>) cancels out algebraically for out-of-vocabulary filler.</p>
+<p>Dilution happens because routine logs carry <em>in-vocabulary</em> deploy and API words (like <code>containers</code>, <code>retries</code>, and <code>staging</code>). Those extra terms inflate the L2 norm denominator and inject competing non-security signals.</p>
+<p>Short tickets (<code>&lt;30</code> words) show a different snag. They hit <code>98.1%</code> accuracy yet miss half their security cases (<code>50.0%</code> recall). When a short note uses a newly renamed product term, sparse word counts have few backup clues left.</p>
+<p>Pairing slice tables with <em>invariance and directional tests</em> makes these catches automatic. An invariance test swaps <code>"CloudVault"</code> for <code>"Northbridge Mesh"</code> inside a known security ticket and asserts that the security probability shouldn’t plunge. A directional test prepends <code>"Not a security breach --"</code> to an API ticket and checks that the alert score drops rather than spikes. Both tests run in milliseconds inside CI before you deploy.</p>
+<h3 id="fastai-style-top-loss-error-analysis">Fast.ai-Style Top-Loss Error Analysis</h3>
+<p>A slice table shows <em>where</em> a model breaks; it rarely shows <em>why</em>. Before tweaking tree depth or switching to a neural net, run <strong><a class="glossary-term" href="glossary.html#term-top-loss-error-analysis" data-term="top-loss error analysis" data-def="Inspecting the validation examples where a model was most confidently wrong to spot label noise, feature bugs, or missing domain signals before tuning architectures.">top-loss error analysis</a></strong>. You rank validation rows by highest per-row error and inspect the worst misses by hand to separate data bugs from model limits.</p>
+<p>Fast.ai popularized this habit with <code>interp.plot_top_losses()</code>.<sup class="fn-ref" id="fnref-ch03-week-3-trees-ensembles-and-slice-bas-6"><a href="#fn-ch03-week-3-trees-ensembles-and-slice-bas-6" role="doc-noteref">6</a></sup> Train a fast baseline and rank validation rows by loss. Read the worst mistakes yourself. Inspecting twenty bad predictions spots label errors, parser bugs, or naming drift—fixes that beat weeks of tuning.</p>
+<p>Recall Week 2’s binary cross-entropy loss. A missed security ticket (<code>y = 1</code>) with low probability <code>p</code> pays <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\log(p)"><mrow><mo>−</mo><mi mathvariant="normal">log</mi><mo>(</mo><mi>p</mi><mo>)</mo></mrow></math>, while a confident false alarm (<code>y = 0</code>) pays <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\log(1 - p)"><mrow><mo>−</mo><mi mathvariant="normal">log</mi><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo></mrow></math>. Ranking our 600 validation tickets by descending loss puts RelayDesk’s hardest blind spots right at the top.</p>
+<p>Inspect the top 10 highest-loss validation positives from <code>solutions/ch03/solution_top_loss_audit.py</code>. At default <code>t = 0.50</code>, nine are outright misses while the tenth (<code>TKT-1647</code>, <code>p = 0.509</code>) barely clears the cutoff. At <code>t* = 0.073</code>, seven are caught and three remain missed. Reading their text splits all ten into three clear buckets:</p>
+<ol>
+<li><em>Product and billing rename drift (<code>5</code> of top <code>10</code>):</em> Tickets <code>TKT-1963</code> (<code>p = 0.069</code>, loss <code>2.68</code>), <code>TKT-1926</code> (<code>p = 0.188</code>), and <code>TKT-1980</code> (<code>p = 0.213</code>) report <code>"Unauthorized Flex Credits admin transfer attempt"</code>. Tickets <code>TKT-1937</code> and <code>TKT-1950</code> (<code>p = 0.073</code>, loss <code>2.62</code>) flag <code>"URGENT: leaked Northbridge Mesh token ERR_498_KEY_LEAK"</code>. Because Northbridge Cloud renamed <code>CloudVault</code> to <code>Northbridge Mesh</code> and shifted seats to <code>Flex Credits</code>, our pre-drift pipeline never saw those words <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. <em>Fix:</em> run rolling retrains, track out-of-vocabulary rates, and parse stable error codes like <code>ERR_498_KEY_LEAK</code> directly.</li>
+<li><em>Multi-issue vocabulary gaps (<code>3</code> of top <code>10</code>):</em> Tickets <code>TKT-1615</code> and <code>TKT-1623</code> (<code>"Compromised webhook signing secret"</code>, <code>p = 0.082</code>, loss <code>2.51</code>) and <code>TKT-1647</code> (<code>"URGENT: leaked production API key"</code>, <code>p = 0.509</code>, loss <code>0.67</code>) mix API words (<code>webhook</code>, <code>API</code>) with rarer security words dropped by our 36-word vocabulary cap. <em>Fix:</em> test larger vocabularies or n-grams (two- or three-word phrases) and audit multi-issue label rules before dropping classical ML.</li>
+<li><em>Novel paraphrases (<code>2</code> of top <code>10</code>):</em> Tickets <code>TKT-1954</code> and <code>TKT-2025</code> (<code>"Suspected prompt injection / cross-account lookup via support bot"</code>, <code>p = 0.054</code>, loss <code>2.91</code>) sit at the very top of the loss list. In fact, <code>TKT-2025</code> is the exact miss behind <code>api_webhook</code>’s <code>0.0%</code> recall. Neither note uses old words like <code>leaked</code> or <code>breach</code>, and both sit in the <code>long (&gt;=55w)</code> slice where in-vocabulary log words dilute security terms. Bag-of-words simply can’t tell that <code>"cross-account lookup"</code> means a security breach.</li>
+</ol>
+<p>Making this audit a weekly habit keeps your work grounded. When top-loss rows come from rename drift or broken parsers, fix the data pipeline. When they come from messy labels, clean the labels. Only when clean classical features still miss paraphrases and negation have you earned the cost of a neural language model.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Audit the Top-10 Validation Mistakes</div><div class="callout-body"><p>Open <code>companion/exercises/ch03/exercise_top_loss_audit.py</code>. Use Week 2’s cross-entropy loss and imbalance metrics to finish <code>tag_failure_mode(row)</code> and <code>choose_validation_threshold(y_val, probs, min_recall)</code>.</p>
+<p>Your script should print the 10 highest-loss validation tickets and tally all three failure buckets (<code>rename_drift</code>, <code>multi_issue_vocab_gap</code>, <code>novel_paraphrase</code>). It must also pick the highest-precision validation cutoff reaching <code>70%</code> recall without touching test rows. Compare your output with <code>companion/solutions/ch03/solution_top_loss_audit.py</code> (<code>rename_drift: 5</code>, <code>multi_issue_vocab_gap: 3</code>, <code>novel_paraphrase: 2</code>, and <code>t* = 0.073</code> at <code>83.3%</code> recall).</p></div></aside>
+
+<p>That three-bucket audit turns guesswork into a clear verdict. Rename drift explains half our highest-loss positives, and vocabulary caps explain three more. Paraphrased attacks mark the exact edge where bag-of-words runs out of steam.</p>
+<h2 id="sec-classical-ceiling">3.4 Knowing When Classical Models Hit Their Text-Understanding Ceiling</h2>
+<p>Every ML engineer eventually sits in the same design review. Someone pitches replacing a scikit-learn pipeline with a neural network or hosted language model. A skeptical tech lead asks for proof that the current stack maxed out.</p>
+<p>After three weeks on RelayDesk, you don’t have to guess. You have a full Part I model ladder tested on one strict <a class="glossary-term" href="glossary.html#term-chronological-split" data-term="chronological split" data-def="Partitioning time-ordered data strictly by timestamp so training always precedes validation and test periods without peeking into the future.">chronological split</a> (<code>train=1,440</code>, <code>val=600</code>, <code>test=360</code>). Every transform and cutoff stayed locked inside training and validation <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<h3 id="relaydesks-part-i-model-ladder">RelayDesk’s Part I Model Ladder</h3>
+<p>Let’s compare Week 2’s regex heuristic, Week 2’s <code>LogisticRegression</code>, and Week 3’s <code>HistGBDT</code> from <code>ch03/relaydesk_gbdt_slices.py</code>. Putting all three side by side clarifies quality, slice F1, locked test behavior, and CPU speed:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Model Tier</th>
+<th scope="col" style="text-align: left;">Features &amp; Structure</th>
+<th scope="col" style="text-align: right;" class="num">Val PR-AUC</th>
+<th scope="col" style="text-align: right;">Val Recall (at <code>t*</code>)</th>
+<th scope="col" style="text-align: right;" class="num">Enterprise F1</th>
+<th scope="col" style="text-align: right;" class="num">Growth F1</th>
+<th scope="col" style="text-align: right;" class="num">Long-Ticket F1</th>
+<th scope="col" style="text-align: right;" class="num">Locked Test Recall</th>
+<th scope="col" style="text-align: right;" class="num">Locked Test F1</th>
+<th scope="col" style="text-align: left;">CPU Scoring Profile</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Heuristic Baseline (Week 2)</td>
+<td style="text-align: left;">4 regex rules (6 security keywords)</td>
+<td style="text-align: right;" class="num">0.391</td>
+<td style="text-align: right;">66.7% (<code>t=0.50</code>)</td>
+<td style="text-align: right;" class="num">0.444</td>
+<td style="text-align: right;" class="num">0.615</td>
+<td style="text-align: right;" class="num">0.444</td>
+<td style="text-align: right;" class="num">69.2%</td>
+<td style="text-align: right;" class="num">0.621</td>
+<td style="text-align: left;">Microseconds; exact word match</td>
+</tr>
+<tr>
+<td style="text-align: left;">TF-IDF + Tabular <code>LogisticRegression</code></td>
+<td style="text-align: left;">49 features (49 slopes + 1 intercept)</td>
+<td style="text-align: right;" class="num">0.486</td>
+<td style="text-align: right;">72.2% (<code>t*=0.082</code>)</td>
+<td style="text-align: right;" class="num">0.273</td>
+<td style="text-align: right;" class="num">0.435</td>
+<td style="text-align: right;" class="num">0.400</td>
+<td style="text-align: right;" class="num">69.2%</td>
+<td style="text-align: right;" class="num">0.254</td>
+<td style="text-align: left;">Sub-ms dot product; linear weights</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>HistGBDT</code> (<code>HistGradientBoostingClassifier</code>)</td>
+<td style="text-align: left;">49 features (32 depth-3 trees, native <code>NaN</code>)</td>
+<td style="text-align: right;" class="num">0.555</td>
+<td style="text-align: right;">77.8% (<code>t*=0.117</code>)</td>
+<td style="text-align: right;" class="num">0.375</td>
+<td style="text-align: right;" class="num">0.348</td>
+<td style="text-align: right;" class="num">0.235</td>
+<td style="text-align: right;" class="num">53.8%</td>
+<td style="text-align: right;" class="num">0.111</td>
+<td style="text-align: left;">Low-ms branch lookups; split paths</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read that table like an experienced engineer defending a launch plan—don’t rubber-stamp the fanciest model. On <em>validation ranking</em> (<code>PR-AUC</code>), <code>LogisticRegression</code> beat the heuristic (<code>0.486</code> vs. <code>0.391</code>), and <code>HistGBDT</code> lifted validation <code>PR-AUC</code> further (<code>0.555</code>). Yet on the <strong>locked post-drift test window</strong>, <code>HistGBDT</code> suffered severe <a class="glossary-term" href="glossary.html#term-precision-and-recall" data-term="precision and recall" data-def="Precision is the share of positive alerts that are truly positive; recall is the share of truly positive cases the model catches.">precision and recall</a> drop (<code>53.8%</code> recall, <code>0.111</code> F1), trailing both <code>LogisticRegression</code> (<code>69.2%</code> recall, <code>0.254</code> F1) and the simple keyword heuristic (<code>69.2%</code> recall, <code>0.621</code> F1). That is exactly why you run a locked post-drift check instead of celebrating validation <code>PR-AUC</code> alone!</p>
+<p>Keep two honest measurement caveats in mind when reading the F1 columns. First, F1 isn’t directly comparable across mismatched recall targets. <code>Heuristic</code> sits fixed at <code>66.7%</code> validation recall (<code>57.1%</code> precision, <code>0.615</code> F1), whereas we pushed <code>HistGBDT</code> down to <code>t* = 0.073</code> (<code>83.3%</code> recall, <code>23.8%</code> precision, <code>0.370</code> Val F1)—even though at default <code>t = 0.50</code>, <code>HistGBDT</code> beats <code>Heuristic</code> in Val F1 (<code>0.667</code> vs. <code>0.615</code>). Second, our compact teaching pipeline (<code>max_vocab=36</code>, <code>df &lt;= 220</code>) dropped rarer security words like <code>leaked</code> and <code>compromised</code> that a 5,000-token bigram TF-IDF pipeline would keep.</p>
+<p>Because of those two confounders, don’t point to the raw F1 gap against regex alone as proof that classical ML is dead. The real text-understanding ceiling shows up in three deeper failure patterns:</p>
+<ul>
+<li><em>Long-ticket dilution:</em> <code>HistGBDT</code> falls to <code>0.174</code> F1 on <code>long (&gt;=55w)</code> tickets. In-vocabulary troubleshooting logs inflate the L2 norm and drown out two security terms.</li>
+<li><em>Post-drift precision collapse:</em> Freezing <code>t* = 0.073</code> onto May–June 2026 tickets keeps <code>84.6%</code> recall, yet alerts fire on <code>126</code> of <code>360</code> tickets (<code>35.0%</code> of traffic). Test precision drops to <code>8.7%</code> (<code>0.158</code> F1 vs. <code>LogisticRegression</code>’s <code>0.250</code>) as missing pre-drift terms route unfamiliar tickets into sparse-TF-IDF leaves above <code>0.073</code>.</li>
+<li><em>Negation and paraphrase blindness:</em> Bag-of-words ignores word order. It struggles to separate <code>"Not a security breach -- our own CI script rotated the OAuth token"</code> from a real leak, and scores <code>"Suspected prompt injection / cross-account lookup via support bot"</code> at just <code>p = 0.054</code> (loss <code>2.91</code>). That <code>novel_paraphrase</code> and negation ceiling persists even with a much larger vocabulary.</li>
+</ul>
+<p>That gives you a crisp engineering rule. On clean tabular jobs like churn, fraud, or SLA risk, start with <code>HistGradientBoostingClassifier</code> inside a leakage-free <code>Pipeline</code>. Move to PyTorch neural nets only when slices and top-loss audits prove that word order, negation, and paraphrases cap performance.</p>
+<h3 id="week-3-study-plan-core-resources-and-interview-signals">Week 3 Study Plan, Core Resources, and Interview Signals</h3>
+<p>Before starting Part II, finish your Week 3 lab deliverables and pair them with core references:</p>
+<ul>
+<li><em>Weekly lab checklist:</em> Run <code>ch03/wrong_way_headline_accuracy.py</code> to see <code>98.50%</code> accuracy fail the <code>growth</code>-tier floor. Run <code>ch03/relaydesk_gbdt_slices.py</code> to confirm the <code>0.617</code> PR-AUC gain and <code>ch03/pr_curves_security.svg</code> chart. Finish <code>exercises/ch03/exercise_top_loss_audit.py</code> to verify your top-10 buckets and <code>t* = 0.073</code> cutoff.</li>
+<li><em>Core readings and lectures:</em> Pair these labs with DeepLearning.AI’s Machine Learning Specialization (Course 2, Week 4 on decision trees, Random Forests, and XGBoost) and fast.ai’s top-down <em>Practical Deep Learning for Coders</em> <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Add Made With ML’s slice evaluation guide, the scikit-learn Common Pitfalls docs <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>, and Chapters 3–4 of Chip Huyen’s <em>AI Engineering</em> <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</li>
+</ul>
+<p>In an ML engineering screen, an interviewer spots <code>0.555</code> validation PR-AUC in your RelayDesk README and pushes back: <em>“Why start with trees—and why did locked-test precision drop to 6.2%?”</em> You now have a sharp, evidence-backed answer.</p>
+<p>You point to sharp tabular splits and native <code>NaN</code> handling for testing GBDTs first. Next, you show how <code>95.67%</code> accuracy hid <code>33.3%</code> <code>growth</code> recall. Finally, you walk through your top-loss audit (<code>6</code> rename-drift rows, <code>2</code> prompt-injection paraphrases, <code>2</code> multi-issue vocabulary gaps) to separate data fixes from model upgrades.</p>
+<p>Hiring managers scan portfolio repos for those exact three artifacts. Pair automated zero-leakage assertions with a PR-AUC threshold table, a slice scorecard, and a top-loss audit. That stands miles above a notebook printing one headline accuracy score.</p>
+<h3 id="what-part-i-builtand-where-word-counts-hit-their-wall">What Part I Built—and Where Word Counts Hit Their Wall</h3>
+<p>Across Part I, you turned RelayDesk from a raw CSV into an honest engineering system. You locked down chronological and group splits in Week 1 and built cheap heuristic and linear baselines in Week 2. In Week 3, you added histogram-boosted trees with PR-AUC tuning, slice checks, and top-loss audits. That baseline-and-measurement habit separates real ML engineering from blind model hopping.</p>
+<p>Our classical pipelines dominate clean tabular columns, yet our top-loss audit leaves one clear gap. When raw ticket text carries negation, word order, and paraphrased intent that bag-of-words counts miss, classical feature engineering hits its ceiling—leaving open how to build and debug learned neural representations from the ground up.</p>
+<aside class="callout callout-recap" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h9a1 1 0 0 1 1 1v11.5L8 11.3l-5.5 3.2V3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>Part I Recap: Classical ML Foundations &amp; Evaluation</div><div class="callout-body"><ul>
+<li><em>Lock pipelines before modeling (Weeks 1–3):</em> Split by time or customer group first. Fit encoders, TF-IDF vocabularies, and imputers strictly on training rows inside a <code>Pipeline</code>, and tune cutoffs only on validation <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</li>
+<li><em>Use trees for tables and PR curves for rare events:</em> On RelayDesk’s text-heavy 49-feature set, real scikit-learn <code>HistGradientBoostingClassifier</code> improves validation PR-AUC (<code>0.555</code> vs. <code>0.486</code> for linear regression), yet loses locked-test F1 (<code>0.111</code> vs. <code>0.254</code> and <code>0.621</code> for the regex heuristic) under vocabulary drift. Validation-only tuning lifts recall from <code>50.0%</code> to <code>77.8%</code> without retraining.</li>
+<li><em>Let slices and top-loss audits guide upgrades:</em> Headline accuracy (<code>95.67%</code>) hides subgroup collapse (<code>33.3%</code> <code>growth</code> recall), and checking the top 10 validation losses splits misses into <code>rename_drift</code> (<code>6</code>), <code>novel_paraphrase</code> (<code>2</code>), and <code>multi_issue_vocab_gap</code> (<code>2</code>).</li>
+</ul>
+<p><em>Interleaved Retrieval Check (Weeks 1–3):</em> Run <code>ch03/relaydesk_gbdt_slices.py</code> and verify Week 1’s timestamp and vocabulary checks alongside Week 2’s linear baseline. Suppose someone calls <code>pipe.fit(train + val)</code> while still training <code>gbdt</code> on <code>train</code> only. Which assertion fires? Why won’t that alone teach <code>HistGBDT</code> to split on <code>"flex"</code>, whereas shuffling <code>train + val</code> before training <em>does</em> shrink <code>rename_drift</code> loss artificially?</p></div></aside>
+
+<details class="hint-box"><summary>Show Check</summary><div class="hint-body"><p>Calling <code>pipe.fit(train + val)</code> immediately trips <code>assert "flex" not in pipe.vocab</code>. Even without that check, <code>"flex"</code> and <code>"mesh"</code> appear zero times in <code>train</code>. That means <code>X_tr_raw</code> holds constant <code>0.0</code> in those columns, so <code>HistGBDT</code> creates zero split edges for them. Instead, <code>pipe.fit(train + val)</code> leaks future IDF/scaling stats and evicts pre-drift words from the 36-word cap.</p>
+<p>To make <code>rename_drift</code> loss shrink artificially, post-drift rows and labels must leak into <em>model training</em>. For example, a shuffled random split across <code>train + val</code> lets trees split straight on <code>"Northbridge Mesh"</code> and <code>"Flex Credits"</code>. Offline scores look rosy while live traffic still breaks.</p></div></details>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch03-week-3-trees-ensembles-and-slice-bas-1" role="doc-footnote">Grinsztajn et al. [@src-grinsztajn2022] compared GBDTs against MLPs and tabular nets across 45 medium-sized tabular datasets (excluding free text). Trees won on noisy columns and step boundaries. Our <code>ch03/_gbdt_core.py</code> wraps real scikit-learn <code>HistGradientBoostingClassifier</code> (<code>max_iter=32</code>, <code>max_depth=3</code>, <code>max_bins=24</code>, <code>early_stopping=False</code>) so native <code>NaN</code> histogram routing executes directly inside scikit-learn. <a class="fn-back" href="#fnref-ch03-week-3-trees-ensembles-and-slice-bas-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-week-3-trees-ensembles-and-slice-bas-2" role="doc-footnote">Check calibration with a reliability curve (or <code>CalibratedClassifierCV</code> on validation) before treating raw <code>predict_proba</code> outputs as true event probabilities. <a class="fn-back" href="#fnref-ch03-week-3-trees-ensembles-and-slice-bas-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-week-3-trees-ensembles-and-slice-bas-3" role="doc-footnote">Average precision (step-function PR-AUC from <code>pr_curve_and_auc</code> and <code>average_precision_score</code>) sums $\Delta \text{Recall} \times \text{Precision}$ across ranked cutoffs. It avoids optimistic linear interpolation on imbalanced curves; the plot above renders matching step-function segments. <a class="fn-back" href="#fnref-ch03-week-3-trees-ensembles-and-slice-bas-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-week-3-trees-ensembles-and-slice-bas-4" role="doc-footnote">Note three edge cases in <code>pick_val_threshold</code>: its loop is $O(N^2)$ (at <code>N &gt;= 100,000</code>, use $O(N \log N)$ <code>precision_recall_curve</code>), it falls back to <code>0.50</code> if <code>y_val</code> has zero positives (guard explicitly), and it picks a sample score $p_k$ rather than the midpoint $(p_k + p_{k+1}) / 2$. Rounding <code>0.0728</code> to <code>0.073</code> in config flips borderline rows (<code>0.0728 &gt;= 0.073</code> is <code>False</code>), so store full precision or midpoints. <a class="fn-back" href="#fnref-ch03-week-3-trees-ensembles-and-slice-bas-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-week-3-trees-ensembles-and-slice-bas-5" role="doc-footnote">Made With ML’s evaluation lessons show how high overall accuracy hides minority-class collapse. Reliable teams add per-slice checks, directional tests, and automated CI/CD release rules. <a class="fn-back" href="#fnref-ch03-week-3-trees-ensembles-and-slice-bas-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-week-3-trees-ensembles-and-slice-bas-6" role="doc-footnote">Fast.ai’s <code>interp.plot_top_losses()</code> and confusion matrices encourage reading high-loss predictions after a fast baseline. That habit catches label noise before architecture tuning. <a class="fn-back" href="#fnref-ch03-week-3-trees-ensembles-and-slice-bas-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch02.html">&larr; Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a><a href="ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

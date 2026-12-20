@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 4: Tensors, Autograd, and Backpropagation From Scratch — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html" class="active">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~33 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch04"><div class="part-divider-card"><div class="part-divider-kicker">Part 2</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Deep Learning and PyTorch Engineering (Weeks 4-6)</div><p style="margin:0;color:var(--muted);">Demystify PyTorch from raw tensors and manual backpropagation up to modern mixed-precision training loops—treating neural network debugging as a disciplined systems skill rather than hyperparameter superstition.</p></div>
+<div class="chapter-kicker">Part 2 · Chapter 4<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="week-4-tensors-autograd-and-backpropagation-from-scratch">Week 4: Tensors, Autograd, and Backpropagation From Scratch</h1>
+<div class="chapter-meta">Estimated reading time: ~33 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Catch silent tensor broadcasting and shape bugs before loss reduction with strict boundary checks.</li>
+<li>Build a 50-line scalar autograd engine with topological sorting and check its gradients numerically.</li>
+<li>Train a leakage-free PyTorch <code>Dataset</code>, <code>DataLoader</code>, and learned embedding plus multilayer perceptron (MLP) model on RelayDesk.</li>
+<li>Verify custom PyTorch backward passes with finite differences and <code>torch.autograd.gradcheck</code> before scaling up.</li>
+</ul></div></aside>
+
+<p>Take <code>64</code> predicted scores and <code>64</code> urgency labels from RelayDesk’s first batch. When you run one plain subtraction (<code>preds - targets</code>) on those PyTorch <em>tensors</em> (N-dimensional numeric arrays), zero errors fire. Yet PyTorch silently builds a <code>4,096</code>-cell grid and inflates batch loss by <code>16.8x</code>—jumping from <code>0.0197</code> to <code>0.3306</code>.</p>
+<p>No crash stops you. No stack trace flags the bad line. As Andrej Karpathy warns in <em>A Recipe for Training Neural Networks</em>, neural net training is a leaky abstraction that fails silently <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. Unlike a web service that throws an exception on a bad index, a broken training loop keeps running. It prints moving loss values while quietly learning junk.</p>
+<p>That silent failure habit is where Part II starts. Across Weeks 1–3, you built RelayDesk’s classical machine learning (ML) stack on strict time and account splits. You began with a fast rule-based baseline (checking the bus schedule before buying a sports car for your commute). Next, you added regularized Term Frequency–Inverse Document Frequency (<a class="glossary-term" href="glossary.html#term-tf-idf" data-term="TF-IDF" data-def="Term Frequency–Inverse Document Frequency, a classic bag-of-words weighting scheme that emphasizes words frequent in one ticket yet rare across the corpus.">TF-IDF</a>) logistic regression and a tuned <code>HistGradientBoostingClassifier</code>. That tree model hit <code>0.617</code> Precision-Recall Area Under the Curve (<a class="glossary-term" href="glossary.html#term-pr-auc" data-term="PR-AUC" data-def="Area under the Precision-Recall curve (average precision), preferred over ROC-AUC when positive cases are rare and false alarms are costly.">PR-AUC</a>) and <code>83.3%</code> validation security recall.</p>
+<p>Your Week 3 top-loss audit proved why we’ve earned deep learning. Bag-of-words counts hit a clear wall on long-ticket dilution, negation, and paraphrased attacks. Now we step into PyTorch from scratch. Before you write a single layer, we’ll answer two key questions. Why do PyTorch engineers guard tensor shapes so closely, and what actually happens inside <code>loss.backward()</code>?</p>
+<h2 id="41-why-shape-64-plus-64-1-ruins-your-loss-without-raising-an-error">4.1 Why Shape <code>(64,)</code> Plus <code>(64, 1)</code> Ruins Your Loss Without Raising an Error</h2>
+<p>How can two tensors with the exact same <code>64</code> numbers quietly create a <code>4,096</code>-element grid? Walk through an illustrative engineering scene on Northbridge Cloud’s <code>relaydesk_tickets_v1</code> dataset. Hannah Kowalski is wiring RelayDesk’s first PyTorch model with Staff ML Engineer Kenji Watanabe.</p>
+<p>Hannah loads the first <code>64</code> chronological pre-drift tickets from <code>relaydesk_tickets_v1.csv</code> for a quick shape check. Her scoring head emits a 1D tensor of urgency scores with shape <code>(64,)</code>. Her data loader emits binary <code>is_urgent</code> labels as a 2D column with shape <code>(64, 1)</code>. Both tensors hold <code>64</code> floats, so she writes <code>diff = preds - targets</code> and averages squared error via <code>(diff ** 2).mean()</code>.</p>
+<p>Her model’s scores are already strong—about <code>0.88</code> on urgent tickets and <code>0.12</code> on routine ones. The true Mean Squared Error (MSE) sits near <code>0.02</code>. Yet her terminal prints <code>0.3306</code>.</p>
+<p>The cause is <strong><a class="glossary-term" href="glossary.html#term-tensor-broadcasting" data-term="tensor broadcasting" data-def="The automatic rule that aligns arrays or tensors of different shapes during arithmetic by expanding length-1 dimensions—useful when intentional, but a frequent source of silent shape bugs.">tensor broadcasting</a></strong>: the automatic rule that lines up tensors of different shapes during math by stretching size-1 axes. Broadcasting makes clean code easy when you want it, like adding one bias vector to every batch row. When two tensors accidentally disagree on a trailing <code>1</code>, broadcasting turns a 1-to-1 difference into an all-pairs grid with zero warnings.</p>
+<h3 id="watching-a-64-row-batch-quietly-explode-to-4096-pairs">Watching a 64-Row Batch Quietly Explode to 4,096 Pairs</h3>
+<p>Don’t trust a loss curve before running the broken code yourself. Listing <code>ch04/wrong_way_broadcast_bug.py</code> repeats Hannah’s mismatch on the first <code>64</code> RelayDesk tickets. It prints the <code>16.8x</code> loss jump, then halts on an explicit shape check.</p>
+<p><strong>Listing 4.1 — <code>ch04/wrong_way_broadcast_bug.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">preds_raw</span><span class="p">,</span> <span class="n">targets_raw</span> <span class="o">=</span> <span class="n">load_batch</span><span class="p">(</span><span class="n">batch_size</span><span class="o">=</span><span class="mi">64</span><span class="p">)</span>
+
+    <span class="c1"># Model output is 1D (64,); DataLoader column is 2D (64, 1)</span>
+    <span class="n">preds</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">preds_raw</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">targets</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span>
+        <span class="p">[[</span><span class="n">y</span><span class="p">]</span> <span class="k">for</span> <span class="n">y</span> <span class="ow">in</span> <span class="n">targets_raw</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span>
+    <span class="p">)</span>  <span class="err">②</span>
+
+    <span class="c1"># WRONG WAY: silent outer broadcast -&gt; (64, 64) = 4,096 pairs!</span>
+    <span class="n">bad_diff</span> <span class="o">=</span> <span class="n">preds</span> <span class="o">-</span> <span class="n">targets</span>  <span class="err">③</span>
+    <span class="n">bad_loss</span> <span class="o">=</span> <span class="p">(</span><span class="n">bad_diff</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+
+    <span class="c1"># RIGHT WAY: align shapes explicitly before subtracting</span>
+    <span class="n">aligned_targets</span> <span class="o">=</span> <span class="n">targets</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">good_diff</span> <span class="o">=</span> <span class="n">preds</span> <span class="o">-</span> <span class="n">aligned_targets</span>
+    <span class="n">good_loss</span> <span class="o">=</span> <span class="p">(</span><span class="n">good_diff</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+
+    <span class="n">ratio</span> <span class="o">=</span> <span class="n">bad_loss</span> <span class="o">/</span> <span class="n">good_loss</span>
+    <span class="n">report</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"preds    : shape=</span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">preds</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"dtype=</span><span class="si">{</span><span class="n">preds</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2">, device=</span><span class="si">{</span><span class="n">preds</span><span class="o">.</span><span class="n">device</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"numel=</span><span class="si">{</span><span class="n">preds</span><span class="o">.</span><span class="n">numel</span><span class="p">()</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"targets  : shape=</span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"dtype=</span><span class="si">{</span><span class="n">targets</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2">, device=</span><span class="si">{</span><span class="n">targets</span><span class="o">.</span><span class="n">device</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"numel=</span><span class="si">{</span><span class="n">targets</span><span class="o">.</span><span class="n">numel</span><span class="p">()</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"bad_diff : shape=</span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">bad_diff</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"numel=</span><span class="si">{</span><span class="n">bad_diff</span><span class="o">.</span><span class="n">numel</span><span class="p">()</span><span class="si">}</span><span class="s2"> (silent 64x expansion)</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"good_diff: shape=</span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">good_diff</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"numel=</span><span class="si">{</span><span class="n">good_diff</span><span class="o">.</span><span class="n">numel</span><span class="p">()</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Silent broadcast MSE loss : </span><span class="si">{</span><span class="n">bad_loss</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Aligned elementwise MSE   : </span><span class="si">{</span><span class="n">good_loss</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(bug inflates loss by </span><span class="si">{</span><span class="n">ratio</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">x)</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+
+    <span class="c1"># Boundary assertion catches the silent shape mismatch loudly</span>
+    <span class="k">assert</span> <span class="n">preds</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="n">targets</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="p">(</span>  <span class="err">④</span>
+        <span class="sa">f</span><span class="s2">"Shape mismatch before loss: preds=</span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">preds</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"vs targets=</span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">. "</span>
+        <span class="sa">f</span><span class="s2">"Align with targets.squeeze(-1) or preds.unsqueeze(-1)."</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>preds</code> has 1D shape <code>(64,)</code>, a common output from <code>.squeeze()</code> or a flat scoring head.</li>
+<li><span class="code-ann-badge">2</span> <code>targets</code> arrives as a 2D column <code>(64, 1)</code>, the default shape from many tabular loaders.</li>
+<li><span class="code-ann-badge">3</span> Subtracting <code>(64,)</code> minus <code>(64, 1)</code> silently stretches into a <code>(64, 64)</code> matrix of <code>4,096</code> pairs before <code>.mean()</code> hides it in one scalar.</li>
+<li><span class="code-ann-badge">4</span> The boundary check compares <code>.shape</code> before loss math and throws a loud <code>AssertionError</code> right away.</li>
+</ul>
+<p>Run <code>ch04/wrong_way_broadcast_bug.py</code> to see the real tensor trace:</p>
+<div class="codehilite"><pre><span></span><code>preds    : shape=(64,), dtype=torch.float32, device=cpu, numel=64
+targets  : shape=(64, 1), dtype=torch.float32, device=cpu, numel=64
+bad_diff : shape=(64, 64), numel=4096 (silent 64x expansion)
+good_diff: shape=(64,), numel=64
+Silent broadcast MSE loss : 0.3306
+Aligned elementwise MSE   : 0.0197 (bug inflates loss by 16.8x)
+Traceback (most recent call last):
+  File "ch04\wrong_way_broadcast_bug.py", line 84, in &lt;module&gt;
+    main()
+  File "ch04\wrong_way_broadcast_bug.py", line 76, in main
+    assert preds.shape == targets.shape, (  ④
+AssertionError: Shape mismatch before loss: preds=(64,) vs targets=(64, 1). Align with targets.squeeze(-1) or preds.unsqueeze(-1).
+</code></pre></div>
+
+<p>Look closely at those six lines. Every field looks fine at a glance: total element count <code>numel=64</code>, <code>dtype=torch.float32</code>, and <code>device=cpu</code>. Only reading the shapes side by side exposes the trap: <code>(64,)</code> versus <code>(64, 1)</code>.</p>
+<p>When PyTorch runs <code>preds - targets</code>, <code>bad_diff</code> jumps to <code>shape=(64, 64)</code> and <code>numel=4096</code>—a silent <code>64x</code> blow-up. Row <code>i</code> subtracts ticket <code>i</code>’s label from all <code>64</code> predictions across the batch. Urgent tickets get paired against routine tickets, and routine ones against urgent ones.</p>
+<p>Averaging all <code>4,096</code> squared errors prints <code>0.3306</code>. That inflates the true aligned error (<code>0.0197</code>) by <code>16.8x</code>. Worse still, during training, gradients pull every prediction toward the batch’s average urgency rate rather than its own ticket’s label. The loss still drops at first, fooling you while the model collapses to a flat constant <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>.</p>
+<h3 id="the-three-step-broadcasting-rule-and-tensor-metadata-checklist">The Three-Step Broadcasting Rule and Tensor Metadata Checklist</h3>
+<p>You can predict any PyTorch broadcast in three plain steps:</p>
+<ol>
+<li><em>Line shapes up on the right.</em> Pad the shorter shape with leading <code>1</code>s on the <em>left</em> until both share the same rank (number of axes). Here, <code>(64,)</code> turns into <code>(1, 64)</code> beside <code>(64, 1)</code>.</li>
+<li><em>Check axes from right to left.</em> Two axes match if they’re equal or one equals <code>1</code>. Axis 1 pairs <code>64</code> with <code>1</code> (<code>64</code>), and axis 0 pairs <code>1</code> with <code>64</code> (<code>64</code>).</li>
+<li><em>Stretch every <code>1</code> or crash.</em> Any axis of size <code>1</code> expands virtually to match its partner, giving <code>(64, 64)</code>. PyTorch throws a <code>RuntimeError</code> only when two non-<code>1</code> axes clash (like <code>64</code> vs. <code>4</code>).</li>
+</ol>
+<p>Shape isn’t the only field to watch. Seasoned PyTorch engineers check <code>.shape</code>, <code>.dtype</code>, and <code>.device</code> together at every module boundary.</p>
+<p>PyTorch uses 32-bit floats (<code>torch.float32</code>) by default for weights and continuous features, though large GPU runs often use 16-bit formats like <code>bfloat16</code> or <code>float16</code> (Week 6). For discrete class-index targets, <code>nn.CrossEntropyLoss</code> strictly requires 64-bit integers (<code>torch.int64</code>), though it also accepts floating-point <code>(B, C)</code> tensors for soft probability targets. Meanwhile, <code>.device</code> tracks memory placement (<code>cpu</code> or <code>cuda:0</code> on a Graphics Processing Unit, or GPU). Mixing devices halts the script, and stray <code>.cpu()</code> or <code>.tolist()</code> calls inside a training loop quietly stall GPU speed.</p>
+<p>Keep this shape cheat-sheet beside your terminal whenever you wire a PyTorch layer or loss:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Operation / Shapes</th>
+<th scope="col" style="text-align: left;">Broadcast Result</th>
+<th scope="col" style="text-align: left;">Status</th>
+<th scope="col" style="text-align: left;">Why It Works or Fails</th>
+<th scope="col" style="text-align: left;">Defensive Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>(64, 128) + (128,)</code></td>
+<td style="text-align: left;"><code>(64, 128)</code></td>
+<td style="text-align: left;">Safe</td>
+<td style="text-align: left;">Lines bias up as <code>(1, 128)</code> across all rows</td>
+<td style="text-align: left;">Assert <code>x.shape[-1] == b.shape[0]</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>(64, 128) * (64, 1)</code></td>
+<td style="text-align: left;"><code>(64, 128)</code></td>
+<td style="text-align: left;">Safe</td>
+<td style="text-align: left;">Scales each ticket row by its own weight</td>
+<td style="text-align: left;">Assert <code>weights.shape == (B, 1)</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>(64,) - (64, 1)</code></td>
+<td style="text-align: left;"><code>(64, 64)</code></td>
+<td style="text-align: left;">Silent bug</td>
+<td style="text-align: left;">Expands to 4,096 diffs; ruins <code>.mean()</code> loss</td>
+<td style="text-align: left;">Assert 2D column, <code>.squeeze(-1)</code> + shape <code>assert</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>(1, 64) - (64, 1)</code></td>
+<td style="text-align: left;"><code>(64, 64)</code></td>
+<td style="text-align: left;">Silent bug</td>
+<td style="text-align: left;">Swapped size-1 axes build the same grid</td>
+<td style="text-align: left;">Check <code>numel == B</code>, <code>.reshape(-1)</code>, + shape <code>assert</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>(64, 4) + (64,)</code></td>
+<td style="text-align: left;"><code>RuntimeError</code></td>
+<td style="text-align: left;">Loud crash</td>
+<td style="text-align: left;">Trailing <code>4</code> and <code>64</code> can’t broadcast</td>
+<td style="text-align: left;">Use <code>v.unsqueeze(1)</code> to add per-row offsets</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>(1, 1).squeeze()</code></td>
+<td style="text-align: left;"><code>()</code> scalar</td>
+<td style="text-align: left;">Edge-case bug</td>
+<td style="text-align: left;">Bare <code>.squeeze()</code> drops the batch axis on <code>B=1</code></td>
+<td style="text-align: left;">Assert <code>ndim == 2</code> before <code>.squeeze(-1)</code> (or check shape before <code>.reshape(-1)</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>That last row bites real teams constantly. Say a validation split has <code>577</code> rows with batch size <code>64</code>. Nine batches have shape <code>(64, 1)</code>, so bare <code>targets.squeeze()</code> returns <code>(64,)</code>. The final 1-row batch has shape <code>(1, 1)</code>, and bare <code>.squeeze()</code> strips <em>both</em> axes into a 0D scalar <code>()</code>, crashing your loop on the last step.</p>
+<p>Passing <code>.squeeze(-1)</code> fixes <code>(1, 1) -&gt; (1,)</code>, yet watch one subtle twist: if <code>targets</code> arrives <em>already</em> 1D with shape <code>(1,)</code>, <code>.squeeze(-1)</code> still strips it to <code>()</code>. Assert <code>targets.ndim == 2 and targets.shape[-1] == 1</code> before calling <code>.squeeze(-1)</code>. If you normalize with <code>targets.reshape(-1)</code> instead, always pair it with <code>assert preds.shape == targets.shape</code>—otherwise <code>.reshape(-1)</code> will silently flatten an accidental <code>(64, 4)</code> class matrix into <code>(256,)</code>.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Which Lines Fail Silently and Which Crash?</div><div class="callout-body"><p>On a RelayDesk batch of <code>B = 32</code> tickets across <code>4</code> classes, predict the output shape (or <code>RuntimeError</code>) for each line:</p>
+<ol>
+<li><code>scores</code> is <code>(32, 4)</code> and <code>class_bias</code> is <code>(4,)</code>: what’s <code>(scores + class_bias).shape</code>?</li>
+<li><code>scores</code> is <code>(32, 4)</code> and <code>row_weights</code> is <code>(32,)</code>: what happens on <code>scores * row_weights</code>?</li>
+<li>On a final <code>B = 1</code> batch, <code>preds</code> is <code>(1,)</code> and <code>targets</code> is <code>(1, 1)</code>. After <code>targets = targets.squeeze()</code>, what’s <code>(preds - targets).shape</code>, and why is bare <code>.squeeze()</code> still risky?</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><ol>
+<li><code>(32, 4)</code>—safe broadcast (<code>(4,)</code> lines up as <code>(1, 4)</code>).</li>
+<li><code>RuntimeError</code>—trailing <code>4</code> clashes with <code>32</code>. Fix it with <code>scores * row_weights.unsqueeze(-1)</code>.</li>
+<li>Bare <code>.squeeze()</code> turns <code>(1, 1)</code> into <code>()</code>. Then <code>preds - targets</code> still broadcasts to <code>(1,)</code> by luck, hiding the lost batch axis until <code>len(targets)</code> or <code>assert preds.shape == targets.shape</code> fails. Assert <code>targets.ndim == 2</code> before <code>targets.squeeze(-1)</code> (or call <code>targets.reshape(-1)</code>).</li>
+</ol></div></details>
+
+<h3 id="why-top-down-shape-discipline-beats-memorizing-proofs">Why Top-Down Shape Discipline Beats Memorizing Proofs</h3>
+<p>Many coders put off PyTorch because they expect months of hard calculus proofs upfront. Fast.ai’s <em>Practical Deep Learning for Coders</em> takes the opposite view <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Coders with about one year of Python can train working models right in Lesson 1 on free cloud GPUs (Colab or Kaggle), then unpack the math as they go.</p>
+<p>PyTorch’s official tensor tutorials build that same habit: check <code>.shape</code>, <code>.dtype</code>, and <code>.device</code> at every step. In real jobs, far more bugs come from silent broadcasts, bad loss reductions, or broken scaling than from deep math errors <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>.</p>
+<p>That check also protects you when writing fast prototypes or reviewing AI-assisted PyTorch code. An assistant or quick draft can emit a clean-looking loop in seconds and still leave <code>preds</code> at <code>(64,)</code> beside <code>targets</code> at <code>(64, 1)</code>. Because neural loops fail silently rather than crashing <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>, runtime shape assertions turn subtle visual misses into instant line-one catches.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Guard RelayDesk&#x27;s Loss Boundary</div><div class="callout-body"><p>Copy <code>companion/ch04/wrong_way_broadcast_bug.py</code> and fix the boundary guard in three steps:</p>
+<ol>
+<li>Assert <code>targets.ndim == 2 and targets.shape[-1] == 1</code> before calling <code>targets.squeeze(-1)</code> (not bare <code>.squeeze()</code>). Check that <code>load_batch(batch_size=1)</code> keeps shape <code>(1,)</code>.</li>
+<li>Add pre-loss checks confirming <code>preds.shape == targets.shape</code>, <code>preds.dtype == targets.dtype == torch.float32</code>, and <code>preds.device == targets.device</code>.</li>
+<li><em>Interleaved Retrieval (Week 2):</em> Run Week 2’s binary cross-entropy (<code>-[y * log(p) + (1 - y) * log(1 - p)]</code>) on the <code>64</code>-ticket batch with and without the <code>(64,)</code> vs. <code>(64, 1)</code> bug. Clamp <code>p</code> into <code>[1e-7, 1 - 1e-7]</code> so <code>log(0)</code> never yields <code>0 * -inf = NaN</code> (in real training, use <code>F.binary_cross_entropy_with_logits</code>), then compare against <code>companion/solutions/ch04/solution_custom_backward.py</code>.</li>
+</ol></div></aside>
+
+<p>Once shape, dtype, and device checks guard every boundary, silent expansions turn into loud one-line errors. Now we’re ready to open the hood and see how gradients flow backward through those tensors.</p>
+<h2 id="sec-micro-autograd">4.2 Building a 50-Line Autograd Engine Before Trusting PyTorch</h2>
+<p>If you strip away GPU kernels and C++ wrappers, what is <a class="glossary-term" href="glossary.html#term-backpropagation" data-term="backpropagation" data-def="The chain-rule algorithm that walks backward through a computational graph from the scalar loss to calculate how much each weight contributed to the error.">backpropagation</a> really doing? Peel back the library code, and the whole engine fits in fifty lines of plain Python.</p>
+<p>Trace one toy ticket score through a tiny two-layer scalar net. Start with input <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x = 2.0"><mrow><mi>x</mi><mo>=</mo><mn>2.0</mn></mrow></math> and target <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="y = 1.0"><mrow><mi>y</mi><mo>=</mo><mn>1.0</mn></mrow></math>. Layer 1 has <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_1 = 0.5"><mrow><msub><mi>w</mi><mn>1</mn></msub><mo>=</mo><mn>0.5</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b_1 = 0.1"><mrow><msub><mi>b</mi><mn>1</mn></msub><mo>=</mo><mn>0.1</mn></mrow></math>, while Layer 2 has <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_2 = -0.6"><mrow><msub><mi>w</mi><mn>2</mn></msub><mo>=</mo><mo>−</mo><mn>0.6</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b_2 = 0.2"><mrow><msub><mi>b</mi><mn>2</mn></msub><mo>=</mo><mn>0.2</mn></mrow></math>.</p>
+<p>Walk forward one number at a time. Layer 1 computes <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z_1 = 0.5(2.0) + 0.1 = 1.1000"><mrow><msub><mi>z</mi><mn>1</mn></msub><mo>=</mo><mn>0.5</mn><mo>(</mo><mn>2.0</mn><mo>)</mo><mo>+</mo><mn>0.1</mn><mo>=</mo><mn>1.1000</mn></mrow></math>, then squashes it with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tanh"><mrow><mi mathvariant="normal">tanh</mi></mrow></math> to get <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="h = \tanh(1.1) = 0.8005"><mrow><mi>h</mi><mo>=</mo><mi mathvariant="normal">tanh</mi><mo>(</mo><mn>1.1</mn><mo>)</mo><mo>=</mo><mn>0.8005</mn></mrow></math>. Layer 2 scores <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{y} = -0.6(0.8005) + 0.2 = -0.2803"><mrow><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>=</mo><mo>−</mo><mn>0.6</mn><mo>(</mo><mn>0.8005</mn><mo>)</mo><mo>+</mo><mn>0.2</mn><mo>=</mo><mo>−</mo><mn>0.2803</mn></mrow></math>. Against target <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.0"><mrow><mn>1.0</mn></mrow></math>, the squared error lands at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = (-0.2803 - 1.0)^2 = 1.6392"><mrow><mi>L</mi><mo>=</mo><mo>(</mo><mo>−</mo><mn>0.2803</mn><mo>−</mo><mn>1.0</mn><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mn>1.6392</mn></mrow></math>.</p>
+<p>Now ask the one question that drives learning. Which way should we nudge each of those four weights (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_1, b_1, w_2, b_2"><mrow><msub><mi>w</mi><mn>1</mn></msub><mo>,</mo><msub><mi>b</mi><mn>1</mn></msub><mo>,</mo><msub><mi>w</mi><mn>2</mn></msub><mo>,</mo><msub><mi>b</mi><mn>2</mn></msub></mrow></math>) to push <code>1.6392</code> closer to zero?</p>
+<p>To answer that for any model—four scalars or four billion weights—PyTorch builds a <strong><a class="glossary-term" href="glossary.html#term-computational-graph" data-term="computational graph" data-def="A directed record of every mathematical operation applied to input tensors during a forward pass so derivatives can be traced backward automatically.">computational graph</a></strong>. That graph is a directed map of every forward math step so slopes can be traced backward later. Walking backward from the scalar loss is <strong>backpropagation</strong>: the chain-rule sweep that measures how much each weight caused the final error.</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>The Multi-Knob Audio Mixing Desk</div><div class="callout-body"><p>Think of training a neural net like tuning a multi-knob audio mixing desk while watching a distortion meter. Each knob shifts gain earlier or later in the signal chain. The meter at the end prints one total distortion score (the loss).</p>
+<p>Suppose you nudge the master fader (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_2"><mrow><msub><mi>w</mi><mn>2</mn></msub></mrow></math>) up and distortion drops fast. Its gradient is large and negative, so you turn it up. An earlier preamp knob (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_1"><mrow><msub><mi>w</mi><mn>1</mn></msub></mrow></math>) feeds into an inverted fader (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_2 = -0.6"><mrow><msub><mi>w</mi><mn>2</mn></msub><mo>=</mo><mo>−</mo><mn>0.6</mn></mrow></math>), so turning <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_1"><mrow><msub><mi>w</mi><mn>1</mn></msub></mrow></math> <em>down</em> cuts distortion. Instead of running a separate test for each knob, backpropagation sweeps backward once from the meter and gives every knob’s exact slope in a single pass.</p></div></aside>
+
+<p>Look at how forward numbers and backward slopes flow in opposite directions in <a class="xref" href="#fig-ch04-comp-graph" title="Forward values (solid arrows) and backward chain-rule gradients (dashed arrows) through our two-layer scalar network.">Figure 4.1</a>.</p>
+<figure class="diagram-figure" id="fig-ch04-comp-graph"><img src="../assets/diagrams/fig-ch04-week-4-tensors-autograd-and-backprop-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch04-week-4-tensors-autograd-and-backprop-01.svg" data-dark-src="../assets/diagrams/fig-ch04-week-4-tensors-autograd-and-backprop-01-dark.svg" alt="Flowchart of a two-layer computational graph showing x=2.0, w1=0.5, and b1=0.1 feeding z1=1.10 and h=tanh(z1)=0.8005, combining with w2=-0.6 and b2=0.2 at y_hat=-0.2803 and loss L=1.6392, with backward gradients flowing from L=1.000 through y_hat=-2.561, h=+1.536, and z1=+0.552 to parameter gradients dw1=+1.104 and dw2=-2.050." /><figcaption>Figure 4.1: Forward values (solid arrows) and backward chain-rule gradients (dashed arrows) through our two-layer scalar network.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart of a two-layer computational graph showing x=2.0, w1=0.5, and b1=0.1 feeding z1=1.10 and h=tanh(z1)=0.8005, combining with w2=-0.6 and b2=0.2 at y_hat=-0.2803 and loss L=1.6392, with backward gradients flowing from L=1.000 through y_hat=-2.561, h=+1.536, and z1=+0.552 to parameter gradients dw1=+1.104 and dw2=-2.050.</p></details></figure>
+
+<p>Read the dashed backward path in <a class="xref" href="#fig-ch04-comp-graph" title="Forward values (solid arrows) and backward chain-rule gradients (dashed arrows) through our two-layer scalar network.">Figure 4.1</a> from right to left. At the end, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{dL}{dL} = 1.0"><mrow><mfrac><mrow><mi>d</mi><mi>L</mi></mrow><mrow><mi>d</mi><mi>L</mi></mrow></mfrac><mo>=</mo><mn>1.0</mn></mrow></math>. One step left, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = (\hat{y} - 1)^2"><mrow><mi>L</mi><mo>=</mo><mo>(</mo><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>−</mo><mn>1</mn><msup><mo>)</mo><mn>2</mn></msup></mrow></math> has local slope <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2(\hat{y} - 1) = -2.5606"><mrow><mn>2</mn><mo>(</mo><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>−</mo><mn>1</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>2.5606</mn></mrow></math>.</p>
+<p>Multiply that incoming signal by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="h = 0.8005"><mrow><mi>h</mi><mo>=</mo><mn>0.8005</mn></mrow></math> to get <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{dL}{dw_2} = -2.0498"><mrow><mfrac><mrow><mi>d</mi><mi>L</mi></mrow><mrow><mi>d</mi><msub><mi>w</mi><mn>2</mn></msub></mrow></mfrac><mo>=</mo><mo>−</mo><mn>2.0498</mn></mrow></math>. Multiply it by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_2 = -0.6"><mrow><msub><mi>w</mi><mn>2</mn></msub><mo>=</mo><mo>−</mo><mn>0.6</mn></mrow></math> and the sign flips to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{dL}{dh} = +1.5364"><mrow><mfrac><mrow><mi>d</mi><mi>L</mi></mrow><mrow><mi>d</mi><mi>h</mi></mrow></mfrac><mo>=</mo><mo>+</mo><mn>1.5364</mn></mrow></math>. Next, multiply by the local slope of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tanh"><mrow><mi mathvariant="normal">tanh</mi></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1 - h^2 = 0.3592"><mrow><mn>1</mn><mo>−</mo><msup><mi>h</mi><mn>2</mn></msup><mo>=</mo><mn>0.3592</mn></mrow></math>) to get <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{dL}{dz_1} = +0.5519"><mrow><mfrac><mrow><mi>d</mi><mi>L</mi></mrow><mrow><mi>d</mi><msub><mi>z</mi><mn>1</mn></msub></mrow></mfrac><mo>=</mo><mo>+</mo><mn>0.5519</mn></mrow></math>. Finally, multiply by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x = 2.0"><mrow><mi>x</mi><mo>=</mo><mn>2.0</mn></mrow></math> to find <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{dL}{dw_1} = +1.1037"><mrow><mfrac><mrow><mi>d</mi><mi>L</mi></mrow><mrow><mi>d</mi><msub><mi>w</mi><mn>1</mn></msub></mrow></mfrac><mo>=</mo><mo>+</mo><mn>1.1037</mn></mrow></math>. Every node only needs its own tiny local slope times the gradient coming from the right.</p>
+<h3 id="why-naive-autograd-prototypes-break-silently-on-branching-graphs">Why Naive Autograd Prototypes Break Silently on Branching Graphs</h3>
+<p>When coders write their first <a class="glossary-term" href="glossary.html#term-autograd" data-term="autograd" data-def="PyTorch&#x27;s automatic differentiation engine that records tensor operations on the fly and computes parameter gradients when .backward() is called.">autograd</a> engine from scratch, two bugs almost always sneak in. Both fail silently with zero crashes.</p>
+<p>First comes <em>gradient overwriting</em>. On a straight chain with no forks, writing <code>self.grad = local * out.grad</code> works by luck. Now let one weight feed two branches, like <code>out = (w * x) * (w + b)</code> with <code>w = 0.5</code>, <code>x = 2.0</code>, and <code>b = 0.1</code>. The chain rule says the true slope is the <em>sum</em> of both paths:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\frac{d(\text{out})}{dw} = x(w + b) + (wx)(1) = 2.0(0.6) + 1.0 = 2.2000"><mrow><mfrac><mrow><mi>d</mi><mo>(</mo><mtext>out</mtext><mo>)</mo></mrow><mrow><mi>d</mi><mi>w</mi></mrow></mfrac><mo>=</mo><mi>x</mi><mo>(</mo><mi>w</mi><mo>+</mo><mi>b</mi><mo>)</mo><mo>+</mo><mo>(</mo><mi>w</mi><mi>x</mi><mo>)</mo><mo>(</mo><mn>1</mn><mo>)</mo><mo>=</mo><mn>2.0</mn><mo>(</mo><mn>0.6</mn><mo>)</mo><mo>+</mo><mn>1.0</mn><mo>=</mo><mn>2.2000</mn></mrow></math></div>
+
+<p>A naive draft using <code>=</code> overwrites the first path’s <code>1.2000</code> with the second path’s <code>1.0000</code>. It prints <code>1.0000</code> instead of <code>2.2000</code> and never complains.</p>
+<p>Second comes <em>naive recursion</em>. Suppose a node calls <code>_backward()</code> straight down each parent right away. On a diamond graph, a shared upstream node fires as soon as the <em>first</em> branch hits it—before the second branch adds its share. Upstream weights get half a gradient on the first visit and duplicate updates on the second.</p>
+<h3 id="refactored-solution-a-50-line-scalar-value-engine">Refactored Solution: A 50-Line Scalar <code>Value</code> Engine</h3>
+<p>Inspired by Andrej Karpathy’s <em>Zero to Hero</em> (<code>micrograd</code>) lessons <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>, listing <code>ch04/micro_autograd_and_mlp.py</code> fixes both bugs cleanly. Every op saves its input children and a tiny <code>_backward</code> closure that <em>adds</em> via <code>+=</code>. Before walking backward, <code>.backward()</code> builds a post-order topological sort so every downstream node finishes before any parent runs.</p>
+<p><strong>Listing 4.2 — <code>ch04/micro_autograd_and_mlp.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">Value</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Minimal reverse-mode scalar autograd node (micrograd)."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">children</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Value</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">=</span> <span class="mf">0.0</span>  <span class="err">①</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_prev</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">children</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_backward</span> <span class="o">=</span> <span class="k">lambda</span><span class="p">:</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__add__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">Value</span> <span class="o">|</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Value</span><span class="p">:</span>
+        <span class="n">rhs</span> <span class="o">=</span> <span class="n">other</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Value</span><span class="p">)</span> <span class="k">else</span> <span class="n">Value</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">Value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">+</span> <span class="n">rhs</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rhs</span><span class="p">))</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_backward</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="mf">1.0</span> <span class="o">*</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span>  <span class="err">②</span>
+            <span class="n">rhs</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="mf">1.0</span> <span class="o">*</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span>
+
+        <span class="n">out</span><span class="o">.</span><span class="n">_backward</span> <span class="o">=</span> <span class="n">_backward</span>
+        <span class="k">return</span> <span class="n">out</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__mul__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">Value</span> <span class="o">|</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Value</span><span class="p">:</span>
+        <span class="n">rhs</span> <span class="o">=</span> <span class="n">other</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Value</span><span class="p">)</span> <span class="k">else</span> <span class="n">Value</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">Value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">*</span> <span class="n">rhs</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rhs</span><span class="p">))</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_backward</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="n">rhs</span><span class="o">.</span><span class="n">data</span> <span class="o">*</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span>
+            <span class="n">rhs</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">*</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span>
+
+        <span class="n">out</span><span class="o">.</span><span class="n">_backward</span> <span class="o">=</span> <span class="n">_backward</span>
+        <span class="k">return</span> <span class="n">out</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__pow__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">power</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Value</span><span class="p">:</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">Value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">**</span> <span class="n">power</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="p">,))</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_backward</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="p">(</span>
+                <span class="n">power</span> <span class="o">*</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">**</span> <span class="p">(</span><span class="n">power</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">))</span>
+            <span class="p">)</span> <span class="o">*</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span>
+
+        <span class="n">out</span><span class="o">.</span><span class="n">_backward</span> <span class="o">=</span> <span class="n">_backward</span>
+        <span class="k">return</span> <span class="n">out</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">tanh</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Value</span><span class="p">:</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">tanh</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">Value</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="p">,))</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_backward</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">t</span> <span class="o">*</span> <span class="n">t</span><span class="p">)</span> <span class="o">*</span> <span class="n">out</span><span class="o">.</span><span class="n">grad</span>  <span class="err">③</span>
+
+        <span class="n">out</span><span class="o">.</span><span class="n">_backward</span> <span class="o">=</span> <span class="n">_backward</span>
+        <span class="k">return</span> <span class="n">out</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__neg__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Value</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span> <span class="o">*</span> <span class="o">-</span><span class="mf">1.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__sub__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">Value</span> <span class="o">|</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Value</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="n">other</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">backward</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">topo</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Value</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">visited</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">Value</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">Value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">node</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">visited</span><span class="p">:</span>
+                <span class="n">visited</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">node</span><span class="o">.</span><span class="n">_prev</span><span class="p">:</span>
+                    <span class="n">build</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
+                <span class="n">topo</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+
+        <span class="n">build</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">topo</span><span class="p">):</span>  <span class="err">④</span>
+            <span class="n">node</span><span class="o">.</span><span class="n">_backward</span><span class="p">()</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Each node starts at <code>grad = 0.0</code>, meaning zero slope before backpropagation runs.</li>
+<li><span class="code-ann-badge">2</span> Using <code>+=</code> instead of <code>=</code> obeys the chain rule on branching graphs, summing every path instead of wiping earlier ones.</li>
+<li><span class="code-ann-badge">3</span> Each op only tracks its own local slope—for <code>tanh</code>, <code>(1 - t^2) * out.grad</code>—keeping every math rule tiny and modular.</li>
+<li><span class="code-ann-badge">4</span> Reversing the topological list ensures every node’s <code>out.grad</code> is complete before its <code>_backward()</code> fires.</li>
+</ul>
+<p>Never trust hand-coded backward rules on faith. We check every slope with central finite differences—nudging each weight by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm \epsilon"><mrow><mo>±</mo><mi>ϵ</mi></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\epsilon = 10^{-6}"><mrow><mi>ϵ</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow></math>) and measuring the real change in loss:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\frac{\partial L}{\partial w} \approx \frac{L(w + \epsilon) - L(w - \epsilon)}{2\epsilon}"><mrow><mfrac><mrow><mo>∂</mo><mi>L</mi></mrow><mrow><mo>∂</mo><mi>w</mi></mrow></mfrac><mo>≈</mo><mfrac><mrow><mi>L</mi><mo>(</mo><mi>w</mi><mo>+</mo><mi>ϵ</mi><mo>)</mo><mo>−</mo><mi>L</mi><mo>(</mo><mi>w</mi><mo>−</mo><mi>ϵ</mi><mo>)</mo></mrow><mrow><mn>2</mn><mi>ϵ</mi></mrow></mfrac></mrow></math></div>
+
+<p>Central finite differences never touch your backward code, so they act as an independent check.<sup class="fn-ref" id="fnref-ch04-week-4-tensors-autograd-and-backprop-1"><a href="#fn-ch04-week-4-tensors-autograd-and-backprop-1" role="doc-noteref">1</a></sup> Run <code>run_micro_autograd_demo()</code> in <code>ch04/micro_autograd_and_mlp.py</code> and you’ll see three verified results. On the diamond graph, naive overwrite gives <code>1.0000</code> while refactored <code>Value</code> gives <code>2.2000</code>. On our two-layer net, <code>Value</code> prints <code>w1 = +1.103725</code>, <code>b1 = +0.551862</code>, <code>w2 = -2.049757</code>, and <code>b2 = -2.560599</code>. Its max error against finite differences is just <code>1.18e-10</code>, matching PyTorch to six decimal places.</p>
+<h3 id="bridging-from-scalar-value-to-vectorized-pytorch-autograd">Bridging From Scalar <code>Value</code> to Vectorized PyTorch <code>autograd</code></h3>
+<p>That 50-line class captures the exact core of <strong>autograd</strong>: PyTorch’s automatic differentiation engine that records tensor ops on the fly and fills <code>.grad</code> when <code>.backward()</code> runs.</p>
+<p>Set <code>requires_grad=True</code> on a tensor, and PyTorch swaps our <code>float</code> for an N-dimensional array backed by C++ and GPU kernels. Instead of building a huge <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(N^2)"><mrow><mi>O</mi><mo>(</mo><msup><mi>N</mi><mn>2</mn></msup><mo>)</mo></mrow></math> Jacobian matrix, PyTorch computes Vector-Jacobian Products (VJPs) directly—applying each layer’s local slope rule straight to the incoming gradient vector. Under the hood, it still tracks parent links dynamically, walks them in reverse topological order, and adds into <code>.grad</code> with <code>+=</code>.</p>
+<p>That <code>+=</code> rule explains two habits every PyTorch engineer uses on autopilot:</p>
+<ul>
+<li><em>Clear gradients each step:</em> PyTorch sums into <code>.grad</code> on purpose so you can split huge batches across micro-batches on tight GPU memory. If you forget <code>optimizer.zero_grad()</code>, stale gradients from past batches silently pile onto the new step.</li>
+<li><em>Turn off tracking during eval:</em> Wrapping validation in <code>with torch.no_grad():</code> skips building the computational graph and saves memory. For pure inference, modern PyTorch 2.x stacks prefer <code>with torch.inference_mode():</code>, which also disables version-counter and view tracking for lower overhead.</li>
+</ul>
+<p>Now that we know how gradients flow through scalars and vectors, how do we feed RelayDesk’s mixed text and numeric tickets into a real PyTorch neural net?</p>
+<h2 id="sec-relaydesk-pytorch-mlp">4.3 Learned Embeddings and RelayDesk’s First PyTorch Classifier</h2>
+<p>How does a neural net turn ragged ticket text and tier tags into dense numbers it can reshape during training? Answering this revisits our representation theme from Part I while keeping every leakage guard from Week 1 intact.</p>
+<p>In Week 2, TF-IDF turned each ticket into a wide, static <code>1,200</code>-column sparse vector. Every word lived in its own frozen column. Words like <code>"leaked"</code> and <code>"compromised"</code> sat on separate axes, so learning one didn’t teach the model about the other.</p>
+<p>A PyTorch <code>nn.EmbeddingBag</code> layer flips that setup. It stores a compact trainable table of dense vectors (<code>566</code> words by <code>16</code> floats in RelayDesk). When a ticket arrives, <code>EmbeddingBag</code> grabs each known word’s <code>16</code>-float row and averages them into one <code>(B, 16)</code> vector. During backpropagation, <code>loss.backward()</code> nudges those rows directly, pulling words from the same queue closer together in vector space.</p>
+<h3 id="protecting-leakage-free-splits-and-dodging-the-unk-shortcut">Protecting Leakage-Free Splits and Dodging the <code>&lt;unk&gt;</code> Shortcut</h3>
+<p>Moving to PyTorch doesn’t relax Week 1’s split rules. In <code>ch04/micro_autograd_and_mlp.py</code>, <code>load_clean_splits()</code> loads RelayDesk’s exact time-ordered, account-grouped splits (<code>1,392</code> train, <code>528</code> held-out validation, <code>227</code> unseen post-drift test).</p>
+<p><code>TicketPreprocessor.fit(train_rows)</code> computes word counts, medians for missing <code>account_age_days</code> and <code>prior_tickets_30d</code>, and z-score stats strictly on the <code>1,392</code> training rows. It also asserts <code>"mesh" not in prep.vocab</code> so post-drift <code>"Northbridge Mesh"</code> renames can’t sneak in.</p>
+<p>Auditing your training vocabulary <em>before</em> touching the test set catches a sneaky neural trap. Say you cap the word list at the top <code>400</code> global words and map rarer words to a trainable <code>&lt;unk&gt;</code> vector at index <code>0</code>. Running <code>audit_top400_unk_shortcut(train_rows)</code> strictly on training data exposes the risk right away. All <code>56</code> of <code>56</code> training <code>security_incident</code> tickets (<code>100.0%</code>) hit <code>&lt;unk&gt;</code>, versus just <code>129</code> of <code>499</code> <code>deployment</code> tickets (<code>25.9%</code>).</p>
+<p>Because every rare security ticket hits <code>&lt;unk&gt;</code>, a trainable <code>&lt;unk&gt;</code> vector memorizes a shortcut: ”<code>&lt;unk&gt;</code> means security incident.” You can test that risk on validation by injecting fake unseen product names without touching the locked test split. If a future rename adds unfamiliar words, that learned shortcut will misfire across live traffic.</p>
+<p>The leakage-free fix takes two changes made strictly from our training audit. First, keep every training word seen at least twice (<code>min_freq=2</code>, <code>566</code> tokens) so rare security clues stay in the table. Second, skip unseen words during encoding and freeze index <code>0</code> as a zero-gradient <code>padding_idx=0</code> fallback for empty tickets. Unfamiliar future terms then stay neutral instead of triggering a false alarm.</p>
+<h3 id="packing-variable-length-tickets-with-dataset-dataloader-and-relaydeskembeddingmlp">Packing Variable-Length Tickets With <code>Dataset</code>, <code>DataLoader</code>, and <code>RelayDeskEmbeddingMLP</code></h3>
+<p>PyTorch splits <em>data storage</em> (<code>Dataset</code>) from <em>batch packing</em> (<code>DataLoader</code>). Because support tickets range from ten words to over eighty, you can’t stack ragged Python lists into one rectangle. Instead, <code>collate_tickets()</code> packs all token IDs in a batch into one flat 1D <code>torch.int64</code> tensor plus an <code>offsets</code> tensor marking where each ticket starts. <code>nn.EmbeddingBag</code> accepts <code>int32</code> or <code>int64</code> only when <code>token_ids</code> and <code>offsets</code> share the exact same dtype (mixing them raises <code>RuntimeError</code>), and skips wasted math on padded zeros.</p>
+<p><strong>Listing 4.3 — <code>ch04/micro_autograd_and_mlp.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">RelayDeskDataset</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Dataset</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Map-style PyTorch Dataset over pre-split ticket rows."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+        <span class="n">prep</span><span class="p">:</span> <span class="n">TicketPreprocessor</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">items</span> <span class="o">=</span> <span class="p">[</span><span class="n">prep</span><span class="o">.</span><span class="n">encode_row</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">items</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">idx</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="nb">int</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">items</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">collate_tickets</span><span class="p">(</span>
+    <span class="n">batch</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="nb">int</span><span class="p">]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span>
+<span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Pack variable-length token lists for nn.EmbeddingBag."""</span>
+    <span class="n">flat_ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">offsets</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">tab_rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">labels</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">ids</span><span class="p">,</span> <span class="n">tab</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="n">batch</span><span class="p">:</span>
+        <span class="n">offsets</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">flat_ids</span><span class="p">))</span>
+        <span class="n">flat_ids</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
+        <span class="n">tab_rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tab</span><span class="p">)</span>
+        <span class="n">labels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">flat_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">offsets</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">tab_rows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
+    <span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">RelayDeskEmbeddingMLP</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Fuse learned EmbeddingBag text vectors with tabular MLP."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">tab_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">embed_dim</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span><span class="p">,</span>
+        <span class="n">hidden_dim</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">24</span><span class="p">,</span>
+        <span class="n">num_classes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">embed</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingBag</span><span class="p">(</span>
+            <span class="n">vocab_size</span><span class="p">,</span> <span class="n">embed_dim</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"mean"</span><span class="p">,</span> <span class="n">padding_idx</span><span class="o">=</span><span class="mi">0</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span>
+            <span class="n">embed_dim</span> <span class="o">+</span> <span class="n">tab_dim</span><span class="p">,</span> <span class="n">hidden_dim</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">act</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">hidden_dim</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">token_ids</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+        <span class="n">offsets</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+        <span class="n">tab</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+        <span class="n">text_vec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">embed</span><span class="p">(</span><span class="n">token_ids</span><span class="p">,</span> <span class="n">offsets</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="n">text_vec</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">tab</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">fused</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">text_vec</span><span class="p">,</span> <span class="n">tab</span><span class="p">],</span> <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">hidden</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">act</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="p">(</span><span class="n">fused</span><span class="p">))</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="p">(</span><span class="n">hidden</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Follow the tensor shapes inside <code>RelayDeskEmbeddingMLP.forward()</code>, our combined <a class="glossary-term" href="glossary.html#term-embedding" data-term="embedding" data-def="A dense, learned vector representation mapping discrete tokens, words, or passages into continuous space where similar items lie closer together.">embedding</a> and multilayer perceptron (MLP) model. First, <code>self.embed(token_ids, offsets)</code> averages each ticket’s word vectors into <code>text_vec</code> with shape <code>(B, 16)</code>. After asserting that <code>text_vec</code> and <code>tab</code> match on batch size <code>B</code>, <code>torch.cat([text_vec, tab], dim=1)</code> merges <code>16</code> text features with <code>10</code> tabular features into <code>(B, 26)</code>. Those <code>10</code> columns hold <code>3</code> scaled numbers, <code>3</code> one-hot <code>plan_tier</code> flags, and <code>4</code> one-hot <code>channel</code> flags.</p>
+<p>Next, <code>self.fc1</code> projects <code>(B, 26)</code> to <code>(B, 24)</code>. Then <code>self.act</code> applies Rectified Linear Unit (ReLU, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\max(0, z)"><mrow><mi mathvariant="normal">max</mi><mo>(</mo><mn>0</mn><mo>,</mo><mi>z</mi><mo>)</mo></mrow></math>) so the net can learn nonlinear links across words and tiers. Finally, <code>self.fc2</code> emits <code>(B, 4)</code> unnormalized class scores for RelayDesk’s four queues.</p>
+<h3 id="the-explicit-five-line-pytorch-training-loop">The Explicit Five-Line PyTorch Training Loop</h3>
+<p>In Week 2, <code>LogisticRegression.fit()</code> hid gradient updates inside one call. In PyTorch, you write the optimization loop yourself across each <em>epoch</em> (one full pass over training rows). Every gradient reset, shape check, and class weight sits in plain sight across five core lines.</p>
+<p><strong>Listing 4.4 — <code>ch04/micro_autograd_and_mlp.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="n">cnts</span> <span class="o">=</span> <span class="n">collections</span><span class="o">.</span><span class="n">Counter</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"category"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">train_rows</span><span class="p">)</span>
+    <span class="n">cls_w</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="nb">len</span><span class="p">(</span><span class="n">train_rows</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">CLASSES</span><span class="p">)</span> <span class="o">*</span> <span class="n">cnts</span><span class="p">[</span><span class="n">c</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">CLASSES</span>
+    <span class="p">]</span>
+    <span class="n">cls_w_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">cls_w</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">RelayDeskEmbeddingMLP</span><span class="p">(</span>
+        <span class="n">vocab_size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prep</span><span class="o">.</span><span class="n">vocab</span><span class="p">),</span> <span class="n">tab_dim</span><span class="o">=</span><span class="mi">10</span>
+    <span class="p">)</span>
+    <span class="n">criterion</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">CrossEntropyLoss</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="n">cls_w_t</span><span class="p">)</span>
+    <span class="n">optimizer</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">Adam</span><span class="p">(</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.012</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="mf">1e-3</span>
+    <span class="p">)</span>
+
+    <span class="n">init_l</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">eval_split</span><span class="p">(</span>
+        <span class="n">model</span><span class="p">,</span> <span class="n">val_loader</span><span class="p">,</span> <span class="n">criterion</span><span class="p">,</span> <span class="n">cls_w_t</span>
+    <span class="p">)</span>
+    <span class="n">epochs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">11</span><span class="p">))</span>
+    <span class="n">tr_hist</span><span class="p">,</span> <span class="n">va_hist</span><span class="p">,</span> <span class="n">f1_hist</span><span class="p">,</span> <span class="n">sr_hist</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">ep</span> <span class="ow">in</span> <span class="n">epochs</span><span class="p">:</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+        <span class="n">ep_loss</span><span class="p">,</span> <span class="n">ep_w</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">ids</span><span class="p">,</span> <span class="n">offs</span><span class="p">,</span> <span class="n">tab</span><span class="p">,</span> <span class="n">labels</span> <span class="ow">in</span> <span class="n">train_loader</span><span class="p">:</span>
+            <span class="k">assert</span> <span class="n">labels</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">torch</span><span class="o">.</span><span class="n">int64</span>
+            <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>  <span class="err">①</span>
+            <span class="n">scores</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">offs</span><span class="p">,</span> <span class="n">tab</span><span class="p">)</span>  <span class="err">②</span>
+            <span class="k">assert</span> <span class="n">scores</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="n">labels</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">4</span><span class="p">)</span>
+            <span class="n">loss</span> <span class="o">=</span> <span class="n">criterion</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>  <span class="err">③</span>
+            <span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>  <span class="err">④</span>
+            <span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>  <span class="err">⑤</span>
+            <span class="n">batch_w</span> <span class="o">=</span> <span class="n">cls_w_t</span><span class="p">[</span><span class="n">labels</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+            <span class="n">ep_loss</span> <span class="o">+=</span> <span class="n">loss</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="o">*</span> <span class="n">batch_w</span>
+            <span class="n">ep_w</span> <span class="o">+=</span> <span class="n">batch_w</span>
+        <span class="n">tr_l</span> <span class="o">=</span> <span class="n">ep_loss</span> <span class="o">/</span> <span class="n">ep_w</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Reset gradients first: <code>optimizer.zero_grad()</code> wipes <code>.grad</code> buffers before each batch so <code>+=</code> never mixes old steps into the new update.</li>
+<li><span class="code-ann-badge">2</span> Run the forward pass: <code>scores = model(ids, offs, tab)</code> builds the dynamic graph, checked right away by <code>scores.shape == (labels.shape[0], 4)</code> and <code>labels.dtype == torch.int64</code>. Using <code>labels.shape[0]</code> reads tensor shape metadata in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(1)"><mrow><mi>O</mi><mo>(</mo><mn>1</mn><mo>)</mo></mrow></math> without needing a <code>.tolist()</code> sync (note that <code>.item()</code> on the next line <em>does</em> trigger a host sync if executed on CUDA).</li>
+<li><span class="code-ann-badge">3</span> Measure the error: <code>loss = criterion(scores, labels)</code> computes class-weighted cross-entropy loss across all four queues so rare <code>security_incident</code> misses carry fair weight.</li>
+<li><span class="code-ann-badge">4</span> Propagate slopes backward: <code>loss.backward()</code> runs autograd’s reverse topological walk, filling <code>.grad</code> on every embedding row, weight matrix, and bias.</li>
+<li><span class="code-ann-badge">5</span> Update every weight: <code>optimizer.step()</code> steps <em>Adam</em> (an adaptive gradient-descent optimizer, <code>lr=0.012</code>) with <code>weight_decay=1e-3</code>. We also weight each batch’s mean loss by <code>batch_w = cls_w_t[labels].sum().item()</code>, because weighted <code>CrossEntropyLoss(reduction="mean")</code> divides by the sum of class weights rather than raw batch size.<sup class="fn-ref" id="fnref-ch04-week-4-tensors-autograd-and-backprop-2"><a href="#fn-ch04-week-4-tensors-autograd-and-backprop-2" role="doc-noteref">2</a></sup></li>
+</ul>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Never Stack nn.Softmax() Before CrossEntropyLoss</div><div class="callout-body"><p>Return unnormalized linear scores from <code>forward()</code> and pass them straight into <code>torch.nn.CrossEntropyLoss</code>. PyTorch fuses <code>LogSoftmax</code> and negative log-likelihood inside <code>CrossEntropyLoss</code> for numerical stability. Adding <code>nn.Softmax()</code> before it double-squashes probabilities and flattens gradients with zero errors—call <code>torch.softmax()</code> only at inference when you want probabilities.</p></div></aside>
+
+<h3 id="measuring-real-convergence-and-comparing-against-part-i">Measuring Real Convergence and Comparing Against Part I</h3>
+<p>Run <code>ch04/micro_autograd_and_mlp.py</code> on CPU to inspect Part 1’s autograd check, our train-only <code>&lt;unk&gt;</code> audit, and Part 2’s RelayDesk scorecard:<sup class="fn-ref" id="fnref-ch04-week-4-tensors-autograd-and-backprop-3"><a href="#fn-ch04-week-4-tensors-autograd-and-backprop-3" role="doc-noteref">3</a></sup></p>
+<div class="codehilite"><pre><span></span><code>=== Part 1: Scalar Micro-Autograd &amp; Finite-Diff ===
+Diamond fan-out d(out)/dw | naive(=): 1.0000 | Value(+=): 2.2000
+Two-layer fwd | z1=1.1000, h=0.8005, y_hat=-0.2803, loss=1.6392
+  w1: Value=+1.103725 | NumDiff=+1.103725 | PyTorch=+1.103725
+  b1: Value=+0.551862 | NumDiff=+0.551862 | PyTorch=+0.551862
+  w2: Value=-2.049757 | NumDiff=-2.049757 | PyTorch=-2.049757
+  b2: Value=-2.560599 | NumDiff=-2.560599 | PyTorch=-2.560599
+Max |Value - NumDiff| error: 1.18e-10 (PASS)
+
+=== Part 2: RelayDesk EmbeddingBag + MLP ===
+Splits: train=1392, val=528, test=227 | vocab=566
+Train top-400 &lt;unk&gt; audit: sec=56/56 (100.0%), dep=129/499 (25.9%)
+Step   0 | init_loss =1.3901 (random 4-class floor ln(4)=1.3863)
+Epoch  1 | train_loss=1.3182 | val_loss=1.1399 | val_f1=0.6758 | sec_rec=56.5%
+Epoch  5 | train_loss=0.0351 | val_loss=0.0466 | val_f1=1.0000 | sec_rec=100.0%
+Epoch 10 | train_loss=0.0216 | val_loss=0.0266 | val_f1=1.0000 | sec_rec=100.0%
+Final Val  | acc=100.00% | macro_f1=1.0000 | sec_rec=100.0% (23/23)
+Locked Test| acc=91.63% | macro_f1=0.9249 | sec_rec=90.9% (10/11)
+</code></pre></div>
+
+<p>Plot all ten epochs in the training-curves chart below to verify that loss drops smoothly while held-out scores climb without spikes.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch04-ch04_mlp_training_curves.svg" alt="Two-panel line chart computed by ch04/micro_autograd_and_mlp.py showing weighted cross-entropy loss dropping from 1.3182 to 0.0216 on train and 1.1399 to 0.0266 on validation in Panel A, and validation Macro-F1 rising from 0.6758 to 1.0000 with security recall rising from 56.5 percent to 100.0 percent in Panel B." /><figcaption>Figure 4.2: Measured training and validation cross-entropy loss (A) alongside held-out validation Macro-F1 and security recall (B) across 10 epochs.</figcaption></figure>
+
+<p>Read the scorecard and the ten-epoch plot above with healthy doubt. Karpathy’s initialization check must run at <em>step 0</em>, before the very first <code>optimizer.step()</code> <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. Our script logs <code>init_loss = 1.3901</code> before any weights update—within <code>0.0038</code> of the four-class random-guessing floor (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(4) = 1.3863"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mn>4</mn><mo>)</mo><mo>=</mo><mn>1.3863</mn></mrow></math>). By contrast, Epoch 1’s average train loss (<code>1.3182</code>) and post-epoch val loss (<code>1.1399</code>, <code>val_f1 = 0.6758</code>) already reflect 22 Adam updates. By Epoch 5, validation loss drops to <code>0.0466</code> and reaches <code>0.0266</code> by Epoch 10, with <code>100.00%</code> accuracy, <code>1.0000</code> <a class="glossary-term" href="glossary.html#term-macro-f1" data-term="macro-F1" data-def="The unweighted average of per-class F1 scores, ensuring rare high-impact classes carry the same weight as majority classes.">Macro-F1</a>, and <code>100.0%</code> security recall (<code>23/23</code> tickets).</p>
+<h3 id="reading-the-post-drift-generalization-check">Reading the Post-Drift Generalization Check</h3>
+<p>Don’t misread a <code>1.0000</code> validation F1 as proof that an order-blind average solved language understanding. <code>relaydesk_tickets_v1</code> is a compact synthetic benchmark whose pre-drift templates separate cleanly once rare security terms stay in the vocabulary. Real production ticket streams almost never hit <code>1.0000</code> F1, so the locked post-drift split (<code>227</code> unseen-account tickets) is the real test—it’s where we measure true generalization.</p>
+<p>On that locked post-drift split, <code>EmbeddingBag</code> plus MLP reaches <code>91.63%</code> accuracy, <code>0.9249</code> Macro-F1, and <code>90.9%</code> security recall (<code>10/11</code> tickets) on plain CPU hardware. That slightly edges Week 2’s balanced TF-IDF model on accuracy/Macro-F1 while matching its <code>10/11</code> security recall (<code>90.91%</code>). Keep sample size in mind, though: with only <code>n = 11</code> post-drift security tickets, one ticket shifts recall by <code>~9.1%</code>, so a single-seed comparison isn’t statistically conclusive.</p>
+<p>Keep one architectural limit clear too. <code>nn.EmbeddingBag</code> averages word vectors without tracking word order, so negation and complex clauses still require sequence models in Part III. Even before deeper models, watching loss drop isn’t enough. You also need numerical tests that prove custom layers compute exact gradients before scaling up.</p>
+<h2 id="sec-verify-custom-gradients">4.4 Verifying Custom Gradients Numerically Before Scaling Up</h2>
+<p>How do you prove a custom neural layer computes exact gradients before training on thousands of rows? Waiting for a full run to finish and eyeballing whether loss drops is the slowest, weakest test in deep learning.</p>
+<p>Say Hannah tests a smoother activation inside RelayDesk’s MLP. Instead of ReLU, she writes the tanh-approximated <strong>Gaussian Error Linear Unit (GELU)</strong>, a smooth curve used across modern neural models:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{GELU}(x) \approx 0.5 x \left(1 + \tanh\left(\sqrt{\frac{2}{\pi}}\left(x + 0.044715 x^3\right)\right)\right)"><mrow><mtext>GELU</mtext><mo>(</mo><mi>x</mi><mo>)</mo><mo>≈</mo><mn>0.5</mn><mi>x</mi><mo stretchy="true">(</mo><mn>1</mn><mo>+</mo><mi mathvariant="normal">tanh</mi><mo stretchy="true">(</mo><msqrt><mfrac><mn>2</mn><mi>π</mi></mfrac></msqrt><mo stretchy="true">(</mo><mi>x</mi><mo>+</mo><mn>0.044715</mn><msup><mi>x</mi><mn>3</mn></msup><mo stretchy="true">)</mo><mo stretchy="true">)</mo><mo stretchy="true">)</mo></mrow></math></div>
+
+<p>Break that formula into three simple pieces so every derivative stays concrete. Let <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k = \sqrt{2/\pi} \approx 0.7979"><mrow><mi>k</mi><mo>=</mo><msqrt><mrow><mn>2</mn><mo>/</mo><mi>π</mi></mrow></msqrt><mo>≈</mo><mn>0.7979</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="u = k(x + 0.044715 x^3)"><mrow><mi>u</mi><mo>=</mo><mi>k</mi><mo>(</mo><mi>x</mi><mo>+</mo><mn>0.044715</mn><msup><mi>x</mi><mn>3</mn></msup><mo>)</mo></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t = \tanh(u)"><mrow><mi>t</mi><mo>=</mo><mi mathvariant="normal">tanh</mi><mo>(</mo><mi>u</mi><mo>)</mo></mrow></math>. Then <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{GELU}(x) = 0.5 x (1 + t)"><mrow><mtext>GELU</mtext><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mn>0.5</mn><mi>x</mi><mo>(</mo><mn>1</mn><mo>+</mo><mi>t</mi><mo>)</mo></mrow></math>, and the product rule gives two terms for its true slope:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\frac{d\,\text{GELU}}{dx} = 0.5(1 + t) + 0.5 x (1 - t^2)\frac{du}{dx}, \quad \frac{du}{dx} = k(1 + 3 \cdot 0.044715 x^2)"><mrow><mfrac><mrow><mi>d</mi><mspace width="0.2em"/><mtext>GELU</mtext></mrow><mrow><mi>d</mi><mi>x</mi></mrow></mfrac><mo>=</mo><mn>0.5</mn><mo>(</mo><mn>1</mn><mo>+</mo><mi>t</mi><mo>)</mo><mo>+</mo><mn>0.5</mn><mi>x</mi><mo>(</mo><mn>1</mn><mo>−</mo><msup><mi>t</mi><mn>2</mn></msup><mo>)</mo><mfrac><mrow><mi>d</mi><mi>u</mi></mrow><mrow><mi>d</mi><mi>x</mi></mrow></mfrac><mo>,</mo><mspace width="1em"/><mfrac><mrow><mi>d</mi><mi>u</mi></mrow><mrow><mi>d</mi><mi>x</mi></mrow></mfrac><mo>=</mo><mi>k</mi><mo>(</mo><mn>1</mn><mo>+</mo><mn>3</mn><mo>·</mo><mn>0.044715</mn><msup><mi>x</mi><mn>2</mn></msup><mo>)</mo></mrow></math></div>
+
+<p>Now watch how a tiny calculus slip turns silent. On her first draft (<code>BuggyGELU</code>), Hannah differentiates only the outer <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> factor and returns <code>0.5 * (1 + t)</code>, dropping the second term. Plug in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x = 0.5"><mrow><mi>x</mi><mo>=</mo><mn>0.5</mn></mrow></math>: <code>BuggyGELU</code> outputs slope <code>+0.6914</code>, while the true slope is <code>+0.8674</code>—same positive sign, yet off by <code>0.1759</code> (<code>~20%</code>). Because the sign still points downhill on positive inputs, a training loop using <code>BuggyGELU</code> still lowers loss slowly while quietly corrupting updates <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>.</p>
+<h3 id="writing-a-torchautogradfunction-and-testing-it-with-gradcheck">Writing a <code>torch.autograd.Function</code> and Testing It With <code>gradcheck</code></h3>
+<p>When PyTorch’s built-in ops don’t cover a custom layer, you subclass <code>torch.autograd.Function</code> with two static methods: <code>forward(ctx, x)</code> and <code>backward(ctx, grad_out)</code>. Inside <code>forward</code>, call <code>ctx.save_for_backward(...)</code> to stash any tensors your derivative needs later. Inside <code>backward</code>, unpack <code>ctx.saved_tensors</code> and multiply your local slope by <code>grad_out</code>. Look how clean <code>CustomReLU</code> is:</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">CustomReLU</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">autograd</span><span class="o">.</span><span class="n">Function</span><span class="p">):</span>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+        <span class="n">ctx</span><span class="o">.</span><span class="n">save_for_backward</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">backward</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">grad_out</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+        <span class="p">(</span><span class="n">x</span><span class="p">,)</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">saved_tensors</span>
+        <span class="k">return</span> <span class="n">grad_out</span> <span class="o">*</span> <span class="p">(</span><span class="n">x</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+</code></pre></div>
+
+<p>PyTorch includes an automatic safety net for any custom <code>Function</code>: <code>torch.autograd.gradcheck</code>. Hand it your <code>.apply</code> callable and a small tuple of test tensors. It computes your analytic slopes via <code>.backward()</code>, perturbs every entry by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm \epsilon"><mrow><mo>±</mo><mi>ϵ</mi></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\epsilon = 10^{-6}"><mrow><mi>ϵ</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow></math>), and checks both against strict bounds (<code>atol=1e-5</code>, <code>rtol=1e-3</code>).</p>
+<p>You can run <code>gradcheck</code> in milliseconds inside unit tests before training starts—it’s the fastest way to catch a broken derivative before you’ve wasted compute:</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
+<span class="n">pts_relu</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span>
+    <span class="p">[</span><span class="o">-</span><span class="mf">1.2</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.35</span><span class="p">,</span> <span class="mf">0.45</span><span class="p">,</span> <span class="mf">1.6</span><span class="p">],</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
+    <span class="n">requires_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">pts_gelu</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span>
+    <span class="p">[</span><span class="o">-</span><span class="mf">1.2</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.45</span><span class="p">,</span> <span class="mf">1.6</span><span class="p">],</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
+    <span class="n">requires_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">autograd</span><span class="o">.</span><span class="n">gradcheck</span><span class="p">(</span><span class="n">CustomReLU</span><span class="o">.</span><span class="n">apply</span><span class="p">,</span> <span class="p">(</span><span class="n">pts_relu</span><span class="p">,),</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">autograd</span><span class="o">.</span><span class="n">gradcheck</span><span class="p">(</span><span class="n">CustomGELU</span><span class="o">.</span><span class="n">apply</span><span class="p">,</span> <span class="p">(</span><span class="n">pts_gelu</span><span class="p">,),</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">)</span>
+<span class="k">assert</span> <span class="ow">not</span> <span class="n">torch</span><span class="o">.</span><span class="n">autograd</span><span class="o">.</span><span class="n">gradcheck</span><span class="p">(</span>
+    <span class="n">BuggyGELU</span><span class="o">.</span><span class="n">apply</span><span class="p">,</span> <span class="p">(</span><span class="n">pts_gelu</span><span class="p">,),</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">,</span> <span class="n">raise_exception</span><span class="o">=</span><span class="kc">False</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<p>Running <code>companion/solutions/ch04/solution_custom_backward.py</code> verifies every piece in under a second. At <code>x = 0.5</code>, it prints <code>true=0.8674</code> versus <code>BuggyGELU=0.6914</code> (off by <code>0.1759</code>). On our scalar <code>Value</code> engine, max finite-difference error sits at <code>8.23e-11</code> for ReLU and <code>5.77e-11</code> for GELU. In PyTorch <code>gradcheck</code>, <code>CustomReLU</code> and <code>CustomGELU</code> both return <code>True</code>, while <code>BuggyGELU</code> fails right away with <code>False</code>.</p>
+<p>That same harness also confirms Exercise 1’s shape guard on binary cross-entropy. Silent <code>(64,) - (64, 1)</code> broadcasting inflates binary cross-entropy by <code>6.2x</code> (<code>0.9389</code> vs. aligned <code>0.1506</code>), while asserting <code>ndim == 2</code> before <code>.squeeze(-1)</code> preserves shape <code>(1,)</code> on a <code>1</code>-row batch.</p>
+<p>Two edge cases trip up engineers the first time they run <code>gradcheck</code>:</p>
+<ol>
+<li><em>Always cast test inputs to <code>torch.float64</code>.</em> Standard <code>float32</code> holds roughly seven decimal digits. Subtracting two close <code>float32</code> numbers separated by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\epsilon = 10^{-6}"><mrow><mi>ϵ</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow></math> loses digits to rounding noise and causes false failures on valid code. Keep production training in <code>float32</code>, and cast inputs to <code>float64</code> only inside gradient tests.<sup class="fn-ref" id="fnref-ch04-week-4-tensors-autograd-and-backprop-4"><a href="#fn-ch04-week-4-tensors-autograd-and-backprop-4" role="doc-noteref">4</a></sup></li>
+<li><em>Skip exact sharp corners when testing piecewise ops.</em> ReLU has a sharp kink at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x = 0.0"><mrow><mi>x</mi><mo>=</mo><mn>0.0</mn></mrow></math> where the left slope (<code>0</code>) and right slope (<code>1</code>) disagree. Passing exact <code>0.0</code> fails <code>gradcheck</code> even when <code>CustomReLU.backward()</code> is right. Pick non-zero test points (<code>[-1.2, -0.35, 0.45, 1.6]</code>) for ReLU, while smooth GELU passes cleanly even at <code>x = 0.0</code>.</li>
+</ol>
+<h3 id="week-4-study-plan-core-resources-and-interview-signals">Week 4 Study Plan, Core Resources, and Interview Signals</h3>
+<p>Pair this week’s four companion scripts with core open-source courses and docs that reinforce each idea from a fresh angle:</p>
+<ul>
+<li><em>Autograd from scratch:</em> Watch Andrej Karpathy’s <em>Neural Networks: Zero to Hero</em>, Lesson 1 (<code>micrograd</code>), coding the scalar <code>Value</code> class, topological sort, and backward closures yourself <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>.</li>
+<li><em>Core math and PyTorch mechanics:</em> Work through <em>Dive into Deep Learning</em> (<code>d2l.ai</code>, Chapters 2–4 on tensors, autograd, and MLPs), MIT 6.S191 (<em>Introduction to Deep Learning</em>, Lecture 1 on neural nets and backpropagation), and the PyTorch <em>Learn the Basics</em> tutorials on tensors, <code>Dataset</code>/<code>DataLoader</code>, <code>autograd</code>, and training loops.</li>
+<li><em>Debugging habits:</em> Read Andrej Karpathy’s <em>A Recipe for Training Neural Networks</em> <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a> beside fast.ai’s top-down <em>Practical Deep Learning for Coders</em> <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> to pair fast iteration with strict shape and loss checks.</li>
+</ul>
+<p>Before wrapping Week 4, check that your RelayDesk repo holds three tested deliverables. Keep the <code>16.8x</code> broadcast failure trace from <code>ch04/wrong_way_broadcast_bug.py</code>. Add the <code>1.18e-10</code> autograd check and <code>91.63%</code> post-drift MLP scorecard (plus its ten-epoch plot) from <code>ch04/micro_autograd_and_mlp.py</code>. Finish with your passing <code>gradcheck</code> unit test.</p>
+<p>In ML engineering screens, interviewers love asking how <code>loss.backward()</code> works, why you call <code>optimizer.zero_grad()</code>, and how you verify custom layers. Walking cleanly through reverse topological sorting, <code>+=</code> accumulation on forks, <code>float64</code> <code>gradcheck</code>, and a real <code>(64,) - (64, 1)</code> bug proves you’ve debugged live PyTorch code rather than just watched videos.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Implement and Verify a Custom Backward Node</div><div class="callout-body"><p>Open <code>companion/exercises/ch04/exercise_custom_backward.py</code> and finish all three <code>TODO</code> functions:</p>
+<ol>
+<li>Complete <code>safe_aligned_bce()</code> by asserting <code>ndim == 2</code> before <code>.squeeze(-1)</code> (keeping shape <code>(1,)</code> at <code>batch_size=1</code>), checking <code>.shape</code>/<code>.dtype</code>/<code>.device</code>, and returning Week 2’s binary cross-entropy loss.</li>
+<li>Implement <code>value_relu(x)</code> (or add <code>value_gelu(x)</code>) inside our scalar <code>Value</code> class using <code>+=</code>, and assert <code>&lt; 1e-8</code> error against central finite differences.</li>
+<li>Implement <code>CustomGELU.forward()</code> and <code>CustomGELU.backward()</code> as a <code>torch.autograd.Function</code> using <code>ctx.save_for_backward(x, t)</code> and <code>ctx.saved_tensors</code>. Pass <code>torch.autograd.gradcheck</code> in <code>torch.float64</code> (including <code>x = 0.0</code>), and verify your pipeline stays locked to Chapter 2’s grouped splits (<code>train=1,392</code>, <code>val=528</code>, <code>test=227</code>, <code>"mesh"</code> absent from training vocab). Check your results against <code>companion/solutions/ch04/solution_custom_backward.py</code>.</li>
+</ol></div></aside>
+
+<p>You now control tensor shapes, backpropagation, learned embeddings, and numerical gradient checks. Yet a PyTorch model that trains cleanly without raising an error can still hide silent bugs that stall convergence or wreck validation scores—the exact debugging playbook we tackle in Week 5.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch04-week-4-tensors-autograd-and-backprop-1" role="doc-footnote">Central finite differences cancel first-order Taylor terms, giving $O(\epsilon^2)$ accuracy ($\sim 10^{-10}$ at $\epsilon = 10^{-6}$ in 64-bit floats). Note three teaching simplifications in <code>Value</code>: it omits reverse hooks (<code>__radd__</code>, <code>__rmul__</code>, <code>__rsub__</code>, so keep <code>Value</code> on the left like <code>w1 * 2.0</code>), assumes constant exponents (<code>0.0 ** p</code> raises <code>ZeroDivisionError</code> for <code>p &lt; 1</code>), and accumulates <code>.grad</code> if <code>.backward()</code> runs twice without zeroing gradients first. <a class="fn-back" href="#fnref-ch04-week-4-tensors-autograd-and-backprop-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-week-4-tensors-autograd-and-backprop-2" role="doc-footnote">Switch to <code>model.eval()</code> and wrap scoring in <code>with torch.no_grad():</code> (or <code>torch.inference_mode()</code> for pure inference) inside <code>eval_split()</code> to skip graph tracking. Also note that coupled <code>weight_decay</code> in <code>torch.optim.Adam</code> interacts with moment scaling and decays biases too. Modern PyTorch stacks usually prefer <code>torch.optim.AdamW</code> (decoupled weight decay) with biases and norm layers excluded. <a class="fn-back" href="#fnref-ch04-week-4-tensors-autograd-and-backprop-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-week-4-tensors-autograd-and-backprop-3" role="doc-footnote">All Chapter 4 outputs were generated using real PyTorch (<code>torch</code> CPU build). Exact epoch losses depend slightly on PyTorch version and RNG state, while convergence and assertions remain consistent. <a class="fn-back" href="#fnref-ch04-week-4-tensors-autograd-and-backprop-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-week-4-tensors-autograd-and-backprop-4" role="doc-footnote">PyTorch’s <code>torch.autograd.gradcheck</code> checks first-order derivatives (use <code>gradgradcheck</code> for second-order derivatives). Also note that while <code>@staticmethod def forward(ctx, x)</code> works across PyTorch 2.x, PyTorch 2.x recommends splitting <code>forward(x)</code> and <code>setup_context(ctx, inputs, output)</code> whenever composability with <code>torch.func</code> (<code>vmap</code>/<code>jacrev</code>) or <code>torch.compile</code> is needed. <a class="fn-back" href="#fnref-ch04-week-4-tensors-autograd-and-backprop-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch03.html">&larr; Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a><a href="ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

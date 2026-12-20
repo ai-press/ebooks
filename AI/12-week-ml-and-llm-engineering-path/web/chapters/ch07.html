@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html" class="active">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~45 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch07"><div class="part-divider-card"><div class="part-divider-kicker">Part 3</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><p style="margin:0;color:var(--muted);">Demystify modern language models from the inside out: build a tiny GPT-style Transformer from scratch, master LoRA/QLoRA and critic-free GRPO post-training trade-offs, and engineer a hybrid-RAG and MCP tool assistant that resists context rot and retrieval failures.</p></div>
+<div class="chapter-kicker">Part 3 · Chapter 7<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="week-7-transformers-from-scratch-tokenization-causal-attention-and-hardware-reality">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</h1>
+<div class="chapter-meta">Estimated reading time: ~45 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Build a working <strong>byte-pair encoding</strong> (BPE) subword tokenizer and trace how vocabulary size trades sequence length against embedding-table memory.</li>
+<li>Implement multi-head <strong>causal self-attention</strong> from scratch in PyTorch, diagnose silent future-token leakage when the causal mask is missing, and lock down 4D tensor shapes with assertions.</li>
+<li>Assemble and train a self-contained tiny Generative Pre-trained Transformer (GPT) on RelayDesk ticket subjects using modern Pre-Norm, Rotary Position Embeddings (RoPE), and Swish-Gated Linear Unit (SwiGLU) defaults.</li>
+<li>Analyze why naive attention hits a Graphics Processing Unit (GPU) memory-bandwidth wall at long context lengths, how <strong>FlashAttention</strong> cuts attention memory from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T^2)"><mrow><mi>O</mi><mo>(</mo><msup><mi>T</mi><mn>2</mn></msup><mo>)</mo></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T)"><mrow><mi>O</mi><mo>(</mo><mi>T</mi><mo>)</mo></mrow></math>, and how to verify your hand-written module’s numerical parity against fused PyTorch kernels.</li>
+</ul></div></aside>
+
+<p>When you type a support prompt into a Large Language Model (LLM), 4 steps in PyTorch turn that text into the next token. First, a subword tokenizer slices raw Unicode Transformation Format-8 (UTF-8) bytes into integer IDs. Second, learned token embeddings and position signals map those IDs into vectors.</p>
+<p>Third, stacked Transformer blocks route context between every earlier token and the current slot in parallel. Each block then refines every vector with a small feed-forward network inside a residual stream. Fourth, a final linear layer outputs <a class="glossary-term" href="glossary.html#term-raw-logits" data-term="raw logits" data-def="Unnormalized final-layer scores emitted by a neural classifier before softmax conversion; PyTorch&#x27;s CrossEntropyLoss expects raw logits directly for numerical stability.">raw logits</a> over the vocabulary, and sampling picks the next token ID.</p>
+<p>That parallel all-to-all routing explains why Transformers replaced the sequence models from Part II. In Week 6, our 1D Convolutional Neural Networks (1D-CNNs) ran fast on parallel hardware, yet they only saw narrow local windows. Recurrent Neural Networks (RNNs) read farther, yet they stepped one token at a time. They also squeezed long threads through one fixed hidden vector.</p>
+<p>A Transformer drops recurrence completely. Every token reads directly from every earlier token in one matrix multiply. Distant clues stay one hop away, and every position in a sequence trains at once.</p>
+<p>Part III shifts RelayDesk from a ticket router toward the mechanics powering modern LLMs. Before you adapt an open-weight model in Week 8 or add retrieval in Week 9, you’ll build the engine yourself. We start at the front door of every Transformer: the tokenizer that decides what a “token” even is.</p>
+<h2 id="sec-bpe-token-budgets">7.1 Why LLMs Never Read Words: Byte-Pair Encoding and Token Budgets</h2>
+<p>Feed two short RelayDesk strings into the tiny tokenizer we are about to train on Northbridge Cloud ticket subjects. The common English phrase <code>"CloudVault invoice renewal"</code> is 26 bytes long and compresses into just <code>5</code> tokens. The shorter JavaScript Object Notation (JSON) snippet <code>'{"ticket_id":"TKT-0045"}'</code> is only 24 bytes long, yet it explodes into <code>22</code> tokens. Why did a shorter payload burn over four times as many tokens?</p>
+<p>That split catches backend engineers off guard every week. Say, Hannah Kowalski wraps customer tickets in JSON payloads before sending them to an LLM prompt. Her bill jumps, and long threads cut off early. She didn’t add more words. She changed how the text aligns with the subword vocabulary.</p>
+<p>Neural networks multiply floating-point matrices, so every text pipeline must convert strings into integer IDs before calling <code>nn.Embedding</code>. In Weeks 4 through 6, our RelayDesk classifiers split text on whitespace and punctuation with a regular expression. Word-level tokenization breaks down fast for general-purpose language models for three concrete reasons:</p>
+<ol>
+<li><strong>Exploding vocabulary tables:</strong> English alone contains hundreds of thousands of words, inflections, and typos. Add Northbridge Cloud workspace names (<code>ember-05</code>, <code>kestrel-15</code>), error codes (<code>ERR_429_BURST</code>), and invoice numbers (<code>#97852</code>), and a word table balloons into millions of rows. Most rows appear once and never learn useful vectors.</li>
+<li><strong>Brittle unknown tokens:</strong> Mapping unseen strings to <code>&lt;unk&gt;</code> destroys the exact fields engineers care about most—stack traces, ticket IDs, and Application Programming Interface (API) keys.</li>
+<li><strong>Character-level sequences grow too long:</strong> Splitting into single bytes solves unknown words with a tiny 256-entry vocabulary, yet it stretches a 300-word ticket into roughly 1,800 steps. As you will prove later in this chapter, standard self-attention cost grows quadratically with sequence length, so raw bytes burn compute and context window fast.</li>
+</ol>
+<p>Modern LLMs bridge those extremes with <strong><a class="glossary-term" href="glossary.html#term-byte-pair-encoding" data-term="byte-pair encoding" data-def="A subword tokenization algorithm that iteratively merges frequent character or byte pairs so common words stay intact while rare words split cleanly without out-of-vocabulary failures.">byte-pair encoding</a></strong> (BPE), a greedy compression method that starts from raw UTF-8 bytes (<code>0</code> through <code>255</code>). At each step, BPE merges the most frequent adjacent token pair into one new token ID until it hits a target vocabulary size. Common words and frequent domain chunks collapse into single IDs. Rare words, code identifiers, and fresh ticket numbers fall back to shorter subwords—or single bytes—with zero <code>&lt;unk&gt;</code> failures.</p>
+<h3 id="building-a-40-line-bpe-merge-loop-on-relaydesk-text">Building a 40-Line BPE Merge Loop on RelayDesk Text</h3>
+<p>Andrej Karpathy’s <em>Zero to Hero</em> series dedicates a full lecture to building BPE from scratch because tokenizer bugs masquerade as model bugs <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>. Until you write the merge loop yourself, token-boundary quirks feel random. Once you write 40 lines of Python, every quirk becomes mechanical.</p>
+<p>The script <code>ch07/bpe_tokenizer_demo.py</code> trains a pure-Python byte-level BPE tokenizer on the first 400 chronological subjects from <code>relaydesk_tickets_v1.csv</code>. Look at the core training and encoding functions (<code>train_bpe</code> and <code>encode_bpe</code>):</p>
+<p><strong>Listing 7.1 — <code>ch07/bpe_tokenizer_demo.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_bpe</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Learn (vocab_size - 256) greedy UTF-8 byte-pair merges."""</span>
+    <span class="k">assert</span> <span class="n">vocab_size</span> <span class="o">&gt;=</span> <span class="mi">256</span><span class="p">,</span> <span class="s2">"Base UTF-8 byte vocab needs &gt;= 256"</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>  <span class="err">①</span>
+    <span class="n">merges</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">vocab</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">([</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">256</span><span class="p">)}</span>
+    <span class="n">num_merges</span> <span class="o">=</span> <span class="n">vocab_size</span> <span class="o">-</span> <span class="mi">256</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_merges</span><span class="p">):</span>
+        <span class="n">counts</span> <span class="o">=</span> <span class="n">count_pairs</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>  <span class="err">②</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">counts</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">top_pair</span><span class="p">,</span> <span class="n">freq</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">most_common</span><span class="p">(</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">freq</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">new_id</span> <span class="o">=</span> <span class="mi">256</span> <span class="o">+</span> <span class="n">step</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="n">merge_pair</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">top_pair</span><span class="p">,</span> <span class="n">new_id</span><span class="p">)</span>  <span class="err">③</span>
+        <span class="n">merges</span><span class="p">[</span><span class="n">top_pair</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_id</span>
+        <span class="n">vocab</span><span class="p">[</span><span class="n">new_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">vocab</span><span class="p">[</span><span class="n">top_pair</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">+</span> <span class="n">vocab</span><span class="p">[</span><span class="n">top_pair</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span>
+    <span class="k">return</span> <span class="n">merges</span><span class="p">,</span> <span class="n">vocab</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">encode_bpe</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">merges</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Encode text by replaying merges in exact training order."""</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="n">pairs</span> <span class="o">=</span> <span class="n">count_pairs</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
+        <span class="c1"># Pick the adjacent pair with the earliest merge rank</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
+            <span class="n">pairs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">merges</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">))</span>
+        <span class="p">)</span>  <span class="err">④</span>
+        <span class="k">if</span> <span class="n">best</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">merges</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="n">merge_pair</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">best</span><span class="p">,</span> <span class="n">merges</span><span class="p">[</span><span class="n">best</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">ids</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>list(text.encode("utf-8"))</code> converts any Unicode string into integers in <code>0..255</code>. Starting at UTF-8 bytes guarantees every possible input string—emoji, non-English scripts, or raw JSON—encodes without ever hitting an unknown token.</li>
+<li><span class="code-ann-badge">2</span> <code>count_pairs(ids)</code> tallies every adjacent pair <code>(ids[i], ids[i + 1])</code> across the current corpus stream. On step <code>0</code>, these are pairs of raw bytes; on later steps, newly minted tokens can merge again into longer words.</li>
+<li><span class="code-ann-badge">3</span> <code>merge_pair</code> scans left to right and replaces each non-overlapping occurrence of <code>top_pair</code> with <code>new_id = 256 + step</code>. Recording <code>merges[top_pair] = new_id</code> freezes the exact merge rank order needed at inference time.</li>
+<li><span class="code-ann-badge">4</span> During <code>encode_bpe</code>, you must <strong>not</strong> merge pairs in arbitrary order. Instead, find the adjacent pair present in the string with the lowest (earliest) merge rank in <code>merges</code>, merge it, and repeat until no known pair remains. Replaying merges in training order ensures your encoder reproduces the same token boundaries it learned during training.</li>
+</ul>
+<p>Run <code>ch07/bpe_tokenizer_demo.py</code> to watch those merges emerge on real Northbridge Cloud ticket subjects and probe how five concrete strings tokenize:</p>
+<div class="codehilite"><pre><span></span><code>Top 8 BPE merges learned on 400 RelayDesk subjects:
+  256: 'i' + 'n' -&gt; 'in'
+  257: 'o' + 'n' -&gt; 'on'
+  258: 'd' + ' ' -&gt; 'd '
+  259: 'e' + ' ' -&gt; 'e '
+  260: 'e' + 'n' -&gt; 'en'
+  261: 'e' + 'd ' -&gt; 'ed '
+  262: 't' + ' ' -&gt; 't '
+  263: 'e' + 'r' -&gt; 'er'
+
+Tokenization probes (vocab_size=384):
+  Common phrase     | 26B -&gt;  5 tok | ['C', 'loudVault ', 'invoice ', 'renew', 'al']
+  JSON ticket ID    | 24B -&gt; 22 tok | ['{', '"', 't', 'ic', 'k', 'e', 't', '_', 'i', 'd', '"', ':', '"', 'T', 'K', 'T', '-0', '0', '4', '5', '"', '}']
+  Bare 'invoice'    |  7B -&gt;  3 tok | ['invo', 'ic', 'e']
+  Spaced 'invoice ' |  8B -&gt;  1 tok | ['invoice ']
+  Numeric ID        |  5B -&gt;  5 tok | ['9', '7', '8', '5', '2']
+
+Vocab-size trade-off on 400 RelayDesk subjects:
+  V=256 | avg_toks=48.9 | bytes/tok=1.00x | d=64 emb=16,384
+  V=300 | avg_toks=33.7 | bytes/tok=1.45x | d=64 emb=19,200
+  V=384 | avg_toks=26.4 | bytes/tok=1.85x | d=64 emb=24,576
+  V=512 | avg_toks=24.1 | bytes/tok=2.03x | d=64 emb=32,768
+
+Embedding table size at production width (d=4096):
+  V= 32,000 -&gt; 131.1M params
+  V= 50,257 -&gt; 205.9M params
+  V=128,256 -&gt; 525.3M params
+</code></pre></div>
+
+<p>Read those numbers carefully, because three practical engineering lessons jump right out of the terminal output.</p>
+<p>First, look at the earliest merges: <code>256</code> merges <code>'i' + 'n' -&gt; 'in'</code>, <code>257</code> merges <code>'o' + 'n' -&gt; 'on'</code>, and <code>258</code> merges <code>'d' + ' ' -&gt; 'd '</code>. Our prototype doesn’t run a regex pre-tokenizer before counting bytes, so spaces glue onto the ends of common words. By merge <code>128</code> (<code>vocab_size = 384</code>), <code>'invoice '</code> sits in the table as one token. Meanwhile, <code>'loudVault '</code> packs ten bytes into a single ID.</p>
+<p>Second, inspect the five tokenization probes below the merges. <code>"CloudVault invoice renewal"</code> (26 bytes) shrinks cleanly into <code>5</code> tokens (<code>['C', 'loudVault ', 'invoice ', 'renew', 'al']</code>). In contrast, <code>'{"ticket_id":"TKT-0045"}'</code> (24 bytes) fractures into <code>22</code> tokens.</p>
+<p>Braces, quotes, underscores, and rare ticket IDs seldom repeat in our tiny <code>384</code>-token prose vocabulary. Compact JSON uses fewer tokens than pretty-printed JSON (which adds spaces and newlines). Even so, repeated keys and punctuation still inflate token counts over plain text.</p>
+<p>Now compare bare <code>"invoice"</code> (<code>7</code> bytes → <code>3</code> tokens: <code>['invo', 'ic', 'e']</code>) against spaced <code>"invoice "</code> (<code>8</code> bytes → <code>1</code> token: <code>['invoice ']</code>). One space character completely rewrote the token IDs sent to the <a class="glossary-term" href="glossary.html#term-embedding" data-term="embedding" data-def="A dense, learned vector representation mapping discrete tokens, words, or passages into continuous space where similar items lie closer together.">embedding</a> table.</p>
+<p>Meanwhile, the five-digit invoice number <code>"97852"</code> splits into <code>5</code> single-digit tokens (<code>['9', '7', '8', '5', '2']</code>). Production tokenizers trained on web data merge frequent 2- and 3-digit chunks (<code>"97"</code>, <code>"852"</code>). Those uneven splits explain why LLMs stumble on multi-digit math or letter counting. The model doesn’t see uniform digits unless the tokenizer splits them that way.</p>
+<p>Production tokenizers like OpenAI’s <code>tiktoken</code> and Hugging Face <code>tokenizers</code> add one guard on top of our 40-line loop. A <strong>pre-tokenization regex</strong> splits text before BPE runs, so merges can’t cross punctuation (<code>dog.</code> vs. <code>dog!</code>) or glue letters onto numbers. Most modern tokenizers attach spaces to the <em>start</em> of words (<code>' invoice'</code> instead of <code>'invoice '</code>). Still, the same boundary trap remains: <code>"invoice"</code> at a prompt’s start and <code>" invoice"</code> mid-sentence map to different token IDs.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Trailing Spaces and Invisible Token-Boundary Drift</div><div class="callout-body"><p>Ending a prompt with a trailing space—like <code>"Category: "</code> right before generation—forces the model to predict a bare token like <code>"billing"</code>. During pretraining, it mostly saw the space-prefixed token <code>" billing"</code>. That tiny shift lowers next-token probability and causes weird completions or broken JSON keys. Strip trailing spaces from prompt prefixes, and inspect templates with your model’s tokenizer before debugging weights.</p></div></aside>
+
+<h3 id="the-vocabulary-size-trade-off-sequence-length-vs-embedding-parameters">The Vocabulary-Size Trade-Off: Sequence Length vs. Embedding Parameters</h3>
+<p>Choosing <code>vocab_size</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V"><mrow><mi>V</mi></mrow></math>) isn’t free compression. Look at the third output block from <code>ch07/bpe_tokenizer_demo.py</code>, where we swept <code>V</code> from <code>256</code> to <code>512</code> across 400 RelayDesk subjects:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: right;">Vocabulary Size (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V"><mrow><mi>V</mi></mrow></math>)</th>
+<th scope="col" style="text-align: right;" class="num">Avg. Tokens / Subject</th>
+<th scope="col" style="text-align: right;" class="num">Compression (<code>bytes/tok</code>)</th>
+<th scope="col" style="text-align: right;" class="num">Embedding Params (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d = 64"><mrow><mi>d</mi><mo>=</mo><mn>64</mn></mrow></math>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;"><code>256</code> (raw UTF-8)</td>
+<td style="text-align: right;" class="num"><code>48.9</code></td>
+<td style="text-align: right;" class="num"><code>1.00x</code></td>
+<td style="text-align: right;" class="num"><code>16,384</code></td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>300</code> (<code>44</code> merges)</td>
+<td style="text-align: right;" class="num"><code>33.7</code></td>
+<td style="text-align: right;" class="num"><code>1.45x</code></td>
+<td style="text-align: right;" class="num"><code>19,200</code></td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>384</code> (<code>128</code> merges)</td>
+<td style="text-align: right;" class="num"><code>26.4</code></td>
+<td style="text-align: right;" class="num"><code>1.85x</code></td>
+<td style="text-align: right;" class="num"><code>24,576</code></td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>512</code> (<code>256</code> merges)</td>
+<td style="text-align: right;" class="num"><code>24.1</code></td>
+<td style="text-align: right;" class="num"><code>2.03x</code></td>
+<td style="text-align: right;" class="num"><code>32,768</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Adding just <code>44</code> merges (<code>V = 300</code>) slashes average subject length from <code>48.9</code> down to <code>33.7</code> tokens (<code>1.45x</code> compression) for only <code>2,816</code> extra embedding parameters. Pushing all the way to <code>V = 512</code> yields diminishing returns (<code>24.1</code> tokens, <code>2.03x</code> compression) while doubling embedding parameters to <code>32,768</code> compared to raw bytes.</p>
+<p>Now scale that <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V \times d_{\text{model}}"><mrow><mi>V</mi><mo>×</mo><msub><mi>d</mi><mtext>model</mtext></msub></mrow></math> bill up to a production LLM with width <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_{\text{model}} = 4,096"><mrow><msub><mi>d</mi><mtext>model</mtext></msub><mo>=</mo><mn>4</mn><mo>,</mo><mn>096</mn></mrow></math>. A <code>32,000</code>-token table uses <code>131.1M</code> parameters for input embeddings. GPT-2’s <code>50,257</code>-token table takes <code>205.9M</code> parameters.</p>
+<p>Modern multilingual models with <code>128,256</code> tokens spend <code>525.3M</code> parameters on the input embedding table alone. If the dense output projection (<code>lm_head</code>) doesn’t share those weights, the embedding table and output projection together burn <code>1,050.7M</code> parameters (<code>2 × 128,256 × 4,096</code>) before the first attention block runs.</p>
+<p>That trade-off explains why token count—not word count—governs LLM budgets. Bigger vocabularies pack more text into a fixed window and cut JSON or non-English bloat. They also reduce how many generation steps an answer takes. Smaller vocabularies keep the lookup table and final <a class="glossary-term" href="glossary.html#term-softmax" data-term="softmax" data-def="A function that converts raw unnormalized logits into positive probabilities summing to 1.">softmax</a> compact. That leaves more parameters for reasoning layers and ensures every token ID appears often enough to learn a clean vector.</p>
+<p>When an interviewer asks why LLMs bill per token, struggle to reverse strings, or bloat on JSON payloads, you won’t hand-wave. You can point straight to the greedy BPE merge table, the <code>V × d_model</code> embedding bill, and real subword splits. With RelayDesk text packed into integer IDs, let’s build the layer that lets those tokens talk across the whole ticket.</p>
+<h2 id="sec-self-attention-causal-mask">7.2 Self-Attention Unpacked: Queries, Keys, Values, and the Causal Mask</h2>
+<p>Read a long Northbridge Cloud ticket that tripped up our Part II encoders: <code>"Our rolling CloudVault deploy succeeded on staging, yet the invoice script double-charged it twice after we rotated seats."</code> Look at the word <code>"it"</code> sitting fifteen words deep. A <code>kernel_size=3</code> 1D-CNN only sees <code>"double-charged it twice"</code> and misses what <code>"it"</code> means. How does a token pull context from distant words in one parallel matrix multiply?</p>
+<p>The answer is self-attention, made famous visually in Jay Alammar’s <em>Illustrated Transformer</em> <a class="cite-ref" href="references.html#ref-10" role="doc-biblioref">[10]</a>. Instead of sliding a fixed window or squeezing text through one hidden vector, every token inspects every allowed earlier token directly. It scores how relevant each earlier token is, then pulls back a weighted blend of their features.</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>Self-Attention as Highlighting the Right Noun at a Noisy Cafe</div><div class="callout-body"><p>Picture reading that ticket in a noisy cafe while figuring out what <code>"it"</code> refers to. You hold up a search question (<em>“Which earlier object can be double-charged?”</em>)—that’s the <strong>Query</strong>. Each earlier word holds up an index tag (<em>“billing account”</em>, <em>“deploy”</em>)—that’s the <strong>Key</strong>. You match your Query against every earlier Key, highlight the best match, and copy its details—that’s the <strong>Value</strong>.</p></div></aside>
+
+<p>In PyTorch, those three roles come from <strong><a class="glossary-term" href="glossary.html#term-query-key-value-projections" data-term="query-key-value projections" data-def="Three learned linear transformations inside attention: Queries express what a token seeks, Keys advertise what each token offers, and Values supply the weighted content retrieved.">query-key-value projections</a></strong>. Three learned linear layers (often packed into one <code>nn.Linear(C, 3 * C)</code> call for speed) map each token vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_t"><mrow><msub><mi>x</mi><mi>t</mi></msub></mrow></math> into a Query (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q_t"><mrow><msub><mi>q</mi><mi>t</mi></msub></mrow></math>), Key (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k_t"><mrow><msub><mi>k</mi><mi>t</mi></msub></mrow></math>), and Value (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v_t"><mrow><msub><mi>v</mi><mi>t</mi></msub></mrow></math>). One batched matrix multiply, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q K^\top"><mrow><mi>Q</mi><msup><mi>K</mi><mo>⊤</mo></msup></mrow></math>, scores every pair at once.</p>
+<p>We divide those raw dot products by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> (the square root of head width <code>hs</code>) and mask future tokens. Then we run <code>softmax</code> on each row so weights sum to <code>1.0</code>, and multiply by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V"><mrow><mi>V</mi></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}} + M\right) V"><mrow><mtext>Attention</mtext><mo>(</mo><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo>)</mo><mo>=</mo><mtext>softmax</mtext><mo stretchy="true">(</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mo>⊤</mo></msup></mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mfrac><mo>+</mo><mi>M</mi><mo stretchy="true">)</mo><mi>V</mi></mrow></math></div>
+
+<p>Why divide by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> before <code>softmax</code>? Suppose the entries of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q"><mrow><mi>q</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> are independent with mean <code>0</code> and variance <code>1</code>. Their dot product sums <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math> independent products, so its variance grows to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math>. (Without independence—say when <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q = k"><mrow><mi>q</mi><mo>=</mo><mi>k</mi></mrow></math>—the mean isn’t zero and variance scales differently.) At <code>head_dim = 64</code>, raw dot products swing into double digits, pushing <code>softmax</code> into razor-sharp <code>0</code> and <code>1</code> spikes whose gradients nearly vanish. Dividing by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> pulls variance back to <code>1.0</code> so gradients flow cleanly from step zero.</p>
+<h3 id="the-silent-leakage-bug-training-without-a-causal-mask">The Silent Leakage Bug: Training Without a Causal Mask</h3>
+<p>That mask <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="M"><mrow><mi>M</mi></mrow></math> turns plain self-attention into <strong><a class="glossary-term" href="glossary.html#term-causal-self-attention" data-term="causal self-attention" data-def="A sequence mechanism where each token computes relevance weights over itself and earlier tokens only—masking future positions—to build context-aware representations.">causal self-attention</a></strong>. Position <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> can attend only to itself and earlier slots (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="j \le t"><mrow><mi>j</mi><mo>≤</mo><mi>t</mi></mrow></math>), so future tokens can’t leak backward during training. Skip <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="M"><mrow><mi>M</mi></mrow></math>, and you recreate Week 1’s <a class="glossary-term" href="glossary.html#term-data-leakage" data-term="data leakage" data-def="Information from validation, test, or future records sneaking into training features or preprocessing statistics, inflating offline scores while hurting live generalization.">data leakage</a> bug right inside <code>forward()</code>—with zero errors raised.</p>
+<p>Trace why this bug is so sneaky. During training, we feed <code>x = seq[:-1]</code> and predict <code>y = seq[1:]</code> at every slot in parallel. That puts the answer for slot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> (<code>y[t]</code>) right next door in the input at slot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t + 1"><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></math> (<code>x[t + 1]</code>). Without a mask blocking <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="j &gt; t"><mrow><mi>j</mi><mo>&gt;</mo><mi>t</mi></mrow></math>, slot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> aims its Query straight at slot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t + 1"><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></math>, copies the answer from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V"><mrow><mi>V</mi></mrow></math>, and gets near-zero loss.</p>
+<p>Watch that exact silent failure unfold on real RelayDesk ticket subjects in <code>ch07/wrong_way_missing_causal_mask.py</code>. Here is the buggy model:</p>
+<p><strong>Listing 7.2 — <code>ch07/wrong_way_missing_causal_mask.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">UnmaskedSelfAttentionLM</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Next-token LM that omits the upper-triangular -inf mask."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">d_model</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span><span class="p">,</span>
+        <span class="n">max_len</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tok_emb</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">,</span> <span class="n">d_model</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pos_emb</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">(</span><span class="n">max_len</span><span class="p">,</span> <span class="n">d_model</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">qkv</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">d_model</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">proj</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="n">d_model</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lm_head</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="n">vocab_size</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">d_model</span> <span class="o">=</span> <span class="n">d_model</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">last_attn</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">idx</span><span class="p">):</span>
+        <span class="n">b</span><span class="p">,</span> <span class="n">t</span> <span class="o">=</span> <span class="n">idx</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">pos</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tok_emb</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">pos_emb</span><span class="p">(</span><span class="n">pos</span><span class="p">)</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">qkv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">qkv</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">d_model</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">qkv</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">:</span><span class="n">d</span><span class="p">]</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">qkv</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">d</span> <span class="p">:</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">d</span><span class="p">]</span>
+        <span class="n">v</span> <span class="o">=</span> <span class="n">qkv</span><span class="p">[:,</span> <span class="p">:,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">d</span> <span class="p">:]</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">@</span> <span class="n">k</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="o">*</span> <span class="p">(</span>  <span class="err">①</span>
+            <span class="mf">1.0</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="c1"># WRONG: no upper-triangular -inf causal mask here!  ②</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">last_attn</span> <span class="o">=</span> <span class="n">weights</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span>
+        <span class="n">ctx</span> <span class="o">=</span> <span class="n">weights</span> <span class="o">@</span> <span class="n">v</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">lm_head</span><span class="p">(</span><span class="n">x</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">proj</span><span class="p">(</span><span class="n">ctx</span><span class="p">))</span>  <span class="err">③</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>scores = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(d))</code> computes all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T \times T"><mrow><mi>T</mi><mo>×</mo><mi>T</mi></mrow></math> token-to-token similarity scores in parallel—including the upper triangle where key index <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="j"><mrow><mi>j</mi></mrow></math> sits strictly in the future of query index <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="i"><mrow><mi>i</mi></mrow></math>.</li>
+<li><span class="code-ann-badge">2</span> Omitting the upper-triangular <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\infty"><mrow><mo>−</mo><mo>∞</mo></mrow></math> mask lets <code>F.softmax(scores, dim=-1)</code> assign positive probability mass to future tokens (<code>j &gt; i</code>), turning a next-token predictor into a copy-from-the-right machine.</li>
+<li><span class="code-ann-badge">3</span> Everything compiles, gradients flow, and <code>F.cross_entropy</code> drops like a rock. No PyTorch error fires.</li>
+</ul>
+<p>Run <code>ch07/wrong_way_missing_causal_mask.py</code> to see what happens after 60 AdamW steps. We compare parallel <strong>teacher-forced</strong> loss (feeding ground-truth tokens at every slot) against strict prefix loss, where slot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> sees only <code>seq[:t + 1]</code>:</p>
+<div class="codehilite"><pre><span></span><code>Wrong-Way Unmasked Self-Attention (60 steps):
+  Teacher-forced train loss : 0.1687 (acc=97.9%)
+  True autoregressive loss  : 5.0029 (acc=59.4%)
+  Avg attention on future   : 57.2% (tokens j &gt; i)
+  Greedy generation sample  : 'Cloud' -&gt; 'Cloud t tw roha'
+Traceback (most recent call last):
+  File "ch07\wrong_way_missing_causal_mask.py", line 179, in &lt;module&gt;
+    main()
+  File "ch07\wrong_way_missing_causal_mask.py", line 169, in main
+    assert gap &lt; 0.05, (
+AssertionError: Causal-mask leakage detected! Parallel train loss (0.1687) disagrees with true autoregressive prefix loss (5.0029) by 4.8343; model put 57.2% attention on future tokens. Apply an upper-triangular -inf mask before softmax.
+</code></pre></div>
+
+<p>Look at that terminal output like a senior engineer reviewing a pull request. The parallel training dashboard looks flawless: <code>Teacher-forced train loss : 0.1687</code> and <code>97.9%</code> token accuracy. Yet our diagnostic catches the lie immediately because the unmasked model dumped <code>57.2%</code> of its attention weight onto future tokens (<code>j &gt; i</code>).</p>
+<p>The moment you strip away the future during real autoregressive prefix evaluation, loss explodes from <code>0.1687</code> to <code>5.0029</code> and accuracy falls to <code>59.4%</code>. Greedy generation from <code>'Cloud'</code> mangles a known training subject on the spot.</p>
+<p>That <code>4.8342</code> gap gives you a rock-solid unit test for every causal Transformer: <strong>the causal invariance check</strong>. Put the model in <code>model.eval()</code> (turning off <a class="glossary-term" href="glossary.html#term-dropout" data-term="dropout" data-def="A regularization technique that randomly zeroes a fraction of layer activations during training to prevent co-adaptation, and must be disabled via model.eval() at inference.">dropout</a>) in FP32 precision. For any <code>seq</code>, parallel logits on <code>seq[:-1]</code> must match the last slot of <code>seq[:t + 1]</code> at every index <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> within <code>1e-6</code>. In BF16, FP16, or TensorFloat-32 (TF32), fused matrix multiplies reorder sums slightly, so relax that tolerance to <code>1e-3</code>–<code>1e-2</code>. A gap beyond those bounds means future tokens are leaking somewhere in your stack.</p>
+<h3 id="refactored-multi-head-causal-self-attention-and-4d-shape-discipline">Refactored Multi-Head Causal Self-Attention and 4D Shape Discipline</h3>
+<p>Fixing the mask is only half the job. Real Transformers don’t run one giant attention matrix over all <code>C</code> channels. They run <strong>Multi-Head Attention (MHA)</strong>, splitting width <code>C</code> into <code>nh</code> parallel heads of width <code>hs = C // nh</code>. One head can track a subject-to-verb link while another tracks negation (<code>"Not a billing error"</code>) or ticket prefixes—all inside one 4D multiply.</p>
+<p>Here is where Week 4’s shape discipline pays off. Multi-head attention reshapes 3D tensors <code>(B, T, C)</code> into 4D tensors <code>(B, nh, T, hs)</code>. It then broadcasts a 4D mask <code>(1, 1, T, T)</code> across every batch item and head. One wrong <code>.view()</code> or mask axis scrambles your math silently without crashing.<sup class="fn-ref" id="fnref-ch07-week-7-transformers-from-scratch-tok-1"><a href="#fn-ch07-week-7-transformers-from-scratch-tok-1" role="doc-noteref">1</a></sup></p>
+<p>Inspect our refactored <code>CausalSelfAttention</code> module in <code>ch07/tiny_gpt_from_scratch.py</code>, written with explicit shape assertions at every step:</p>
+<p><strong>Listing 7.3 — <code>ch07/tiny_gpt_from_scratch.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">CausalSelfAttention</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Multi-head causal self-attention with 4D shape guards."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">d_model</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_head</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">max_len</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">64</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="k">assert</span> <span class="n">d_model</span> <span class="o">%</span> <span class="n">n_head</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"d_model % n_head must be 0"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_head</span> <span class="o">=</span> <span class="n">n_head</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span> <span class="o">=</span> <span class="n">d_model</span> <span class="o">//</span> <span class="n">n_head</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">c_attn</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">d_model</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">c_proj</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="n">d_model</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tril</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">max_len</span><span class="p">,</span> <span class="n">max_len</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">register_buffer</span><span class="p">(</span>
+            <span class="s2">"causal_mask"</span><span class="p">,</span> <span class="n">mask</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">max_len</span><span class="p">,</span> <span class="n">max_len</span><span class="p">)</span>
+        <span class="p">)</span>  <span class="err">①</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">cos</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sin</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">b</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">c</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">nh</span><span class="p">,</span> <span class="n">hs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_head</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span>
+        <span class="n">qkv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">c_attn</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">qkv</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">:</span><span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">hs</span><span class="p">)</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">k_raw</span> <span class="o">=</span> <span class="n">qkv</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">c</span> <span class="p">:</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">c</span><span class="p">]</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">k_raw</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">hs</span><span class="p">)</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">v</span> <span class="o">=</span> <span class="n">qkv</span><span class="p">[:,</span> <span class="p">:,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">c</span> <span class="p">:]</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">hs</span><span class="p">)</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="n">q</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">hs</span><span class="p">)</span>  <span class="err">②</span>
+        <span class="k">if</span> <span class="n">cos</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">sin</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">q</span> <span class="o">=</span> <span class="n">apply_rope</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">cos</span><span class="p">,</span> <span class="n">sin</span><span class="p">)</span>
+            <span class="n">k</span> <span class="o">=</span> <span class="n">apply_rope</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">cos</span><span class="p">,</span> <span class="n">sin</span><span class="p">)</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">hs</span><span class="p">)</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">@</span> <span class="n">k</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="o">*</span> <span class="n">scale</span>
+        <span class="k">assert</span> <span class="n">scores</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">causal_mask</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">:</span><span class="n">t</span><span class="p">,</span> <span class="p">:</span><span class="n">t</span><span class="p">]</span>  <span class="err">③</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">scores</span><span class="o">.</span><span class="n">masked_fill</span><span class="p">(</span><span class="n">mask</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"-inf"</span><span class="p">))</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">weights</span> <span class="o">@</span> <span class="n">v</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">contiguous</span><span class="p">()</span>  <span class="err">④</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="n">out</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">c_proj</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>torch.tril(torch.ones(max_len, max_len))</code> builds a lower-triangular matrix of <code>1</code>s (allowed positions <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="j \le i"><mrow><mi>j</mi><mo>≤</mo><mi>i</mi></mrow></math>) and <code>0</code>s (forbidden future positions <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="j &gt; i"><mrow><mi>j</mi><mo>&gt;</mo><mi>i</mi></mrow></math>). Reshaping it to <code>(1, 1, max_len, max_len)</code> lets PyTorch broadcast one shared mask cleanly across any batch size <code>B</code> and head count <code>nh</code>. Registering it with <code>register_buffer</code> ensures it moves with <code>.to(device)</code> and saves inside <code>state_dict()</code> without becoming a trainable parameter.</li>
+<li><span class="code-ann-badge">2</span> After projecting <code>x</code> from <code>(B, T, C)</code> to <code>(B, T, 3C)</code> and slicing <code>q</code>, <code>k</code>, and <code>v</code>, each tensor runs <code>.view(b, t, nh, hs).transpose(1, 2)</code> to land at <code>(B, nh, T, hs)</code>. Always put <code>nh</code> before <code>T</code> so the trailing two dimensions <code>(T, hs)</code> represent one token sequence per head.</li>
+<li><span class="code-ann-badge">3</span> Slicing <code>mask = self.causal_mask[:, :, :t, :t]</code> handles variable sequence lengths shorter than <code>max_len</code>. Calling <code>scores.masked_fill(mask == 0, float("-inf"))</code> <em>before</em> <code>softmax</code> guarantees <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{-\infty} = 0"><mrow><msup><mi>e</mi><mrow><mo>−</mo><mo>∞</mo></mrow></msup><mo>=</mo><mn>0</mn></mrow></math>, so future tokens contribute zero weight and never skew the softmax denominator.<sup class="fn-ref" id="fnref-ch07-week-7-transformers-from-scratch-tok-2"><a href="#fn-ch07-week-7-transformers-from-scratch-tok-2" role="doc-noteref">2</a></sup></li>
+<li><span class="code-ann-badge">4</span> Multiplying <code>weights @ v</code> maps <code>(B, nh, T, T) @ (B, nh, T, hs) -&gt; (B, nh, T, hs)</code>. Calling <code>.transpose(1, 2).contiguous().view(b, t, c)</code> concatenates all heads back into <code>(B, T, C)</code>, and <code>self.c_proj(out)</code> mixes information across heads.</li>
+</ul>
+<p>Trace that exact 4D tensor path once on concrete numbers (<code>B = 6</code>, <code>T = 12</code>, <code>C = 16</code>, <code>nh = 2</code>, <code>hs = 8</code>) so the shapes lock into muscle memory:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Step in <code>CausalSelfAttention</code></th>
+<th scope="col">Operation</th>
+<th scope="col">Resulting Shape</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Input activations <code>x</code></td>
+<td>Token vectors entering block</td>
+<td><code>(6, 12, 16)</code></td>
+</tr>
+<tr>
+<td>Fused <code>c_attn(x)</code></td>
+<td>Single linear projection for Q, K, V</td>
+<td><code>(6, 12, 48)</code></td>
+</tr>
+<tr>
+<td>Split + <code>view</code> + <code>transpose(1, 2)</code></td>
+<td>Separate heads before matmul</td>
+<td><code>(6, 2, 12, 8)</code> each</td>
+</tr>
+<tr>
+<td>Scaled dot product <code>q @ k^T</code></td>
+<td>Pairwise scores per head</td>
+<td><code>(6, 2, 12, 12)</code></td>
+</tr>
+<tr>
+<td>Broadcast causal mask + <code>softmax</code></td>
+<td>Mask <code>(1, 1, 12, 12)</code> applied</td>
+<td><code>(6, 2, 12, 12)</code></td>
+</tr>
+<tr>
+<td>Weighted sum <code>weights @ v</code></td>
+<td>Context vector per head</td>
+<td><code>(6, 2, 12, 8)</code></td>
+</tr>
+<tr>
+<td><code>transpose(1, 2)</code> + <code>view</code> + <code>c_proj</code></td>
+<td>Merge heads and mix channels</td>
+<td><code>(6, 12, 16)</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>When we run <code>verify_causal_invariance</code> in <code>ch07/tiny_gpt_from_scratch.py</code>, the teacher-forced vs. prefix loss gap disappears and the max logit diff falls to <code>0.00000004</code> (well under <code>1e-6</code>).</p>
+<p>We now have leak-free multi-head causal attention. Next, how do position signals, pre-norm residuals, and feed-forward blocks snap into a full GPT?</p>
+<h2 id="sec-tiny-gpt-assembly">7.3 Assembling a Tiny GPT From Scratch: Layer Order, Positions, and Feed-Forward Blocks</h2>
+<p>Put the classic 2017 <em>“Attention Is All You Need”</em> diagram beside a 2026 open-weight model like Llama 3 or Qwen 3. Four core blocks look different. The 2017 paper puts normalization <em>after</em> each residual add, adds fixed sine waves at the input, uses ReLU MLPs, and gives every Query head its own Key and Value head. What drove those changes?</p>
+<p>Every change fixed a real training bottleneck at scale. Deep Post-LN stacks diverged without fragile warmup, absolute waves faded at long contexts, ReLU wasted compute, and unshared heads slowed decoding. Compare the 2017 baseline against 2026 defaults directly:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Component</th>
+<th scope="col">2017 Original Transformer</th>
+<th scope="col">2026 Open-Weight GPT Default</th>
+<th scope="col">Why Engineers Switched</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normalization &amp; order</td>
+<td>Post-LayerNorm (<code>LN(x + F(x))</code>)</td>
+<td>Pre-RMSNorm (<code>x + F(RMSNorm(x))</code>)</td>
+<td>Clean gradient highway without fragile warmup; drops mean subtraction</td>
+</tr>
+<tr>
+<td>Position encoding</td>
+<td>Fixed sinusoidal vector added once at input</td>
+<td>Rotary Position Embeddings (RoPE) on <code>Q</code> and <code>K</code></td>
+<td>Encodes relative distance <code>m - n</code> directly inside every attention dot product</td>
+</tr>
+<tr>
+<td>Feed-forward block</td>
+<td>Two-layer ReLU MLP (<code>4 × d_model</code>)</td>
+<td>Three-matrix SwiGLU MLP (<code>8/3× d_model</code> for parameter parity; modern models often use <code>3×–3.5×</code>)</td>
+<td>Learned multiplicative gating gives better loss per compute unit</td>
+</tr>
+<tr>
+<td>Attention head sharing</td>
+<td>Multi-Head Attention (MHA, 1:1 <code>Q</code> to <code>K</code>/<code>V</code>)</td>
+<td>Grouped-Query Attention (GQA, shared <code>K</code>/<code>V</code> groups)</td>
+<td>Cuts Key/Value projection parameters and memory traffic during generation</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at how those pieces wire together inside one decoder block in <a class="xref" href="#fig-pre-norm-gpt-block" title="Modern Pre-RMSNorm GPT Transformer block pairing RoPE causal self-attention and a SwiGLU feed-forward network along an unobstructed residual stream.">Figure 7.1</a>. Just like Week 6’s residual 1D-CNN, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> travels down an unobstructed identity highway. Each sub-layer reads a normalized copy and adds its update back onto the stream.</p>
+<figure class="diagram-figure" id="fig-pre-norm-gpt-block"><img src="../assets/diagrams/fig-ch07-week-7-transformers-from-scratch-tok-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch07-week-7-transformers-from-scratch-tok-01.svg" data-dark-src="../assets/diagrams/fig-ch07-week-7-transformers-from-scratch-tok-01-dark.svg" alt="Flowchart of a Pre-RMSNorm Transformer block showing the input residual stream splitting into an identity skip path and a Pre-RMSNorm plus Q/K/V RoPE causal self-attention branch that rejoin at a first residual addition node, followed by a second split into an identity skip path and a Pre-RMSNorm plus SwiGLU MLP branch rejoining at the output residual addition node." /><figcaption>Figure 7.1: Modern Pre-RMSNorm GPT Transformer block pairing RoPE causal self-attention and a SwiGLU feed-forward network along an unobstructed residual stream.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart of a Pre-RMSNorm Transformer block showing the input residual stream splitting into an identity skip path and a Pre-RMSNorm plus Q/K/V RoPE causal self-attention branch that rejoin at a first residual addition node, followed by a second split into an identity skip path and a Pre-RMSNorm plus SwiGLU MLP branch rejoining at the output residual addition node.</p></details></figure>
+
+<p>Notice the clean split of work across <a class="xref" href="#fig-pre-norm-gpt-block" title="Modern Pre-RMSNorm GPT Transformer block pairing RoPE causal self-attention and a SwiGLU feed-forward network along an unobstructed residual stream.">Figure 7.1</a>. Causal self-attention mixes clues <em>across tokens</em> along time <code>T</code>, letting slot 15 pull context from slot 2. The SwiGLU Multi-Layer Perceptron (MLP) runs on each token on its own, mixing features <em>across channels</em> <code>C</code> to transform what attention gathered.</p>
+<h3 id="normalization-and-position-signals-rmsnorm-and-rope">Normalization and Position Signals: RMSNorm and RoPE</h3>
+<p>Following Karpathy’s <code>nanoGPT</code> style of keeping every tensor op visible in plain PyTorch <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>, <code>ch07/tiny_gpt_from_scratch.py</code> builds a modern GPT in ~150 lines of model code. Start with <code>RMSNorm</code> and Rotary Position Embeddings (<code>precompute_rope</code> and <code>apply_rope</code>):</p>
+<p><strong>Listing 7.4 — <code>ch07/tiny_gpt_from_scratch.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">RMSNorm</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Root Mean Square Normalization (no mean subtraction)."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">eps</span> <span class="o">=</span> <span class="n">eps</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">dim</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">rms</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">x</span> <span class="o">*</span> <span class="n">rms</span><span class="o">.</span><span class="n">rsqrt</span><span class="p">()</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">precompute_rope</span><span class="p">(</span>
+    <span class="n">max_len</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">head_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10000.0</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Precompute cosine and sine tables for RoPE."""</span>
+    <span class="k">assert</span> <span class="n">head_dim</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"RoPE requires even head_dim"</span>
+    <span class="n">half</span> <span class="o">=</span> <span class="n">head_dim</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">inv_freq</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span>
+        <span class="p">[</span><span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">base</span> <span class="o">**</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">i</span> <span class="o">/</span> <span class="n">head_dim</span><span class="p">))</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">half</span><span class="p">)]</span>
+    <span class="p">)</span>
+    <span class="n">pos</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">max_len</span><span class="p">)</span>
+    <span class="n">angles</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">outer</span><span class="p">(</span><span class="n">pos</span><span class="p">,</span> <span class="n">inv_freq</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">angles</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">angles</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_rope</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">cos</span><span class="p">,</span> <span class="n">sin</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Rotate feature pairs of Q or K by token position."""</span>
+    <span class="n">b</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">hs</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">half</span> <span class="o">=</span> <span class="n">hs</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">x1</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">:,</span> <span class="p">:</span><span class="n">half</span><span class="p">]</span>
+    <span class="n">x2</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">:,</span> <span class="n">half</span><span class="p">:]</span>
+    <span class="n">c</span> <span class="o">=</span> <span class="n">cos</span><span class="p">[:</span><span class="n">t</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">half</span><span class="p">)</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">sin</span><span class="p">[:</span><span class="n">t</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">half</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">x1</span> <span class="o">*</span> <span class="n">c</span> <span class="o">-</span> <span class="n">x2</span> <span class="o">*</span> <span class="n">s</span><span class="p">,</span> <span class="n">x1</span> <span class="o">*</span> <span class="n">s</span> <span class="o">+</span> <span class="n">x2</span> <span class="o">*</span> <span class="n">c</span><span class="p">],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Trace why each helper earns its lines. Standard LayerNorm computes both the mean and variance across <code>d_model</code> channels for each token. <strong>Root Mean Square Normalization (RMSNorm)</strong> drops mean subtraction and divides by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{\frac{1}{C}\sum_i x_i^2 + \epsilon}"><mrow><msqrt><mrow><mfrac><mn>1</mn><mi>C</mi></mfrac><munder><mo>∑</mo><mi>i</mi></munder><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup><mo>+</mo><mi>ϵ</mi></mrow></msqrt></mrow></math>, followed by one learned scale <code>self.weight</code>. Skipping mean centering saves a memory pass while keeping the same stability.<sup class="fn-ref" id="fnref-ch07-week-7-transformers-from-scratch-tok-3"><a href="#fn-ch07-week-7-transformers-from-scratch-tok-3" role="doc-noteref">3</a></sup></p>
+<p>Now consider position. Without position signals, self-attention ignores word order—shuffling a ticket yields identical dot products. Adding an absolute position table once at the bottom forces the model to learn <code>"ERR_429"</code> separately at slot 4 versus slot 40. <strong>Rotary Position Embeddings (RoPE)</strong> take a cleaner route: they split <code>Q</code> and <code>K</code> vectors into 2D pairs and rotate pair <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="i"><mrow><mi>i</mi></mrow></math> by angle <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot \theta_i"><mrow><mi>m</mi><mo>·</mo><msub><mi>θ</mi><mi>i</mi></msub></mrow></math> at slot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m"><mrow><mi>m</mi></mrow></math>.</p>
+<p>Rotating two 2D vectors by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m\theta"><mrow><mi>m</mi><mi>θ</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n\theta"><mrow><mi>n</mi><mi>θ</mi></mrow></math> shifts the angle between them by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(m - n)\theta"><mrow><mo>(</mo><mi>m</mi><mo>−</mo><mi>n</mi><mo>)</mo><mi>θ</mi></mrow></math>. That means <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q_m^\top k_n"><mrow><msubsup><mi>q</mi><mi>m</mi><mo>⊤</mo></msubsup><msub><mi>k</mi><mi>n</mi></msub></mrow></math> depends directly on both their content alignment and the <em>relative distance</em> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m - n"><mrow><mi>m</mi><mo>−</mo><mi>n</mi></mrow></math> between the two tokens. Every layer keeps relative offsets intact without touching <code>Value</code> vectors or the residual stream.<sup class="fn-ref" id="fnref-ch07-week-7-transformers-from-scratch-tok-4"><a href="#fn-ch07-week-7-transformers-from-scratch-tok-4" role="doc-noteref">4</a></sup></p>
+<h3 id="wiring-swiglu-pre-norm-blocks-and-weight-tying">Wiring SwiGLU, Pre-Norm Blocks, and Weight Tying</h3>
+<p>With <code>RMSNorm</code>, <code>apply_rope</code>, and <code>CausalSelfAttention</code> in place, the rest of <code>TinyGPT</code> snaps together in 68 readable lines:</p>
+<p><strong>Listing 7.5 — <code>ch07/tiny_gpt_from_scratch.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">SwiGLUMLP</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Swish-Gated Linear Unit feed-forward block."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">d_model</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_gate</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_up</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_down</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">hidden_dim</span><span class="p">,</span> <span class="n">d_model</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_down</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">silu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">w_gate</span><span class="p">(</span><span class="n">x</span><span class="p">))</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_up</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TransformerBlock</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Pre-RMSNorm residual block: attention + SwiGLU MLP."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">d_model</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_head</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">max_len</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">64</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm1</span> <span class="o">=</span> <span class="n">RMSNorm</span><span class="p">(</span><span class="n">d_model</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">attn</span> <span class="o">=</span> <span class="n">CausalSelfAttention</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="n">n_head</span><span class="p">,</span> <span class="n">max_len</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm2</span> <span class="o">=</span> <span class="n">RMSNorm</span><span class="p">(</span><span class="n">d_model</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span> <span class="o">=</span> <span class="n">SwiGLUMLP</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">d_model</span> <span class="o">*</span> <span class="mf">2.5</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">cos</span><span class="p">,</span> <span class="n">sin</span><span class="p">):</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">attn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">norm1</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">cos</span><span class="p">,</span> <span class="n">sin</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">norm2</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">x</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TinyGPT</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Minimal modern GPT with Pre-RMSNorm, RoPE, and SwiGLU."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">d_model</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">24</span><span class="p">,</span>
+        <span class="n">n_head</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span>
+        <span class="n">n_layer</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+        <span class="n">max_len</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">32</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_len</span> <span class="o">=</span> <span class="n">max_len</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tok_emb</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">,</span> <span class="n">d_model</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ModuleList</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="n">TransformerBlock</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="n">n_head</span><span class="p">,</span> <span class="n">max_len</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_layer</span><span class="p">)</span>
+            <span class="p">]</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm_f</span> <span class="o">=</span> <span class="n">RMSNorm</span><span class="p">(</span><span class="n">d_model</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lm_head</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">d_model</span><span class="p">,</span> <span class="n">vocab_size</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lm_head</span><span class="o">.</span><span class="n">weight</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tok_emb</span><span class="o">.</span><span class="n">weight</span>  <span class="c1"># weight tying</span>
+        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">modules</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">)):</span>
+                <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">normal_</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">std</span><span class="o">=</span><span class="mf">0.02</span><span class="p">)</span>
+        <span class="n">cos</span><span class="p">,</span> <span class="n">sin</span> <span class="o">=</span> <span class="n">precompute_rope</span><span class="p">(</span><span class="n">max_len</span><span class="p">,</span> <span class="n">d_model</span> <span class="o">//</span> <span class="n">n_head</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">register_buffer</span><span class="p">(</span><span class="s2">"rope_cos"</span><span class="p">,</span> <span class="n">cos</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">register_buffer</span><span class="p">(</span><span class="s2">"rope_sin"</span><span class="p">,</span> <span class="n">sin</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">idx</span><span class="p">):</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">t</span> <span class="o">=</span> <span class="n">idx</span><span class="o">.</span><span class="n">shape</span>
+        <span class="k">assert</span> <span class="n">t</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_len</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Seq len </span><span class="si">{</span><span class="n">t</span><span class="si">}</span><span class="s2"> &gt; </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_len</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tok_emb</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span><span class="p">:</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">block</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rope_cos</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rope_sin</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">lm_head</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">norm_f</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+</code></pre></div>
+
+<p>Walk through three concrete architectural details inside those classes that interviewers probe regularly:</p>
+<ol>
+<li><strong>SwiGLU gating (<code>SwiGLUMLP</code>):</strong> Instead of <code>Linear -&gt; ReLU -&gt; Linear</code>, <code>SwiGLUMLP</code> projects <code>x</code> through two parallel matrices (<code>w_gate</code> and <code>w_up</code>), passes the gate through the smooth Sigmoid Linear Unit (<code>F.silu(z) = z * sigmoid(z)</code>), multiplies the two branches elementwise, and projects back via <code>w_down</code>. Because SwiGLU uses three matrices instead of two, modern models scale <code>hidden_dim</code> to roughly <code>2.5×</code>–<code>2.7× d_model</code> (instead of <code>4×</code>) to keep total parameter count constant while cutting validation loss.</li>
+<li><strong>Pre-Norm plus final norm (<code>TransformerBlock</code> and <code>TinyGPT</code>):</strong> Each block calls <code>self.norm1(x)</code> <em>before</em> attention and <code>self.norm2(x)</code> <em>before</em> the MLP, leaving <code>x + ...</code> completely unblocked for gradients. Because adding residual updates across layers slowly grows vector variance, <code>TinyGPT.forward</code> applies <code>self.norm_f(x)</code> right before the final logit projection—the same rule you proved in Week 6.</li>
+<li><strong>Weight tying and scaled init (<code>self.lm_head.weight = self.tok_emb.weight</code>):</strong> Both <code>tok_emb</code> and <code>lm_head</code> have shape <code>(vocab_size, d_model)</code>. Sharing one weight tensor ties input and output vectors and trims <code>TinyGPT</code> from <code>7,696</code> untied parameters to <code>6,832</code>. Notice we also initialize <code>nn.Embedding</code> and <code>nn.Linear</code> weights with <code>std=0.02</code> (matching GPT-2 and <code>nanoGPT</code>). PyTorch’s default <code>nn.Embedding</code> uses <code>std=1.0</code>; paired with <code>RMSNorm</code> (whose output L2 norm is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_{\text{model}}}"><mrow><msqrt><msub><mi>d</mi><mtext>model</mtext></msub></msqrt></mrow></math>), unit-variance tied weights explode initial logits and spike step-0 cross-entropy loss to <code>~8.5</code>–<code>10.5</code> instead of random-guess <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(V) \approx 3.99"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mi>V</mi><mo>)</mo><mo>≈</mo><mn>3.99</mn></mrow></math>.</li>
+</ol>
+<h3 id="training-on-relaydesk-subjects-and-inspecting-sampling-controls">Training on RelayDesk Subjects and Inspecting Sampling Controls</h3>
+<p>A clean diagram proves nothing until gradients actually drive <a class="glossary-term" href="glossary.html#term-cross-entropy-loss" data-term="cross-entropy loss" data-def="A classification error measure that heavily penalizes confident wrong probability predictions and smoothly rewards higher probability on the true class.">cross-entropy loss</a> down. Run <code>ch07/tiny_gpt_from_scratch.py</code> on CPU. Echoing Week 5’s single-batch drill, it runs a 30-step <strong>overfit sanity check</strong> on one batch of 6 truncated 13-character RelayDesk subjects. There’s no validation split—the goal is proving masking, gradients, and sampling work:</p>
+<div class="codehilite"><pre><span></span><code>TinyGPT params (weight-tied) : 6,832
+Causal invariance max diff   : 0.00000004
+
+Training TinyGPT on RelayDesk subjects (CPU):
+  step  0 | ce_loss=3.9909
+  step 20 | ce_loss=1.8895
+  step 40 | ce_loss=0.2676
+  step 60 | ce_loss=0.0537
+
+Sampling from prompt 'Cloud':
+  Greedy (T=0.0)       -&gt; 'CloudVault ro'
+  Top-k (T=1.0, k=4)   -&gt; 'CloudVault ro'
+  Top-p (T=1.2, p=0.9) -&gt; 'CloudVault ro'
+</code></pre></div>
+
+<p>Inspect that sanity check like a debugging checklist. First, <code>verify_causal_invariance</code> switches into <code>model.eval()</code> and prints <code>Causal invariance max diff : 0.00000004</code>, proving our mask and RoPE slicing leak zero future tokens within FP32 rounding tolerance. Second, scaled <code>std=0.02</code> initialization keeps step-0 loss at <code>3.9909</code>, right on the uniform-guess baseline <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(54) \approx 3.99"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mn>54</mn><mo>)</mo><mo>≈</mo><mn>3.99</mn></mrow></math>. AdamW with Week 6’s <code>clip_grad_norm_(..., 1.0)</code> then drives loss smoothly through <code>1.8895</code> (step 20) and <code>0.2676</code> (step 40) down to <code>0.0537</code> (step 60). That doesn’t prove generalization—it proves our model can memorize a tiny batch cleanly.</p>
+<p>Now look at the three sampling outputs from prompt <code>'Cloud'</code>. Because this overfitted checkpoint concentrates probability mass tightly on the memorized prefix, all three controls cleanly reproduce <code>'CloudVault ro'</code>. Here is what each knob governs once you decode from a full-scale LLM where many continuations stay plausible:</p>
+<ul>
+<li><strong>Temperature (<code>T</code>):</strong> Divides raw logits by <code>T</code> before <code>softmax</code>. As <code>T → 0</code> (greedy decoding, implemented as <code>argmax</code> to avoid dividing by zero), the model always picks the top-scoring token. Raising <code>T &gt; 1.0</code> flattens probabilities so rarer tokens gain mass; lowering <code>T &lt; 1.0</code> sharpens the peak.</li>
+<li><strong>Top-k (<code>k = 4</code>):</strong> Keeps only the <code>k</code> highest-scoring tokens before re-normalizing. When a model is uncertain, <code>top_k</code> trims absurd tail tokens cleanly. When the model is 99% sure of one word, though, a fixed <code>k</code> still forces <code>k - 1</code> unlikely candidates into the pool where high temperature can accidentally sample them.</li>
+<li><strong>Top-p / nucleus sampling (<code>p = 0.9</code>):</strong> Sorts tokens from highest to lowest probability and keeps the smallest prefix whose cumulative probability reaches <code>p</code>. When the model is confident, the nucleus shrinks to one or two tokens automatically—even at <code>T = 1.2</code>. When several continuations genuinely fit, the nucleus expands on its own.</li>
+</ul>
+<h3 id="mapping-tinygpt-onto-the-20252026-pytorch-and-transformers-stack">Mapping TinyGPT Onto the 2025–2026 PyTorch and Transformers Stack</h3>
+<p>Stepping through a 150-line <code>TinyGPT</code> in a debugger gives you x-ray vision into the large checkpoints you’ll load in Week 8. Every open-weight model family on Hugging Face shares this core layout. It just scales up <code>d_model</code>, layer depth, GQA head sharing, and fused kernels.</p>
+<p>As you move from our learning script into real libraries, align with the 2025–2026 stack shift across PyTorch <code>2.6</code>–<code>2.10</code> and Hugging Face <code>transformers</code> v5:</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Avoid (Deprecated 2022–2024)</div><ul>
+<li>Exporting models with <code>TorchScript</code> (<code>torch.jit.script</code> / <code>torch.jit.trace</code>)</li>
+<li>Saving/loading raw pickle <code>.bin</code> weights with unsafe <code>torch.load</code> defaults</li>
+<li>Importing <code>TFAutoModel</code> / <code>FlaxAutoModel</code> or passing <code>use_auth_token=</code> in <code>transformers</code></li>
+<li>Installing PyTorch via legacy official Anaconda channels</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Modern 2026 Default</div><ul>
+<li>Accelerate eager PyTorch with <code>torch.compile</code> (Inductor) and export via <code>torch.export</code></li>
+<li>Serialize weights as <code>safetensors</code> and load checkpoints with <code>torch.load(..., weights_only=True)</code></li>
+<li>Use PyTorch-native <code>transformers</code> v5 <code>AutoModel</code> classes with <code>token=</code> and <code>dtype="auto"</code></li>
+<li>Install official PyTorch wheels cleanly with <code>pip</code> or <code>uv</code></li>
+</ul></div></div>
+
+<p>Notice how clean hygiene links back to Week 6. <code>TinyGPT</code> uses pure eager PyTorch ops (<code>nn.Linear</code>, <code>F.silu</code>, <code>F.softmax</code>) that <code>torch.compile</code> fuses without fragile graph scripting. Watch one real-world <code>safetensors</code> trap with weight tying, though. Because <code>lm_head.weight = tok_emb.weight</code> shares tensor storage, calling <code>safetensors.torch.save_file(model.state_dict(), path)</code> raises a shared-memory <code>RuntimeError</code>. Use <code>safetensors.torch.save_model(model, path)</code> and <code>load_model</code> (or Hugging Face <code>save_pretrained</code>, or drop the tied alias before <code>save_file</code>) for safe weight-tied checkpoints.</p>
+<p>Our tiny GPT trains cleanly on short ticket subjects. So why does naive attention hit a hard GPU memory wall once context lengths reach thousands of tokens?</p>
+<h2 id="sec-flashattention-hardware">7.4 Why Attention Stalls on Hardware: Main GPU Memory, On-Chip Cache, and FlashAttention</h2>
+<p>If modern GPUs run trillions of math ops per second, why does naive attention crawl on long tickets? Look at one 32-head attention layer (<code>head_dim = 128</code>, batch size <code>1</code>) in BF16 (<code>2</code> bytes per value). At <code>T = 512</code>, naive score and probability matrices (<code>S</code> and <code>P</code>) take <code>2 × 32 × 512 × 512 × 2 bytes = 32.0 MiB</code>. Adding <code>4.0 MiB</code> for output <code>O</code> makes <code>36.0 MiB</code> total. Stretch the prompt to <code>T = 16,384</code>, and that single layer demands <code>32,896.0 MiB</code> (<code>32.1 GiB</code>).</p>
+<p>Notice what just happened. You multiplied sequence length by <code>32x</code>, yet attention memory jumped nearly <code>1,000x</code>. A single layer’s attention tensors would blow past a 24 GiB workstation GPU before layer 2 even starts. That quadratic blow-up is the <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T^2)"><mrow><mi>O</mi><mo>(</mo><msup><mi>T</mi><mn>2</mn></msup><mo>)</mo></mrow></math> wall.</p>
+<h3 id="the-gpu-memory-wall-slow-hbm-vs-tiny-on-chip-sram">The GPU Memory Wall: Slow HBM vs. Tiny On-Chip SRAM</h3>
+<p>Raw compute rarely holds back naive attention. Memory traffic does. Every modern GPU splits memory into two very different tiers:</p>
+<ol>
+<li><strong>High-Bandwidth Memory (HBM):</strong> The main GPU memory bank (like 80 GB on an A100 or H100). It stores weights, activations, and batches. Reads and writes run far slower than the math cores can crunch numbers.</li>
+<li><strong>On-chip Static RAM (SRAM):</strong> Tiny scratchpad memory baked right beside the Tensor Cores. It holds tens of megabytes across the whole chip, yet runs roughly an order of magnitude faster than HBM.</li>
+</ol>
+<p>Look back at our hand-written <code>CausalSelfAttention</code> in <code>ch07/tiny_gpt_from_scratch.py</code>. PyTorch runs those lines as separate kernels. First, <code>q @ k.transpose(-2, -1)</code> reads <code>Q</code> and <code>K</code> from HBM and computes scores. Then it writes a giant <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T \times T"><mrow><mi>T</mi><mo>×</mo><mi>T</mi></mrow></math> score tensor <code>S</code> back out to HBM.</p>
+<p>Next, <code>masked_fill</code> and <code>F.softmax</code> read <code>S</code> from HBM and write another <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T \times T"><mrow><mi>T</mi><mo>×</mo><mi>T</mi></mrow></math> tensor <code>P</code> back to HBM. Finally, <code>weights @ v</code> reads <code>P</code> and <code>V</code> from HBM and writes output <code>O</code>. Your Tensor Cores sit idle waiting on HBM traffic, even though the math takes microseconds.</p>
+<h3 id="how-flashattention-cuts-memory-from-ot2-to-ot">How FlashAttention Cuts Memory From O(T^2) to O(T)</h3>
+<p><strong><a class="glossary-term" href="glossary.html#term-flashattention" data-term="FlashAttention" data-def="A memory-access-aware exact attention algorithm that tiles computation inside fast on-chip GPU cache memory (Static RAM, or SRAM) with online softmax, eliminating the quadratic bottleneck of reading and writing main GPU High-Bandwidth Memory (HBM).">FlashAttention</a></strong> breaks this traffic jam by fusing attention into one tiled GPU kernel. It never writes the <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T \times T"><mrow><mi>T</mi><mo>×</mo><mi>T</mi></mrow></math> matrix to HBM. Instead, it loads small blocks of <code>Q</code>, <code>K</code>, and <code>V</code> straight into on-chip SRAM.</p>
+<p>Inside SRAM, the kernel multiplies one block of <code>Q</code> against one block of <code>K</code> and masks future slots. One puzzle stands in the way: safe softmax normally needs the <em>full</em> row before dividing. Why? Because raw <code>exp(80)</code> overflows FP16, so softmax subtracts the row’s maximum value first to keep every exponent <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\le 0"><mrow><mo>≤</mo><mn>0</mn></mrow></math>.</p>
+<p>FlashAttention solves that puzzle with <strong>online softmax</strong>. Picture scanning a 4-score row <code>[2, 4, 6, 8]</code> in two chunks of two. On Chunk 1 (<code>[2, 4]</code>), the local max is <code>4</code>, so the running denominator is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{2-4} + e^{4-4} = 1.135"><mrow><msup><mi>e</mi><mrow><mn>2</mn><mo>−</mo><mn>4</mn></mrow></msup><mo>+</mo><msup><mi>e</mi><mrow><mn>4</mn><mo>−</mo><mn>4</mn></mrow></msup><mo>=</mo><mn>1.135</mn></mrow></math>.</p>
+<p>When Chunk 2 (<code>[6, 8]</code>) arrives, the max jumps from <code>4</code> to <code>8</code>. You don’t need to re-read Chunk 1! Multiplying your prior denominator by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{4 - 8} = e^{-4}"><mrow><msup><mi>e</mi><mrow><mn>4</mn><mo>−</mo><mn>8</mn></mrow></msup><mo>=</mo><msup><mi>e</mi><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow></math> shifts every past score onto the new max <code>8</code> in one step.</p>
+<p>The same rescaling keeps the weighted value sum in one pass. Alongside the running max and denominator, the kernel tracks an unnormalized output accumulator <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tilde{O}"><mrow><mover accent="true"><mi>O</mi><mo>~</mo></mover></mrow></math> in registers. Whenever the max jumps, it multiplies <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tilde{O}"><mrow><mover accent="true"><mi>O</mi><mo>~</mo></mover></mrow></math> by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{4 - 8}"><mrow><msup><mi>e</mi><mrow><mn>4</mn><mo>−</mo><mn>8</mn></mrow></msup></mrow></math> before adding <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tilde{P}_{\text{block}} V_{\text{block}}"><mrow><msub><mover accent="true"><mi>P</mi><mo>~</mo></mover><mtext>block</mtext></msub><msub><mi>V</mi><mtext>block</mtext></msub></mrow></math>. Dividing <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tilde{O}"><mrow><mover accent="true"><mi>O</mi><mo>~</mo></mover></mrow></math> once by the final denominator yields $P V$ without reading <code>K</code> or <code>V</code> twice.</p>
+<p>Only output <code>O</code> and a tiny <strong>log-sum-exp</strong> vector <code>L</code> go back to HBM. (<code>L</code> stores one compact FP32 summary per row—the final max and denominator.) During <a class="glossary-term" href="glossary.html#term-backpropagation" data-term="backpropagation" data-def="The chain-rule algorithm that walks backward through a computational graph from the scalar loss to calculate how much each weight contributed to the error.">backpropagation</a>, FlashAttention uses <code>L</code> to rebuild softmax weights in SRAM instead of caching giant <code>S</code> and <code>P</code> tensors.</p>
+<p>Watch one widespread myth here. FlashAttention cuts <strong>HBM memory</strong> from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T^2)"><mrow><mi>O</mi><mo>(</mo><msup><mi>T</mi><mn>2</mn></msup><mo>)</mo></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T)"><mrow><mi>O</mi><mo>(</mo><mi>T</mi><mo>)</mo></mrow></math> and reduces <strong>HBM I/O</strong> by a factor of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Theta(M / d^2)"><mrow><mi>Θ</mi><mo>(</mo><mi>M</mi><mo>/</mo><msup><mi>d</mi><mn>2</mn></msup><mo>)</mo></mrow></math> (to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Theta(T^2 d^2 / M)"><mrow><mi>Θ</mi><mo>(</mo><msup><mi>T</mi><mn>2</mn></msup><msup><mi>d</mi><mn>2</mn></msup><mo>/</mo><mi>M</mi><mo>)</mo></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="M"><mrow><mi>M</mi></mrow></math> is on-chip SRAM capacity), <em>not</em> compute. Attention math stays <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T^2 \cdot d)"><mrow><mi>O</mi><mo>(</mo><msup><mi>T</mi><mn>2</mn></msup><mo>·</mo><mi>d</mi><mo>)</mo></mrow></math> floating-point operations (FLOPs), and backward recomputation adds slightly more on-chip FLOPs. It still runs far faster because eliminating <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T^2)"><mrow><mi>O</mi><mo>(</mo><msup><mi>T</mi><mn>2</mn></msup><mo>)</mo></mrow></math> intermediate-matrix (<code>S</code> and <code>P</code>) HBM round-trips keeps Tensor Cores fed.</p>
+<p>Look at the apples-to-apples per-layer memory gap (<code>Naive S+P+O</code> vs. <code>FlashAttention O+L</code>) from <code>ch07/attention_memory_and_sdpa_bench.py</code> in the scaling chart below.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch07-ch07_attention_memory_scaling.svg" alt="Two-panel chart using binary MiB and GiB units: Panel A plots log-scale per-layer memory showing naive S+P+O rising from 36 MiB to 32.1 GiB while FlashAttention O+L stays linear from 4.06 MiB to 130 MiB; Panel B shows FlashAttention savings growing from 8.9x at T=512 to 253.0x at T=16,384." /><figcaption>Figure 7.2: Apples-to-apples per-layer BF16 memory: Naive S+P+O (O(T^2)) versus FlashAttention O+L (O(T)) across 32 heads from T=512 to T=16,384.</figcaption></figure>
+
+<p>Those binary MiB and GiB totals tell the whole story. At <code>T = 4,096</code>, naive <code>S + P + O</code> burns <code>2,080.0 MiB</code> (<code>2.03 GiB</code>) per layer while FlashAttention <code>O + L</code> needs <code>32.50 MiB</code>—a <code>64.0x</code> cut. By <code>T = 16,384</code>, naive attention hits <code>32,896.0 MiB</code> (<code>32.1 GiB</code>), whereas FlashAttention stays at <code>130.00 MiB</code>—a <code>253.0x</code> drop <a class="cite-ref" href="references.html#ref-14" role="doc-biblioref">[14]</a>. That memory reduction is a key reason long-context LLMs are practical today (alongside RoPE scaling, long-context data, and sequence parallelism).</p>
+<p>Hardware keeps shifting underneath these kernels, too. On NVIDIA Blackwell B200 and GB200 GPUs, Tensor Core math doubled faster than shared-memory bandwidth and exponential units (hardware that computes <code>exp()</code> for softmax). <strong>FlashAttention-4</strong> (2026, <code>arXiv:2603.05451</code>) redesigned kernel pipelining around that asymmetric gap using CuTe-DSL (Embedded Python) for faster compiles <a class="cite-ref" href="references.html#ref-15" role="doc-biblioref">[15]</a>. On B200 chips, it hits <code>1,613 TFLOPs/s</code>—<code>71%</code> BF16 utilization.</p>
+<h3 id="pretraining-economics-collapsing-training-costs-and-why-teams-overtrain">Pretraining Economics: Collapsing Training Costs and Why Teams Overtrain</h3>
+<p>Kernel fusion didn’t just unlock longer prompts. Paired with BF16 mixed precision (Week 6), cleaner data, and <code>torch.compile</code>, it slashed the cost of training real language models.</p>
+<p>Andrej Karpathy’s <code>llm.c</code> benchmarks (<code>Discussion #481</code> for <code>124M</code>, May 2024 <a class="cite-ref" href="references.html#ref-12" role="doc-biblioref">[12]</a>; <code>Discussion #677</code> for <code>1.5B</code>, July 2024 <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>) document how fast pretraining costs fell. Compare like-for-like model scales directly:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Model Scale</th>
+<th scope="col">Benchmark / Year</th>
+<th scope="col">Hardware &amp; Tokens</th>
+<th scope="col">Wall Time &amp; Est. Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPT-2 XL (<code>1.5B</code>)</td>
+<td>2019 baseline (historical estimate)</td>
+<td>2019 cloud cluster</td>
+<td><code>~7 days</code>, <code>~$43,000</code></td>
+</tr>
+<tr>
+<td>GPT-2 XL (<code>1.5B</code>)</td>
+<td><code>llm.c</code> (2024) <a class="cite-ref" href="references.html#ref-12" role="doc-biblioref">[12]</a></td>
+<td><code>8x H100</code></td>
+<td><code>~24 hours</code>, <code>~$672</code></td>
+</tr>
+<tr>
+<td>GPT-2 Small (<code>124M</code>)</td>
+<td><code>llm.c</code> (May 2024) <a class="cite-ref" href="references.html#ref-12" role="doc-biblioref">[12]</a></td>
+<td><code>8x A100 80GB</code>, <code>10B</code> FineWeb (<code>~60%</code> MFU)</td>
+<td><code>~90 minutes</code>, <code>~$20</code></td>
+</tr>
+<tr>
+<td>GPT-2 Small (<code>124M</code>)</td>
+<td><code>modded-nanoGPT</code> (2025–2026) <a class="cite-ref" href="references.html#ref-12" role="doc-biblioref">[12]</a></td>
+<td><code>8x H100</code>, <code>0.73B</code> tokens</td>
+<td><code>~3 minutes</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Here MFU (Model FLOPs Utilization) measures the share of peak GPU math throughput a run actually achieves. Notice the apples-to-apples drop at <code>1.5B</code> (from <code>~$43,000</code> down to <code>~$672</code>), alongside <code>124M</code> falling to <code>~$20</code> in <code>90 minutes</code> and then <code>~3 minutes</code> in 2025–2026 speedruns.</p>
+<p>To size any training run on a whiteboard, keep one core rule in your head. The forward pass takes roughly <code>2 * N</code> FLOPs per token for an <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math>-parameter model. The backward pass takes <code>4 * N</code> FLOPs. Together, they give the standard pretraining rule:<sup class="fn-ref" id="fnref-ch07-week-7-transformers-from-scratch-tok-5"><a href="#fn-ch07-week-7-transformers-from-scratch-tok-5" role="doc-noteref">5</a></sup></p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="C_{\text{train}} \approx 6 \cdot N \cdot D_{\text{train}}"><mrow><msub><mi>C</mi><mtext>train</mtext></msub><mo>≈</mo><mn>6</mn><mo>·</mo><mi>N</mi><mo>·</mo><msub><mi>D</mi><mtext>train</mtext></msub></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> is the parameter count and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_{\text{train}}"><mrow><msub><mi>D</mi><mtext>train</mtext></msub></mrow></math> is the token count. For a single training run, the <strong>Chinchilla</strong> ratio (DeepMind’s compute-optimal balance of model size and tokens <a class="cite-ref" href="references.html#ref-11" role="doc-biblioref">[11]</a>) sets <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_{\text{train}} \approx 20 \cdot N"><mrow><msub><mi>D</mi><mtext>train</mtext></msub><mo>≈</mo><mn>20</mn><mo>·</mo><mi>N</mi></mrow></math>. For an <code>8B</code> model (<code>8e9</code> params), that equals <code>160B</code> tokens and <code>7.68e+21 FLOPs</code>.</p>
+<p>Yet modern open-weight teams don’t stop at <code>20:1</code>. Why? Because live products serve millions of user queries after training ends. Inference adds <code>2 * N</code> FLOPs per generated token:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="C_{\text{total}} = 6 \cdot N \cdot D_{\text{train}} + 2 \cdot N \cdot D_{\text{infer}}"><mrow><msub><mi>C</mi><mtext>total</mtext></msub><mo>=</mo><mn>6</mn><mo>·</mo><mi>N</mi><mo>·</mo><msub><mi>D</mi><mtext>train</mtext></msub><mo>+</mo><mn>2</mn><mo>·</mo><mi>N</mi><mo>·</mo><msub><mi>D</mi><mtext>infer</mtext></msub></mrow></math></div>
+
+<p>When a model serves billions of tokens in production, a smaller model saves serving VRAM (GPU memory) and latency on every request. That’s why Llama 3 8B trained on over <code>15 trillion</code> tokens (<code>7.20e+23 FLOPs</code>). That comes out to <code>~1,875</code> tokens per parameter—roughly <code>94x</code> past Chinchilla’s <code>20:1</code> mark. You pay extra compute once during training to get a faster, cheaper model forever in production.</p>
+<h2 id="sec-benchmark-sdpa-interview">7.5 Verifying Hand-Written Attention Against Fused PyTorch Kernels</h2>
+<p>Write causal self-attention by hand once so every shape, mask, and scale feels concrete. In production code, don’t leave that manual <code>q @ k^T</code> loop in place. One PyTorch call gives you fused FlashAttention whenever your GPU supports it: <code>F.scaled_dot_product_attention(q, k, v, is_causal=True)</code>.</p>
+<p>Why trust a fused kernel? You don’t have to—you test it. Just like our causal check above, you can verify forward and backward numerical parity between hand-written attention and PyTorch’s fused Scaled Dot-Product Attention (SDPA) in thirty lines.</p>
+<p>Look at <code>verify_sdpa_parity</code> inside <code>ch07/attention_memory_and_sdpa_bench.py</code>:</p>
+<p><strong>Listing 7.6 — <code>ch07/attention_memory_and_sdpa_bench.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">verify_sdpa_parity</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compare manual causal attention vs. PyTorch SDPA."""</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+    <span class="n">b</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">hs</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">8</span>
+    <span class="n">q1</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">hs</span><span class="p">,</span> <span class="n">requires_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">k1</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">hs</span><span class="p">,</span> <span class="n">requires_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">v1</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">hs</span><span class="p">,</span> <span class="n">requires_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">q2</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">q1</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">requires_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">k2</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">k1</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">requires_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">v2</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">v1</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">requires_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">out_manual</span> <span class="o">=</span> <span class="n">manual_causal_sdpa</span><span class="p">(</span><span class="n">q1</span><span class="p">,</span> <span class="n">k1</span><span class="p">,</span> <span class="n">v1</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">out_sdpa</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">scaled_dot_product_attention</span><span class="p">(</span>
+        <span class="n">q2</span><span class="p">,</span> <span class="n">k2</span><span class="p">,</span> <span class="n">v2</span><span class="p">,</span> <span class="n">is_causal</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>  <span class="err">②</span>
+    <span class="n">fwd_diff</span> <span class="o">=</span> <span class="p">(</span><span class="n">out_manual</span> <span class="o">-</span> <span class="n">out_sdpa</span><span class="p">)</span><span class="o">.</span><span class="n">abs</span><span class="p">()</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+    <span class="k">assert</span> <span class="n">fwd_diff</span> <span class="o">&lt;</span> <span class="mf">1e-6</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Forward drift: </span><span class="si">{</span><span class="n">fwd_diff</span><span class="si">}</span><span class="s2">"</span>
+
+    <span class="c1"># Verify backward gradient parity across Q, K, and V</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">nh</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">hs</span><span class="p">)</span>
+    <span class="p">((</span><span class="n">out_manual</span> <span class="o">-</span> <span class="n">target</span><span class="p">)</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+    <span class="p">((</span><span class="n">out_sdpa</span> <span class="o">-</span> <span class="n">target</span><span class="p">)</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+    <span class="n">diffs</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">g1</span><span class="p">,</span> <span class="n">g2</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="s2">"dQ"</span><span class="p">,</span> <span class="n">q1</span><span class="o">.</span><span class="n">grad</span><span class="p">,</span> <span class="n">q2</span><span class="o">.</span><span class="n">grad</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"dK"</span><span class="p">,</span> <span class="n">k1</span><span class="o">.</span><span class="n">grad</span><span class="p">,</span> <span class="n">k2</span><span class="o">.</span><span class="n">grad</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"dV"</span><span class="p">,</span> <span class="n">v1</span><span class="o">.</span><span class="n">grad</span><span class="p">,</span> <span class="n">v2</span><span class="o">.</span><span class="n">grad</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="k">assert</span> <span class="n">g1</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">g2</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="p">(</span><span class="n">g1</span> <span class="o">-</span> <span class="n">g2</span><span class="p">)</span><span class="o">.</span><span class="n">abs</span><span class="p">()</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+        <span class="k">assert</span> <span class="n">d</span> <span class="o">&lt;</span> <span class="mf">1e-6</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> drift: </span><span class="si">{</span><span class="n">d</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">diffs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">fwd_diff</span><span class="p">,</span> <span class="n">diffs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">diffs</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">diffs</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>manual_causal_sdpa(q1, k1, v1)</code> runs our explicit 4D math: scaled <code>q @ k.transpose(-2, -1)</code>, lower-triangular <code>-inf</code> mask, <code>F.softmax</code>, and <code>weights @ v</code>.</li>
+<li><span class="code-ann-badge">2</span> <code>F.scaled_dot_product_attention(q2, k2, v2, is_causal=True)</code> runs the same math inside PyTorch’s fused backend. On CUDA GPUs, PyTorch routes this call straight to FlashAttention or a memory-efficient kernel without changing your model code.</li>
+</ul>
+<p>In PyTorch <code>2.6</code>–<code>2.10</code>, <code>torch.nn.attention.sdpa_kernel(...)</code> lets you pin allowed backends via <code>torch.nn.attention.SDPBackend</code> (<code>FLASH_ATTENTION</code>, <code>EFFICIENT_ATTENTION</code>, <code>CUDNN_ATTENTION</code>, or <code>MATH</code>). Pinning <code>FLASH_ATTENTION</code> doesn’t passively log. Instead, it raises a <code>RuntimeError</code> if an unsupported mask or dtype blocks fusion, turning silent fallbacks into loud test failures.</p>
+<p>Run <code>ch07/attention_memory_and_sdpa_bench.py</code> to inspect all three checks—our HBM memory table, forward and <code>dQ</code>/<code>dK</code>/<code>dV</code> gradient parity, and our <code>6 * N * D</code> compute math:</p>
+<div class="codehilite"><pre><span></span><code>Attention Memory per Layer (B=1, 32 heads, d=128, BF16):
+  Seq T  | Naive S+P+O (MiB) | Flash O+L (MiB) | Save
+  -------+-------------------+-----------------+------
+     512 |              36.0 |            4.06 |   8.9x
+    1024 |             136.0 |            8.12 |  16.7x
+    2048 |             528.0 |           16.25 |  32.5x
+    4096 |            2080.0 |           32.50 |  64.0x
+    8192 |            8256.0 |           65.00 | 127.0x
+   16384 |           32896.0 |          130.00 | 253.0x
+
+Manual Causal Attention vs. F.scaled_dot_product_attention:
+  Tensor shape (B, nh, T, hs) : (2, 4, 16, 8)
+  Forward max abs diff        : 0.00000024
+  dQ gradient max abs diff    : 0.00000000
+  dK gradient max abs diff    : 0.00000000
+  dV gradient max abs diff    : 0.00000000
+
+Pretraining Compute Check (8B Model, C = 6 * N * D):
+  Chinchilla 20:1 (160B tok)  : 7.68e+21 FLOPs
+  Overtrained (15T tok)       : 7.20e+23 FLOPs
+  Tokens-per-param ratio      : 1875:1
+
+Saved figure: ch07_attention_memory_scaling.svg
+</code></pre></div>
+
+<p>Look closely at those parity lines:</p>
+<ul>
+<li><code>Forward max abs diff        : 0.00000024</code></li>
+<li><code>dQ gradient max abs diff    : 0.00000000</code></li>
+<li><code>dK gradient max abs diff    : 0.00000000</code></li>
+<li><code>dV gradient max abs diff    : 0.00000000</code></li>
+</ul>
+<p>Forward outputs and all three backward gradients (<code>dQ</code>, <code>dK</code>, <code>dV</code>) match within <code>1e-6</code>. On a CUDA GPU in BF16, expect small rounding noise around <code>1e-3</code> to <code>1e-2</code> because FlashAttention sums tiles in a different order inside SRAM. Even on real PyTorch <code>2.6</code>–<code>2.10</code> CPU builds (which dispatch tiled FlashAttention-for-CPU kernels), FP32 reductions can differ by <code>~1e-7</code>. That tiny drift is normal as long as your diff stays below <code>1e-6</code>.</p>
+<p>Our script runs on CPU for deterministic parity and memory math without needing a GPU. To time <code>MATH</code> versus <code>FLASH_ATTENTION</code> on CUDA, don’t wrap one call in <code>time.perf_counter()</code>! Because GPU kernels launch asynchronously, run warmup steps first. Then bracket timed passes with <code>torch.cuda.synchronize()</code> or <code>torch.cuda.Event(enable_timing=True)</code> inside <code>sdpa_kernel(...)</code> for honest wall-clock numbers.</p>
+<h3 id="what-ml-and-llm-coding-screens-actually-test">What ML and LLM Coding Screens Actually Test</h3>
+<p>When you sit down for an ML or LLM engineering interview, nobody asks you to write a raw CUDA FlashAttention kernel from memory. Instead, interviewers test the core mechanics you built and checked this week. Expect four recurring questions:</p>
+<ol>
+<li><strong>Tokenizer edge cases:</strong> Why do JSON payloads burn far more tokens than plain prose? Why can a trailing space in a prompt hurt output quality? How does <code>vocab_size</code> trade sequence length against the <code>V × d_model</code> embedding table?</li>
+<li><strong>Causal attention from scratch:</strong> Can you code multi-head causal attention in PyTorch in 15 minutes with clean <code>(B, nh, T, hs)</code> shapes? Why is <code>.view(B, T, nh, hs).transpose(1, 2)</code> safe while <code>.view(B, nh, T, hs)</code> silently corrupts data?</li>
+<li><strong>Masking and numerical stability:</strong> Why divide by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> before <code>softmax</code>? Why fill the upper triangle with <code>-inf</code> <em>before</em> <code>softmax</code> instead of zeroing weights <em>after</em>? How do you write a unit test that catches silent future-token leakage?</li>
+<li><strong>Hardware reality and scaling:</strong> Why is naive attention memory-bandwidth bound on HBM? How do SRAM tiling and online softmax cut HBM memory from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T^2)"><mrow><mi>O</mi><mo>(</mo><msup><mi>T</mi><mn>2</mn></msup><mo>)</mo></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T)"><mrow><mi>O</mi><mo>(</mo><mi>T</mi><mo>)</mo></mrow></math> while FLOPs stay <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T^2 \cdot d)"><mrow><mi>O</mi><mo>(</mo><msup><mi>T</mi><mn>2</mn></msup><mo>·</mo><mi>d</mi><mo>)</mo></mrow></math>? Why do modern teams train past Chinchilla’s <code>20:1</code> ratio?</li>
+</ol>
+<p>To lock these mechanics in deeply, pair this week’s RelayDesk scripts with four core study guides:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Focus Area</th>
+<th scope="col">Recommended Study Guide</th>
+<th scope="col">What to Practice Alongside Week 7</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Visual intuition</td>
+<td>Jay Alammar, <em>The Illustrated Transformer</em> <a class="cite-ref" href="references.html#ref-10" role="doc-biblioref">[10]</a></td>
+<td>Trace Q/K/V flow and multi-head splits visually</td>
+</tr>
+<tr>
+<td>Code-first builds</td>
+<td>Andrej Karpathy, <em>Zero to Hero</em>, <code>nanoGPT</code>, <code>llm.c</code> <span class="cite-group">[<a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">7</a>, <a class="cite-ref" href="references.html#ref-12" role="doc-biblioref">12</a>]</span></td>
+<td>Step through BPE merges, tiny GPTs, and <code>llm.c</code> cost math</td>
+</tr>
+<tr>
+<td>Systems depth</td>
+<td>Stanford CS336 (<em>Language Modeling from Scratch</em>) &amp; CS224n</td>
+<td>Drill RoPE, SwiGLU, and GPU HBM vs. SRAM accounting</td>
+</tr>
+<tr>
+<td>NLP foundations</td>
+<td>Carnegie Mellon University (CMU) NLP course notes</td>
+<td>Review language modeling, decoding controls, and evals</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Week 7 Lab: Patch Causal Leakage and Match Fused PyTorch SDPA</div><div class="callout-body"><p>Complete both independent verification drills before moving to Week 8:</p>
+<ol>
+<li><strong>Audit and patch silent leakage (retrieves Weeks 4 &amp; 5):</strong> Run <code>companion/ch07/wrong_way_missing_causal_mask.py</code> and read its failure trace. Inside <code>UnmaskedSelfAttentionLM</code>, register a 3D <code>(1, max_len, max_len)</code> lower-triangular mask buffer (<code>torch.tril(torch.ones(max_len, max_len)).view(1, max_len, max_len)</code>), assert <code>scores.shape == (b, t, t)</code>, and apply <code>scores = scores.masked_fill(self.causal_mask[:, :t, :t] == 0, float("-inf"))</code> before <code>F.softmax</code>. Confirm that <code>AssertionError</code> (<code>gap &lt; 0.05</code>) disappears and future attention weight drops to <code>0.0%</code>.</li>
+<li><strong>Build multi-head attention from scratch (retrieves Week 6):</strong> Open <code>companion/exercises/ch07/exercise_multihead_attention.py</code> and finish <code>TODO 1</code> and <code>TODO 2</code> inside <code>StudentCausalAttention</code>. Check three things in FP32 eval mode: <code>(B, nh, T, hs)</code> shape guards pass, your output matches <code>F.scaled_dot_product_attention(..., is_causal=True)</code> within <code>1e-6</code>, and <code>mod(x[:, :5, :])</code> matches <code>mod(x)[:, :5, :]</code> within <code>1e-6</code>.</li>
+</ol>
+<p>Compare your Exercise 2 code against the tested solution in <code>companion/solutions/ch07/solution_multihead_attention.py</code>.</p></div></aside>
+
+<details class="hint-box"><summary>Verification Targets for Week 7 Lab</summary><div class="hint-body"><ul>
+<li><strong>Exercise 1 patch check:</strong> Because <code>UnmaskedSelfAttentionLM</code> is single-head, <code>scores</code> has 3D shape <code>(b, t, t)</code>. Using a 3D <code>(1, max_len, max_len)</code> buffer sliced as <code>self.causal_mask[:, :t, :t]</code> broadcasts cleanly across <code>b</code> (using a 4D <code>(1, 1, t, t)</code> buffer here would expand <code>scores</code> to 4D and crash <code>b, t, v = logits.shape</code>). Once patched, <code>Avg attention on future</code> drops from <code>61.0%</code> to <code>0.0%</code>, <code>gap = abs(ar_loss - tf_loss)</code> drops from <code>3.9181</code> to <code>0.0000</code> (passing <code>assert gap &lt; 0.05</code>), and the script exits cleanly with code <code>0</code>.</li>
+<li><strong>Exercise 2 solution check:</strong> Running <code>companion/solutions/ch07/solution_multihead_attention.py</code> verifies all three checks:</li>
+<li><code>Output shape               : (2, 10, 16)</code></li>
+<li><code>Manual vs. SDPA max diff   : 0.00000007</code> (any value <code>&lt; 1e-6</code> passes on real PyTorch CPU/GPU builds)</li>
+<li><code>Prefix causal max diff     : 0.00000004</code> (must stay <code>&lt; 1e-6</code> in FP32 eval)</li>
+</ul>
+<p>If <code>Manual vs. SDPA max diff</code> exceeds <code>1e-6</code>, check three common bugs. Make sure you scale by <code>1.0 / math.sqrt(head_dim)</code>, transpose <code>k</code> with <code>k.transpose(-2, -1)</code>, and fill <code>mask == 0</code> with <code>float("-inf")</code> <em>before</em> <code>softmax</code>.</p></div></details>
+
+<p>A pretrained base Transformer predicts plausible next tokens, not helpful support answers. Next week, you’ll see how post-training, lightweight adaptation, and preference tuning turn a next-token predictor into a dependable RelayDesk assistant.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch07-week-7-transformers-from-scratch-tok-1" role="doc-footnote">Don’t collapse <code>(B, T, C)</code> straight into <code>.view(B, nh, T, hs)</code>. Row-major memory keeps <code>C</code> contiguous, so skipping <code>.view(B, T, nh, hs).transpose(1, 2)</code> mixes time steps into the wrong heads silently. Always split <code>C</code> first, then transpose. <a class="fn-back" href="#fnref-ch07-week-7-transformers-from-scratch-tok-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-week-7-transformers-from-scratch-tok-2" role="doc-footnote">Zeroing upper-triangular weights <em>after</em> <code>softmax</code> is a classic interview bug. Future logits still inflate $\sum_j e^{s_{ij}}$, stealing probability mass from past tokens and leaking future gradients backward. <a class="fn-back" href="#fnref-ch07-week-7-transformers-from-scratch-tok-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-week-7-transformers-from-scratch-tok-3" role="doc-footnote">PyTorch <code>2.4+</code> ships a fused native <code>torch.nn.RMSNorm</code>. In mixed precision, production RMSNorm upcasts activations to FP32 before squaring to prevent FP16 overflow or underflow. When moving scripts like <code>UnmaskedSelfAttentionLM</code> or <code>manual_causal_sdpa</code> onto CUDA, pass <code>device=idx.device</code> (or <code>.to(q.device)</code>) on helper tensors like <code>torch.arange(t)</code> and <code>torch.ones(t, t)</code>. <a class="fn-back" href="#fnref-ch07-week-7-transformers-from-scratch-tok-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-week-7-transformers-from-scratch-tok-4" role="doc-footnote"><code>apply_rope</code> pairs first-half and second-half features <code>(x1, x2)</code> (the Llama/Hugging Face layout). It matches even/odd interleaving from scratch if <code>Q</code> and <code>K</code> share the same pairing. Loading interleaved-RoPE weights into a half-split model requires permuting $W_Q$ and $W_K$ rows. Also, <code>cos[:t, :]</code> assumes sequences start at slot <code>0</code>; incremental decoding (Part IV) must slice <code>cos[pos_offset : pos_offset + t, :]</code>. <a class="fn-back" href="#fnref-ch07-week-7-transformers-from-scratch-tok-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-week-7-transformers-from-scratch-tok-5" role="doc-footnote">$C \approx 6 N D$ is a dense-layer approximation. It ignores attention’s $O(T^2)$ compute term, which matters at long contexts ($T \ge 32\text{K}$). For Mixture-of-Experts (MoE) models, $N$ counts <em>active</em> parameters per token instead of total weights. <a class="fn-back" href="#fnref-ch07-week-7-transformers-from-scratch-tok-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch06.html">&larr; Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a><a href="ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

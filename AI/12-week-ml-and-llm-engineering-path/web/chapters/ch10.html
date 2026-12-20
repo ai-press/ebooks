@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html" class="active">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~44 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch10"><div class="part-divider-card"><div class="part-divider-kicker">Part 4</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><p style="margin:0;color:var(--muted);">Cross the gap from working prototype to production-grade ML/LLM engineering: master GPU inference serving and KV-cache math, harden CI/CD evaluation and security harnesses against fail-plausible silent failures, and package RelayDesk for ML system design interviews.</p></div>
+<div class="chapter-kicker">Part 4 · Chapter 10<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="week-10-serving-language-models-at-scale-key-value-cache-math-quantization-and-throughput">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</h1>
+<div class="chapter-meta">Estimated reading time: ~44 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Separate compute-bound prompt prefill (Time to First Token) from memory-bandwidth-bound token decoding (Time Per Output Token) during language model serving.</li>
+<li>Compute exact Key-Value (KV) cache GPU memory budgets across layer counts, Grouped-Query Attention (GQA) ratios, sequence lengths, precision formats, and concurrent batches.</li>
+<li>Design a serving stack combining PagedAttention, continuous batching, automatic prefix caching, and weight quantization to hit tail-latency targets on fixed GPU budgets.</li>
+</ul></div></aside>
+
+<aside class="callout callout-tip" role="doc-tip"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-2 7.5V11h4V9.5A4 4 0 0 0 8 2zm-1.5 10.5h3v1.3h-3z" fill="currentColor"/></svg>Recommended Two-Session Pacing (8–12 h Total)</div><div class="callout-body"><ul>
+<li><strong>Session A (Core — ~5 h):</strong> Prefill vs. decode bottlenecks, KV-cache sizing math, and the PagedAttention memory demo.</li>
+<li><strong>Session B (Applied &amp; Stretch — ~4–6 h):</strong> Prefix caching, quantization, speculative decoding, cluster sizing lab, and compute economics.</li>
+</ul></div></aside>
+
+<p>One test prompt ran without a hitch. On Northbridge Cloud’s <code>80 GB</code> GPU, Tariq Al-Mansoor loaded an open-weight model for RelayDesk and sent a billing ticket—say, a single <code>2,000</code>-token prompt. The monitor showed plenty of free Video Random-Access Memory (VRAM). Ten minutes later, he ran a load test with <code>30</code> concurrent support agents. Within seconds, the server crashed with a CUDA Out-of-Memory (OOM) error.</p>
+<p>RelayDesk left Part III working reliably on one machine. Hybrid search pulled intact policy clauses, a cross-encoder reranker trimmed noise, and scoped <a class="glossary-term" href="glossary.html#term-model-context-protocol" data-term="Model Context Protocol" data-def="An open vendor-neutral standard (MCP) for exposing tools, data sources, and scoped permissions to AI hosts through uniform server interfaces instead of custom N-by-M glue code.">Model Context Protocol</a> (MCP) tools checked live account state. Part IV moves from getting one answer right to keeping the system fast, affordable, and stable under real traffic.</p>
+<p>That shift starts with a classic serving puzzle. It trips up almost every engineer who moves from local notebooks to live traffic. Why does a model that fits easily in GPU VRAM for one prompt crash with Out-of-Memory errors when <code>30</code> users connect at once?</p>
+<h2 id="sec-prefill-vs-decode">10.1 Two Different Bottlenecks: Compute-Bound Prefill vs. Bandwidth-Bound Decode</h2>
+<p>Before Tariq’s server ran out of memory, his single-user timing log showed a strange split. RelayDesk sent a <code>2,000</code>-token ticket prompt—system rules, retrieved policy chunks, and customer history. The first reply word showed up in <code>200</code> milliseconds. Yet writing the <code>200</code>-token reply that followed took <code>4,000</code> milliseconds (<code>4</code> seconds). Reading ten times as many tokens took one-twentieth of the time—a <code>200x</code> speed gap per token.</p>
+<p>Why can an LLM read a 2,000-token ticket in 200 milliseconds yet take 4 seconds to write a 200-token reply? Because “running an LLM” isn’t one uniform job. Every request splits into two distinct hardware phases, and each phase hits a different wall inside the GPU.</p>
+<h3 id="reading-in-parallel-vs-writing-one-token-at-a-time">Reading in Parallel vs. Writing One Token at a Time</h3>
+<p>When a prompt arrives, the server already has every input token in hand. It feeds all <code>2,000</code> tokens through each Transformer layer in one parallel sweep. Engineers call this the <strong><a class="glossary-term" href="glossary.html#term-prefill-phase" data-term="prefill phase" data-def="The initial parallel forward pass over all input prompt tokens in an LLM request, primarily compute-bound and responsible for Time to First Token (TTFT).">prefill phase</a></strong>: one wide matrix-matrix math pass across the whole prompt at once. Those wide blocks keep thousands of GPU Tensor Cores saturated. Prefill runtime sets <strong>Time to First Token (TTFT)</strong>, the wait before the first word appears on screen.</p>
+<p>Once that first word drops, parallelism disappears. A causal decoder predicts each next token from all prior tokens, so it can’t write token <code>20</code> until it picks token <code>19</code>. It enters the <strong><a class="glossary-term" href="glossary.html#term-decode-phase" data-term="decode phase" data-def="The sequential token-by-token generation loop after prefill, dominated by GPU memory bandwidth as weights and cached past keys/values stream from main GPU High-Bandwidth Memory (HBM) on every step.">decode phase</a></strong>, writing one new token per forward pass in a strict serial loop.</p>
+<p>Each decode step runs skinny matrix-vector math against every weight matrix in the model. The gap between output words sets <strong>Time Per Output Token (TPOT)</strong>, also called Inter-Token Latency (ITL). That pace controls how smoothly text streams to the user.</p>
+<p>Trace both phases for a RelayDesk ticket in <a class="xref" href="#fig-prefill-decode-sequence" title="LLM serving splits each request into compute-bound parallel prefill (driving TTFT) and memory-bandwidth-bound sequential decode steps (driving TPOT), with shared prefix cache hits skipping redundant prefill work.">Figure 10.1</a>. Notice how the GPU shifts from heavy parallel math during prefill to repeated High-Bandwidth Memory (HBM) reads during decode.</p>
+<figure class="diagram-figure" id="fig-prefill-decode-sequence"><img src="../assets/diagrams/fig-ch10-week-10-serving-language-models-at-s-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch10-week-10-serving-language-models-at-s-01.svg" data-dark-src="../assets/diagrams/fig-ch10-week-10-serving-language-models-at-s-01-dark.svg" alt="Sequence diagram with four participants: RelayDesk Client, Serving Scheduler, GPU Tensor Cores, and GPU HBM holding weights and KV cache. The Client sends a 2,000-token prompt to the Serving Scheduler, which checks GPU HBM for a shared system-prompt prefix hit. For remaining uncached tokens, Tensor Cores execute one parallel matrix-matrix prefill pass, write new key and value states to HBM, and return token 1 (TTFT). Then a sequential decode loop runs for each output token: Tensor Cores read all model weights plus cached keys and values from HBM, emit one token (TPOT), and append its single key-value slice back to HBM." /><figcaption>Figure 10.1: LLM serving splits each request into compute-bound parallel prefill (driving TTFT) and memory-bandwidth-bound sequential decode steps (driving TPOT), with shared prefix cache hits skipping redundant prefill work.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Sequence diagram with four participants: RelayDesk Client, Serving Scheduler, GPU Tensor Cores, and GPU HBM holding weights and <a class="glossary-term" href="glossary.html#term-kv-cache" data-term="KV cache" data-def="Stored key and value tensors from already-processed tokens reused during autoregressive decoding so each new token avoids recomputing prior attention states.">KV cache</a>. The Client sends a 2,000-token prompt to the Serving Scheduler, which checks GPU HBM for a shared system-prompt prefix hit. For remaining uncached tokens, Tensor Cores execute one parallel matrix-matrix prefill pass, write new key and value states to HBM, and return token 1 (TTFT). Then a sequential decode loop runs for each output token: Tensor Cores read all model weights plus cached keys and values from HBM, emit one token (TPOT), and append its single key-value slice back to HBM.</p></details></figure>
+
+<p>That diagram gives you the core split you’ll draw on a whiteboard. Prefill and decode stress opposite parts of the chip. A fix that speeds up one often barely moves the other.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Prefill Phase (Reading the Prompt)</div><p>Runs one parallel matrix-matrix pass across every prompt token at once. GPU Tensor Cores stay saturated, so this phase is compute-bound and drives Time to First Token (TTFT).</p>
+<p>Adding more simultaneous prompts queues compute cycles on the chip. Waiting requests see higher TTFT right away.</p></div><div class="compare-col compare-right"><div class="compare-title">B · Decode Phase (Writing the Reply)</div><p>Runs repeated skinny matrix-vector passes, writing one output token per step. This phase is memory-bandwidth-bound and drives Time Per Output Token (TPOT / ITL).</p>
+<p>Batching active users shares one HBM weight read across many tokens at once. Cluster throughput climbs until VRAM fills up.</p></div></div>
+
+<h3 id="why-the-kv-cache-trades-cubic-compute-for-hbm-bandwidth">Why the KV Cache Trades Cubic Compute for HBM Bandwidth</h3>
+<p>Back in Week 7, you built <a class="glossary-term" href="glossary.html#term-causal-self-attention" data-term="causal self-attention" data-def="A sequence mechanism where each token computes relevance weights over itself and earlier tokens only—masking future positions—to build context-aware representations.">causal self-attention</a> from scratch. You saw it work like highlighting the exact earlier noun at a noisy cafe to resolve an ambiguous pronoun. To pick token <code>2,001</code>, the attention layer computes one Query vector for token <code>2,001</code>. It then scores that Query against the Key and Value vectors of every token from <code>1</code> through <code>2,000</code>.</p>
+<p>What happens if a naive loop keeps <em>no</em> saved state between steps? To emit token <code>2,001</code>, it projects all <code>2,000</code> prompt tokens into Keys and Values. One step later, it feeds all <code>2,001</code> tokens back through the whole stack. That recomputes the exact same <code>2,000</code> Keys and Values from scratch.</p>
+<p>Causal masking stops future tokens from touching past states. Every recomputed Key and Value is bit-for-bit identical to the one you threw away a millisecond earlier. Across a sequence of length <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math>, recomputing quadratic attention at every step pushes total work to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T^3)"><mrow><mi>O</mi><mo>(</mo><msup><mi>T</mi><mn>3</mn></msup><mo>)</mo></mrow></math> compute. Long replies grind to a halt.</p>
+<p>Serving engines kill that wasted math with a <strong>KV cache</strong> (Key-Value cache). It’s a GPU memory buffer that saves each layer’s past Key and Value tensors after prefill, then appends one new slice per decode step. Now each step computes a Query, Key, and Value only for the newest token. It then attends straight against saved history.<sup class="fn-ref" id="fnref-ch10-week-10-serving-language-models-at-s-1"><a href="#fn-ch10-week-10-serving-language-models-at-s-1" role="doc-noteref">1</a></sup> Per-step compute drops to linear time in sequence length.</p>
+<h3 id="why-single-user-decode-still-crawls-on-fast-gpus">Why Single-User Decode Still Crawls on Fast GPUs</h3>
+<p>Dropping redundant math uncovers a stubborn physical limit. Even when the GPU computes math for <em>one</em> new token, every linear layer still needs its full weight matrix to project that token forward. Those weights sit in GPU HBM—much slower than the on-chip Static Random-Access Memory (SRAM) we studied in Week 7.</p>
+<p>Work through a clean example on an 8-billion-parameter model stored in 16-bit Brain Floating Point (BF16). Each weight takes <code>2</code> bytes, so the model weights take <code>16 GB</code> total. At batch size <code>1</code>, one decode token does roughly <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2N = 16\text{ billion}"><mrow><mn>2</mn><mi>N</mi><mo>=</mo><mn>16</mn><mtext> billion</mtext></mrow></math> math ops across dense layers. Yet it still hauls all <code>16 GB</code> of weights plus the active KV cache out of HBM.</p>
+<p>That ratio gives an arithmetic intensity of roughly <code>1</code> math op per byte moved. Now plug in a sample server GPU whose HBM moves <code>2,000 GB/s</code> (<code>2 TB/s</code>). Streaming <code>16 GB</code> of weights across those memory wires takes <code>16 / 2,000 = 0.008</code> seconds—<code>8</code> milliseconds per token—even if the Tensor Cores took zero time to multiply.</p>
+<p>At <code>8</code> milliseconds per token, one user gets at most <code>125</code> tokens per second. Meanwhile, the GPU’s expensive math units sit mostly idle waiting for bytes to arrive from HBM. Raise the batch size to <code>32</code> concurrent users, and the GPU reads those same <code>16 GB</code> of weights <em>once</em> to advance all <code>32</code> replies together. Idle math units turn into real throughput—until growing KV caches fill VRAM.</p>
+<h3 id="why-asymmetric-hardware-scaling-makes-this-split-worse">Why Asymmetric Hardware Scaling Makes This Split Worse</h3>
+<p>This divide between compute-bound prefill and bandwidth-bound decode isn’t a quirk of older chips. Two primary engineering sources show why it sits at the heart of modern serving design and technical interviews.</p>
+<p>First, in <em>AI Engineering</em> (O’Reilly, 2025), Chip Huyen builds Chapter 9 around this exact split between prefill and decode <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. Teams that track only “average latency” misdiagnose outages fast.</p>
+<p>If RelayDesk users wait two seconds for the first word, you’ve got a TTFT problem. Cut prefill work with shorter prompts or prefix caching. If the first word pops up fast yet text crawls, you’ve got a TPOT problem. Move fewer HBM bytes per token with <a class="glossary-term" href="glossary.html#term-quantization" data-term="quantization" data-def="Storing model weights or KV-cache tensors in lower-precision formats (such as FP8 or INT4) to reduce memory footprint and increase serving throughput.">quantization</a>, smaller KV footprints, or smarter batching.</p>
+<p>Second, recent GPU hardware makes this gap even wider. In Week 7, you saw how <a class="glossary-term" href="glossary.html#term-flashattention" data-term="FlashAttention" data-def="A memory-access-aware exact attention algorithm that tiles computation inside fast on-chip GPU cache memory (Static RAM, or SRAM) with online softmax, eliminating the quadratic bottleneck of reading and writing main GPU High-Bandwidth Memory (HBM).">FlashAttention</a> avoids slow trips between HBM and on-chip SRAM. The 2026 FlashAttention-4 paper (<code>arXiv:2603.05451</code>) studies NVIDIA Blackwell B200 and GB200 GPUs <a class="cite-ref" href="references.html#ref-15" role="doc-biblioref">[15]</a>. Across chip generations, Tensor Core math doubles faster than shared memory bandwidth and special exponential units.</p>
+<p>Because of this asymmetric hardware scaling, older attention kernels leave Blackwell silicon stalled. The FlashAttention-4 team co-designed their algorithm and kernel pipeline in CuTe-DSL (Embedded Python) to keep math units fed. That work reached <code>1,613</code> Trillion Floating-Point Operations per Second (<code>TFLOPs/s</code>), or <code>71%</code> BF16 utilization, on B200 hardware <a class="cite-ref" href="references.html#ref-15" role="doc-biblioref">[15]</a>.</p>
+<p>Put both points together for RelayDesk. New chips crush prefill faster every year, while HBM space and bandwidth grow slowly. During decode, each active user holds a growing KV cache in HBM next to the weights.</p>
+<p>That’s why Tariq’s one test prompt ran fine on <code>80 GB</code> of VRAM while <code>30</code> concurrent tickets blew past the limit. Weights stay fixed; KV caches grow with every token and every user. Sizing a real cluster starts with exact per-token KV math.</p>
+<h2 id="sec-kv-cache-math">10.2 Back-of-the-Envelope Key-Value Cache Math Every ML Engineer Must Know</h2>
+<p>Exactly how many megabytes does a single 8,192-token support conversation consume inside a 70B model’s KV cache? Most engineers who only call hosted APIs guess “a few hundred megabytes.” Then they get blindsided in their first production sizing review. Guessing costs you both interviews and cloud budgets. You can compute the exact number in two minutes on a whiteboard once you count what one token stores across a Transformer stack <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<h3 id="deriving-the-per-token-kv-formula-from-first-principles">Deriving the Per-Token KV Formula From First Principles</h3>
+<p>Every token passing through a decoder layer leaves behind two vectors that later tokens must read: one Key vector and one Value vector. Count the bytes stored for one token in one layer:</p>
+<ul>
+<li>You save <code>2</code> tensors (one for Keys, one for Values).</li>
+<li>Each tensor holds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_{\text{kv}}"><mrow><msub><mi>H</mi><mtext>kv</mtext></msub></mrow></math> attention heads, each of width <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_h"><mrow><msub><mi>D</mi><mi>h</mi></msub></mrow></math> (commonly <code>128</code> numbers).</li>
+<li>Each number uses <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> bytes (<code>2</code> bytes for BF16/FP16, or <code>1</code> byte for 8-bit Floating Point (FP8)).</li>
+</ul>
+<p>Multiply across all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L"><mrow><mi>L</mi></mrow></math> Transformer layers, and you get the exact per-token KV cost:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{KV Bytes per Token} = 2 \times L \times H_{\text{kv}} \times D_h \times B"><mrow><mtext>KV Bytes per Token</mtext><mo>=</mo><mn>2</mn><mo>×</mo><mi>L</mi><mo>×</mo><msub><mi>H</mi><mtext>kv</mtext></msub><mo>×</mo><msub><mi>D</mi><mi>h</mi></msub><mo>×</mo><mi>B</mi></mrow></math></div>
+
+<p>Now multiply that per-token cost by sequence length <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> (prompt plus reply) and batch size <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N_{\text{batch}}"><mrow><msub><mi>N</mi><mtext>batch</mtext></msub></mrow></math>. That gives total KV VRAM in bytes:<sup class="fn-ref" id="fnref-ch10-week-10-serving-language-models-at-s-2"><a href="#fn-ch10-week-10-serving-language-models-at-s-2" role="doc-noteref">2</a></sup></p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{Total KV Bytes} = 2 \times L \times H_{\text{kv}} \times D_h \times B \times T \times N_{\text{batch}}"><mrow><mtext>Total KV Bytes</mtext><mo>=</mo><mn>2</mn><mo>×</mo><mi>L</mi><mo>×</mo><msub><mi>H</mi><mtext>kv</mtext></msub><mo>×</mo><msub><mi>D</mi><mi>h</mi></msub><mo>×</mo><mi>B</mi><mo>×</mo><mi>T</mi><mo>×</mo><msub><mi>N</mi><mtext>batch</mtext></msub></mrow></math></div>
+
+<p>Now plug a 70B decoder layout into that equation (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = 80"><mrow><mi>L</mi><mo>=</mo><mn>80</mn></mrow></math> layers, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_q = 64"><mrow><msub><mi>H</mi><mi>q</mi></msub><mo>=</mo><mn>64</mn></mrow></math> query heads, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_h = 128"><mrow><msub><mi>D</mi><mi>h</mi></msub><mo>=</mo><mn>128</mn></mrow></math>) to solve our opening question. Under classic Multi-Head Attention (MHA), every query head keeps its own Key and Value head, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_{\text{kv}} = 64"><mrow><msub><mi>H</mi><mtext>kv</mtext></msub><mo>=</mo><mn>64</mn></mrow></math>. In BF16 (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B = 2"><mrow><mi>B</mi><mo>=</mo><mn>2</mn></mrow></math>), one token costs:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="2 \times 80 \times 64 \times 128 \times 2 = 2,621,440\text{ bytes/token} = 2.50\text{ MiB/token}"><mrow><mn>2</mn><mo>×</mo><mn>80</mn><mo>×</mo><mn>64</mn><mo>×</mo><mn>128</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>2</mn><mo>,</mo><mn>621</mn><mo>,</mo><mn>440</mn><mtext> bytes/token</mtext><mo>=</mo><mn>2.50</mn><mtext> MiB/token</mtext></mrow></math></div>
+
+<p>Multiply <code>2.50 MiB</code> by <code>8,192</code> tokens. One single conversation eats <code>20,480 MiB</code> (<code>20.00 GiB</code>) of GPU HBM—before a second user even connects! Put <code>140 GiB</code> of BF16 weights on two <code>80 GiB</code> GPUs (<code>160 GiB</code> total), and you can’t even fit <em>one</em> full 8,192-token support chat alongside runtime activations.</p>
+<h3 id="two-levers-that-multiply-your-headroom-gqa-and-fp8">Two Levers That Multiply Your Headroom: GQA and FP8</h3>
+<p>Because KV memory scales linearly with both <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_{\text{kv}}"><mrow><msub><mi>H</mi><mtext>kv</mtext></msub></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math>, modern open-weight models cut both terms directly.</p>
+<p>The first lever is <strong>Grouped-Query Attention (GQA)</strong>. Rather than giving all <code>64</code> query heads private Key and Value heads, GQA shares one Key-Value head across <code>4</code> to <code>8</code> query heads. On our 70B model, dropping <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_{\text{kv}}"><mrow><msub><mi>H</mi><mtext>kv</mtext></msub></mrow></math> from <code>64</code> to <code>8</code> (<code>8:1</code> grouping) shrinks KV memory <code>8x</code>—from <code>2.50 MiB/token</code> to <code>320 KiB/token</code> (<code>0.3125 MiB/token</code>). An 8,192-token ticket falls from <code>20,480 MiB</code> (<code>20.00 GiB</code>) to <code>2,560 MiB</code> (<code>2.50 GiB</code>).</p>
+<p>On an 8B model (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = 32, H_q = 32, D_h = 128"><mrow><mi>L</mi><mo>=</mo><mn>32</mn><mo>,</mo><msub><mi>H</mi><mi>q</mi></msub><mo>=</mo><mn>32</mn><mo>,</mo><msub><mi>D</mi><mi>h</mi></msub><mo>=</mo><mn>128</mn></mrow></math>), cutting <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_{\text{kv}}"><mrow><msub><mi>H</mi><mtext>kv</mtext></msub></mrow></math> from <code>32</code> to <code>8</code> (<code>4:1</code> grouping) shrinks KV storage and decode reads by <code>4x</code>. Quality stays close to full MHA.</p>
+<p>The second lever is <strong>FP8 KV-cache quantization</strong>. It shrinks <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> from <code>2</code> bytes (BF16) down to <code>1</code> byte (8-bit float) using per-head or per-tensor scales. On 2025–2026 serving stacks, FP8 KV caching cuts VRAM roughly in half. That doubles either max concurrent users or max context length on the same GPU. Pairing <code>8:1</code> GQA with FP8 on our 70B model shrinks an 8,192-token chat to <code>1,280 MiB</code> (<code>1.25 GiB</code>)—a <code>16x</code> drop over MHA BF16.</p>
+<p>Compare both model sizes side by side before picking hardware:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Model Setup</th>
+<th scope="col" style="text-align: center;" class="num">Layers (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L"><mrow><mi>L</mi></mrow></math>)</th>
+<th scope="col" style="text-align: center;" class="num">KV Heads (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_{\text{kv}}"><mrow><msub><mi>H</mi><mtext>kv</mtext></msub></mrow></math>)</th>
+<th scope="col" style="text-align: center;" class="num">Bytes (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math>)</th>
+<th scope="col" style="text-align: center;">KV per Token</th>
+<th scope="col" style="text-align: center;">Single 8,192-Token Ticket</th>
+<th scope="col" style="text-align: center;" class="num">Gain vs. MHA BF16</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">70B MHA (BF16)</td>
+<td style="text-align: center;" class="num">80</td>
+<td style="text-align: center;" class="num">64</td>
+<td style="text-align: center;" class="num">2</td>
+<td style="text-align: center;"><code>2.50 MiB</code></td>
+<td style="text-align: center;"><code>20,480 MiB</code> (<code>20.00 GiB</code>)</td>
+<td style="text-align: center;" class="num"><code>1x</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">70B GQA 8:1 (BF16)</td>
+<td style="text-align: center;" class="num">80</td>
+<td style="text-align: center;" class="num">8</td>
+<td style="text-align: center;" class="num">2</td>
+<td style="text-align: center;"><code>0.3125 MiB</code></td>
+<td style="text-align: center;"><code>2,560 MiB</code> (<code>2.50 GiB</code>)</td>
+<td style="text-align: center;" class="num"><code>8x</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">70B GQA 8:1 (FP8)</td>
+<td style="text-align: center;" class="num">80</td>
+<td style="text-align: center;" class="num">8</td>
+<td style="text-align: center;" class="num">1</td>
+<td style="text-align: center;"><code>0.15625 MiB</code></td>
+<td style="text-align: center;"><code>1,280 MiB</code> (<code>1.25 GiB</code>)</td>
+<td style="text-align: center;" class="num"><code>16x</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">8B MHA (BF16)</td>
+<td style="text-align: center;" class="num">32</td>
+<td style="text-align: center;" class="num">32</td>
+<td style="text-align: center;" class="num">2</td>
+<td style="text-align: center;"><code>0.50 MiB</code></td>
+<td style="text-align: center;"><code>4,096 MiB</code> (<code>4.00 GiB</code>)</td>
+<td style="text-align: center;" class="num"><code>1x</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">8B GQA 4:1 (BF16)</td>
+<td style="text-align: center;" class="num">32</td>
+<td style="text-align: center;" class="num">8</td>
+<td style="text-align: center;" class="num">2</td>
+<td style="text-align: center;"><code>0.125 MiB</code></td>
+<td style="text-align: center;"><code>1,024 MiB</code> (<code>1.00 GiB</code>)</td>
+<td style="text-align: center;" class="num"><code>4x</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">8B GQA 4:1 (FP8)</td>
+<td style="text-align: center;" class="num">32</td>
+<td style="text-align: center;" class="num">8</td>
+<td style="text-align: center;" class="num">1</td>
+<td style="text-align: center;"><code>0.0625 MiB</code></td>
+<td style="text-align: center;"><code>512 MiB</code> (<code>0.50 GiB</code>)</td>
+<td style="text-align: center;" class="num"><code>8x</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice a second win hiding in that chart. Shrinking KV storage frees VRAM <em>and</em> speeds up decode at the same time. Each decode step streams every active user’s KV cache from HBM alongside weights. A <code>4x</code> to <code>8x</code> smaller cache strips huge bandwidth load at long contexts.</p>
+<h3 id="debugging-the-wrong-way-contiguous-max-length-pre-allocation">Debugging the Wrong Way: Contiguous Max-Length Pre-Allocation</h3>
+<p>Now let’s trace why Tariq’s staging server crashed under <code>30</code> RelayDesk agents. His test box ran an 8B MHA BF16 model (<code>16.0 GiB</code> weights plus <code>6.0 GiB</code> PyTorch activations and CUDA workspace). That left <code>58.0 GiB</code> for the KV cache on an <code>80 GiB</code> GPU, with <code>max_seq_len = 8,192</code> tokens.</p>
+<p>Legacy serving engines allocate each user’s KV cache as one unbroken, contiguous tensor in GPU memory. The server doesn’t know ahead of time if a ticket ends at <code>1,800</code> tokens or stretches to <code>8,192</code> tokens. So it pre-allocates the full <code>8,192</code>-token worst-case slab the moment the request starts.</p>
+<p>Read <code>ch10/wrong_way_contiguous_kv_oom.py</code> to see how <code>30</code> real tickets from <code>relaydesk_tickets_v1.csv</code> break that naive allocator:</p>
+<p><strong>Listing 10.1 — <code>ch10/wrong_way_contiguous_kv_oom.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">kv_bytes_per_token</span><span class="p">(</span>
+    <span class="n">layers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">kv_heads</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">head_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">dtype_bytes</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Exact KV-cache footprint: 2 * L * H_kv * D_h * B bytes."""</span>
+    <span class="k">return</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">layers</span> <span class="o">*</span> <span class="n">kv_heads</span> <span class="o">*</span> <span class="n">head_dim</span> <span class="o">*</span> <span class="n">dtype_bytes</span>  <span class="err">①</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run_contiguous_kv_serving</span><span class="p">(</span>
+    <span class="n">seq_lengths</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
+    <span class="n">max_seq_len</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8192</span><span class="p">,</span>
+    <span class="n">gpu_vram_gib</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">80.0</span><span class="p">,</span>
+    <span class="n">weights_gib</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">16.0</span><span class="p">,</span>
+    <span class="n">runtime_overhead_gib</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">6.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Pre-allocate one contiguous max_seq_len slot per user."""</span>
+    <span class="n">b_per_tok</span> <span class="o">=</span> <span class="n">kv_bytes_per_token</span><span class="p">(</span>
+        <span class="n">layers</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">kv_heads</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">head_dim</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">dtype_bytes</span><span class="o">=</span><span class="mi">2</span>
+    <span class="p">)</span>
+    <span class="n">gib</span> <span class="o">=</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">3</span>
+    <span class="n">slot_gib</span> <span class="o">=</span> <span class="p">(</span><span class="n">b_per_tok</span> <span class="o">*</span> <span class="n">max_seq_len</span><span class="p">)</span> <span class="o">/</span> <span class="n">gib</span>  <span class="err">②</span>
+    <span class="n">kv_budget_gib</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">gpu_vram_gib</span> <span class="o">-</span> <span class="n">weights_gib</span> <span class="o">-</span> <span class="n">runtime_overhead_gib</span>
+    <span class="p">)</span>
+    <span class="n">reserved_gib</span><span class="p">,</span> <span class="n">used_gib</span><span class="p">,</span> <span class="n">admitted</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mi">0</span>
+
+    <span class="k">for</span> <span class="n">req_id</span><span class="p">,</span> <span class="n">actual_len</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">seq_lengths</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">reserved_gib</span> <span class="o">+</span> <span class="n">slot_gib</span> <span class="o">&gt;</span> <span class="n">kv_budget_gib</span><span class="p">:</span>  <span class="err">③</span>
+            <span class="n">_report_and_raise_oom</span><span class="p">(</span>
+                <span class="n">req_id</span><span class="p">,</span> <span class="n">admitted</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">seq_lengths</span><span class="p">),</span> <span class="n">seq_lengths</span><span class="p">,</span>
+                <span class="n">b_per_tok</span><span class="p">,</span> <span class="n">max_seq_len</span><span class="p">,</span> <span class="n">slot_gib</span><span class="p">,</span> <span class="n">gpu_vram_gib</span><span class="p">,</span>
+                <span class="n">kv_budget_gib</span><span class="p">,</span> <span class="n">reserved_gib</span><span class="p">,</span> <span class="n">used_gib</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">reserved_gib</span> <span class="o">+=</span> <span class="n">slot_gib</span>
+        <span class="n">used_gib</span> <span class="o">+=</span> <span class="p">(</span><span class="n">b_per_tok</span> <span class="o">*</span> <span class="n">actual_len</span><span class="p">)</span> <span class="o">/</span> <span class="n">gib</span>
+        <span class="n">admitted</span> <span class="o">+=</span> <span class="mi">1</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>kv_bytes_per_token</code> codes <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 \times L \times H_{\text{kv}} \times D_h \times B"><mrow><mn>2</mn><mo>×</mo><mi>L</mi><mo>×</mo><msub><mi>H</mi><mtext>kv</mtext></msub><mo>×</mo><msub><mi>D</mi><mi>h</mi></msub><mo>×</mo><mi>B</mi></mrow></math> verbatim. For 8B MHA BF16 (<code>32</code> layers, <code>32</code> KV heads, <code>128</code> head dim, <code>2</code> bytes), each token costs <code>524,288</code> bytes (<code>0.50 MiB</code>).</li>
+<li><span class="code-ann-badge">2</span> <code>slot_gib = (b_per_tok * max_seq_len) / gib</code> pre-allocates <code>4.00 GiB</code> per user regardless of actual length. Even a short <code>1,700</code>-token billing ticket locks down <code>8,192</code> tokens of HBM.</li>
+<li><span class="code-ann-badge">3</span> The admission loop checks total pre-allocated space (<code>reserved_gib + slot_gib</code>) against the <code>58.00 GiB</code> KV budget and throws an Out-of-Memory error once slots exceed VRAM.</li>
+</ul>
+<p>Run <code>ch10/wrong_way_contiguous_kv_oom.py</code> and inspect the failure trace:</p>
+<div class="codehilite"><pre><span></span><code>Wrong-Way Contiguous KV Cache (8B MHA BF16):
+  KV per token       : 0.50 MiB
+  Reserved per user  : 4.00 GiB (max_seq_len=8192)
+  Available KV VRAM  : 58.00 GiB (of 80 GiB GPU)
+  Mean ticket length : 2088 tokens (30 queued)
+  Admitted before OOM: 14 / 30 users
+  Reserved vs. used  : 56.00 GiB vs. 13.86 GiB
+  Effective KV util  : 24.8% (wasted: 75.2%)
+Traceback (most recent call last):
+  File "ch10\wrong_way_contiguous_kv_oom.py", line 125, in &lt;module&gt;
+    run_contiguous_kv_serving(reqs)
+  File "ch10\wrong_way_contiguous_kv_oom.py", line 46, in run_contiguous_kv_serving
+    _report_and_raise_oom(
+  File "ch10\wrong_way_contiguous_kv_oom.py", line 90, in _report_and_raise_oom
+    raise RuntimeError(
+RuntimeError: CUDA out of memory on request #15: contiguous reservation needs 60.00 GiB &gt; 58.00 GiB KV budget, even though 42.14 GiB (75.2%) of reserved slots sit unused.
+</code></pre></div>
+
+<p>Look closely at those numbers. Across our <code>30</code> RelayDesk tickets, mean total length (system prompt, RAG context, ticket text, and reply) is just <code>2,088</code> tokens. That’s barely a quarter of the <code>8,192</code>-token cap. Yet the server crashes on request <code>#15</code> after admitting only <code>14</code> users (<code>56.00 GiB</code> held; <code>#15</code> asks for <code>60.00 GiB &gt; 58.00 GiB</code>).</p>
+<p>Even worse, look at how much memory those <code>14</code> active users actually touched: just <code>13.86 GiB</code> out of <code>56.00 GiB</code> held! A full <code>42.14 GiB</code> (<code>75.2%</code>) of locked GPU HBM sat empty while request <code>#15</code> crashed. Effective KV use was just <code>24.8%</code>.</p>
+<p>That isn’t a toy edge case. In the landmark vLLM systems study (Kwon et al., SOSP 2023), researchers profiled legacy contiguous KV servers. They measured <code>60%</code> to <code>80%</code> memory waste, leaving just <code>20%</code> to <code>40%</code> effective KV use. Three leaks caused it: internal waste inside over-sized buffers, held slots for unwritten future tokens, and external gaps left as requests finished.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Obsolete Practice: Contiguous Max-Length KV Pre-Allocation</div><div class="callout-body"><p>Retire contiguous <code>max_seq_len</code> KV-cache pre-allocation in production serving. Swap static per-request buffers for paged fixed-size KV blocks and continuous batching (such as vLLM V1 or SGLang). That single allocator change reclaims idle HBM on demand and lifts KV memory utilization close to <code>96%</code>.</p></div></aside>
+
+<p>Week 1 taught you to check splits before trusting accuracy. Week 5 taught you to inspect tensors before trusting loss curves. Now Week 10 teaches you to check <em>used vs. held</em> VRAM before buying GPUs. Buying twice as many <code>80 GiB</code> cards to hide a <code>75.2%</code> allocator leak just doubles your bill for the same broken design.</p>
+<p>Our formula proves contiguous pre-allocation wastes most of our GPU—how do modern engines reclaim that VRAM without slowing decode?</p>
+<h2 id="sec-paged-attention">10.3 PagedAttention, Continuous Batching, and Prefix Caching (vLLM V1 &amp; SGLang)</h2>
+<p>How did borrowing virtual-memory paging from operating systems cut KV-cache waste from 70% to under 4%? Legacy LLM servers broke because they forced every sequence into one unbroken slab of GPU memory from token <code>0</code> to <code>max_seq_len</code>. That’s like reserving a ten-seat banquet table for every solo diner who walks into a busy restaurant. Three solo diners fill three huge tables, twenty-seven chairs sit empty, and the host turns the fourth guest away.</p>
+<h3 id="virtual-memory-for-attention-fixed-size-kv-pages-and-block-tables">Virtual Memory for Attention: Fixed-Size KV Pages and Block Tables</h3>
+<p>Operating systems solved this exact memory-gap problem decades ago with virtual memory paging. A program sees one smooth address space. Behind the scenes, the OS maps that view onto fixed-size RAM pages scattered wherever free space lives.</p>
+<p><strong><a class="glossary-term" href="glossary.html#term-pagedattention" data-term="PagedAttention" data-def="A virtual-memory-style Key-Value (KV) cache manager (pioneered in vLLM) that allocates fixed-size non-contiguous token blocks on demand, cutting GPU video memory (VRAM) fragmentation waste from 60–80% to near zero.">PagedAttention</a></strong> brings that exact trick to GPU attention kernels. It splits each request’s KV cache into small, fixed-size blocks (typically <code>16</code> tokens) drawn on demand from a global free list. A lightweight block table tracks where each sequence’s physical pages sit in HBM.</p>
+<p>A ticket starting at <code>1,600</code> tokens grabs <code>100</code> physical blocks. When it writes token <code>1,601</code>, the server pops one more <code>16</code>-token page from the free pool. It never copies prior blocks and never pre-allocates <code>8,192</code> tokens up front.</p>
+<p>Because physical pages don’t need to sit side by side, external gaps vanish. The only waste left sits inside a sequence’s <em>very last</em> <code>16</code>-token block—an average of <code>7.5</code> unused tokens. Across thousands of tokens, waste drops from <code>60%</code>–<code>80%</code> down to under <code>4%</code> (roughly <code>96%</code> effective use) <a class="cite-ref" href="references.html#ref-24" role="doc-biblioref">[24]</a>. That let vLLM hit <code>2x</code> to <code>4x</code> higher throughput than FasterTransformer and Orca in the SOSP 2023 paper (and up to <code>14x–24x</code> over unoptimized Hugging Face Transformers in the accompanying vLLM release blog).</p>
+<h3 id="continuous-batching-chunked-prefill-and-shared-prefix-reuse">Continuous Batching, Chunked Prefill, and Shared Prefix Reuse</h3>
+<p>Freeing VRAM is only half the scheduling fix. Two other bottlenecks still stall naive servers under mixed RelayDesk traffic.</p>
+<p>First, static batching stalls fast tickets behind slow ones. Say <code>14</code> tickets enter one batch together. Twelve billing replies end at <code>220</code> tokens, while two urgent alerts run to <code>420</code> tokens. Under static batching, those <code>12</code> finished slots sit idle for <code>200</code> extra steps waiting for the slowest ticket.</p>
+<p><strong>Continuous batching</strong> (iteration-level scheduling) checks request state after <em>every decode step</em>. The instant a ticket finishes, the server frees its physical KV pages and drops the next queued ticket right into the running batch.</p>
+<p>Second, long prompts freeze active decode streams. Suppose a <code>6,000</code>-token escalation runs one giant prefill pass. Every user already streaming text freezes for hundreds of milliseconds while Tensor Cores chew through that prompt. <strong>Chunked prefill</strong> slices incoming prompts into modest pieces (like <code>512</code> tokens) and interleaves each chunk with one decode step for active users. That keeps p99 Inter-Token Latency smooth even during traffic spikes <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<h3 id="automatic-prefix-caching-in-vllm-v1-and-sglang">Automatic Prefix Caching in vLLM V1 and SGLang</h3>
+<p>Paged block maps unlock a third huge win almost for free: <strong>prefix caching</strong>. Every RelayDesk ticket opens with the exact same <code>1,024</code>-token block—system rules, policy guardrails, and MCP tool JSON schemas. Rather than storing <code>30</code> copies of those first <code>64</code> KV pages (<code>1,024 / 16</code>), the server hashes each full prefix block. It stores those physical pages <em>once</em> in HBM and bumps a reference counter for each ticket pointing to them.<sup class="fn-ref" id="fnref-ch10-week-10-serving-language-models-at-s-3"><a href="#fn-ch10-week-10-serving-language-models-at-s-3" role="doc-noteref">3</a></sup></p>
+<p>By 2026, open-weight serving converged on two engines built on these primitives: <strong>vLLM V1</strong> and <strong>SGLang</strong>. vLLM V1 pairs a rewritten low-overhead scheduler with Automatic Prefix Caching (APC) via block hashing. SGLang uses <strong>RadixAttention</strong>, storing cached KV prefixes in a radix tree for fast longest-prefix matching across chats and agent loops.</p>
+<p>On unique prompts without shared prefixes, modern vLLM V1 <a class="cite-ref" href="references.html#ref-24" role="doc-biblioref">[24]</a> and SGLang <a class="cite-ref" href="references.html#ref-25" role="doc-biblioref">[25]</a> show broadly comparable throughput; on prefix-heavy multi-turn or agent workloads, SGLang’s RadixAttention and vLLM’s Automatic Prefix Caching both avoid recomputing shared prompt KV blocks. Benchmark your own prompt shape and concurrency rather than relying on generic blog ratios.<sup class="fn-ref" id="fnref-ch10-week-10-serving-language-models-at-s-3"><a href="#fn-ch10-week-10-serving-language-models-at-s-3" role="doc-noteref">3</a></sup></p>
+<h3 id="tracing-the-refactored-allocator-on-real-relaydesk-traffic">Tracing the Refactored Allocator on Real RelayDesk Traffic</h3>
+<p>Let’s swap out the broken contiguous allocator from <a class="xref" href="#sec-kv-cache-math" title="Back-of-the-Envelope Key-Value Cache Math Every ML Engineer Must Know">Section 10.2</a> for a paged manager in <code>ch10/kv_cache_and_paged_sim.py</code>. Read <code>PagedKVAllocator</code> to see <code>16</code>-token pages and atomic prefix allocation in under seventy lines:</p>
+<p><strong>Listing 10.2 — <code>ch10/kv_cache_and_paged_sim.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">PagedKVAllocator</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Block-table KV manager with optional prefix sharing."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">total_blocks</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">block_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">total_blocks</span> <span class="o">=</span> <span class="n">total_blocks</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">block_size</span> <span class="o">=</span> <span class="n">block_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">free_blocks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
+            <span class="nb">range</span><span class="p">(</span><span class="n">total_blocks</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">block_tables</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="err">①</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seq_tokens</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prefix_cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ref_counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">allocate</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">req_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">num_tokens</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">prefix_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">prefix_tokens</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Map logical blocks to free physical GPU pages."""</span>
+        <span class="n">eff_pref</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">prefix_tokens</span><span class="p">),</span> <span class="n">num_tokens</span><span class="p">)</span>
+        <span class="n">p_blks</span> <span class="o">=</span> <span class="n">eff_pref</span> <span class="o">//</span> <span class="bp">self</span><span class="o">.</span><span class="n">block_size</span> <span class="k">if</span> <span class="n">prefix_key</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">cached</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">prefix_cache</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">prefix_key</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">prefix_key</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="err">②</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">cached</span><span class="p">)</span> <span class="o">!=</span> <span class="n">p_blks</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            <span class="n">new_pref_need</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">new_pref_need</span> <span class="o">=</span> <span class="n">p_blks</span>
+
+        <span class="n">rem_tokens</span> <span class="o">=</span> <span class="n">num_tokens</span> <span class="o">-</span> <span class="n">p_blks</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">block_size</span>
+        <span class="n">private_need</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">rem_tokens</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">block_size</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">free_blocks</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">new_pref_need</span> <span class="o">+</span> <span class="n">private_need</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># Atomic check: zero leaked blocks</span>
+
+        <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">shared</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">cached</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">p_blks</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">prefix_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">shared</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">free_blocks</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">p_blks</span><span class="p">)</span>
+            <span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">prefix_cache</span><span class="p">[</span><span class="n">prefix_key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">shared</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">shared</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">ref_counts</span><span class="p">[</span><span class="n">b</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">shared</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="n">private</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">free_blocks</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">private_need</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">shared</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">ref_counts</span><span class="p">[</span><span class="n">b</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ref_counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">private</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">ref_counts</span><span class="p">[</span><span class="n">b</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">block_tables</span><span class="p">[</span><span class="n">req_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">shared</span> <span class="o">+</span> <span class="n">private</span>  <span class="err">③</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seq_tokens</span><span class="p">[</span><span class="n">req_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">num_tokens</span>
+        <span class="k">return</span> <span class="kc">True</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>self.block_tables</code> maps each <code>req_id</code> to an ordered list of physical GPU page IDs popped from <code>self.free_blocks</code>. Physical pages can sit anywhere in HBM; the attention kernel walks this map per sequence.</li>
+<li><span class="code-ann-badge">2</span> <code>allocate()</code> clamps <code>prefix_tokens</code> to <code>num_tokens</code>, verifies cached prefix block length, and checks <code>len(self.free_blocks) &lt; new_pref_need + private_need</code> <em>before</em> popping any pages. That atomic guard prevents leaked prefix pages if a request is rejected under memory pressure.</li>
+<li><span class="code-ann-badge">3</span> <code>self.block_tables[req_id] = shared + private</code> stitches read-only shared prefix pages onto the ticket’s private pages. Meanwhile, <code>self.ref_counts</code> ensures freeing one finished ticket never evicts shared pages still in use.</li>
+</ul>
+<p>Run <code>ch10/kv_cache_and_paged_sim.py</code> on the same <code>30</code>-ticket RelayDesk slice (<code>mean = 2,088</code> tokens, <code>1,024</code>-token shared prefix, <code>58.0 GiB</code> KV pool):</p>
+<div class="codehilite"><pre><span></span><code>RelayDesk 30-ticket workload: mean=2088 tokens, shared prefix=1024 tokens
+
+=== 1. 80 GiB GPU Concurrency Sweep (8B Model) ===
+  Contig BF16    : max_users=  14 | kv_waste= 75.2%
+  Paged BF16     : max_users=  56 | kv_waste=  0.3%
+  Paged GQA      : max_users= 226 | kv_waste=  0.3%
+  Paged GQA+FP8  : max_users= 454 | kv_waste=  0.3%
+  GQA+FP8+APC    : max_users= 886 | kv_waste=  0.3% (1,024-tok shared)
+
+=== 2. 30-Ticket Burst Scheduling Simulation ===
+  Static Contig : total=18.99s | p50_TTFT= 10732 ms | throughput= 484.4 tok/s
+  Paged Contin. : total=12.83s | p50_TTFT=  3320 ms | throughput= 716.8 tok/s
+  Paged+ Prefix : total= 9.34s | p50_TTFT=  1489 ms | throughput= 984.5 tok/s
+Summary: Paged+APC delivers 2.03x throughput vs. static contiguous; APC cuts p50 TTFT by 55.2% vs. uncached paged.
+Saved figure: ch10_kv_capacity_and_throughput.svg
+</code></pre></div>
+
+<p>Look at the KV-capacity chart below to see how each systems lever stacks on the same <code>80 GiB</code> card without adding a dollar of hardware.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch10-ch10_kv_capacity_and_throughput.svg" alt="Two-panel bar chart. Panel A compares max concurrent RelayDesk tickets on an 80 GiB GPU (58 GiB KV budget, mean 2,088 tokens): Contig BF16 fits 14 users (75.2% waste), Paged BF16 fits 56 users (0.3% waste), Paged GQA fits 226 users (0.3% waste), and Paged GQA plus FP8 fits 454 users (0.3% waste). Panel B compares 30-ticket burst output throughput and median TTFT: Static Contig reaches 484 tok/s (p50 TTFT 10,732 ms), Paged Continuous reaches 717 tok/s (p50 TTFT 3,320 ms), and Paged plus Prefix Cache reaches 985 tok/s (p50 TTFT 1,489 ms)." /><figcaption>Figure 10.2: Panel A: 80 GiB GPU max concurrent RelayDesk tickets across KV layouts (8B model). Panel B: 30-ticket burst output throughput and p50 TTFT under static vs. paged scheduling.</figcaption></figure>
+
+<p>Walk through every bar in that KV-capacity chart and verify the gains:</p>
+<ol>
+<li><em>PagedAttention alone (<code>14</code> to <code>56</code> users):</em> Switching from contiguous <code>8,192</code>-token slabs to <code>16</code>-token pages cuts KV waste from <code>75.2%</code> down to <code>0.3%</code>. Single-GPU concurrency jumps <code>4.0x</code> on identical 8B MHA BF16 weights. Tariq’s <code>30</code>-agent staging test now fits with nearly half the KV pool free.</li>
+<li><em>Adding 4:1 GQA and FP8 KV (<code>56</code> to <code>226</code> to <code>454</code> users):</em> Pairing paged blocks with GQA (<code>H_kv = 8</code>) lifts capacity to <code>226</code> concurrent tickets. Quantizing KV states to FP8 doubles it again to <code>454</code> tickets—<code>32.4x</code> more users than contiguous BF16. Turning on <code>1,024</code>-token shared prefix caching lifts theoretical KV capacity to <code>886</code> tickets because the first <code>64</code> pages live in HBM once for the whole server.</li>
+<li><em>Continuous batching plus prefix caching (<code>484.4</code> to <code>984.5 tok/s</code>):</em> On our <code>30</code>-ticket burst, static contiguous batching takes <code>18.99s</code> (<code>484.4 tok/s</code>) with a painful <code>10,732 ms</code> median TTFT. Tickets <code>15</code>–<code>30</code> sit stuck behind the first <code>14</code>-ticket wave until its slowest <code>420</code>-token urgent ticket finishes. Paged continuous batching with <code>512</code>-token chunked prefill drops burst time to <code>12.83s</code> (<code>716.8 tok/s</code>, <code>3,320 ms</code> p50 TTFT). Adding Automatic Prefix Caching skips recomputing the shared <code>1,024</code>-token prefix after ticket <code>#1</code>, cutting burst time to <code>9.34s</code> (<code>984.5 tok/s</code>, <code>2.03x</code> overall throughput) and slashing p50 TTFT by <code>55.2%</code> (<code>3,320 ms</code> to <code>1,489 ms</code>) vs. uncached paged serving.</li>
+</ol>
+<p>Notice why production prompt layout is secretly systems engineering. Every prefix cache matches strictly from token <code>0</code> forward and stops at the first changed token.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: The One-Line Prompt Bug That Kills Prefix Hits</div><div class="callout-body"><p>Hannah edits RelayDesk’s system prompt so line 1 reads:
+<code>Current UTC timestamp: {iso_now} | Ticket ID: {ticket_id}</code>
+followed by <code>1,024</code> tokens of static Northbridge Cloud policy rules and MCP tool schemas. Local tests pass, and length barely changes (<code>+14</code> tokens). In staging under <code>50</code> concurrent users, p50 TTFT jumps over <code>2x</code> and prefill load spikes. Why did <code>14</code> harmless tokens break prefix caching?</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>Both vLLM V1 block hashing and SGLang’s RadixAttention match prefixes strictly from <em>token <code>0</code> onward</em>. Putting a changing timestamp or <code>ticket_id</code> on line 1 alters the very first <code>16</code>-token block’s hash on every call. That drops your prefix hit rate to <code>0%</code> even though the next <code>1,024</code> tokens never change. Put static rules, examples, and MCP tool schemas first; put dynamic timestamps, customer IDs, and RAG chunks at the end.</p></div></details>
+
+<p>That single ordering habit—static prefix first, dynamic ticket fields last—costs zero lines of model code. Yet it recovers hundreds of milliseconds of median TTFT across RAG and agent loops. Once your KV layout stops wasting VRAM, the next limit on latency and cloud spend is the size of the model weights themselves.</p>
+<h2 id="sec-quantization-speculative-economics">10.4 Weight Quantization, Speculative Decoding, and Lifecycle Compute Economics</h2>
+<p>When should you shrink model weights to 4-bit integer (INT4) or 8-bit floating-point (FP8) precision vs. switch to a smaller overtrained model? Once PagedAttention and prefix caching stop KV waste, your GPU bill comes down to two things. First, how many gigabytes of weights sit in HBM. Second, how fast you stream them to hit latency Service-Level Agreements (SLAs) <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<h3 id="weight-quantization-fp8-vs-awq-and-gptq-int4">Weight Quantization: FP8 vs. AWQ and GPTQ INT4</h3>
+<p>In <a class="xref" href="#sec-prefill-vs-decode" title="Two Different Bottlenecks: Compute-Bound Prefill vs. Bandwidth-Bound Decode">Section 10.1</a>, you saw why single-user decode stalls on memory bandwidth. An 8B model in BF16 (<code>2</code> bytes per weight) makes the GPU read <code>16 GB</code> of weights from HBM for every output token. Quantizing weights cuts those bytes directly.</p>
+<p>Moving from BF16 to FP8 (<code>1</code> byte per weight) trims 8B weights to roughly <code>8 GB</code>. It also shrinks 70B weights from <code>140 GB</code> down to <code>70 GB</code>. Those weights fit on one <code>80 GB</code> card, though they leave almost no KV room for concurrent users (just <code>4.00 GiB</code> in <a class="xref" href="#sec-cluster-sizing-interview" title="Sizing a Serving Cluster for Peak Concurrent Ticket Traffic">Section 10.5</a>). Dropping to 4-bit integers (<code>0.5</code> bytes per weight) cuts 8B weights to <code>4 GB</code> and 70B weights to <code>35 GB</code>.</p>
+<p>Yet naive rounding to 4 bits ruins accuracy. Large language models develop a small fraction of weight channels multiplied by huge activation spikes. Rounding those salient channels crudely wrecks predictions across the whole reply. Three production methods handle this trade-off differently:</p>
+<ul>
+<li><em>FP8 (<code>W8A8</code> — 8-bit weights, 8-bit activations):</em> Keeps floating-point exponent range so outlier values keep headroom without fragile tuning. On Hopper and Blackwell GPUs with native FP8 Tensor Cores, <code>W8A8</code> runs matrix math right in 8-bit hardware. That speeds up <em>both</em> compute-bound prefill and bandwidth-bound decode with tiny accuracy drift.</li>
+<li><em>Activation-aware Weight Quantization (AWQ, <code>W4A16</code>):</em> Runs a small calibration pass to spot salient channels carrying large activations. It scales those weights up by a factor <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="s"><mrow><mi>s</mi></mrow></math> before 4-bit rounding—and applies the exact inverse scale to matching input activations (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W X = (W s)(X / s)"><mrow><mi>W</mi><mi>X</mi><mo>=</mo><mo>(</mo><mi>W</mi><mi>s</mi><mo>)</mo><mo>(</mo><mi>X</mi><mo>/</mo><mi>s</mi><mo>)</mo></mrow></math>)—so layer outputs stay mathematically preserved. Because activations stay 16-bit, AWQ shines on memory-bound small-batch decode and lets a 70B model fit on one or two GPUs instead of four.</li>
+<li><em>GPTQ (<code>W4A16</code>, Post-Training Quantization for Generative Pre-trained Transformers, Frantar et al.):</em> Walks layer by layer using approximate second-order curvature (inverse Hessian math) to tweak remaining weights so they offset rounding error in nearby weights. Like AWQ, it packs weights in 4-bit integers and unpacks them to FP16/BF16 on the fly.</li>
+</ul>
+<h3 id="production-edge-cases-high-batch-unpacking-and-fragile-slices">Production Edge Cases: High-Batch Unpacking and Fragile Slices</h3>
+<p>Watch out for a surprise when moving <code>W4A16</code> (AWQ or GPTQ) from laptop tests to heavy traffic. At small batch sizes (<code>batch = 1</code> to <code>8</code>), streaming half as many weight bytes as FP8 cuts TPOT nearly in half. Push concurrency up to <code>64</code> or <code>128</code> active tickets—or run a long prefill—and <code>W4A16</code> loses its lead.</p>
+<p>Why? Unpacking 4-bit integers into 16-bit floats inside GPU registers burns extra instructions without unlocking native 8-bit Tensor Core throughput. Under heavy batch load on modern GPUs, native FP8 (<code>W8A8</code>) often wins on both total throughput <em>and</em> accuracy.</p>
+<p>Quality checks carry a second trap. Never ship a quantized model just because aggregate perplexity barely moved. Quantization errors cluster on fragile tasks. Think of Week 8’s strict JSON router, exact codes like <code>ERR_503_REGION</code>, and Week 3’s rare <code>security_incident</code> alerts. Always rerun your slice-based RelayDesk suite on every quantized candidate before shipping it.<sup class="fn-ref" id="fnref-ch10-week-10-serving-language-models-at-s-4"><a href="#fn-ch10-week-10-serving-language-models-at-s-4" role="doc-noteref">4</a></sup></p>
+<h3 id="speculative-decoding-free-parallel-verification-for-serial-decode">Speculative Decoding: Free Parallel Verification for Serial Decode</h3>
+<p>Even with quantized weights, standard decoding still writes just one token per HBM weight read. <strong>Speculative decoding</strong> breaks that one-token-per-pass wall while keeping the model’s exact output distribution.</p>
+<p>The trick flows straight from <a class="xref" href="#sec-prefill-vs-decode" title="Two Different Bottlenecks: Compute-Bound Prefill vs. Bandwidth-Bound Decode">Section 10.1</a>. At low batch sizes, streaming <code>70 GB</code> of target weights from HBM takes nearly the same time for <code>1</code> token vector or <code>5</code> token vectors at once. The GPU’s Tensor Cores sit mostly idle waiting on HBM anyway.</p>
+<p>Speculative decoding puts those idle math units to work in two steps:</p>
+<ol>
+<li><em>Draft cheaply:</em> A fast drafter proposes the next <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> tokens (<code>k = 4</code> or <code>5</code>). Ahead of a <code>70B+</code> target model, a standalone <code>1B</code> draft model takes a few milliseconds across <code>k</code> steps—still far cheaper than <code>k</code> full <code>70B</code> passes. Ahead of compact <code>8B</code> models, teams prefer sub-millisecond multi-token prediction heads (such as EAGLE or Medusa) or n-gram/suffix drafters so drafting overhead stays tiny.</li>
+<li><em>Verify in one parallel pass:</em> The full target model scores all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> drafted tokens at once in a single forward pass—paying the heavy HBM weight-read cost <em>once</em> instead of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> times.</li>
+</ol>
+<p>Watch how that check works on a real RelayDesk billing reply. Suppose the fast drafter proposes four tokens: <code>["credit", "applied", "within", "ten"]</code>. The target model scores all four in one pass and checks each token against its own probability table. It agrees on <code>"credit"</code>, <code>"applied"</code>, and <code>"within"</code>, then catches <code>"ten"</code>—because Northbridge Cloud’s 2026 policy specifies <code>14</code> days.</p>
+<p>The server accepts those first three tokens, rejects <code>"ten"</code>, and rolls back rejected draft slots from the target KV cache. It then draws the replacement token (<code>"fourteen"</code>) from the gap between target and draft odds. That rule—modified rejection sampling—emits <code>4</code> tokens in one HBM weight read. Even better, it guarantees you get the exact same output distribution as the slow target model alone.</p>
+<p>Know where speculative decoding helps vs. hurts. On predictable RelayDesk text—JSON headers like <code>{"queue":"billing","priority":"normal"}</code>, standard SLA wording, or copied error codes—draft acceptance stays high. Single-user TPOT drops sharply.</p>
+<p>Yet when your GPU is already compute-saturated at high concurrency (<code>128</code> active tickets), extra draft steps compete for math cycles. That can actually <em>lower</em> cluster throughput. Use speculative decoding as a low-batch latency booster, not a blanket throughput switch.</p>
+<h3 id="lifecycle-compute-economics-why-overtrained-8b-models-beat-older-70b-models">Lifecycle Compute Economics: Why Overtrained 8B Models Beat Older 70B Models</h3>
+<p>Zooming out from kernels reveals the biggest economic shift in LLM serving. In Week 7, you saw Karpathy’s dense pretraining rule of thumb from <code>llm.c</code> <a class="cite-ref" href="references.html#ref-12" role="doc-biblioref">[12]</a>. Training an <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math>-parameter model on <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_{\text{train}}"><mrow><msub><mi>D</mi><mtext>train</mtext></msub></mrow></math> tokens takes roughly <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6 N D_{\text{train}}"><mrow><mn>6</mn><mi>N</mi><msub><mi>D</mi><mtext>train</mtext></msub></mrow></math> math ops (<code>2N</code> forward plus <code>4N</code> backward).</p>
+<p>Training prices also plunged between <code>2019</code> and <code>2024</code>. Reproducing GPT-2 <code>124M</code> took roughly <code>~$20</code> in <code>~90</code> minutes on an <code>8x A100</code> node in <code>2024</code> <a class="cite-ref" href="references.html#ref-12" role="doc-biblioref">[12]</a>, while GPT-2 XL (<code>1.5B</code>) ran in <code>~24</code> hours on <code>8x H100</code> for <code>~$672</code> <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>—down dramatically from 2019-era <code>1.5B</code> cluster budgets.</p>
+<p>Now add serving to that formula. Every token processed at inference (prefill or decode) takes roughly $2 N$ math ops across dense layers. Across a model’s full production life of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_{\text{infer}}"><mrow><msub><mi>D</mi><mtext>infer</mtext></msub></mrow></math> served tokens, total lifecycle compute is:<sup class="fn-ref" id="fnref-ch10-week-10-serving-language-models-at-s-5"><a href="#fn-ch10-week-10-serving-language-models-at-s-5" role="doc-noteref">5</a></sup></p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="C_{\text{total}} \approx 6 N D_{\text{train}} + 2 N D_{\text{infer}}"><mrow><msub><mi>C</mi><mtext>total</mtext></msub><mo>≈</mo><mn>6</mn><mi>N</mi><msub><mi>D</mi><mtext>train</mtext></msub><mo>+</mo><mn>2</mn><mi>N</mi><msub><mi>D</mi><mtext>infer</mtext></msub></mrow></math></div>
+
+<p>Look closely at those two terms. Classic Chinchilla scaling (<code>D_train ≈ 20 * N</code>) minimized <em>training</em> compute alone, ignoring <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_{\text{infer}}"><mrow><msub><mi>D</mi><mtext>infer</mtext></msub></mrow></math>. That trade-off breaks completely once a model serves millions of users.</p>
+<p>Suppose a <code>70B</code> model trained on <code>1.4</code> trillion tokens (<code>20x</code> Chinchilla) costs <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6 \times 70\text{B} \times 1.4\text{T} \approx 5.88 \times 10^{23}"><mrow><mn>6</mn><mo>×</mo><mn>70</mn><mtext>B</mtext><mo>×</mo><mn>1.4</mn><mtext>T</mtext><mo>≈</mo><mn>5.88</mn><mo>×</mo><msup><mn>10</mn><mn>23</mn></msup></mrow></math> FLOPs to train. If live traffic serves <code>50</code> trillion tokens over a year, inference burns <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 \times 70\text{B} \times 50\text{T} = 7.0 \times 10^{24}"><mrow><mn>2</mn><mo>×</mo><mn>70</mn><mtext>B</mtext><mo>×</mo><mn>50</mn><mtext>T</mtext><mo>=</mo><mn>7.0</mn><mo>×</mo><msup><mn>10</mn><mn>24</mn></msup></mrow></math> FLOPs—over <code>11x</code> the training compute!</p>
+<h3 id="right-sizing-relaydesk-overtrained-8b-vs-quantized-70b">Right-Sizing RelayDesk: Overtrained 8B vs. Quantized 70B</h3>
+<p>Because every served token scales linearly with parameter count <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math>, model builders flipped Chinchilla on its head. They intentionally overtrain compact <code>8B</code> models (like Llama 3 8B) on trillions of tokens. That’s tens of times past Chinchilla’s <code>20</code>-tokens-per-parameter mark (<code>160</code> billion tokens for <code>8B</code>).</p>
+<p>Paying extra one-time training compute pays off fast in production. An overtrained <code>8B</code> model rivals older <code>70B</code> models on everyday triage and grounded RAG answers. At the same time, it cuts HBM footprint, KV size, and per-token serving cost nearly an order of magnitude.</p>
+<p>For RelayDesk, that settles our opening question cleanly. Don’t squash a <code>70B</code> model to <code>INT4</code> just to cram it onto one GPU. First test whether an overtrained <code>8B</code> GQA model in BF16 or FP8 already hits Northbridge Cloud’s hardest slices. Pair it with Week 8’s LoRA router and Week 9’s hybrid RAG. Save <code>70B</code> FP8 or AWQ tiers strictly for hard escalations where <code>8B</code> actually fails <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<h3 id="the-production-llm-serving-optimization-matrix">The Production LLM Serving Optimization Matrix</h3>
+<p>Keep this lookup matrix handy for architecture reviews and serving interviews. Start from the bottleneck your profiler measures, pick the exact lever, and check its watch-out before flipping production flags:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Measured Bottleneck</th>
+<th scope="col" style="text-align: left;">Primary Systems Lever</th>
+<th scope="col" style="text-align: left;">Mechanism</th>
+<th scope="col" style="text-align: left;">Production Trade-Off / Watch-Out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">High TTFT (slow prompt read)</td>
+<td style="text-align: left;">Prefix Caching (vLLM V1 APC / SGLang RadixAttention) + Chunked Prefill</td>
+<td style="text-align: left;">Reuses cached prefix KV pages across tickets; interleaves long prefills with decode</td>
+<td style="text-align: left;">Line-one timestamps or user IDs break prefix hashes (<code>0%</code> hit rate)</td>
+</tr>
+<tr>
+<td style="text-align: left;">High TPOT (slow stream, small batch)</td>
+<td style="text-align: left;">Weight Quantization (<code>W4A16</code> AWQ/GPTQ or <code>W8A8</code> FP8) + Speculative Decoding</td>
+<td style="text-align: left;">Cuts HBM bytes read per token; verifies <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> draft tokens in one parallel pass</td>
+<td style="text-align: left;"><code>W4A16</code> loses speed at high batch sizes; speculative decoding stalls under high entropy or compute saturation</td>
+</tr>
+<tr>
+<td style="text-align: left;">VRAM OOM / low concurrency</td>
+<td style="text-align: left;">PagedAttention + GQA + FP8 KV Cache</td>
+<td style="text-align: left;">Cuts <code>60%</code>–<code>80%</code> contiguous waste; shrinks <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_{\text{kv}}"><mrow><msub><mi>H</mi><mtext>kv</mtext></msub></mrow></math> (<code>4x</code>–<code>8x</code>) and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> (<code>2x</code>)</td>
+<td style="text-align: left;">Needs engine support and slice checks on long-context recall under FP8 KV</td>
+</tr>
+<tr>
+<td style="text-align: left;">Low GPU use / burst stalls</td>
+<td style="text-align: left;">Continuous (Iteration-Level) Batching</td>
+<td style="text-align: left;">Admits new tickets right when short replies end instead of waiting for longest output</td>
+<td style="text-align: left;">Needs admission caps so extreme concurrency doesn’t push TPOT past SLA</td>
+</tr>
+<tr>
+<td style="text-align: left;">High cost per million tokens</td>
+<td style="text-align: left;">Right-Sizing to Overtrained <code>8B</code> + Tiered Routing</td>
+<td style="text-align: left;">Exploits <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6 N D_{\text{train}} + 2 N D_{\text{infer}}"><mrow><mn>6</mn><mi>N</mi><msub><mi>D</mi><mtext>train</mtext></msub><mo>+</mo><mn>2</mn><mi>N</mi><msub><mi>D</mi><mtext>infer</mtext></msub></mrow></math> economics by routing routine tickets to <code>8B</code></td>
+<td style="text-align: left;">Needs golden slice evals proving <code>8B</code> matches <code>70B</code> on rare <code>security_incident</code> tickets</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every row in that matrix trades one resource—compute, HBM space, memory bandwidth, or one-time training spend—against another. Putting those levers together under a strict latency budget and peak concurrency target is exactly what senior serving interviews test next.</p>
+<h2 id="sec-cluster-sizing-interview">10.5 Sizing a Serving Cluster for Peak Concurrent Ticket Traffic</h2>
+<p>Can you size a serving cluster for 100 concurrent RelayDesk tickets under a 500 ms TTFT budget? That one-sentence prompt shows up constantly in senior ML and LLM interviews. It separates systems builders from candidates who’ve only called hosted APIs.</p>
+<h3 id="the-four-step-whiteboard-capacity-sizing-framework">The Four-Step Whiteboard Capacity-Sizing Framework</h3>
+<p>Tariq Al-Mansoor and Hannah Kowalski don’t guess GPU counts when signing Northbridge Cloud’s cloud lease. They check four <strong>decoupled first-order lower bounds</strong> (isolated prefill vs. isolated decode) on a whiteboard, then stress-test colocated chunked-prefill interleaving in code:</p>
+<ol>
+<li><em>Compute static weight and runtime VRAM first.</em> Start from total GPU HBM (<code>80.0 GiB</code> per card). Subtract model weights in target precision (<code>8.0 GiB</code> for 8B FP8, <code>70.0 GiB</code> for 70B FP8) and <code>6.0 GiB</code> per GPU for CUDA kernels and runtime activations. What’s left is your true KV pool (<code>66.0 GiB</code> on one card for 8B FP8; only <code>4.0 GiB</code> on one card for 70B FP8).</li>
+<li><em>Size peak paged KV memory with shared prefixes.</em> Plug layer count, GQA heads, head width, and KV byte width into <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 \times L \times H_{\text{kv}} \times D_h \times B"><mrow><mn>2</mn><mo>×</mo><mi>L</mi><mo>×</mo><msub><mi>H</mi><mtext>kv</mtext></msub><mo>×</mo><msub><mi>D</mi><mi>h</mi></msub><mo>×</mo><mi>B</mi></mrow></math>. Store the shared <code>1,024</code>-token RelayDesk system prompt and MCP tool schemas <em>once</em> (<code>64</code> pages of <code>16</code> tokens). Then allocate paged private blocks for each concurrent user up to peak length (<code>4,096</code> total tokens = <code>3,072</code> private tokens = <code>192</code> pages per user).</li>
+<li><em>Verify compute-bound burst TTFT (isolated and colocated).</em> Real queues get micro-bursts—say <code>10</code> tickets landing within one second (<code>16,880</code> prompt tokens across the first ten rows of <code>relaydesk_tickets_v1.csv</code>, averaging <code>1,688</code> tokens each). Divide uncached burst tokens by sustained prefill speed (<code>25,000</code> tok/s sample rate for 8B FP8 on one GPU; <code>6,500</code> tok/s for 70B FP8 on one GPU, scaling <code>1.8x</code> under <strong>Tensor Parallelism (<code>TP=2</code>)</strong>—splitting each layer’s weight matrices across two GPUs). Then add colocated chunked-prefill decode interleaving (<code>512</code>-token chunks sharing the GPU with active decode steps) to see true peak TTFT.</li>
+<li><em>Verify bandwidth-bound decode TPOT at peak load.</em> Sum weights plus peak active KV, convert binary GiB to decimal GB (<code>* 1024^3 / 1e9</code>), divide by effective HBM bandwidth (<code>70%</code> of a sample <code>2,000 GB/s</code> per GPU), and add per-layer <strong>AllReduce</strong> sync overhead (synchronizing partial layer sums across GPUs—two syncs per layer when <code>TP &gt; 1</code>, <code>~30</code> microseconds each over NVLink). Confirm decode latency hits your streaming SLA (<code>&lt;= 40 ms/tok</code>, or <code>&gt;= 25</code> tokens/sec).<sup class="fn-ref" id="fnref-ch10-week-10-serving-language-models-at-s-6"><a href="#fn-ch10-week-10-serving-language-models-at-s-6" role="doc-noteref">6</a></sup></li>
+</ol>
+<p>Run that harness (<code>companion/solutions/ch10/solution_serving_capacity_plan.py</code>) across four RelayDesk plans at <code>4,096</code> peak tokens per user:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Deployment Plan</th>
+<th scope="col" style="text-align: center;">Peak KV Used / Budget</th>
+<th scope="col" style="text-align: center;">Isolated Burst TTFT (No APC → APC)</th>
+<th scope="col" style="text-align: center;" class="num">Colocated Burst TTFT (<code>512</code>-tok Chunks)</th>
+<th scope="col" style="text-align: center;">Decode TPOT @Peak</th>
+<th scope="col" style="text-align: center;">Meets <code>500 ms</code> TTFT &amp; <code>40 ms</code> TPOT?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">8B GQA FP8 (1x GPU, 100 users)</td>
+<td style="text-align: center;"><code>18.81 / 66.00 GiB</code></td>
+<td style="text-align: center;"><code>675.2 ms -&gt; 265.6 ms</code></td>
+<td style="text-align: center;" class="num"><code>532.9 ms</code></td>
+<td style="text-align: center;"><code>20.6 ms/tok</code></td>
+<td style="text-align: center;">Isolated pass; colocated misses <code>500 ms</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">8B GQA FP8 (1x GPU, 75-user cap)</td>
+<td style="text-align: center;"><code>14.12 / 66.00 GiB</code></td>
+<td style="text-align: center;"><code>675.2 ms -&gt; 265.6 ms</code></td>
+<td style="text-align: center;" class="num"><code>486.2 ms</code></td>
+<td style="text-align: center;"><code>17.0 ms/tok</code></td>
+<td style="text-align: center;"><strong>Full pass</strong> (single card + headroom)</td>
+</tr>
+<tr>
+<td style="text-align: left;">70B GQA FP8 (1x GPU, 100 users)</td>
+<td style="text-align: center;"><code>47.03 / 4.00 GiB</code></td>
+<td style="text-align: center;"><code>2,596.9 ms -&gt; 1,021.5 ms</code></td>
+<td style="text-align: center;" class="num"><code>2,188.4 ms</code></td>
+<td style="text-align: center;"><code>89.8 ms/tok</code></td>
+<td style="text-align: center;">Fail (OOM on KV + <code>2x</code> over SLAs)</td>
+</tr>
+<tr>
+<td style="text-align: left;">70B GQA FP8 (2x GPU TP=2, 100 users)</td>
+<td style="text-align: center;"><code>47.03 / 78.00 GiB</code></td>
+<td style="text-align: center;"><code>1,442.7 ms -&gt; 567.5 ms</code></td>
+<td style="text-align: center;" class="num"><code>1,213.3 ms</code></td>
+<td style="text-align: center;"><code>49.7 ms/tok</code> (<code>+4.8 ms</code> sync)</td>
+<td style="text-align: center;">Fail (KV fits, both SLAs miss)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look closely at rows 1 and 2 (<code>8B GQA FP8</code> on one card). On isolated lower bounds at <code>100</code> users, GQA and FP8 trim peak KV to <code>18.81 GiB</code> (<code>28.5%</code> of <code>66.00 GiB</code>). Turning off prefix caching fails <code>500 ms</code> (<code>675.2 ms</code>). Turning on Automatic Prefix Caching (APC) cuts isolated burst TTFT to <code>265.6 ms</code>, while decode TPOT sits at <code>20.6 ms/tok</code>.</p>
+<p>Yet watch what happens when <code>10</code> new tickets share your GPU with <code>100</code> active decode users! Interleaving <code>13</code> prefill chunks (<code>512</code> tokens each) with <code>20.6 ms</code> decode steps pushes colocated burst TTFT to <code>532.9 ms</code>—just past <code>500 ms</code>. Capping concurrency at <code>75</code> tickets per GPU drops TPOT to <code>17.0 ms/tok</code> and brings colocated TTFT to <code>486.2 ms</code>. Or you can run two prefix-routed <code>8B</code> replicas for <code>100+</code> peak load with safe headroom.</p>
+<p>Compare that against <code>70B GQA FP8</code> under the same SLAs. One GPU hits OOM immediately. Two GPUs (<code>TP=2</code>) fit KV (<code>47.03 / 78.00 GiB</code>), yet still miss isolated TTFT (<code>567.5 ms</code>) and decode TPOT (<code>49.7 ms/tok</code>). That TPOT includes <code>4.8 ms</code> across <code>160</code> AllReduce sync barriers on NVLink, and it’s even slower on PCIe links. Serving <code>70B</code> cleanly under both SLAs takes four <code>80 GiB</code> GPUs—roughly <code>2x</code> the GPU count of two <code>8B</code> replicas serving the same peak concurrency.</p>
+<h3 id="three-follow-up-questions-that-decide-senior-serving-interviews">Three Follow-Up Questions That Decide Senior Serving Interviews</h3>
+<p>Once your whiteboard math holds up, expect three sharp systems follow-ups. Practicing them aloud turns raw formulas into strong interview signal.</p>
+<p>First, expect <em>Tensor Parallelism (TP) vs. Horizontal Replicas (Data Parallelism)</em>. Use <code>TP</code> <em>only</em> when weights plus minimum KV won’t fit on one card, or when single-user latency misses SLA. Once <code>8B</code> FP8 fits on one <code>80 GiB</code> card, serving <code>200</code> users with two independent replicas beats <code>TP=2</code>. Why? Because <code>TP</code> adds AllReduce sync barriers inside every layer, cutting throughput per dollar.</p>
+<p>Second, expect <em>prefix-aware load balancing across replicas</em>. Standard round-robin routing sprays multi-turn chats and shared prompts across random GPUs. Every replica ends up cold-prefilling the same prefix again. Production clusters put a prefix-aware (consistent-hash) router in front of vLLM V1 or SGLang replicas. That way, requests sharing a prefix land on the GPU holding those hot KV pages.<sup class="fn-ref" id="fnref-ch10-week-10-serving-language-models-at-s-7"><a href="#fn-ch10-week-10-serving-language-models-at-s-7" role="doc-noteref">7</a></sup></p>
+<p>Third, expect <em>KV preemption and tail-latency spikes</em>. What if an outage sends <code>300</code> agents at a card sized for <code>100</code>? Once the paged free-block list hits zero, the scheduler must pause new tickets or preempt running sequences. Swapping KV blocks to host RAM—or recomputing them later—spikes p99 TTFT and TPOT fast. Set explicit concurrency caps, alert when KV use crosses <code>80%</code> or preemptions rise above zero, and enforce clean backpressure.</p>
+<h3 id="week-10-study-plan-core-resources-and-independent-labs">Week 10 Study Plan, Core Resources, and Independent Labs</h3>
+<p>Pair this week’s companion scripts with four core resources that match the exact depth tested in ML infrastructure and LLM engineering loops:</p>
+<ul>
+<li>Watch the Stanford CS336 (<em>Language Modeling from Scratch</em>) inference and systems lectures to drill arithmetic intensity, roofline limits, KV layout, and GPU bandwidth walls.</li>
+<li>Read Chip Huyen’s <em>AI Engineering</em> (Chapter 9) for a clear production blueprint covering KV caching, continuous batching, quantization trade-offs, and serving bottlenecks <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</li>
+<li>Study the vLLM V1 and SGLang serving docs—focus on PagedAttention block maps, chunked prefill flags, Automatic Prefix Caching, RadixAttention, and native FP8 KV flags.</li>
+<li>Skim FlashAttention-4 (<code>arXiv:2603.05451</code>, 2026) to see how asymmetric hardware scaling on NVIDIA Blackwell B200/GB200 GPUs (<code>1,613 TFLOPs/s</code>, <code>71%</code> BF16 utilization via CuTe-DSL) keeps shifting the balance between Tensor Core math and memory bandwidth <a class="cite-ref" href="references.html#ref-15" role="doc-biblioref">[15]</a>.</li>
+</ul>
+<p>Set aside two hours to finish both independent labs below. They pull forward Week 7’s causal attention and BPE tokenization, Week 8’s LoRA adapters, and Week 9’s RAG context budgets.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Week 10 Independent Labs</div><div class="callout-body"><ol>
+<li><em>Quantify Contiguous Waste vs. Paged Continuous Gains (Apply — Revisits Weeks 7 &amp; 8):</em> Run <code>python companion/ch10/wrong_way_contiguous_kv_oom.py</code> and <code>python companion/ch10/kv_cache_and_paged_sim.py</code>. Verify the drop from <code>75.2%</code> to <code>0.3%</code> KV waste, the <code>4.0x</code> single-GPU concurrency jump (<code>14</code> to <code>56</code> users on BF16 MHA), and the <code>2.03x</code> burst throughput gain (<code>484.4</code> to <code>984.5 tok/s</code>). Then answer two quick checks in your lab notes: (a) Which property of Week 7’s causal self-attention mask guarantees cached past Key and Value slices never change as new tokens arrive? (b) Compare the VRAM footprint of Week 8’s rank-8 LoRA adapter weights against one <code>8,192</code>-token BF16 MHA KV cache (<code>4.00 GiB</code>)—which one dominates memory at <code>50</code> concurrent users?</li>
+<li><em>Build RelayDesk’s Peak Capacity Planner (Transfer — Revisits Weeks 7 &amp; 9):</em> Open <code>companion/exercises/ch10/exercise_serving_capacity_plan.py</code> and finish <code>TODO 1</code> (<code>kv_vram_with_prefix_gib_todo</code>), <code>TODO 2</code> (<code>burst_ttft_ms_todo</code>), and <code>TODO 3</code> (<code>decode_tpot_ms_todo</code>). Verify whether an <code>8B</code> GQA model in FP8 (<code>L=32, H_kv=8, D_h=128, B=1</code>, <code>8.0 GiB</code> weights) fits <code>100</code> concurrent <code>4,096</code>-token tickets on one <code>80 GiB</code> GPU under <code>500 ms</code> burst TTFT and <code>40 ms</code> TPOT SLAs with <code>1,024</code>-token shared prefix caching. Check your output against <code>companion/solutions/ch10/solution_serving_capacity_plan.py</code> (<code>18.81 GiB</code> KV, <code>265.6 ms</code> isolated APC TTFT, <code>20.6 ms/tok</code> TPOT, plus <code>532.9 ms</code> colocated vs. <code>486.2 ms</code> under a <code>75</code>-user cap). Finally, connect Week 7 and Week 9: explain why trimming Week 9’s RAG <code>top_k</code> from <code>30</code> noisy chunks down to <code>3</code> reranked chunks fights <em>both</em> context rot and HBM KV exhaustion, and how Week 7’s BPE subword count sets the exact number of <code>16</code>-token physical pages allocated.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Lab Verification &amp; Concept Key</summary><div class="hint-body"><ul>
+<li><em>Lab 1(a):</em> Week 7’s upper-triangular causal mask zeroes future attention weights, so earlier tokens never depend on future tokens. Once a token’s Key and Value tensors are computed, they remain bit-for-bit immutable across all later decode steps.</li>
+<li><em>Lab 1(b):</em> A rank-8 LoRA adapter on an 8B model adds only tens of megabytes of weights shared <em>once</em> across every active user. Fifty concurrent <code>8,192</code>-token BF16 MHA KV caches consume <code>200 GiB</code> (<code>50 * 4.00 GiB</code>), so KV caches overwhelmingly dominate VRAM at scale.</li>
+<li><em>Lab 2 (Weeks 7 &amp; 9):</em> Trimming RAG <code>top_k</code> from <code>30</code> chunks down to <code>3</code> shrinks sequence length <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math>, fighting both context rot (less attention dilution across distractors) and linear KV-cache VRAM (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 L H_{\text{kv}} D_h B \cdot T"><mrow><mn>2</mn><mi>L</mi><msub><mi>H</mi><mtext>kv</mtext></msub><msub><mi>D</mi><mi>h</mi></msub><mi>B</mi><mo>·</mo><mi>T</mi></mrow></math>). Week 7’s BPE tokenizer turns policy text into subword IDs whose exact count determines <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\lceil \text{private\_tokens} / 16 \rceil"><mrow><mi>lceil</mi><mtext>private_tokens</mtext><mo>/</mo><mn>16</mn><mi>rceil</mi></mrow></math> physical KV pages per ticket.</li>
+</ul></div></details>
+
+<aside class="callout callout-recap" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h9a1 1 0 0 1 1 1v11.5L8 11.3l-5.5 3.2V3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>Chapter Recap</div><div class="callout-body"><ul>
+<li>Prompt prefill is compute-bound and drives TTFT, while token-by-token decoding is memory-bandwidth-bound and drives TPOT/ITL because each step streams full weights and cached KV states out of GPU HBM <span class="cite-group">[<a class="cite-ref" href="references.html#ref-15" role="doc-biblioref">15</a>, <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">6</a>]</span>.</li>
+<li>Per-token KV size equals <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 \times L \times H_{\text{kv}} \times D_h \times B"><mrow><mn>2</mn><mo>×</mo><mi>L</mi><mo>×</mo><msub><mi>H</mi><mtext>kv</mtext></msub><mo>×</mo><msub><mi>D</mi><mi>h</mi></msub><mo>×</mo><mi>B</mi></mrow></math>. Pairing PagedAttention (<code>16</code>-token pages cutting waste from <code>75.2%</code> to <code>0.3%</code>) with GQA, FP8 KV caching, continuous batching, and static-first prefix caching multiplies single-GPU concurrency over <code>30x</code> while slashing burst TTFT.</li>
+<li>Lifecycle compute <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6 N D_{\text{train}} + 2 N D_{\text{infer}}"><mrow><mn>6</mn><mi>N</mi><msub><mi>D</mi><mtext>train</mtext></msub><mo>+</mo><mn>2</mn><mi>N</mi><msub><mi>D</mi><mtext>infer</mtext></msub></mrow></math> <a class="cite-ref" href="references.html#ref-12" role="doc-biblioref">[12]</a> explains why an overtrained <code>8B</code> GQA FP8 model serves peak RelayDesk traffic on one or two <code>80 GiB</code> cards where a <code>70B</code> tier needs four cards—save <code>W4A16</code>, <code>70B</code> tiers, and speculative decoding for measured gaps.</li>
+<li><em>Interleaved Retrieval Check (Week 7 &amp; Week 9):</em> If a RelayDesk prompt uses Week 7’s Rotary Position Embeddings (RoPE) and Week 9’s hybrid RAG pipeline, what breaks if you pass <code>pos_offset = 0</code> on decode step <code>50</code>, and what breaks if you put a live timestamp on line 1 before static MCP tool schemas? <em>(Check: <code>pos_offset = 0</code> rotates step 50’s Query and Key back to index <code>0</code>, scrambling relative token distances; a line-one timestamp alters block <code>0</code>’s hash on every ticket, dropping prefix cache hits to <code>0%</code>.)</em></li>
+</ul></div></aside>
+
+<p>Our servers now handle peak traffic with fast TTFT and predictable VRAM. Next, we build the CI evaluation harnesses, security red-team gates, and drift monitors that stop silent hallucinations and prompt injections from slipping into production.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch10-week-10-serving-language-models-at-s-1" role="doc-footnote">Remember Week 7’s Rotary Position Embeddings (RoPE) detail: during cached decoding, you can’t slice <code>cos[:1, :]</code> and <code>sin[:1, :]</code> from index zero. The engine tracks your sequence’s <code>pos_offset</code> and rotates <em>both</em> the new Query and the new Key at <code>pos_offset : pos_offset + 1</code>. That preserves exact relative distance in their dot product. <a class="fn-back" href="#fnref-ch10-week-10-serving-language-models-at-s-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch10-week-10-serving-language-models-at-s-2" role="doc-footnote">Datacenter <code>80 GB</code> cards like A100 and H100 use binary gibibytes (<code>1 GiB = 1,024^3</code> bytes), so power-of-two lengths like <code>8,192</code> divide cleanly. Quoting <code>140 GiB</code> for 70B BF16 (vs. <code>~130.4 GiB</code> raw) or <code>8.0</code>/<code>70.0 GiB</code> for FP8 (vs. <code>~7.45</code>/<code>65.2 GiB</code> raw) adds a <code>~7%</code> buffer for unquantized embeddings and output heads. DeepSeek’s Multi-Head Latent Attention (MLA) shrinks caches further. It compresses Keys and Values into a compact latent vector before storing them in HBM. <a class="fn-back" href="#fnref-ch10-week-10-serving-language-models-at-s-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch10-week-10-serving-language-models-at-s-3" role="doc-footnote">Shared prefix pages stay read-only while requests point to them; branching edits trigger copy-on-write on that block. Real vLLM V1 and SGLang engines keep unreferenced prefix blocks in a Least-Recently-Used (LRU) or radix eviction pool, not pinned forever. Treat published vLLM vs. SGLang gaps as directional. Exact deltas shift with engine release, GPU hardware, block alignment, and cache-aware scheduling flags. <a class="fn-back" href="#fnref-ch10-week-10-serving-language-models-at-s-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch10-week-10-serving-language-models-at-s-4" role="doc-footnote">Weight quantization (<code>W4A16</code> or <code>W8A8</code>) is separate from KV-cache quantization (@sec-kv-cache-math). Many 2026 stacks run FP8 weights with an FP8 KV cache on Hopper or Blackwell GPUs. On older cards lacking native FP8 Tensor Cores, teams often pair AWQ INT4 weights with a BF16 KV cache. <a class="fn-back" href="#fnref-ch10-week-10-serving-language-models-at-s-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch10-week-10-serving-language-models-at-s-5" role="doc-footnote">Two caveats sharpen this dense-model rule. First, raw FLOPs understate your true serving bill, because bandwidth-bound decode runs at much lower Model FLOPs Utilization (MFU, <code>5%</code>–<code>25%</code>) than pretraining (<code>40%</code>–<code>60%</code>). Second, $6ND + 2ND$ assumes dense layers at moderate contexts. It omits $O(T^2)$ long-context attention math and Mixture-of-Experts (MoE) active vs. total parameter counts. <a class="fn-back" href="#fnref-ch10-week-10-serving-language-models-at-s-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch10-week-10-serving-language-models-at-s-6" role="doc-footnote">Passing <code>active_kv_gib</code> (storing the <code>1,024</code>-token shared prefix once) into <code>decode_tpot_ms</code> assumes shared-prefix HBM reads are shared across the batch. Engines do that via Cascade Attention, FlashInfer shared-prefix decode, or GPU L2 cache hits. Standard per-sequence PagedAttention reads those shared pages per user, adding <code>~6.2 GiB</code> (<code>~4.7 ms/step</code>) on 8B at <code>100</code> users. <a class="fn-back" href="#fnref-ch10-week-10-serving-language-models-at-s-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch10-week-10-serving-language-models-at-s-7" role="doc-footnote">Very large fleets also use prefill-decode disaggregation (supported in modern vLLM and SGLang stacks). Compute-focused GPUs run prefill only and ship KV blocks over fast links to separate decode GPUs, eliminating colocated chunked-prefill stalls completely. <a class="fn-back" href="#fnref-ch10-week-10-serving-language-models-at-s-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch09.html">&larr; Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a><a href="ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

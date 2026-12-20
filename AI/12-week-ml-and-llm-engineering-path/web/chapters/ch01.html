@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html" class="active">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~32 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch01"><div class="part-divider-card"><div class="part-divider-kicker">Part 1</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><p style="margin:0;color:var(--muted);">Establish the engineering spine of the entire 12-week path: honest chronological and grouped splits, leakage-free scikit-learn pipelines, cheap deterministic baselines, regularized linear and tree-ensemble models, and slice-based error analysis on RelayDesk.</p></div>
+<div class="chapter-kicker">Part 1 · Chapter 1<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="week-1-stop-trusting-your-accuracy-score-splits-leakage-and-pipelines">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</h1>
+<div class="chapter-meta">Estimated reading time: ~32 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Decide when a task needs deterministic rules, classical Machine Learning (ML), deep learning, or a Large Language Model (LLM).</li>
+<li>Spot data prep, time-order, and customer-group leaks that inflate offline scores.</li>
+<li>Build time-based and group-aware splits that match live customer traffic.</li>
+<li>Lock every imputer, scaler, encoder, and text tool inside a scikit-learn <code>ColumnTransformer</code> and <code>Pipeline</code>.</li>
+</ul></div></aside>
+
+<p>In Northbridge Cloud’s sample <code>RelayDesk</code> sprint, backend engineer Hannah Kowalski ran her first ticket router. The terminal printed 96.0% accuracy on the 480 newest customer tickets. No error fired, and every unit test passed.</p>
+<p>Ten minutes later, Staff Machine Learning (ML) Engineer Kenji Watanabe sliced those same tickets by phrasing. The router missed nearly three in ten urgent security alerts across the full queue. Worse, it scored 0.0% on every ticket starting with <code>"Not a ..."</code>.</p>
+<p>Normal software rarely lies that politely. When a backend query breaks, Python throws a stack trace and points at the guilty line. In ML work, a broken run finishes cleanly, prints a bright score, and dumps a leaked key into the billing queue. That silent failure is the biggest shift between web code and ML systems.</p>
+<p>Most learning paths leave newcomers unready for that moment. Academic tracks can trap you in months of dry proofs before you touch real data. Fast-track AI guides swing the other way, wiring up unmeasured Large Language Model (LLM) wrappers without teaching clean splits or baselines.</p>
+<p>Both paths stall in job interviews when someone asks why a model failed live. Why do so many beginner ML models look brilliant in a notebook and collapse the day real customer data arrives?</p>
+<h2 id="sec-when-to-skip-ml">1.1 When Should You Skip Machine Learning (and Skip an LLM)?</h2>
+<p>Before you write model code, ask a cheaper question. Does this job actually need ML, deep learning, or an LLM at all?</p>
+<p>Over the next twelve weeks, you’ll pair with Hannah and Kenji to build <code>RelayDesk</code>. It’s Northbridge Cloud’s Support Ticket Triage and Knowledge Assistant. Northbridge Cloud is a sample business cloud vendor handling thousands of tickets across four queues: <code>billing</code>, <code>deployment</code>, <code>api_integration</code>, and rare <code>security_incident</code> alerts.</p>
+<p>Our working file, <code>relaydesk_tickets_v1</code>, holds 2,400 time-ordered tickets spanning one full year, plus a 60-doc policy base. Only 100 of those 2,400 tickets (4.2%) are real security alerts. About 12% of numeric account fields are blank, and repeat buyers file multiple tickets under the same <code>account_id</code>. The last 20% of tickets also reflect a product rename from CloudVault to Northbridge Mesh, plus a new Flex Credits billing plan.</p>
+<p>Many engineers see free text and reach straight for an LLM Application Programming Interface (API). That move feels modern, yet it skips a core habit from Chip Huyen’s <em>AI Engineering</em> <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. Her January 2025 book spends two full chapters (Chapters 3 and 4) on how to measure and check AI systems before touching prompts, retrieval, or fine-tuning. She builds live systems around model routers, guardrails, and clear feedback loops <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. Every costly model must beat a simpler tool on real numbers.</p>
+<p>That rule fits fast.ai’s top-down <em>“whole game first”</em> method in <em>Practical Deep Learning for Coders</em> <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. You don’t need a PhD or months of isolated math to build real systems. Roughly one year of Python coding and basic math is enough to ship a working draft on day one. Then you inspect where it breaks and learn the deeper math as bugs demand it <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<h3 id="testing-twenty-lines-of-rules-first">Testing Twenty Lines of Rules First</h3>
+<p>Hannah and Kenji start with zero ML. They write a 20-line deterministic keyword router in <code>ch01/naive_rules_router.py</code>. It scans each subject and body for obvious security, billing, or deploy words, falling back to <code>api_integration</code> when nothing hits.</p>
+<p><strong>Listing 1.1 — <code>ch01/naive_rules_router.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">route_by_rules</span><span class="p">(</span><span class="n">subject</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Route a ticket using hand-written keyword rules."""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">subject</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">k</span> <span class="ow">in</span> <span class="n">text</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"err_498_key_leak"</span><span class="p">,</span> <span class="s2">"security"</span><span class="p">,</span> <span class="s2">"breach"</span><span class="p">,</span> <span class="s2">"leaked"</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"security_incident"</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">k</span> <span class="ow">in</span> <span class="n">text</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"invoice"</span><span class="p">,</span> <span class="s2">"billing"</span><span class="p">,</span> <span class="s2">"seat"</span><span class="p">,</span> <span class="s2">"vat"</span><span class="p">,</span> <span class="s2">"refund"</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"billing"</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">k</span> <span class="ow">in</span> <span class="n">text</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"deploy"</span><span class="p">,</span> <span class="s2">"oomkilled"</span><span class="p">,</span> <span class="s2">"pod"</span><span class="p">,</span> <span class="s2">"err_502"</span><span class="p">,</span> <span class="s2">"err_503"</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"deployment"</span>
+    <span class="k">return</span> <span class="s2">"api_integration"</span>
+</code></pre></div>
+
+<p>This rule function runs in microseconds and costs nothing per ticket. You can also explain every single decision in plain English. Run the test script on all 2,400 tickets in <code>relaydesk_tickets_v1</code> and look past the top line.</p>
+<div class="codehilite"><pre><span></span><code>RelayDesk naive keyword router benchmark:
+All tickets       | n=2400 | acc=83.2% | sec_rec=72.0% | sec_fp=30
+Pre-drift (80%)   | n=1920 | acc=79.9% | sec_rec=69.6% | sec_fp=23
+Post-drift (20%)  | n= 480 | acc=96.0% | sec_rec=81.0% | sec_fp= 7
+Negated subjects  | n=  81 | acc= 0.0% | sec_rec=  n/a | sec_fp=30
+
+Dataset: 2400 tickets | security_incident=100 (4.2%)
+</code></pre></div>
+
+<p>Look closely at what that small test uncovers. At first glance, 83.2% accuracy across 2,400 tickets looks solid for twenty lines of Python. On the 480 newest tickets, the rules even climb to 96.0% because post-drift billing and deploy templates repeat clear words like <code>"invoice"</code> and <code>"err_502"</code>. If Hannah only checked that post-drift line, she’d ship the rules and move on.</p>
+<p>Two failure slices in the output break that comfort fast:</p>
+<ol>
+<li><strong>Missed security alerts:</strong> Across all 100 real <code>security_incident</code> tickets, the rules catch 72 and drop 28 into routine queues. Dropping nearly three in ten live key leaks breaks Northbridge Cloud’s Service-Level Agreement (SLA) before lunch.</li>
+<li><strong>Negated subjects:</strong> Eighty-one tickets start with lines like <code>"Not a security breach -- our own CI script rotated the OAuth token"</code> or <code>"Not a billing dispute -- deploy halted right after invoice renewal"</code>. Because the <code>if</code> block hunts for <code>"security"</code> or <code>"breach"</code> without reading <code>"not"</code>, it misses all 81 rows (0.0% accuracy) and fires all 30 false security pages (<code>sec_fp=30</code>).</li>
+</ol>
+<p>Hannah could patch those 81 tickets with <code>and "not a security" not in text</code>. Next month a buyer writes <code>"False alarm on security, please fix our webhook"</code>, and another writes <code>"Invoice paid fine, cluster still down"</code>. Then billing renames seats to Flex Credits. Fixed rules shine on crisp logic, like rejecting uploads over 10 megabytes or blocking expired tokens, yet they crack when human phrasing shifts.</p>
+<h3 id="picking-the-cheapest-tool-that-works">Picking the Cheapest Tool That Works</h3>
+<p>Watching rules crack doesn’t mean you need a huge language model. Picking the cheapest tool that fits the job is a core ML system design skill. Hiring teams test this judgment early in screening rounds. Compare the four main options side by side before writing model code.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Approach</th>
+<th scope="col" style="text-align: left;">Best Data Shape</th>
+<th scope="col" style="text-align: left;">Typical Speed</th>
+<th scope="col" style="text-align: left;">Easy to Explain?</th>
+<th scope="col" style="text-align: left;">Build &amp; Run Cost</th>
+<th scope="col" style="text-align: left;">RelayDesk Role (12-Week Map)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Deterministic Rules</strong></td>
+<td style="text-align: left;">Crisp fields, exact IDs, hard policy checks</td>
+<td style="text-align: left;">Sub-millisecond on a Central Processing Unit (CPU)</td>
+<td style="text-align: left;">Full (exact <code>if</code> trace)</td>
+<td style="text-align: left;">Very low to run; brittle on free text</td>
+<td style="text-align: left;">Hard guardrails, error-code checks, and Week 1–2 floor</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Classical ML</strong></td>
+<td style="text-align: left;">Tables, numbers, and short text</td>
+<td style="text-align: left;">Low milliseconds on CPU</td>
+<td style="text-align: left;">High (weights and split rules)</td>
+<td style="text-align: left;">Very low compute; fast on a laptop</td>
+<td style="text-align: left;">Weeks 1–3 ticket routing and urgency scoring</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Deep Learning</strong></td>
+<td style="text-align: left;">Raw text, images, audio, subtle word order</td>
+<td style="text-align: left;">Tens of milliseconds on CPU or Graphics Processing Unit (GPU)</td>
+<td style="text-align: left;">Low to medium (needs error slices)</td>
+<td style="text-align: left;">Medium training cost; needs clean loops</td>
+<td style="text-align: left;">Weeks 4–6 PyTorch model for negated and long threads</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Large Language Models (LLMs)</strong></td>
+<td style="text-align: left;">Open reasoning, policy writing, tool use</td>
+<td style="text-align: left;">Hundreds of milliseconds to seconds</td>
+<td style="text-align: left;">Low (needs automated test suites)</td>
+<td style="text-align: left;">High token or GPU cost; prompt drift risk</td>
+<td style="text-align: left;">Weeks 7–12 policy drafts, search assistant, and serving</td>
+</tr>
+</tbody>
+</table></div>
+<p>Start at the top of that table and move down only when real error slices force your hand. Each row fixes one clear bottleneck without wiping out the layer above it. Classical ML blends account numbers (<code>plan_tier</code>, <code>account_age_days</code>, <code>response_sla_hours</code>) with weighted words in milliseconds on one CPU.</p>
+<p>Deep learning captures sequence patterns when flat word counts stall. LLMs earn their keep when <code>RelayDesk</code> reads Northbridge Cloud’s 60-doc policy base to draft grounded replies. They cite April 2026 Flex Credits rules instead of a stale 2024 article.</p>
+<p>That explains why <code>RelayDesk</code> starts with classical ML before touching heavier tools. Over the first three weeks, a fast tabular-and-text model can erase those 30 false security pages and fix the 81 negated tickets at laptop cost. Only after we see where flat features stall will later chapters add deep sequence models, policy retrieval, and live serving checks.</p>
+<p>Building that first classical ML router on <code>relaydesk_tickets_v1</code> looks easy on paper. You fill blank cells, scale numbers, split the table, and fit a model. Reversing just two of those steps turns an honest test into a silent lie.</p>
+<h2 id="sec-preprocessing-leakage">1.2 How One Line of Preprocessing Quietly Corrupts Your Test Score</h2>
+<p>If you never touch the target labels <code>y</code>, how can calling <code>StandardScaler</code> before splitting your data still ruin an experiment?</p>
+<p>Think of a blind coffee tasting where someone peels off the roaster’s label beforehand and slips the tasting notes under the cup. The judge writes a glowing score, yet the test can’t prove how well they read a new bean. In ML, <strong><a class="glossary-term" href="glossary.html#term-data-leakage" data-term="data leakage" data-def="Information from validation, test, or future records sneaking into training features or preprocessing statistics, inflating offline scores while hurting live generalization.">data leakage</a></strong> is that exact flaw. Information from outside the training set—like test stats or future outcomes—slips into how a transform or model fits. Offline scores climb while live runs suffer <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p>Scikit-learn transforms accept a full table without warning, so newcomers often clean all rows before splitting. On <code>relaydesk_tickets_v1</code>, Hannah runs <code>ch01/wrong_way_global_scaler.py</code> using Logistic Regression—a fast linear classifier that weights features to score categories. She tests three silent bugs against a clean baseline when predicting <code>is_urgent</code> from numeric fields (<code>account_age_days</code>, <code>prior_tickets_30d</code>, <code>response_sla_hours</code>), plan tier, and channel.</p>
+<p><strong>Listing 1.2 — <code>ch01/wrong_way_global_scaler.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="c1"># WRONG WAY A: fit imputer + scaler on ALL 2,400 rows first</span>
+    <span class="n">imp_bad</span> <span class="o">=</span> <span class="n">SimpleImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"median"</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">scl_bad</span> <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">()</span>
+    <span class="n">X_all_scl</span> <span class="o">=</span> <span class="n">scl_bad</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">imp_bad</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">))</span>
+    <span class="n">clf_bad</span> <span class="o">=</span> <span class="n">LogisticRegression</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+        <span class="n">X_all_scl</span><span class="p">[:</span><span class="n">cut</span><span class="p">],</span> <span class="n">y_train</span>
+    <span class="p">)</span>
+    <span class="n">acc_global</span><span class="p">,</span> <span class="n">rec_global</span> <span class="o">=</span> <span class="n">eval_metrics</span><span class="p">(</span>
+        <span class="n">clf_bad</span><span class="p">,</span> <span class="n">X_all_scl</span><span class="p">[</span><span class="n">cut</span><span class="p">:],</span> <span class="n">y_test</span>
+    <span class="p">)</span>
+
+    <span class="c1"># RIGHT WAY: split raw rows first, fit ONLY on X_train</span>
+    <span class="n">X_tr_raw</span><span class="p">,</span> <span class="n">X_te_raw</span> <span class="o">=</span> <span class="n">X</span><span class="p">[:</span><span class="n">cut</span><span class="p">],</span> <span class="n">X</span><span class="p">[</span><span class="n">cut</span><span class="p">:]</span>
+    <span class="n">imp_ok</span> <span class="o">=</span> <span class="n">SimpleImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"median"</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">scl_ok</span> <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">()</span>
+    <span class="n">X_tr_ok</span> <span class="o">=</span> <span class="n">scl_ok</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">imp_ok</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X_tr_raw</span><span class="p">))</span>
+    <span class="n">X_te_imp</span> <span class="o">=</span> <span class="n">imp_ok</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_te_raw</span><span class="p">)</span>
+    <span class="n">X_te_ok</span> <span class="o">=</span> <span class="n">scl_ok</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_te_imp</span><span class="p">)</span>
+    <span class="n">clf_ok</span> <span class="o">=</span> <span class="n">LogisticRegression</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_tr_ok</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
+    <span class="n">acc_clean</span><span class="p">,</span> <span class="n">rec_clean</span> <span class="o">=</span> <span class="n">eval_metrics</span><span class="p">(</span><span class="n">clf_ok</span><span class="p">,</span> <span class="n">X_te_ok</span><span class="p">,</span> <span class="n">y_test</span><span class="p">)</span>
+
+    <span class="c1"># WRONG WAY B: forget scaler.transform() on test rows</span>
+    <span class="n">acc_raw</span><span class="p">,</span> <span class="n">rec_raw</span> <span class="o">=</span> <span class="n">eval_metrics</span><span class="p">(</span><span class="n">clf_ok</span><span class="p">,</span> <span class="n">X_te_imp</span><span class="p">,</span> <span class="n">y_test</span><span class="p">)</span>  <span class="err">③</span>
+
+    <span class="c1"># WRONG WAY C: include post-outcome resolved_hours column</span>
+    <span class="n">X_lk</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">load_features</span><span class="p">(</span><span class="n">include_resolved</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="n">imp_lk</span> <span class="o">=</span> <span class="n">SimpleImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"median"</span><span class="p">)</span>
+    <span class="n">scl_lk</span> <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">()</span>
+    <span class="n">X_tr_lk</span> <span class="o">=</span> <span class="n">scl_lk</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">imp_lk</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X_lk</span><span class="p">[:</span><span class="n">cut</span><span class="p">]))</span>
+    <span class="n">X_te_lk</span> <span class="o">=</span> <span class="n">scl_lk</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">imp_lk</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_lk</span><span class="p">[</span><span class="n">cut</span><span class="p">:]))</span>
+    <span class="n">clf_lk</span> <span class="o">=</span> <span class="n">LogisticRegression</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_tr_lk</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
+    <span class="n">acc_lk_off</span><span class="p">,</span> <span class="n">rec_lk_off</span> <span class="o">=</span> <span class="n">eval_metrics</span><span class="p">(</span><span class="n">clf_lk</span><span class="p">,</span> <span class="n">X_te_lk</span><span class="p">,</span> <span class="n">y_test</span><span class="p">)</span>
+
+    <span class="c1"># Simulate live arrival: resolved_hours is unknown (NaN -&gt; median)</span>
+    <span class="n">X_live</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">math</span><span class="o">.</span><span class="n">nan</span><span class="p">]</span> <span class="o">+</span> <span class="n">row</span><span class="p">[</span><span class="mi">4</span><span class="p">:]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">X_lk</span><span class="p">[</span><span class="n">cut</span><span class="p">:]]</span>
+    <span class="n">X_live_s</span> <span class="o">=</span> <span class="n">scl_lk</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">imp_lk</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_live</span><span class="p">))</span>
+    <span class="n">acc_lk_live</span><span class="p">,</span> <span class="n">rec_lk_live</span> <span class="o">=</span> <span class="n">eval_metrics</span><span class="p">(</span><span class="n">clf_lk</span><span class="p">,</span> <span class="n">X_live_s</span><span class="p">,</span> <span class="n">y_test</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <strong>Global fit before splitting:</strong> Fits <code>SimpleImputer</code> and <code>StandardScaler</code> on all 2,400 rows first. The final 480 future test rows pull the training median and mean before the slice at row 1,920.</li>
+<li><span class="code-ann-badge">2</span> <strong>Clean train-only fit:</strong> Splits raw rows into <code>X_tr_raw</code> and <code>X_te_raw</code> first. Both transforms fit strictly on <code>X_tr_raw</code>, then call <code>.transform()</code> on <code>X_te_raw</code>.</li>
+<li><span class="code-ann-badge">3</span> <strong>Unscaled test evaluation:</strong> Scores the fitted model on <code>X_te_imp</code> without calling <code>scl_ok.transform()</code>. Raw day counts pass straight into a model built for scaled values.</li>
+<li><span class="code-ann-badge">4</span> <strong>Post-outcome feature leak:</strong> Adds <code>resolved_hours</code>—how long the ticket took to close—to training and offline test rows. Then it masks that column with <code>NaN</code> (“Not a Number,” Python’s standard missing-value marker) to mimic a fresh arrival.</li>
+</ul>
+<p>Every branch finishes with exit code zero. Now read the real output line by line.</p>
+<div class="codehilite"><pre><span></span><code>Fitted account_age_days statistics:
+  Train-only (clean) : median= 741.0 | mean=733.70
+  Global fit (leaked): median= 711.0 | mean=686.29
+  Future test cohort : median= 459.0 | mean=477.39
+
+Chronological test evaluation on is_urgent (n=480):
+  Clean train-only fit      : acc=66.25% | urgent_rec= 8.67%
+  Global fit before split   : acc=66.04% | urgent_rec= 8.09%
+  Missing scaler.transform(): acc=63.96% | urgent_rec= 0.00%
+  Target-leak (offline eval): acc=82.71% | urgent_rec=56.65%
+  Target-leak (live arrival): acc=61.25% | urgent_rec= 4.62%
+</code></pre></div>
+
+<p>Two sharp failure modes jump off the terminal, and the two-panel chart below plots both side by side.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch01-ch01_leakage_audit.svg" alt="Two-panel bar chart comparing train-only, global-fit, and future test account age means on the left, and clean, target-leaked offline, target-leaked live, and unscaled test urgency accuracy on the right." /><figcaption>Figure 1.2: Global scaling pulls training statistics toward future test rows (A), while target leakage inflates offline accuracy before collapsing on live tickets (B).</figcaption></figure>
+
+<h3 id="tracing-three-silent-bugs-in-one-run">Tracing Three Silent Bugs in One Run</h3>
+<p>Start with Panel A and the top block of output. Across the first 1,920 past tickets, <code>account_age_days</code> has a clean median of 741.0 days and a post-imputation mean of 733.70 days. (That mean is computed after filling missing cells with the split’s median.) In the last 480 tickets, Northbridge Cloud added newer Northbridge Mesh buyers. That future group’s median drops to 459.0 days, and its post-imputation mean drops to 477.39 days.</p>
+<p>When Wrong Way A runs <code>fit_transform</code> on all 2,400 rows, those 480 future rows pull the training median down 30 days to 711.0. They also drag the scaler’s fitted mean down 47.41 days to 686.29.</p>
+<p>Here is the simple math behind that drift. Standard scaling maps each raw value <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> to a centered score <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z = (x - \mu) / \sigma"><mrow><mi>z</mi><mo>=</mo><mo>(</mo><mi>x</mi><mo>−</mo><mi>μ</mi><mo>)</mo><mo>/</mo><mi>σ</mi></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu"><mrow><mi>μ</mi></mrow></math> is the mean and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sigma"><mrow><mi>σ</mi></mrow></math> is the standard deviation.<sup class="fn-ref" id="fnref-ch01-week-1-stop-trusting-your-accuracy-s-1"><a href="#fn-ch01-week-1-stop-trusting-your-accuracy-s-1" role="doc-noteref">1</a></sup> Computing <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu"><mrow><mi>μ</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sigma"><mrow><mi>σ</mi></mrow></math> across all 2,400 rows lets every training row absorb data from future buyers.</p>
+<p>On five columns, the accuracy gap looks small (66.25% clean versus 66.04% global fit), yet the train-test wall is broken. Next consider <strong><a class="glossary-term" href="glossary.html#term-cross-validation" data-term="cross-validation" data-def="Evaluating a model across multiple rotating folds of training data (such as GroupKFold) to estimate variance without peeking at the locked test split.">cross-validation</a> (CV)</strong>: splitting training rows into rotating slices called <strong>folds</strong> so the model trains on most slices and checks itself on the held-out slice. Once you add text terms or run CV, global prep lets every fold peek at its own scale and word list <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<h3 id="forgetting-transform-and-leaking-future-columns">Forgetting <code>.transform()</code> and Leaking Future Columns</h3>
+<p>Next, check line three of the test table: <code>Missing scaler.transform()</code>. Scikit-learn’s <em>Common Pitfalls and Recommended Practices</em> guide flags two classic beginner bugs <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. The first is fitting transforms before splitting. The second is calling <code>model.predict(X_test)</code> on raw test rows after fitting a scaler on <code>X_train</code> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p>Watch what happened when Hannah fed unscaled <code>X_te_imp</code> to <code>clf_ok</code>. Overall accuracy barely budged, yet urgent recall crashed all the way to 0.00%. The model expected numbers near zero, saw raw account ages near 459 days, and called every ticket “not urgent” without raising one error.</p>
+<p>Lines four and five show the worst leak of all: target-linked columns. Adding <code>resolved_hours</code> jumped offline accuracy to 82.71% and multiplied urgent recall more than sixfold in the terminal report. Staff close urgent tickets faster, so close time leaks the answer <em>after</em> the fact.</p>
+<p>When a live ticket lands in the inbox, <code>resolved_hours</code> is missing (<code>NaN</code>). Masking it to mimic live arrival crashed accuracy down to 61.25% and gutted urgent recall—performing worse than the clean baseline.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Post-Outcome Columns Disguised as Features</div><div class="callout-body"><p>Before keeping any column in <code>X</code>, ask one blunt question: <em>does this exact value exist at the moment the model predicts?</em> Fields like <code>resolved_hours</code>, <code>refund_issued</code>, <code>assigned_agent_tier</code>, or <code>escalation_count</code> sit cleanly in warehouse tables. Yet they get logged <em>after</em> routing happens. Training on them promises a bright offline chart and a broken launch.</p></div></aside>
+
+<h3 id="why-published-ml-papers-fall-into-the-same-trap">Why Published ML Papers Fall Into the Same Trap</h3>
+<p>Data leakage reaches far past beginner scripts. Repeat audits of published ML work—most notably Sayash Kapoor and Arvind Narayanan’s leakage taxonomy <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>—trace the same bugs across fields. Missing train-test walls, duplicate rows across splits, and post-outcome columns repeatedly make complex models look stronger than plain Logistic Regression on paper. Once those leaks come out, the reported edge over a simple baseline often vanishes. That matches the exact preprocessing and fold-leakage traps warned against in scikit-learn’s <em>Common Pitfalls</em> guide <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p>That record explains why senior engineers treat a sudden score jump as a bug report first. Watching lectures won’t build that habit. Wrapping an unmeasured LLM around leaky data just slows the bug down. When an interviewer hands you a ten-line training script in a code review, trace every <code>.fit()</code> call and check each column’s timestamp first <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p>Fixing global scaling stops statistical peeking—but what happens when the same angry customer files five tickets across both train and test?</p>
+<h2 id="sec-chronological-group-splits">1.3 Respecting Time and Customers: Chronological and Group Splits</h2>
+<p>Why does a default random 80/20 split flatter your model on Northbridge Cloud’s support history?</p>
+<p>Real customer tickets don’t act like loose marbles drawn at random from a jar. Look at two quirks built into <code>relaydesk_tickets_v1</code>. First, repeat accounts file multiple tickets across the year, often sharing workspace tags like <code>Ref: [atlas-01-ops]</code> and similar issue types. If a random split puts Monday’s ticket in training and Tuesday’s follow-up in testing, the model spots the buyer instead of learning the queue.</p>
+<p>Second, support text shifts over time. Starting on April 18, 2026 (<code>2026-04-18T12:39:53Z</code>), the last fifth of tickets reflect the rename from CloudVault to Northbridge Mesh and the switch to Flex Credits billing. A random split breaks both rules at once. It leaks post-rename tickets back into training and spreads repeat buyers across both sides of the test wall.</p>
+<p>To block those leaks, ML engineers pick splits that match live traffic. A <strong><a class="glossary-term" href="glossary.html#term-chronological-split" data-term="chronological split" data-def="Partitioning time-ordered data strictly by timestamp so training always precedes validation and test periods without peeking into the future.">chronological split</a></strong> sorts rows by time and keeps every training row strictly before a cutoff date. Later rows stay in validation or testing so the model can’t learn from the future.</p>
+<p>A <strong><a class="glossary-term" href="glossary.html#term-group-split" data-term="group split" data-def="Partitioning records so all rows belonging to the same entity—such as one customer account—stay entirely in either training or evaluation, preventing memorization across splits.">group split</a></strong> locks all rows sharing one entity ID—like <code>account_id</code>, user ID, or patient ID—strictly inside train or test. When rows are truly independent across time and users, a <strong>stratified split</strong> keeps rare classes (like our 4.2% <code>security_incident</code> slice) balanced across folds. Yet class balancing alone won’t stop time drift or repeat buyers.</p>
+<h3 id="measuring-four-splits-side-by-side">Measuring Four Splits Side by Side</h3>
+<p>To see how much split choice bends the score, Hannah runs <code>ch01/compare_splits.py</code>. It trains a 300-term Term Frequency–Inverse Document Frequency (<a class="glossary-term" href="glossary.html#term-tf-idf" data-term="TF-IDF" data-def="Term Frequency–Inverse Document Frequency, a classic bag-of-words weighting scheme that emphasizes words frequent in one ticket yet rare across the corpus.">TF-IDF</a>) vectorizer paired with Logistic Regression across four splits. A TF-IDF vectorizer turns text into weighted word-importance scores, giving rare terms more weight than common words like <code>"the"</code>. Each output row logs account overlap, time order, and whether the future word <code>"mesh"</code> leaked into training.</p>
+<p><strong>Listing 1.3 — <code>ch01/compare_splits.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="c1"># 1. Naive random 80/20 split (ignores time and account_id)</span>
+    <span class="n">tr_rnd</span><span class="p">,</span> <span class="n">te_rnd</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">train_test_split</span><span class="p">(</span>  <span class="err">①</span>
+        <span class="n">rows</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">test_size</span><span class="o">=</span><span class="mf">0.20</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span>
+    <span class="p">)</span>
+
+    <span class="c1"># 2. GroupShuffleSplit on account_id (blocks customer overlap)</span>
+    <span class="n">gss</span> <span class="o">=</span> <span class="n">GroupShuffleSplit</span><span class="p">(</span>  <span class="err">②</span>
+        <span class="n">n_splits</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">test_size</span><span class="o">=</span><span class="mf">0.20</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span>
+    <span class="p">)</span>
+    <span class="n">g_tr</span><span class="p">,</span> <span class="n">g_te</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">gss</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">groups</span><span class="p">))</span>
+    <span class="n">tr_grp</span> <span class="o">=</span> <span class="p">[</span><span class="n">rows</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">g_tr</span><span class="p">]</span>
+    <span class="n">te_grp</span> <span class="o">=</span> <span class="p">[</span><span class="n">rows</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">g_te</span><span class="p">]</span>
+
+    <span class="c1"># 3. Strict chronological 80/20 split + cold-start slice</span>
+    <span class="n">cut</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">*</span> <span class="mf">0.80</span><span class="p">)</span>  <span class="err">③</span>
+    <span class="n">tr_chr</span><span class="p">,</span> <span class="n">te_chr</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[:</span><span class="n">cut</span><span class="p">],</span> <span class="n">rows</span><span class="p">[</span><span class="n">cut</span><span class="p">:]</span>
+    <span class="n">tr_acct_set</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"account_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">tr_chr</span><span class="p">}</span>
+    <span class="n">te_ret</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">te_chr</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"account_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">tr_acct_set</span><span class="p">]</span>
+    <span class="n">te_new</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">te_chr</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"account_id"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tr_acct_set</span><span class="p">]</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"RelayDesk split audit (300-term TF-IDF + LogisticRegression):"</span><span class="p">)</span>
+    <span class="n">audit_split</span><span class="p">(</span><span class="n">tr_rnd</span><span class="p">,</span> <span class="n">te_rnd</span><span class="p">,</span> <span class="s2">"1. Random 80/20"</span><span class="p">)</span>
+    <span class="n">audit_split</span><span class="p">(</span><span class="n">tr_grp</span><span class="p">,</span> <span class="n">te_grp</span><span class="p">,</span> <span class="s2">"2. GroupShuffle"</span><span class="p">)</span>
+    <span class="n">chr_fit</span> <span class="o">=</span> <span class="n">audit_split</span><span class="p">(</span><span class="n">tr_chr</span><span class="p">,</span> <span class="n">te_chr</span><span class="p">,</span> <span class="s2">"3. Chrono all (480)"</span><span class="p">)</span>
+    <span class="n">audit_split</span><span class="p">(</span><span class="n">tr_chr</span><span class="p">,</span> <span class="n">te_ret</span><span class="p">,</span> <span class="s2">"4a. Returning (253)"</span><span class="p">,</span> <span class="n">chr_fit</span><span class="p">)</span>
+    <span class="n">audit_split</span><span class="p">(</span><span class="n">tr_chr</span><span class="p">,</span> <span class="n">te_new</span><span class="p">,</span> <span class="s2">"4b. Cold-start(227)"</span><span class="p">,</span> <span class="n">chr_fit</span><span class="p">)</span>
+
+    <span class="c1"># 4. Verify 5-fold GroupKFold inside training window</span>
+    <span class="n">gkf</span> <span class="o">=</span> <span class="n">GroupKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="n">tr_groups</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"account_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">tr_chr</span><span class="p">]</span>
+    <span class="n">overlaps</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="nb">len</span><span class="p">({</span><span class="n">tr_groups</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">f_tr</span><span class="p">}</span> <span class="o">&amp;</span> <span class="p">{</span><span class="n">tr_groups</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">f_va</span><span class="p">})</span>
+        <span class="k">for</span> <span class="n">f_tr</span><span class="p">,</span> <span class="n">f_va</span> <span class="ow">in</span> <span class="n">gkf</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">tr_chr</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="n">tr_groups</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Train window: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">tr_chr</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">tr_acct_set</span><span class="p">)</span><span class="si">}</span><span class="s2"> accounts) "</span>
+        <span class="sa">f</span><span class="s2">"| 5-fold GroupKFold overlaps=</span><span class="si">{</span><span class="n">overlaps</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <strong>Naive random 80/20 split:</strong> Shuffles all 2,400 rows with <code>train_test_split</code>, ignoring dates and <code>account_id</code>.</li>
+<li><span class="code-ann-badge">2</span> <strong><code>GroupShuffleSplit</code> on <code>account_id</code>:</strong> Keeps each buyer strictly in train or test, stopping account overlap while ignoring dates.</li>
+<li><span class="code-ann-badge">3</span> <strong>Time-based 80/20 split plus buyer slices:</strong> Keeps the first 1,920 rows before the cutoff for training. Then it divides the 480 future rows into returning buyers (<code>te_ret</code>) and brand-new cold-start buyers (<code>te_new</code>).</li>
+<li><span class="code-ann-badge">4</span> <strong>Five-fold <code>GroupKFold</code> inside training:</strong> Splits only the 1,920 past training rows into five folds with zero shared <code>account_id</code> values between train and validation.</li>
+</ul>
+<p>Run the script and read every column of the output.</p>
+<div class="codehilite"><pre><span></span><code>RelayDesk split audit (300-term TF-IDF + LogisticRegression):
+1. Random 80/20     | ovlp=198 | post_tr=387 | chrono=False | mesh=True  | acc=99.8% | drift_acc=98.9%
+2. GroupShuffle     | ovlp=  0 | post_tr=361 | chrono=False | mesh=True  | acc=99.6% | drift_acc=98.3%
+3. Chrono all (480) | ovlp=129 | post_tr=  0 | chrono=True  | mesh=False | acc=90.2% | drift_acc=90.2%
+4a. Returning (253) | ovlp=129 | post_tr=  0 | chrono=True  | mesh=False | acc=88.9% | drift_acc=88.9%
+4b. Cold-start(227) | ovlp=  0 | post_tr=  0 | chrono=True  | mesh=False | acc=91.6% | drift_acc=91.6%
+
+Train window: 1920 rows (272 accounts) | 5-fold GroupKFold overlaps=[0, 0, 0, 0, 0]
+</code></pre></div>
+
+<p>That short table exposes two traps that fool even seasoned developers.</p>
+<p>Look at Row 1 (<code>Random 80/20</code>). The model prints a glowing 99.8% accuracy on all test rows and nearly matches that on post-drift rows. Now check the flags on the left: <code>ovlp=198</code> accounts sit in both train and test, and <code>post_tr=387</code> post-rename tickets leaked into training (<code>chrono=False</code>, <code>mesh=True</code>). The vectorizer learned <code>"mesh"</code> and Flex Credits words from future tickets before taking the test.</p>
+<p>Now look at Row 2 (<code>GroupShuffle</code>), a classic live-system edge case. Blocking buyer overlap worked (<code>ovlp=0</code>), yet accuracy stayed at 99.6% (and 98.3% on drift rows). Why? <code>GroupShuffleSplit</code> still ignored dates, letting 361 post-drift tickets land inside training (<code>chrono=False</code>, <code>mesh=True</code>). Stopping buyer overlap without locking time still lets the model study future launches.</p>
+<h3 id="returning-customers-versus-cold-start-accounts">Returning Customers Versus Cold-Start Accounts</h3>
+<p>Row 3 (<code>Chrono all</code>, 480 future tickets) tells the honest story. Once Hannah locks a strict date cutoff (<code>chrono=True</code>, <code>post_tr=0</code>, <code>mesh=False</code>), training stays inside the first 1,920 past rows across 272 accounts. The word <code>"mesh"</code> never enters the training list. Accuracy drops over nine full points—from 99.8% down to 90.2% (and post-drift accuracy drops from 98.9% to 90.2%, with 129 returning accounts overlapping). Most of that gap came from peeking ahead in time.</p>
+<p>Rows 4a and 4b reveal a second production edge case. Live cloud traffic blends returning customers with brand-new signups. Inside the 480 post-cutoff tickets, 253 come from returning accounts (<code>ovlp=129</code>) moving from CloudVault to Northbridge Mesh, while 227 come from cold-start accounts signed up after April 18, 2026 (<code>ovlp=0</code>). That cold-start slice is both strictly future and strictly unseen.</p>
+<p>Some teams delete returning buyers from the future test set to force zero overlap everywhere. Don’t do that. Returning buyers send a large share of live tickets, and in the table above they actually scored two points lower than cold-start buyers as older teams navigated mixed legacy-and-Flex-Credits bills. Keep the full future window as your main launch check. Log returning and cold-start slices side by side so neither failure hides.</p>
+<p>Check the bottom line too. Inside the 1,920-row past training window (272 unique accounts), 5-fold <code>GroupKFold</code> hits <code>overlaps=[0, 0, 0, 0, 0]</code>, giving you a clean inner validation loop without touching the 480-row future vault <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Still, two real-world guardrails apply when you scale this pattern to production logs:</p>
+<ol>
+<li><strong>Intra-window drift and rare classes:</strong> Plain <code>GroupKFold</code> doesn’t preserve time order inside the training window. Later historical months train folds tested on earlier months, which only stays safe while pre-drift data is steady. When drift is gradual across training, use expanding-window (rolling-origin) CV like <code>TimeSeriesSplit</code> or time-blocked, group-purged CV. Also, plain <code>GroupKFold</code> balances row counts rather than class ratios. On a 4.2% minority class (79 security tickets in training), prefer <code>StratifiedGroupKFold</code> so every fold keeps both zero overlap and balanced rare-class counts.</li>
+<li><strong>Timestamp ties, time zones, and embargoes:</strong> Raw row-index slicing (<code>rows[:int(len(rows) * 0.80)]</code>) after string sorting works on <code>relaydesk_tickets_v1</code> only because its timestamps are unique, uniform UTC ISO-8601 strings.<sup class="fn-ref" id="fnref-ch01-week-1-stop-trusting-your-accuracy-s-2"><a href="#fn-ch01-week-1-stop-trusting-your-accuracy-s-2" role="doc-noteref">2</a></sup> On live logs, parse timestamps into timezone-aware UTC <code>datetime</code> objects first. Split on an explicit cutoff (<code>created_at &lt; cutoff_ts</code> versus <code>&gt;= cutoff_ts</code>) so burst ties never straddle the wall, and add a time embargo whenever true outcomes arrive late.</li>
+</ol>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Wrong Way: Random or Group-Only Split</div><p>Shuffling rows with <code>train_test_split</code> or running <code>GroupShuffleSplit</code> across the full year leaks 389–401 future tickets into training. Accuracy inflates past 99% and hides product-rename drift.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Right Way: Chronological Outer + Group-Aware Inner CV</div><p>Hold back future timestamps after an explicit UTC cutoff as your untouched test vault, tracking returning and cold-start slices separately. Inside training, use <code>StratifiedGroupKFold</code> (or rolling-origin temporal CV when drift is continuous).</p></div></div>
+
+<p>This split discipline anchors Stanford CS229’s core rule: validation and test sets must mirror the live data you expect after launch. It also powers Made With ML’s data-split checks, which pair time and group splits with automated assertions before training starts.</p>
+<p>Interviewers probe this exact skill in ML screening rounds. Say an interviewer describes a churn or ticket model scoring 99% on a random split over multi-year logs. Walking through time drift, buyer overlap, and cold-start slices proves you build real systems instead of just watching videos.</p>
+<p>Clean splits solve half the puzzle. Next, you need code that enforces <code>.fit()</code> and <code>.transform()</code> walls on every column without relying on memory.</p>
+<h2 id="sec-sklearn-pipeline">1.4 Locking Every Transform Inside a Scikit-Learn Pipeline</h2>
+<p>How do you guarantee by design that test numbers can never touch a training fold?</p>
+<p>Human willpower breaks once a notebook passes fifty lines. You paste a scaler into a new cell, skip one <code>.transform()</code> call, or leave a post-outcome column inside <code>X</code>. The clean fix is a <strong><a class="glossary-term" href="glossary.html#term-preprocessing-pipeline" data-term="preprocessing pipeline" data-def="An ordered chain of data transforms and a model (such as scikit-learn&#x27;s Pipeline) that fits imputers, scalers, and encoders strictly on training data before transforming held-out splits.">preprocessing pipeline</a></strong>: one combined estimator that chains every cleaning step and model together. Calling <code>.fit()</code> learns medians, means, encoders, and word lists strictly from training rows. Calling <code>.predict()</code> or <code>.score()</code> replays those exact saved steps on unseen rows automatically <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p><a class="xref" href="#fig-pipeline-boundary" title="Wrong-Way global preprocessing leaks test rows into training statistics before splitting, whereas Right-Way splits raw data first and fits a scikit-learn Pipeline strictly inside each training fold.">Figure 1.2</a> shows the structural gap between the two paths. On the leaky side, global prep absorbs future rows before splitting. On the clean side, raw rows split first, and the pipeline fits only inside each training fold before scoring the untouched test vault.</p>
+<figure class="diagram-figure" id="fig-pipeline-boundary"><img src="../assets/diagrams/fig-ch01-week-1-stop-trusting-your-accuracy-s-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch01-week-1-stop-trusting-your-accuracy-s-01.svg" data-dark-src="../assets/diagrams/fig-ch01-week-1-stop-trusting-your-accuracy-s-01-dark.svg" alt="Flowchart comparing a Wrong-Way path that transforms all rows before splitting against a Right-Way path that splits raw rows first, fits a Pipeline on training folds, and runs transform-only prediction on future test rows." /><figcaption>Figure 1.1: Wrong-Way global preprocessing leaks test rows into training statistics before splitting, whereas Right-Way splits raw data first and fits a scikit-learn Pipeline strictly inside each training fold.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart comparing a Wrong-Way path that transforms all rows before splitting against a Right-Way path that splits raw rows first, fits a Pipeline on training folds, and runs transform-only prediction on future test rows.</p></details></figure>
+
+<h3 id="building-the-columntransformer-and-pipeline">Building the ColumnTransformer and Pipeline</h3>
+<p>Hannah builds that exact setup for <code>RelayDesk</code> in <code>ch01/relaydesk_splits_pipeline.py</code>. Real ticket tables mix numbers (<code>account_age_days</code>, <code>prior_tickets_30d</code>, <code>response_sla_hours</code>), categorical fields (<code>plan_tier</code>, <code>channel</code>), and free text (<code>subject</code> plus <code>body</code>). A scaler can’t read strings, and a text tool can’t scale numbers. Scikit-learn’s <code>ColumnTransformer</code> routes each column group down its own track in parallel, then joins the outputs before the classifier runs.</p>
+<p><strong>Listing 1.4 — <code>ch01/relaydesk_splits_pipeline.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">build_pipeline</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Build a leakage-free preprocessing + routing pipeline."""</span>
+    <span class="n">num_pipe</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">(</span>  <span class="err">①</span>
+        <span class="n">steps</span><span class="o">=</span><span class="p">[</span>
+            <span class="p">(</span><span class="s2">"imputer"</span><span class="p">,</span> <span class="n">SimpleImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"median"</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s2">"scaler"</span><span class="p">,</span> <span class="n">StandardScaler</span><span class="p">()),</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">prep</span> <span class="o">=</span> <span class="n">ColumnTransformer</span><span class="p">(</span>  <span class="err">②</span>
+        <span class="n">transformers</span><span class="o">=</span><span class="p">[</span>
+            <span class="p">(</span><span class="s2">"num"</span><span class="p">,</span> <span class="n">num_pipe</span><span class="p">,</span> <span class="n">NUM_COLS</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"cat"</span><span class="p">,</span> <span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">handle_unknown</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">),</span> <span class="n">CAT_COLS</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"txt"</span><span class="p">,</span> <span class="n">TfidfVectorizer</span><span class="p">(</span><span class="n">max_features</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span> <span class="n">min_df</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="s2">"text"</span><span class="p">),</span>
+        <span class="p">],</span>
+        <span class="n">remainder</span><span class="o">=</span><span class="s2">"drop"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">Pipeline</span><span class="p">(</span>  <span class="err">③</span>
+        <span class="n">steps</span><span class="o">=</span><span class="p">[</span>
+            <span class="p">(</span><span class="s2">"prep"</span><span class="p">,</span> <span class="n">prep</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"clf"</span><span class="p">,</span> <span class="n">LogisticRegression</span><span class="p">(</span><span class="n">C</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">max_iter</span><span class="o">=</span><span class="mi">1000</span><span class="p">)),</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <strong><code>num_pipe</code> (<code>Pipeline</code>):</strong> Chains <code>SimpleImputer(strategy="median")</code> into <code>StandardScaler()</code>. Blank cells in <code>account_age_days</code> and <code>prior_tickets_30d</code> get filled with training medians before scaling.</li>
+<li><span class="code-ann-badge">2</span> <strong><code>prep</code> (<code>ColumnTransformer</code>):</strong> Routes numbers to <code>num_pipe</code>, categories to <code>OneHotEncoder(handle_unknown="ignore")</code>—which performs one-hot encoding, turning each category value into its own <code>0</code> or <code>1</code> indicator column—and <code>"text"</code> to <code>TfidfVectorizer(max_features=300, min_df=2)</code>. Setting <code>remainder="drop"</code> blocks unlisted columns like <code>resolved_hours</code>.</li>
+<li><span class="code-ann-badge">3</span> <strong>End-to-end <code>Pipeline</code>:</strong> Bundles <code>prep</code> and <code>LogisticRegression(C=3.0, max_iter=1000)</code> into one object. Every <code>.fit()</code> call refits all transforms cleanly, and every <code>.predict()</code> call applies the exact frozen stats <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</li>
+</ul>
+<p>Notice the quiet safety net inside <code>OneHotEncoder(handle_unknown="ignore")</code>. Say Northbridge Cloud adds a new enterprise chat channel next quarter that wasn’t in training. Default one-hot encoding crashes live traffic with a <code>ValueError</code>. Adding <code>handle_unknown="ignore"</code> turns unseen categories into all zeros so the service stays up instead of paging on-call staff at midnight.</p>
+<h3 id="automated-leakage-guards-and-verified-scores">Automated Leakage Guards and Verified Scores</h3>
+<p>Wrapping transforms inside a <code>Pipeline</code> blocks accidental global scaling, yet seasoned engineers still prove the contract in code. Hannah adds <code>verify_leakage_guards</code> right after fitting so every run checks its own walls automatically.</p>
+<p><strong>Listing 1.5 — <code>ch01/relaydesk_splits_pipeline.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">verify_leakage_guards</span><span class="p">(</span>
+    <span class="n">train_rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="n">test_rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="n">fitted_pipe</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Assert strict time boundary, fitted schema, and fit stats."""</span>
+    <span class="n">prep</span> <span class="o">=</span> <span class="n">fitted_pipe</span><span class="o">.</span><span class="n">named_steps</span><span class="p">[</span><span class="s2">"prep"</span><span class="p">]</span>
+    <span class="k">assert</span> <span class="n">prep</span><span class="o">.</span><span class="n">remainder</span> <span class="o">==</span> <span class="s2">"drop"</span><span class="p">,</span> <span class="s2">"Unexpected remainder policy!"</span>
+    <span class="n">fitted_cols</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">trans</span><span class="p">,</span> <span class="n">cols</span> <span class="ow">in</span> <span class="n">prep</span><span class="o">.</span><span class="n">transformers_</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">trans</span> <span class="o">==</span> <span class="s2">"drop"</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cols</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">fitted_cols</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">cols</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">fitted_cols</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">cols</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">fitted_cols</span><span class="o">.</span><span class="n">isdisjoint</span><span class="p">(</span><span class="n">FORBIDDEN_COLS</span><span class="p">),</span> <span class="s2">"Forbidden leak!"</span>
+    <span class="k">assert</span> <span class="p">(</span>
+        <span class="nb">max</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"created_at"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">train_rows</span><span class="p">)</span>
+        <span class="o">&lt;</span> <span class="nb">min</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"created_at"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">test_rows</span><span class="p">)</span>
+    <span class="p">),</span> <span class="s2">"Strict chronological split violated!"</span>
+
+    <span class="n">num_steps</span> <span class="o">=</span> <span class="n">prep</span><span class="o">.</span><span class="n">named_transformers_</span><span class="p">[</span><span class="s2">"num"</span><span class="p">]</span>
+    <span class="n">age_med</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">num_steps</span><span class="o">.</span><span class="n">named_steps</span><span class="p">[</span><span class="s2">"imputer"</span><span class="p">]</span><span class="o">.</span><span class="n">statistics_</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">age_mean</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">num_steps</span><span class="o">.</span><span class="n">named_steps</span><span class="p">[</span><span class="s2">"scaler"</span><span class="p">]</span><span class="o">.</span><span class="n">mean_</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">vocab</span> <span class="o">=</span> <span class="n">prep</span><span class="o">.</span><span class="n">named_transformers_</span><span class="p">[</span><span class="s2">"txt"</span><span class="p">]</span><span class="o">.</span><span class="n">vocabulary_</span>
+    <span class="k">assert</span> <span class="s2">"mesh"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">vocab</span><span class="p">,</span> <span class="s2">"Future 'mesh' token leaked!"</span>
+    <span class="k">return</span> <span class="n">age_med</span><span class="p">,</span> <span class="n">age_mean</span>
+</code></pre></div>
+
+<p>During inner validation across the 1,920 past rows, the script runs 5-fold <code>GroupKFold</code>. Each fold checks for zero shared <code>account_id</code> values and calls <code>build_pipeline()</code> fresh. Every fold learns its own medians, means, encoders, and 300-word TF-IDF list strictly from its own training slice <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. (As noted in <a class="xref" href="#sec-chronological-group-splits" title="Respecting Time and Customers: Chronological and Group Splits">Section 1.3</a>, swap in <code>StratifiedGroupKFold</code> or rolling-origin CV when rare-class balance or continuous intra-window drift matters.)</p>
+<p>Notice an important production catch before you ship that fitted <code>Pipeline</code> to live servers. Because <code>ColumnTransformer</code> selects columns by string name, real scikit-learn rejects a raw Python <code>dict</code>. You must wrap each incoming ticket in a 1-row <code>pandas</code> <code>DataFrame</code> matching the training schema.</p>
+<p>Worse, <code>ch01/relaydesk_splits_pipeline.py</code> builds <code>row["text"]</code> from <code>subject + body</code> and parses blank strings into <code>math.nan</code> <em>outside</em> the <code>Pipeline</code> in <code>load_rows()</code>. Passing a raw live ticket straight to <code>pipe.predict()</code> would crash with <code>KeyError('text')</code> and create a mismatch between training prep and live serving prep. To close that gap in production, run one shared schema normalizer on both paths—or wrap text joining, blank parsing, and null-text filling inside a <code>FunctionTransformer</code> at the start of the <code>Pipeline</code>.<sup class="fn-ref" id="fnref-ch01-week-1-stop-trusting-your-accuracy-s-3"><a href="#fn-ch01-week-1-stop-trusting-your-accuracy-s-3" role="doc-noteref">3</a></sup></p>
+<p>Before saving the model, <code>verify_leakage_guards</code> acts like a unit test for data hygiene. It confirms <code>remainder="drop"</code> stayed on, checks that <code>resolved_hours</code> stayed out, verifies time order, and ensures <code>"mesh"</code> never slipped into the vocabulary. Putting those checks inside automated tests catches leaks long before a pull request merges. Only after every guard passes does Hannah unlock the 480-row future test vault.</p>
+<p>Run <code>ch01/relaydesk_splits_pipeline.py</code> and inspect the full output.</p>
+<div class="codehilite"><pre><span></span><code>RelayDesk leakage-free Pipeline verification:
+  5-fold GroupKFold CV acc : 100.00%
+  Fitted train age stats   : median=741.0 | mean=733.70
+  Future test all (n=480)  : acc=88.75% | sec_rec=66.7% | sec_fp= 0 | neg_acc=100.0%
+  Future returning (n=253) : acc=88.14%
+  Future cold-start(n=227) : acc=89.43%
+  Leakage assertions       : ALL PASSED
+</code></pre></div>
+
+<p>Four facts in that output confirm both the pipeline’s safety and the gap left to fix:</p>
+<ol>
+<li><strong>Exact training stats (<code>median=741.0 | mean=733.70</code>):</strong> These match the clean train-only stats from <a class="xref" href="#sec-preprocessing-leakage" title="How One Line of Preprocessing Quietly Corrupts Your Test Score">Section 1.2</a> to the decimal. Zero future rows touched the imputer or scaler.</li>
+<li><strong>Inner CV versus future drift (100.00% versus 88.75%):</strong> Inside the pre-drift CloudVault window, 5-fold <code>GroupKFold</code> hits 100.00%. On noisy real-world tickets, a perfect CV score is usually a red flag for leakage or synthetic templates—never an expected norm. Here it reflects clean pre-drift templates, and accuracy drops over eleven points on the 480 future Northbridge Mesh tickets (88.14% returning, 89.43% cold-start). Even spotless inner CV can’t foresee product renames, proving why the time-based outer vault is mandatory.</li>
+<li><strong>Real gains—and a TF-IDF limit (<code>sec_fp=0</code>, <code>neg_acc=100.0%</code>):</strong> Recall <a class="xref" href="#sec-when-to-skip-ml" title="When Should You Skip Machine Learning (and Skip an LLM)?">Section 1.1</a>’s keyword rules, which missed all 81 negated subjects and fired 30 false security pages overall. This pipeline cuts future false security pages to 0 and scores 100.0% on negated subjects. Don’t mistake that for true syntax understanding, though: a unigram bag-of-words TF-IDF model wins here through co-occurring body words and template patterns, and short or novel negated phrasing will still trip it up until we add sequence-aware models in Part II.</li>
+<li><strong>An honest warning flag (<code>sec_rec=66.7%</code>):</strong> Even at 88.75% overall accuracy, this first router misses a third of future <code>security_incident</code> alerts. Because we split cleanly and checked per-class capture, that flaw is visible on day one instead of buried under a random-split illusion.</li>
+</ol>
+<h3 id="week-1-diagnostic-checklist-and-study-plan">Week 1 Diagnostic Checklist and Study Plan</h3>
+<p>Before you train a model on any new dataset—or review code in a job interview—run this five-point leakage audit:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Audit Check</th>
+<th scope="col" style="text-align: left;">Question to Ask</th>
+<th scope="col" style="text-align: left;">Code Guardrail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>1. Problem Framing</strong></td>
+<td style="text-align: left;">Did a cheap rule fail on a measured slice first?</td>
+<td style="text-align: left;">Benchmark simple rules before training ML or calling an LLM <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>2. Timestamp Audit</strong></td>
+<td style="text-align: left;">Does every input column exist at prediction time?</td>
+<td style="text-align: left;">Drop post-outcome fields (<code>resolved_hours</code>) and assert <code>FORBIDDEN_COLS</code> stay out.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>3. Split Structure</strong></td>
+<td style="text-align: left;">Could future drift, ties, or repeat buyers cross splits?</td>
+<td style="text-align: left;">Parse UTC datetimes, split on an explicit cutoff, and use <code>StratifiedGroupKFold</code> or rolling-origin CV inside training.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>4. Transform Wall</strong></td>
+<td style="text-align: left;">Are all cleaning, scaling, and text steps inside one <code>Pipeline</code>?</td>
+<td style="text-align: left;">Use <code>ColumnTransformer(..., remainder="drop")</code> + <code>Pipeline</code> (plus a shared schema step for <code>DataFrame</code> inputs) <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>5. Cold-Start Slice</strong></td>
+<td style="text-align: left;">Did you log returning and brand-new buyers separately?</td>
+<td style="text-align: left;">Assert <code>train_accounts.isdisjoint(cold_start_accounts)</code> before sharing scores.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pair these Week 1 <code>RelayDesk</code> labs with four core open resources, each filling a clear gap. Read scikit-learn’s <em>Common Pitfalls</em> guide <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a> to lock in <code>.fit()</code> versus <code>.transform()</code> rules. Work through Weeks 1–2 of the DeepLearning.AI Machine Learning Specialization for supervised framing and linear models.</p>
+<p>Use Stanford CS229’s notes to review why validation and test sets must mirror live traffic. Then check Made With ML’s data-splitting guide for unit-test assertions you can copy into your repos. Alongside fast.ai’s top-down workflow <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> and Chip Huyen’s measurement-first mindset <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>, they build one habit: prove your test setup is honest before chasing higher scores.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Week 1 Hands-On Lab Deliverables</div><div class="callout-body"><p>Complete both worked labs in the companion repo to verify your Week 1 setup:</p>
+<ol>
+<li><strong>Audit fitted stats:</strong> Run <code>ch01/wrong_way_global_scaler.py</code> (which predicts <code>is_urgent</code>) and <code>ch01/relaydesk_splits_pipeline.py</code> (which predicts the four routing queues) in your terminal. Both share the exact same pre-drift training rows, so compare the printed <code>account_age_days</code> medians (741.0 clean versus 711.0 leaked) and post-imputation means (733.70 clean versus 686.29 leaked) to confirm the <code>Pipeline</code> keeps future rows out of training stats.</li>
+<li><strong>Build strict time and cold-start splits:</strong> Open <code>exercises/ch01/exercise_group_split.py</code> and finish <code>make_clean_splits(rows, train_frac=0.80)</code> so every built-in assertion passes. Check your work against <code>solutions/ch01/solution_group_split.py</code>, which verifies <code>train=1920</code>, <code>returning=253</code>, and <code>cold_start=227</code> across 80 unseen cold-start accounts with 0 overlapping accounts (<code>&lt;= 2026-04-18T12:25:20Z</code> versus <code>&gt;= 2026-04-18T12:39:53Z</code>).</li>
+</ol></div></aside>
+
+<p><code>RelayDesk</code> now has a repeatable dataset, verified time and group splits, and a leakage-free scikit-learn pipeline. Yet its 66.7% security recall proves that clean plumbing alone doesn’t make a ready model. Now that our splits and preprocessing pipeline are airtight, what is the simplest honest baseline worth shipping before we touch a complex model? In Week 2, we’ll answer that question by trading flat accuracy for class-imbalance metrics, clean linear baselines, and a logged JSON scorecard.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch01-week-1-stop-trusting-your-accuracy-s-1" role="doc-footnote">In <code>ch01/wrong_way_global_scaler.py</code>, <code>StandardScaler</code> fits on the imputed matrix (<code>scl_ok.mean_[0]</code>). The reported means reflect values <em>after</em> median imputation of ~12% missing cells, not raw non-missing means. Scikit-learn’s <code>StandardScaler</code> also computes population standard deviation (<code>ddof=0</code>) and sets <code>scale_=1.0</code> on constant zero-variance columns to avoid division by zero. <a class="fn-back" href="#fnref-ch01-week-1-stop-trusting-your-accuracy-s-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-week-1-stop-trusting-your-accuracy-s-2" role="doc-footnote">String sorting silently breaks time order if logs mix timezone offsets (<code>+02:00</code>, <code>-05:00</code>, <code>Z</code>) or varying fractional-second widths. And if two burst tickets share the cutoff timestamp, a row-index slice breaks <code>max(train_ts) &lt; min(test_ts)</code>. <a class="fn-back" href="#fnref-ch01-week-1-stop-trusting-your-accuracy-s-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-week-1-stop-trusting-your-accuracy-s-3" role="doc-footnote">Two extra deployment guards matter in production. First, <code>TfidfVectorizer</code> inside <code>ColumnTransformer</code> fails in scikit-learn if a live ticket has <code>None</code> or <code>NaN</code> text, so fill missing text with <code>fillna("")</code> first. Second, loading a <code>Pipeline</code> from raw <code>pickle</code> or <code>joblib</code> risks arbitrary code execution on untrusted files (just like raw PyTorch pickle checkpoints), so teams prefer <code>skops</code> or signed internal registries. <a class="fn-back" href="#fnref-ch01-week-1-stop-trusting-your-accuracy-s-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="get-the-code.html">&larr; Get the Code</a><a href="ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 5: Debugging Silent Neural Network Failures in PyTorch — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html" class="active">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~46 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch05"><div class="chapter-kicker">Part 2 · Chapter 5<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="week-5-debugging-silent-neural-network-failures-in-pytorch">Week 5: Debugging Silent Neural Network Failures in PyTorch</h1>
+<div class="chapter-meta">Estimated reading time: ~46 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Catch and fix four silent PyTorch bugs: double-softmaxing, missing <code>zero_grad()</code>, skipped <code>model.eval()</code>, and label-index drift.</li>
+<li>Run Andrej Karpathy’s two ten-second pre-flight checks (step-0 loss and single-batch overfit) before full training.</li>
+<li>Track layer activations, gradient norms, and fixed seeds to tune BatchNorm, Dropout, and AdamW against Week 3’s tree baseline.</li>
+</ul></div></aside>
+
+<p><strong>Hannah:</strong> “Twelve epochs finished with zero warnings. RelayDesk’s PyTorch model already prints 90.3% validation accuracy.”</p>
+<p><strong>Kenji:</strong> “Scroll up two inches. What’s the validation <a class="glossary-term" href="glossary.html#term-cross-entropy-loss" data-term="cross-entropy loss" data-def="A classification error measure that heavily penalizes confident wrong probability predictions and smoothly rewards higher probability on the true class.">cross-entropy loss</a>?”</p>
+<p><strong>Hannah:</strong> “It dropped from 1.39 to about 0.85 by epoch three, then parked flat at 0.838 through epoch twelve.”</p>
+<p><strong>Kenji:</strong> “Our clean four-class run hit 0.288 on that exact split. You’re trapped above 0.744.”</p>
+<p><strong>Hannah:</strong> “Nothing crashed. The gradients aren’t zero, weights are moving, and every epoch runs clean.”</p>
+<p><strong>Kenji:</strong> “That’s the trap. Right now you’re baking bread in an oven whose display reads 400 degrees while the heating element is unplugged.”</p>
+<p>This RelayDesk scene shows the hardest habit shift when you move from backend code into deep learning. In a normal Python app, a bad key or wrong type crashes fast with a stack trace. In PyTorch, a broken training loop can finish cleanly and log falling loss. It can even print high accuracy while learning junk.</p>
+<p>Andrej Karpathy sums up this risk in <em>A Recipe for Training Neural Networks</em> <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. Neural net training is a leaky abstraction, and neural nets fail silently. You can’t treat <code>loss.backward()</code> and <code>optimizer.step()</code> like sealed black boxes. If you trust a smooth loss curve blindly, silent bugs slip past code review and hit live traffic.</p>
+<p>In Week 4, you built RelayDesk’s first PyTorch <code>EmbeddingBag</code> plus multilayer perceptron (MLP) model on clean time splits. You also checked custom gradients numerically. Before we scale to deeper nets in Week 6, you need a fast debugging playbook. Why can a broken PyTorch script run with zero errors, print falling loss, and still fail to learn?</p>
+<h2 id="sec-four-silent-bugs">5.1 The Four Silent PyTorch Bugs That Never Throw an Exception</h2>
+<p>Why did Hannah’s RelayDesk model stall at <code>0.838</code> validation loss while printing <code>90.3%</code> accuracy? One extra line at the end of <code>forward()</code> fought PyTorch’s loss function on every batch.</p>
+<p>PyTorch’s <code>nn.CrossEntropyLoss</code> doesn’t want probabilities. For speed and numerical stability, it fuses <code>LogSoftmax</code> and Negative Log-Likelihood Loss (<code>NLLLoss</code>) inside one op. Your final linear layer must return <strong><a class="glossary-term" href="glossary.html#term-raw-logits" data-term="raw logits" data-def="Unnormalized final-layer scores emitted by a neural classifier before softmax conversion; PyTorch&#x27;s CrossEntropyLoss expects raw logits directly for numerical stability.">raw logits</a></strong>: unbounded, unnormalized class scores straight from <code>nn.Linear</code>, before any probability squash.</p>
+<p>Tack <code>nn.Softmax(dim=1)</code> onto <code>forward()</code> and pass that output into <code>nn.CrossEntropyLoss</code>, and PyTorch applies <a class="glossary-term" href="glossary.html#term-softmax" data-term="softmax" data-def="A function that converts raw unnormalized logits into positive probabilities summing to 1.">softmax</a> <em>twice</em>. Nothing crashes. Tensor shapes <code>(64, 4)</code> and dtypes (<code>float32</code>) match the loss signature cleanly. Yet the double squash puts a hard ceiling on how confident your model can ever get.</p>
+<p>Do the math on RelayDesk’s four ticket queues (<code>billing</code>, <code>deployment</code>, <code>api_integration</code>, <code>security_incident</code>). Say your model makes a <em>perfect</em> call on a security ticket. After a trailing <code>nn.Softmax</code>, it outputs <code>[0.0, 0.0, 0.0, 1.0]</code>. Now <code>nn.CrossEntropyLoss</code> runs a second softmax over those four numbers. The top probability it can assign to the true class is:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="p_{\max} = \frac{e^1}{e^1 + 3e^0} = \frac{e}{e + 3} \approx 0.475"><mrow><msub><mi>p</mi><mi mathvariant="normal">max</mi></msub><mo>=</mo><mfrac><msup><mi>e</mi><mn>1</mn></msup><mrow><msup><mi>e</mi><mn>1</mn></msup><mo>+</mo><mn>3</mn><msup><mi>e</mi><mn>0</mn></msup></mrow></mfrac><mo>=</mo><mfrac><mi>e</mi><mrow><mi>e</mi><mo>+</mo><mn>3</mn></mrow></mfrac><mo>≈</mo><mn>0.475</mn></mrow></math></div>
+
+<p>Even a 100%-accurate model can’t cross <code>47.5%</code> confidence! Take the negative natural log to find the hard loss floor:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="L_{\min} = -\ln\left(\frac{e}{e + 3}\right) = \ln\left(1 + \frac{3}{e}\right) \approx 0.744"><mrow><msub><mi>L</mi><mi mathvariant="normal">min</mi></msub><mo>=</mo><mo>−</mo><mi mathvariant="normal">ln</mi><mo stretchy="true">(</mo><mfrac><mi>e</mi><mrow><mi>e</mi><mo>+</mo><mn>3</mn></mrow></mfrac><mo stretchy="true">)</mo><mo>=</mo><mi mathvariant="normal">ln</mi><mo stretchy="true">(</mo><mn>1</mn><mo>+</mo><mfrac><mn>3</mn><mi>e</mi></mfrac><mo stretchy="true">)</mo><mo>≈</mo><mn>0.744</mn></mrow></math></div>
+
+<p>More epochs won’t fix it. Bigger layers won’t fix it. Once you double-softmax, four-class cross-entropy can never break below <code>0.744</code>.</p>
+<h3 id="reproducing-four-classic-failures-on-relaydesk-tickets">Reproducing Four Classic Failures on RelayDesk Tickets</h3>
+<p>Don’t take that math on faith—run the broken code yourself. Script <code>ch05/wrong_way_double_softmax.py</code> trains <code>TicketClassifier</code> on RelayDesk’s time-ordered splits (<code>600</code> validation tickets, <code>12</code> epochs, batch size <code>64</code>). It runs five setups: one clean raw-logits baseline and four high-frequency silent PyTorch bugs.</p>
+<p>First look at <code>TicketClassifier</code>, where one boolean flag toggles the trailing <code>nn.Softmax(dim=1)</code> layer:</p>
+<p><strong>Listing 5.1 — <code>ch05/wrong_way_double_softmax.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">TicketClassifier</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""EmbeddingBag + tabular MLP with optional broken Softmax."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">tab_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">broken_softmax</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">emb</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingBag</span><span class="p">(</span>
+            <span class="n">vocab_size</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"mean"</span><span class="p">,</span> <span class="n">padding_idx</span><span class="o">=</span><span class="mi">0</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">12</span> <span class="o">+</span> <span class="n">tab_dim</span><span class="p">,</span> <span class="mi">24</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bn1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">BatchNorm1d</span><span class="p">(</span><span class="mi">24</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">relu</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">drop</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="mf">0.30</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">24</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">kaiming_normal_</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">nonlinearity</span><span class="o">=</span><span class="s2">"relu"</span>
+        <span class="p">)</span>
+        <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">xavier_normal_</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">gain</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
+        <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">zeros_</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">broken_softmax</span> <span class="o">=</span> <span class="n">broken_softmax</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bad_softmax</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Softmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="err">①</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tok_ids</span><span class="p">,</span> <span class="n">x_tab</span><span class="p">):</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">emb</span><span class="p">(</span><span class="n">tok_ids</span><span class="p">),</span> <span class="n">x_tab</span><span class="p">],</span> <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bn1</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="p">(</span><span class="n">h</span><span class="p">))))</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">broken_softmax</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">bad_softmax</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>  <span class="err">②</span>
+        <span class="k">return</span> <span class="n">out</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Adding <code>self.bad_softmax = nn.Softmax(dim=1)</code> in <code>__init__</code> looks right if you’re used to textbook diagrams.</li>
+<li><span class="code-ann-badge">2</span> Returning <code>self.bad_softmax(out)</code> feeds pre-squashed probabilities into <code>nn.CrossEntropyLoss</code>, creating the <code>0.744</code> floor.</li>
+</ul>
+<p>Next, inspect <code>eval_split()</code>, plus the training loop and per-split label mapper. Together they trigger Bugs 2, 3, and 4 with zero Python errors:</p>
+<p><strong>Listing 5.2 — <code>ch05/wrong_way_double_softmax.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">eval_split</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">TicketClassifier</span><span class="p">,</span>
+    <span class="n">toks</span><span class="p">,</span>
+    <span class="n">tab</span><span class="p">,</span>
+    <span class="n">y</span><span class="p">,</span>
+    <span class="n">criterion</span><span class="p">,</span>
+    <span class="n">use_eval_mode</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Evaluate split, optionally skipping eval/inference_mode."""</span>
+    <span class="k">if</span> <span class="n">use_eval_mode</span><span class="p">:</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+        <span class="n">ctx</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">inference_mode</span><span class="p">()</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>  <span class="err">③</span>
+        <span class="n">ctx</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">():</span>
+        <span class="n">t_in</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">toks</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+        <span class="n">x_in</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">tab</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="n">logits</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">t_in</span><span class="p">,</span> <span class="n">x_in</span><span class="p">)</span>
+        <span class="n">y_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="n">criterion</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">y_t</span><span class="p">)</span>
+        <span class="n">preds</span> <span class="o">=</span> <span class="n">logits</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+        <span class="n">acc</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">p</span> <span class="o">==</span> <span class="n">t</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">preds</span><span class="p">,</span> <span class="n">y</span><span class="p">))</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">loss</span><span class="o">.</span><span class="n">item</span><span class="p">(),</span> <span class="n">acc</span><span class="p">,</span> <span class="n">preds</span>
+
+    <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">ctx</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_run</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">_run</span><span class="p">()</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">3</span> Calling <code>model.train()</code> during eval leaves <code>Dropout</code> (which randomly silences units during training) active and lets <code>BatchNorm1d</code> (which rescales hidden features from batch stats) overwrite its saved averages—both unpacked in <a class="xref" href="#sec-batchnorm-dropout-init" title="BatchNorm, Dropout, Initialization, and the Train-vs-Eval Contract">Section 5.3</a>.</li>
+</ul>
+<p><strong>Listing 5.3 — <code>ch05/wrong_way_double_softmax.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">for</span> <span class="n">ep</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">EPOCHS</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+        <span class="n">ep_loss</span><span class="p">,</span> <span class="n">n_batches</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">b_tok</span><span class="p">,</span> <span class="n">b_tab</span><span class="p">,</span> <span class="n">b_y</span> <span class="ow">in</span> <span class="n">iter_batches</span><span class="p">(</span>
+            <span class="n">tr_tok</span><span class="p">,</span> <span class="n">tr_tab</span><span class="p">,</span> <span class="n">tr_y</span><span class="p">,</span> <span class="n">BATCH_SIZE</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">100</span> <span class="o">+</span> <span class="n">ep</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">forget_zero_grad</span><span class="p">:</span>
+                <span class="n">opt</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>  <span class="err">④</span>
+            <span class="n">t_in</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">b_tok</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+            <span class="n">x_in</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">b_tab</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">t_in</span><span class="p">,</span> <span class="n">x_in</span><span class="p">)</span>
+            <span class="n">y_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">b_y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+            <span class="n">loss</span> <span class="o">=</span> <span class="n">crit</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">y_t</span><span class="p">)</span>
+            <span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+            <span class="n">last_grad_norm</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">model</span><span class="o">.</span><span class="n">fc2</span><span class="o">.</span><span class="n">weight</span><span class="o">.</span><span class="n">grad</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">norm</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+            <span class="p">)</span>
+            <span class="n">opt</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+            <span class="n">ep_loss</span> <span class="o">+=</span> <span class="n">loss</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+            <span class="n">n_batches</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">tr_hist</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ep_loss</span> <span class="o">/</span> <span class="n">n_batches</span><span class="p">)</span>
+        <span class="n">va_loss</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">eval_split</span><span class="p">(</span>
+            <span class="n">model</span><span class="p">,</span> <span class="n">va_tok</span><span class="p">,</span> <span class="n">va_tab</span><span class="p">,</span> <span class="n">va_y</span><span class="p">,</span> <span class="n">crit</span>
+        <span class="p">)</span>
+        <span class="n">va_hist</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">va_loss</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">model</span><span class="p">,</span> <span class="n">tr_hist</span><span class="p">,</span> <span class="n">va_hist</span><span class="p">,</span> <span class="n">last_grad_norm</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">freq_label_map</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Buggy per-split frequency encoder (causes index drift)."""</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">collections</span><span class="o">.</span><span class="n">Counter</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"category"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span>
+    <span class="n">ordered</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">counts</span><span class="o">.</span><span class="n">most_common</span><span class="p">()]</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">c</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ordered</span><span class="p">)}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">4</span> Skipping <code>opt.zero_grad()</code> leaves the prior batch’s slopes inside each <code>.grad</code> buffer. <code>loss.backward()</code> then adds new slopes onto stale ones with <code>+=</code>.</li>
+</ul>
+<p>Run <code>ch05/wrong_way_double_softmax.py</code> and check all five rows side by side:</p>
+<div class="codehilite"><pre><span></span><code>RelayDesk 4-Class PyTorch Silent Bug Audit (12 epochs)
+------------------------------------------------------------
+Clean Raw Logits   | best_val=0.465 | final=0.811 | acc=87.3% | grad=0.052
+Bug 1 Double-Soft  | best_val=0.844 | final=0.844 | acc=90.3% | grad=0.011
+Bug 2 No zero_grad | best_val=0.481 | final=0.712 | acc=92.0% | grad=6.985
+Bug 3 No model.eval| pass1=0.798 (87.8%) vs pass2=0.707 (87.5%) | flips=40/600
+Bug 4 Label drift  | train_0=deployment vs val_0=billing | loss=7.517 | acc=27.3%
+Saved figure: double_softmax_loss_curves.svg
+Traceback (most recent call last):
+  File "ch05\wrong_way_double_softmax.py", line 222, in &lt;module&gt;
+    main()
+  File "ch05\wrong_way_double_softmax.py", line 215, in main
+    assert b1_va[-1] &lt; 0.70, (
+AssertionError: Silent bug gate tripped: double-softmax held val_loss at 0.844 (above 0.744 floor) with no crash.
+</code></pre></div>
+
+<p>All four broken runs finished twelve full epochs without throwing a PyTorch error. Our script only raised an <code>AssertionError</code> at line 218 because we wrote an audit gate demanding validation loss drop below <code>0.70</code>. Without that test, each bug hides in plain sight unless you inspect loss curves, grad norms, and prediction stability directly.</p>
+<h3 id="comparing-loss-curves-and-dissecting-all-four-bugs">Comparing Loss Curves and Dissecting All Four Bugs</h3>
+<p>Look at the two-panel chart below, which plots the real 12-epoch train and validation curves from <code>ch05/wrong_way_double_softmax.py</code>.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch05-double_softmax_loss_curves.svg" alt="Two-panel line chart computed by ch05/wrong_way_double_softmax.py comparing training and validation cross-entropy loss across 12 epochs: Panel A shows double-softmax trapped at 0.844 above the 0.744 floor, while Panel B shows raw logits reaching 0.465 best validation loss and 0.811 final loss." /><figcaption>Figure 5.2: Double-softmaxing traps RelayDesk validation loss above the 0.744 floor, while raw logits drop below it within two epochs.</figcaption></figure>
+
+<p>Compare Panel A and Panel B in that double-softmax plot. In Panel B, the clean raw-logits run drops fast past the random-guess line (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(4) = 1.386"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mn>4</mn><mo>)</mo><mo>=</mo><mn>1.386</mn></mrow></math>). It hits <code>best_val = 0.465</code> early, then starts <a class="glossary-term" href="glossary.html#term-overfitting" data-term="overfitting" data-def="Fitting noise or quirks unique to the training split so training loss drops while held-out validation performance degrades.">overfitting</a> toward <code>0.811</code> by epoch 12. In Panel A, double-softmaxing traps both curves flat above <code>0.744</code>. It stalls at <code>0.844</code> (<code>best_val = 0.844</code>), with its output-layer gradient norm crushed to <code>0.011</code> versus <code>0.052</code>.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Accuracy Can Hide a Broken Loss Function</div><div class="callout-body"><p>Look at the nastiest twist in that audit output. Bug 1 (<code>Double-Soft</code>) hit <code>90.3%</code> accuracy at epoch 12—beating the clean run’s <code>87.3%</code>! That happened even though <code>train_model()</code> trains <code>TicketClassifier</code> with dropout, <a class="glossary-term" href="glossary.html#term-batch-normalization" data-term="batch normalization" data-def="A layer that stabilizes hidden activations using batch statistics during training and running population averages during evaluation, requiring explicit train/eval mode switching.">batch normalization</a>, and weight decay (all unpacked in <a class="xref" href="#sec-batchnorm-dropout-init" title="BatchNorm, Dropout, Initialization, and the Train-vs-Eval Contract">Section 5.3</a> and <a class="xref" href="#sec-optimizers-warmup-seeding" title="Optimizers, Learning-Rate Warmup, and Reproducible Seeding">Section 5.4</a>).</p>
+<p>Why did the clean run dip? It peaked at <code>best_val = 0.465</code> and overfit by epoch 12 without early stopping, while tiny double-softmax gradients slowed learning. Checking accuracy alone can make a broken loss look <em>better</em> while wrecking probability scores and security thresholds. Always track validation loss and restore the best checkpoint.</p></div></aside>
+
+<p>Now check the other three silent bugs from the same script:</p>
+<ol>
+<li><em>Missing <code>optimizer.zero_grad()</code> (Bug 2).</em> Remember from Week 4’s scalar engine that PyTorch adds into <code>.grad</code> via <code>+=</code> on purpose. That lets you sum gradients across <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K"><mrow><mi>K</mi></mrow></math> micro-batches on tight GPU memory—just divide <code>loss / K</code> before <code>.backward()</code> under <code>reduction="mean"</code> so gradient scale stays constant. Keep two caveats in mind when accumulating: <code>BatchNorm1d</code> still uses each micro-batch of size <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> (not <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K \cdot B"><mrow><mi>K</mi><mo>·</mo><mi>B</mi></mrow></math>), and a smaller final batch (like <code>1440 % 64 = 32</code>) slightly skews unweighted batch-mean epoch loss. Forget <code>opt.zero_grad()</code> in a normal loop, and gradients pile up batch after batch. By epoch 12, the head’s grad norm balloons to <code>6.985</code>—over <code>134x</code> bigger than the clean run’s <code>0.052</code>—while validation loss sits at <code>0.712</code>. Still, the script exits cleanly at <code>92.0%</code> accuracy.</li>
+<li><em>Skipping <code>model.eval()</code> and <code>torch.inference_mode()</code> (Bug 3).</em> In <code>eval_split()</code>, leaving <code>model.train()</code> on scores the <em>exact same</em> <code>clean_m</code> weights twice on the <em>exact same</em> <code>600</code> validation tickets—and prints two different answers! Pass 1 logs <code>0.798</code> loss (<code>87.8%</code> accuracy). Pass 2 logs <code>0.707</code> loss (<code>87.5%</code> accuracy), flipping <code>40/600</code> ticket routes (<code>6.7%</code>). On this identical full-batch pass, active <code>Dropout</code> (random neuron masking) drives the random flips. Meanwhile, <code>BatchNorm1d</code> (feature rescaling) shifts both passes off eval stats and silently drifts its saved <code>running_mean</code> and <code>running_var</code> EMA averages with validation data (see <a class="xref" href="#sec-batchnorm-dropout-init" title="BatchNorm, Dropout, Initialization, and the Train-vs-Eval Contract">Section 5.3</a>). Always call <code>model.eval()</code> and wrap scoring in <code>with torch.inference_mode():</code> (or <code>torch.no_grad()</code> if tensors later join an autograd graph).</li>
+<li><em>Split-level label-index drift (Bug 4).</em> In <code>freq_label_map()</code>, sorting labels by count inside each split breaks as soon as ticket mix shifts over time. On RelayDesk’s time splits, <code>deployment</code> is index <code>0</code> in training (<code>train_0=deployment</code>), while <code>billing</code> takes index <code>0</code> in validation (<code>val_0=billing</code>). Every tensor shape and <code>int64</code> dtype matches, so train loss falls smoothly. Yet validation loss explodes to <code>7.517</code> and accuracy drops to <code>27.3%</code>—barely above four-class random guessing (<code>25.0%</code>). Freeze one shared <code>CLASS_TO_IDX</code> map on training and reuse it across validation, test, and serving.</li>
+</ol>
+<h3 id="why-leaky-abstractions-demand-active-checks">Why Leaky Abstractions Demand Active Checks</h3>
+<p>These four bugs aren’t rare edge cases. They are the exact traps Karpathy warns about in <em>A Recipe for Training Neural Networks</em> <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. PyTorch runs math on raw tensors. It can’t tell that your <code>(64, 4)</code> matrix already went through <code>Softmax</code>, or that <code>.grad</code> holds old slopes. Nor can it know that ID <code>0</code> means <code>deployment</code> in train and <code>billing</code> in val.</p>
+<p>That’s why fast.ai <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> and Karpathy’s <em>Zero to Hero</em> <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a> push you to inspect raw tensors, losses, and gradients directly. In ML interviews, hiring managers love asking why a PyTorch script runs clean yet stalls or wobbles. Naming these four bugs—and the ten-second test for each—shows you’ve debugged real code instead of copying scripts.</p>
+<p>Keep this four-bug lookup table next to your editor whenever a run looks off:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Silent Bug</th>
+<th scope="col" style="text-align: left;">Observed Symptom on RelayDesk</th>
+<th scope="col" style="text-align: left;">Root Cause Inside PyTorch</th>
+<th scope="col" style="text-align: left;">10-Second Check</th>
+<th scope="col" style="text-align: left;">Defensive Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Trailing <code>nn.Softmax()</code> before <code>CrossEntropyLoss</code></td>
+<td style="text-align: left;">Val loss stuck at <code>0.838</code> (above <code>0.744</code> floor); tiny <code>0.014</code> grad norm despite <code>90.3%</code> acc</td>
+<td style="text-align: left;"><code>CrossEntropyLoss</code> already fuses <code>LogSoftmax + NLLLoss</code>; double-squashing caps confidence at <code>47.5%</code></td>
+<td style="text-align: left;">Print <code>logits.min()</code>, <code>logits.max()</code>, and <code>logits.sum(dim=1)</code>; values in <code>[0, 1]</code> summing to <code>1.0</code> expose it</td>
+<td style="text-align: left;">Return unbounded raw logits from <code>forward()</code>; call <code>torch.softmax(logits, dim=1)</code> only at inference</td>
+</tr>
+<tr>
+<td style="text-align: left;">Missing <code>optimizer.zero_grad()</code></td>
+<td style="text-align: left;">Grad norm jumps <code>156x</code> (<code>6.246</code> vs. <code>0.040</code>); val loss spikes to <code>0.999</code> with no crash</td>
+<td style="text-align: left;">Autograd adds into <code>.grad</code> via <code>+=</code> to support micro-batch accumulation</td>
+<td style="text-align: left;">Log <code>param.grad.norm()</code> across 5 batches; steady upward climb flags leaked grads</td>
+<td style="text-align: left;">Call <code>optimizer.zero_grad()</code> (<code>set_to_none=True</code> is default since PyTorch 2.0) each step—or divide <code>loss / K</code> and zero every <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K"><mrow><mi>K</mi></mrow></math> micro-steps</td>
+</tr>
+<tr>
+<td style="text-align: left;">Missing <code>model.eval()</code> / <code>inference_mode()</code></td>
+<td style="text-align: left;">Two identical val runs give <code>0.620</code> vs. <code>0.568</code> loss and flip <code>35/600</code> routes</td>
+<td style="text-align: left;"><code>Dropout</code> masks randomly while <code>BatchNorm</code> uses live batch stats and mutates running buffers</td>
+<td style="text-align: left;">Score one val batch twice back-to-back and assert <code>flips == 0</code> and <code>max_prob_diff == 0.0</code></td>
+<td style="text-align: left;">Set <code>model.eval()</code> inside <code>with torch.inference_mode():</code> (switch back to <code>model.train()</code> next epoch)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Per-split label-index drift</td>
+<td style="text-align: left;">Train loss falls fine, yet val loss hits <code>7.788</code> and acc drops to <code>26.3%</code></td>
+<td style="text-align: left;">Per-split frequency mapping swaps <code>0: deployment</code> (train) with <code>0: billing</code> (val)</td>
+<td style="text-align: left;">Assert <code>train_label_map == val_label_map</code> and inspect 5 decoded <code>(subject, class)</code> val pairs</td>
+<td style="text-align: left;">Freeze one shared <code>CLASS_TO_IDX</code> map before encoding and save it beside model weights</td>
+</tr>
+</tbody>
+</table></div>
+<p>Catching these four bugs <em>after</em> twelve epochs—or twelve hours on a GPU cluster—is still too slow. Before running a full loop, you need two ten-second pre-flight gates that catch bad wiring on step 0.</p>
+<h2 id="sec-karpathy-defensive-recipe">5.2 Karpathy’s Defensive Training Recipe: Init Loss and Single-Batch Overfit</h2>
+<p>Don’t burn 30 epochs—or hours on a paid GPU—before checking your training loop’s wiring on step 0. Two ten-second gates catch most silent bugs before epoch 1 begins.</p>
+<p>In <em>A Recipe for Training Neural Networks</em>, Karpathy gives a strict step-by-step rule <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. Inspect your data first, then build a bare-bones skeleton. Check step-0 loss and overfit one tiny batch to zero.</p>
+<p>Only then should you add layers or regularizers one piece at a time. Most newcomers do the opposite: they wire up five layers and <a class="glossary-term" href="glossary.html#term-dropout" data-term="dropout" data-def="A regularization technique that randomly zeroes a fraction of layer activations during training to prevent co-adaptation, and must be disabled via model.eval() at inference.">dropout</a> on day one. Then they spend a weekend guessing why loss won’t move.</p>
+<p>Two fast pre-flight checks separate <em>code bugs</em> from <em>data or model limits</em> before epoch 1 starts. Treat them like unit tests for your neural net’s plumbing.</p>
+<h3 id="pre-flight-gate-1-check-step-0-loss-against-zzzmathmltoken9zzz">Pre-Flight Gate 1: Check Step-0 Loss Against <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\ln(1/C)"><mrow><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>1</mn><mo>/</mo><mi>C</mi><mo>)</mo></mrow></math></h3>
+<p>Before calling <code>optimizer.step()</code> once, run one forward pass on a batch in <code>model.eval()</code> and <code>torch.inference_mode()</code>. Ask one simple question: does your untrained net start truly uncertain?</p>
+<p>On any <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C"><mrow><mi>C</mi></mrow></math>-class task—even an imbalanced one like RelayDesk—near-zero initial logits assign roughly probability <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/C"><mrow><mn>1</mn><mo>/</mo><mi>C</mi></mrow></math> to each class. Under unweighted or class-weighted <code>CrossEntropyLoss(reduction="mean")</code>, every row contributes <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\ln(1/C) = \ln(C)"><mrow><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>1</mn><mo>/</mo><mi>C</mi><mo>)</mo><mo>=</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mi>C</mi><mo>)</mo></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="L_0 = -\ln\left(\frac{1}{C}\right) = \ln(C)"><mrow><msub><mi>L</mi><mn>0</mn></msub><mo>=</mo><mo>−</mo><mi mathvariant="normal">ln</mi><mo stretchy="true">(</mo><mfrac><mn>1</mn><mi>C</mi></mfrac><mo stretchy="true">)</mo><mo>=</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mi>C</mi><mo>)</mo></mrow></math></div>
+
+<p>On RelayDesk’s <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C = 4"><mrow><mi>C</mi><mo>=</mo><mn>4</mn></mrow></math> queues, step-0 loss must sit near <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(4) = 1.3863"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mn>4</mn><mo>)</mo><mo>=</mo><mn>1.3863</mn></mrow></math>. If your terminal prints <code>5.5</code> instead of <code>1.39</code>, stop right there. A huge step-0 loss means your final linear layer outputs oversized logits. Your untrained model is wildly, confidently <em>wrong</em> on random tickets.</p>
+<p>Karpathy calls that plot a <em>hockey-stick</em> loss curve in his <em>Zero to Hero</em> (<code>makemore</code>) series <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>. Loss drops fast over the first few batches, which looks exciting on a chart. Yet the model isn’t learning ticket patterns at all—it’s just wasting early steps shrinking oversized head weights back toward zero.</p>
+<p>The clean fix takes two lines in <code>RelayDeskNet.__init__</code>. Scale <code>self.fc2.weight</code> down with <code>nn.init.xavier_normal_(self.fc2.weight, gain=0.1)</code> and zero <code>self.fc2.bias</code> so step-0 logits stay near <code>0.0</code>.<sup class="fn-ref" id="fnref-ch05-week-5-debugging-silent-neural-netwo-1"><a href="#fn-ch05-week-5-debugging-silent-neural-netwo-1" role="doc-noteref">1</a></sup></p>
+<p>Listing <code>ch05/relaydesk_debug_loop.py</code> wires both the clean raw-logits model and our automated step-0 gate:</p>
+<p><strong>Listing 5.4 — <code>ch05/relaydesk_debug_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">RelayDeskNet</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Debugged EmbeddingBag + tabular MLP returning raw logits."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">tab_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">hidden</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">24</span><span class="p">,</span>
+        <span class="n">dropout_p</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.25</span><span class="p">,</span>
+        <span class="n">use_bn</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">head_gain</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">emb</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingBag</span><span class="p">(</span>
+            <span class="n">vocab_size</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"mean"</span><span class="p">,</span> <span class="n">padding_idx</span><span class="o">=</span><span class="mi">0</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span>
+            <span class="mi">12</span> <span class="o">+</span> <span class="n">tab_dim</span><span class="p">,</span> <span class="n">hidden</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="ow">not</span> <span class="n">use_bn</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bn1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">BatchNorm1d</span><span class="p">(</span><span class="n">hidden</span><span class="p">)</span> <span class="k">if</span> <span class="n">use_bn</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">relu</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">drop</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="n">dropout_p</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">hidden</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">CLASSES</span><span class="p">))</span>
+        <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">kaiming_normal_</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">nonlinearity</span><span class="o">=</span><span class="s2">"relu"</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="o">.</span><span class="n">bias</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">zeros_</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+        <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">xavier_normal_</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">gain</span><span class="o">=</span><span class="n">head_gain</span>
+        <span class="p">)</span>  <span class="err">①</span>
+        <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">zeros_</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tok_ids</span><span class="p">,</span> <span class="n">x_tab</span><span class="p">):</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">emb</span><span class="p">(</span><span class="n">tok_ids</span><span class="p">),</span> <span class="n">x_tab</span><span class="p">],</span> <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">bn1</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bn1</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="n">h</span><span class="p">))</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>  <span class="err">②</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_init_loss</span><span class="p">(</span>
+    <span class="n">tr_data</span><span class="p">,</span> <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">tab_dim</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compare step-0 loss for scaled vs. overconfident head."""</span>
+    <span class="n">crit</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">CrossEntropyLoss</span><span class="p">()</span>
+    <span class="n">b_tok</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">tr_data</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">64</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+    <span class="n">b_tab</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">tr_data</span><span class="p">[</span><span class="mi">1</span><span class="p">][:</span><span class="mi">64</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">y_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">tr_data</span><span class="p">[</span><span class="mi">2</span><span class="p">][:</span><span class="mi">64</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+
+    <span class="n">seed_everything</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+    <span class="n">bad</span> <span class="o">=</span> <span class="n">RelayDeskNet</span><span class="p">(</span>
+        <span class="n">vocab_size</span><span class="p">,</span> <span class="n">tab_dim</span><span class="p">,</span> <span class="n">dropout_p</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">head_gain</span><span class="o">=</span><span class="mf">6.0</span>
+    <span class="p">)</span>
+    <span class="n">bad</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">inference_mode</span><span class="p">():</span>
+        <span class="n">bad_loss</span> <span class="o">=</span> <span class="n">crit</span><span class="p">(</span><span class="n">bad</span><span class="p">(</span><span class="n">b_tok</span><span class="p">,</span> <span class="n">b_tab</span><span class="p">),</span> <span class="n">y_t</span><span class="p">)</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+
+    <span class="n">seed_everything</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+    <span class="n">good</span> <span class="o">=</span> <span class="n">RelayDeskNet</span><span class="p">(</span>
+        <span class="n">vocab_size</span><span class="p">,</span> <span class="n">tab_dim</span><span class="p">,</span> <span class="n">dropout_p</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">head_gain</span><span class="o">=</span><span class="mf">0.1</span>
+    <span class="p">)</span>
+    <span class="n">good</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">inference_mode</span><span class="p">():</span>
+        <span class="n">good_loss</span> <span class="o">=</span> <span class="n">crit</span><span class="p">(</span><span class="n">good</span><span class="p">(</span><span class="n">b_tok</span><span class="p">,</span> <span class="n">b_tab</span><span class="p">),</span> <span class="n">y_t</span><span class="p">)</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>  <span class="err">③</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">good_loss</span> <span class="o">-</span> <span class="n">EXPECTED_INIT_LOSS</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.15</span>
+    <span class="k">return</span> <span class="n">bad_loss</span><span class="p">,</span> <span class="n">good_loss</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Scaling <code>self.fc2.weight</code> with <code>gain=0.1</code> and zeroing <code>self.fc2.bias</code> keeps initial logits tiny, starting near uniform <code>0.25</code> odds per class.</li>
+<li><span class="code-ann-badge">2</span> <code>forward()</code> returns raw logits straight from <code>self.fc2(h)</code> with no <code>nn.Softmax()</code>, matching <code>nn.CrossEntropyLoss</code>.</li>
+<li><span class="code-ann-badge">3</span> <code>check_init_loss()</code> scores <code>64</code> tickets in <code>model.eval()</code> and <code>torch.inference_mode()</code> before step 1, asserting step-0 loss sits within <code>0.15</code> of <code>1.3863</code>.</li>
+</ul>
+<p>When <code>ch05/relaydesk_debug_loop.py</code> runs Gate 1, the gap jumps off the screen (you’ll see the full five-part trace in <a class="xref" href="#sec-optimizers-warmup-seeding" title="Optimizers, Learning-Rate Warmup, and Reproducible Seeding">Section 5.4</a>). Leaving <code>head_gain=6.0</code> pushes step-0 loss to <code>5.4956</code>—almost four times uniform guessing. Scaling to <code>head_gain=0.1</code> lands step-0 loss at <code>1.3602</code>, passing our <code>1.3863</code> check in milliseconds.</p>
+<h3 id="pre-flight-gate-2-the-single-batch-overfit-test">Pre-Flight Gate 2: The Single-Batch Overfit Test</h3>
+<p>A clean step-0 loss checks your forward pass and loss scale. Yet it tells you nothing about <code>loss.backward()</code> or <code>optimizer.step()</code>. That’s why Gate 2 runs the <strong><a class="glossary-term" href="glossary.html#term-single-batch-overfit-test" data-term="single-batch overfit test" data-def="A mandatory debugging sanity check where a neural network trains repeatedly on one tiny batch until loss approaches zero, proving data plumbing, labels, and gradients work.">single-batch overfit test</a></strong>: training your exact model and loop on one fixed batch—here, <code>16</code> RelayDesk tickets (<code>4</code> per queue). Turn regularizers off, and demand that training loss drop near <code>0.00</code> with <code>100.0%</code> accuracy.</p>
+<p>Why <code>16</code> tickets? Our <code>EmbeddingBag</code> plus MLP net holds thousands of trainable weights. Memorizing <code>16</code> fixed rows should be effortless. You aren’t testing generalization yet. You’re proving end-to-end that forward math, raw-logits loss, <a class="glossary-term" href="glossary.html#term-autograd" data-term="autograd" data-def="PyTorch&#x27;s automatic differentiation engine that records tensor operations on the fly and computes parameter gradients when .backward() is called.">autograd</a> slopes, optimizer updates, and target labels all line up.</p>
+<p>Inspect <code>single_batch_overfit()</code> in <code>ch05/relaydesk_debug_loop.py</code>:</p>
+<p><strong>Listing 5.5 — <code>ch05/relaydesk_debug_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">single_batch_overfit</span><span class="p">(</span>
+    <span class="n">tr_data</span><span class="p">,</span>
+    <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">tab_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">70</span><span class="p">,</span>
+    <span class="n">wrong_opt_params</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">shuffle_labels</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Overfit one 16-row batch (4 per class) to verify wiring."""</span>
+    <span class="n">tr_tok</span><span class="p">,</span> <span class="n">tr_tab</span><span class="p">,</span> <span class="n">tr_y</span> <span class="o">=</span> <span class="n">tr_data</span>
+    <span class="n">picked</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="bp">cls</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">CLASSES</span><span class="p">)):</span>
+        <span class="n">cls_idx</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">tr_y</span><span class="p">)</span> <span class="k">if</span> <span class="n">y</span> <span class="o">==</span> <span class="bp">cls</span><span class="p">][:</span><span class="mi">4</span><span class="p">]</span>
+        <span class="n">picked</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">cls_idx</span><span class="p">)</span>
+    <span class="n">b_tok</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">tr_tok</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">picked</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span>
+    <span class="p">)</span>
+    <span class="n">b_tab</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">tr_tab</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">picked</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span>
+    <span class="p">)</span>
+    <span class="n">b_y</span> <span class="o">=</span> <span class="p">[</span><span class="n">tr_y</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">picked</span><span class="p">]</span>
+
+    <span class="n">seed_everything</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">RelayDeskNet</span><span class="p">(</span>
+        <span class="n">vocab_size</span><span class="p">,</span> <span class="n">tab_dim</span><span class="p">,</span> <span class="n">dropout_p</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">head_gain</span><span class="o">=</span><span class="mf">0.1</span>
+    <span class="p">)</span>  <span class="err">④</span>
+    <span class="k">if</span> <span class="n">wrong_opt_params</span><span class="p">:</span>
+        <span class="c1"># Silent real-PyTorch bug: optimizer tracks stale copy</span>
+        <span class="n">stale</span> <span class="o">=</span> <span class="n">RelayDeskNet</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">,</span> <span class="n">tab_dim</span><span class="p">)</span>
+        <span class="n">opt</span> <span class="o">=</span> <span class="n">optim</span><span class="o">.</span><span class="n">AdamW</span><span class="p">(</span>
+            <span class="n">stale</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.03</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="mf">0.0</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">opt</span> <span class="o">=</span> <span class="n">optim</span><span class="o">.</span><span class="n">AdamW</span><span class="p">(</span>
+            <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.03</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="mf">0.0</span>
+        <span class="p">)</span>
+    <span class="n">crit</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">CrossEntropyLoss</span><span class="p">()</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
+    <span class="n">start_loss</span><span class="p">,</span> <span class="n">loss_val</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span>
+
+    <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">steps</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">opt</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
+        <span class="n">y_step</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">b_y</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">shuffle_labels</span><span class="p">:</span>
+            <span class="n">rng</span><span class="o">.</span><span class="n">shuffle</span><span class="p">(</span><span class="n">y_step</span><span class="p">)</span>
+        <span class="n">logits</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">b_tok</span><span class="p">,</span> <span class="n">b_tab</span><span class="p">)</span>
+        <span class="n">y_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">y_step</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="n">crit</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">y_t</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">step</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">start_loss</span> <span class="o">=</span> <span class="n">loss</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+        <span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+        <span class="n">opt</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+        <span class="n">loss_val</span> <span class="o">=</span> <span class="n">loss</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+
+    <span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">inference_mode</span><span class="p">():</span>
+        <span class="n">preds</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">b_tok</span><span class="p">,</span> <span class="n">b_tab</span><span class="p">)</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+        <span class="n">acc</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">p</span> <span class="o">==</span> <span class="n">t</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">preds</span><span class="p">,</span> <span class="n">b_y</span><span class="p">))</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">b_y</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">start_loss</span><span class="p">,</span> <span class="n">loss_val</span><span class="p">,</span> <span class="n">acc</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">4</span> Setting <code>dropout_p=0.0</code> (and <code>weight_decay=0.0</code> in <code>AdamW</code>) turns off regularizers so nothing fights pure memorization during the wiring test.</li>
+</ul>
+<p><code>single_batch_overfit()</code> also includes two failure toggles (<code>wrong_opt_params=True</code> and <code>shuffle_labels=True</code>) to show how broken loops fail this gate. Over <code>70</code> steps of <code>AdamW</code> (<code>lr=0.03</code>) on <code>16</code> tickets, <code>ch05/relaydesk_debug_loop.py</code> records three clear outcomes:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Single-Batch Overfit Setup (<code>16</code> tickets, <code>70</code> steps)</th>
+<th scope="col" style="text-align: center;" class="num">Step-1 Loss</th>
+<th scope="col" style="text-align: center;" class="num">Step-70 Loss</th>
+<th scope="col" style="text-align: center;" class="num">Batch Accuracy</th>
+<th scope="col" style="text-align: left;">Gate Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Clean pipeline (<code>RelayDeskNet</code> + <code>AdamW</code>)</td>
+<td style="text-align: center;" class="num"><code>1.374</code></td>
+<td style="text-align: center;" class="num"><code>0.0000</code></td>
+<td style="text-align: center;" class="num"><code>100.0%</code></td>
+<td style="text-align: left;"><code>PASS</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Wrong optimizer params (stale model copy)</td>
+<td style="text-align: center;" class="num"><code>1.374</code></td>
+<td style="text-align: center;" class="num"><code>1.3739</code></td>
+<td style="text-align: center;" class="num"><code>25.0%</code></td>
+<td style="text-align: left;"><code>FAIL</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Shuffled labels each step (miswired targets)</td>
+<td style="text-align: center;" class="num"><code>1.369</code></td>
+<td style="text-align: center;" class="num"><code>1.3594</code></td>
+<td style="text-align: center;" class="num"><code>31.2%</code></td>
+<td style="text-align: left;"><code>FAIL</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Check those two failing rows closely—they mirror two painful bugs engineers hit in real PyTorch repos:</p>
+<ol>
+<li><em>Frozen or disconnected weights (<code>1.374 -&gt; 1.3739</code>, <code>25.0%</code> acc).</em> It’s easy to build an optimizer on an old model copy, rebuild <code>model = build_model()</code> after making <code>opt</code>, or leave <code>requires_grad=False</code> on a layer. PyTorch runs <code>70</code> backward passes with zero warnings while your model weights never budge.</li>
+<li><em>Miswired labels or bad collation (<code>1.369 -&gt; 1.3594</code>, <code>31.2%</code> acc).</em> If a <code>Dataset</code> shuffles inputs and targets with different seeds, grabs the wrong CSV column, or drops a row, inputs stop matching labels. Because the net can’t memorize conflicting targets, loss stays stuck near <code>ln(4) = 1.386</code>.</li>
+</ol>
+<p>Two other wiring bugs leave clear tracks on this gate too. An accidental <code>.detach()</code> or <code>.item()</code> in <code>forward()</code> breaks the autograd graph and freezes upstream weights. Leaving a trailing <code>nn.Softmax()</code> before <code>nn.CrossEntropyLoss</code> drops the 16-row loss only partway. It slams straight into the <code>0.744</code> floor from <a class="xref" href="#sec-four-silent-bugs" title="The Four Silent PyTorch Bugs That Never Throw an Exception">Section 5.1</a> instead of reaching <code>0.0000</code>.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Diagnose a 10-Queue RelayDesk Failure in Ten Seconds</div><div class="callout-body"><p>Suppose Northbridge Cloud expands RelayDesk from <code>4</code> ticket queues to <code>10</code> balanced queues (<code>C = 10</code>). You run both pre-flight gates before training:</p>
+<ol>
+<li>What step-0 cross-entropy loss should Gate 1 expect before the first gradient step?</li>
+<li>Say Gate 1 prints <code>2.31</code> (clean!). During Gate 2 on <code>20</code> fixed tickets (dropout and weight decay off), loss drops from <code>2.31</code> to <code>1.47</code> and parks flat for <code>50</code> steps. Which bug explains that <code>1.47</code> floor—frozen optimizer weights, shuffled labels, or a trailing <code>nn.Softmax()</code>?</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><ol>
+<li>Expect <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\ln(1/10) = \ln(10) \approx 2.303"><mrow><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>1</mn><mo>/</mo><mn>10</mn><mo>)</mo><mo>=</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>10</mn><mo>)</mo><mo>≈</mo><mn>2.303</mn></mrow></math> (<code>2.3026</code>).</li>
+<li>A trailing <code>nn.Softmax()</code> before <code>nn.CrossEntropyLoss</code>. Frozen weights or shuffled labels would stall near <code>2.30</code>, not drop smoothly to <code>1.47</code>. On <code>10</code> classes, double-softmaxing caps true-class probability at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e / (e + 9) \approx 0.232"><mrow><mi>e</mi><mo>/</mo><mo>(</mo><mi>e</mi><mo>+</mo><mn>9</mn><mo>)</mo><mo>≈</mo><mn>0.232</mn></mrow></math> (<code>23.2%</code>), locking loss above <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(1 + 9/e) \approx 1.461"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mn>1</mn><mo>+</mo><mn>9</mn><mo>/</mo><mi>e</mi><mo>)</mo><mo>≈</mo><mn>1.461</mn></mrow></math>—right below your stuck <code>1.47</code> curve.</li>
+</ol></div></details>
+
+<h3 id="production-edge-cases-for-your-pre-flight-gates">Production Edge Cases for Your Pre-Flight Gates</h3>
+<p>Two practical habits keep these gates sharp in production repos and interviews. First, if your pipeline uses heavy data augmentation—like random token masking or image crops—turn augmentation off during Gate 2 too. Otherwise shifting inputs prevent exact zero loss even on clean code.</p>
+<p>Second, never leave debug flags behind in <code>train.py</code>. Shipping code with <code>dropout_p=0.0</code> or <code>single_batch_only=True</code> commented out is a classic unforced error. Put both pre-flight gates in a dedicated <code>--preflight</code> flag or pytest smoke test instead.</p>
+<p>Both gates finish in under ten seconds on CPU. They catch wiring bugs before you burn a week of runs <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. That matches our core habit: verify every piece with an objective test instead of guessing from progress bars. Once your network easily memorizes 16 rows, it immediately overfits the full training set—how do normalization, dropout, and optimizer choices tame that gap?</p>
+<h2 id="sec-batchnorm-dropout-init">5.3 BatchNorm, Dropout, Initialization, and the Train-vs-Eval Contract</h2>
+<p>Look back at Bug 3 in <a class="xref" href="#sec-four-silent-bugs" title="The Four Silent PyTorch Bugs That Never Throw an Exception">Section 5.1</a>. Scoring the exact same frozen RelayDesk weights twice on <code>600</code> tickets shifted loss from <code>0.620</code> to <code>0.568</code> and flipped <code>35/600</code> routes.</p>
+<p>Two workhorse PyTorch layers cause that mode switch. Both become vital once you move past memorizing <code>16</code> rows and start taming overfitting on full splits.</p>
+<h3 id="how-batch-normalization-and-dropout-switch-modes">How Batch Normalization and Dropout Switch Modes</h3>
+<p>The first layer is <strong>batch normalization</strong> (<code>nn.BatchNorm1d</code>), which rescales each hidden feature to roughly zero mean and unit variance before the next layer runs. In <code>model.train()</code>, BatchNorm computes the live batch mean <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu_B"><mrow><msub><mi>μ</mi><mi>B</mi></msub></mrow></math> and variance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sigma_B^2"><mrow><msubsup><mi>σ</mi><mi>B</mi><mn>2</mn></msubsup></mrow></math>, then rescales activations via:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\hat{h} = \frac{h - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}}, \quad y = \gamma \hat{h} + \beta"><mrow><mover accent="true"><mi>h</mi><mo>^</mo></mover><mo>=</mo><mfrac><mrow><mi>h</mi><mo>−</mo><msub><mi>μ</mi><mi>B</mi></msub></mrow><msqrt><mrow><msubsup><mi>σ</mi><mi>B</mi><mn>2</mn></msubsup><mo>+</mo><mi>ϵ</mi></mrow></msqrt></mfrac><mo>,</mo><mspace width="1em"/><mi>y</mi><mo>=</mo><mi>γ</mi><mover accent="true"><mi>h</mi><mo>^</mo></mover><mo>+</mo><mi>β</mi></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\gamma"><mrow><mi>γ</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\beta"><mrow><mi>β</mi></mrow></math> are trainable scale and shift weights, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\epsilon"><mrow><mi>ϵ</mi></mrow></math> (<code>1e-5</code>) prevents divide-by-zero. On each training batch, BatchNorm also updates two saved buffers—<code>running_mean</code> and <code>running_var</code>—with an exponential moving average (a running weighted average favoring recent batches). That’s why <code>RelayDeskNet</code> sets <code>bias=not use_bn</code> on <code>self.fc1</code>: any linear bias right before BatchNorm gets canceled out by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu_B"><mrow><msub><mi>μ</mi><mi>B</mi></msub></mrow></math>.</p>
+<p>In <code>model.eval()</code>, BatchNorm stops using live batch stats and normalizes with its frozen <code>running_mean</code> and <code>running_var</code>. That switch matters hugely in production. Leave <code>model.train()</code> on during eval or serving, and every pass overwrites <code>running_mean</code> and <code>running_var</code>. That leaks validation stats into saved checkpoints or corrupts serving state!</p>
+<p>Worse, ticket #14’s route quietly depends on neighbor tickets in its batch. And scoring one live ticket (<code>batch_size=1</code>) crashes with a <code>ValueError</code> because one row has zero variance.</p>
+<p>The second layer is <strong>dropout</strong> (<code>nn.Dropout(p)</code>), a regularizer that randomly zeroes fraction <code>p</code> of hidden units during training so no neuron memorizes a brittle shortcut. At <code>p=0.25</code>, PyTorch drops <code>25%</code> of activations on each forward pass. It then scales the surviving <code>75%</code> by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1 / (1 - p) = 4/3"><mrow><mn>1</mn><mo>/</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo><mo>=</mo><mn>4</mn><mo>/</mo><mn>3</mn></mrow></math> (<em>inverted dropout</em>) so average signal strength stays steady. Call <code>model.eval()</code>, and Dropout turns off completely into a clean pass-through.</p>
+<p>Every validation and serving helper must enforce one strict contract—switch modes cleanly and stop tracking gradients:</p>
+<p><strong>Listing 5.6 — <code>ch05/relaydesk_debug_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">evaluate_model</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">RelayDeskNet</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">crit</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Strict eval contract: model.eval() + inference_mode()."""</span>
+    <span class="n">tok</span><span class="p">,</span> <span class="n">tab</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">data</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">inference_mode</span><span class="p">():</span>
+        <span class="n">t_in</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">tok</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+        <span class="n">x_in</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">tab</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="n">logits</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">t_in</span><span class="p">,</span> <span class="n">x_in</span><span class="p">)</span>
+        <span class="n">y_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="n">crit</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">y_t</span><span class="p">)</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+        <span class="n">preds</span> <span class="o">=</span> <span class="n">logits</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+    <span class="n">acc</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">p</span> <span class="o">==</span> <span class="n">t</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">preds</span><span class="p">,</span> <span class="n">y</span><span class="p">))</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">loss</span><span class="p">,</span> <span class="n">acc</span><span class="p">,</span> <span class="n">probs</span><span class="p">,</span> <span class="n">preds</span>
+</code></pre></div>
+
+<p>Pair <code>model.eval()</code> with <code>with torch.inference_mode():</code> on every eval pass. Then call <code>model.train()</code> at the top of each training epoch.<sup class="fn-ref" id="fnref-ch05-week-5-debugging-silent-neural-netwo-2"><a href="#fn-ch05-week-5-debugging-silent-neural-netwo-2" role="doc-noteref">2</a></sup></p>
+<p>In <code>ch05/relaydesk_debug_loop.py</code>, that contract cuts eval flips from <code>35/600</code> to <code>0/600</code>. Repeated runs match with <code>0.0e+00</code> max probability delta.</p>
+<h3 id="kaiming-vs-xavier-init-and-live-relu-telemetry">Kaiming vs. Xavier Init and Live ReLU Telemetry</h3>
+<p>Clean eval mode locks down inference, yet deep layers can still die on step 1 if initial weights sit at the wrong scale. Trace a ticket vector through four unnormalized linear layers. At each layer, output variance scales roughly by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n_{\text{in}} \cdot \text{Var}(W)"><mrow><msub><mi>n</mi><mtext>in</mtext></msub><mo>·</mo><mtext>Var</mtext><mo>(</mo><mi>W</mi><mo>)</mo></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n_{\text{in}}"><mrow><msub><mi>n</mi><mtext>in</mtext></msub></mrow></math> is the layer’s input width.</p>
+<p>Pick random weights too small, and signals shrink toward zero until early layers get almost no backward gradient. Pick them too large, and activations explode on step 1, driving giant early updates that saturate nonlinearities.</p>
+<p>Two crisp init rules fix step-1 scale without guessing:</p>
+<ul>
+<li><em>Xavier (Glorot) init</em> sets weight variance to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 / (n_{\text{in}} + n_{\text{out}})"><mrow><mn>2</mn><mo>/</mo><mo>(</mo><msub><mi>n</mi><mtext>in</mtext></msub><mo>+</mo><msub><mi>n</mi><mtext>out</mtext></msub><mo>)</mo></mrow></math>, balancing forward and backward variance (distinct from LeCun init’s <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1 / n_{\text{in}}"><mrow><mn>1</mn><mo>/</mo><msub><mi>n</mi><mtext>in</mtext></msub></mrow></math>). On <code>RelayDeskNet.fc2</code> (<code>24</code> in, <code>4</code> out), <code>nn.init.xavier_normal_</code> gives <code>2 / (24 + 4)</code> (i.e., <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/14"><mrow><mn>1</mn><mo>/</mo><mn>14</mn></mrow></math>) at default <code>gain=1.0</code>, and <code>RelayDeskNet</code> scales that head down with <code>gain=0.1</code> to variance <code>0.01 / 14</code> (about <code>0.00071</code>, or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/1400"><mrow><mn>1</mn><mo>/</mo><mn>1400</mn></mrow></math>). For symmetric curves like <code>tanh</code>, pass <code>gain = nn.init.calculate_gain("tanh") = 5/3</code>.</li>
+<li><em>Kaiming (He) init</em> sets variance to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 / n_{\text{in}}"><mrow><mn>2</mn><mo>/</mo><msub><mi>n</mi><mtext>in</mtext></msub></mrow></math> (<code>std = sqrt(2 / n_in)</code>) for <code>ReLU</code> layers, offsetting the half of pre-activations that ReLU clamps to zero.</li>
+</ul>
+<p>Karpathy highlights this exact check in his <em>Zero to Hero</em> (<code>makemore</code>) lessons on activations, gradients, and BatchNorm <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>. Don’t wait twenty epochs to ask why deep layers stalled. Log activation sparsity and per-layer gradient norms right inside your autograd loop. Revisiting Week 4’s <code>autograd</code> engine, checking <code>.grad.detach().norm()</code> on each layer tells you right away whether backward slopes reach your input layers.</p>
+<h3 id="profiling-per-layer-gradients-and-catching-dead-relus">Profiling Per-Layer Gradients and Catching Dead ReLUs</h3>
+<p>To watch vanishing gradients and dead units happen live on RelayDesk, inspect <code>DeepProbeMLP</code> in <code>ch05/relaydesk_debug_loop.py</code>. It stacks four linear layers (<code>fc1</code>, <code>fc2</code>, <code>fc3</code>, <code>out</code>) and runs <code>6</code> epochs of mini-batch gradient descent with momentum (<code>SGD</code>, <code>lr=0.05</code>, <code>momentum=0.9</code>). We compare three setups: <code>kaiming</code> plus <code>BatchNorm1d</code>, <code>small</code> (<code>std=0.05</code>) without BatchNorm, and <code>large</code> (<code>std=2.5</code>) without BatchNorm.</p>
+<p><strong>Listing 5.7 — <code>ch05/relaydesk_debug_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">DeepProbeMLP</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""4-layer MLP profiling grad norms, sparsity, &amp; dead units."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">in_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">init_mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">use_bn</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">in_dim</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="ow">not</span> <span class="n">use_bn</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="ow">not</span> <span class="n">use_bn</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc3</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="ow">not</span> <span class="n">use_bn</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">out</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">CLASSES</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_bn</span> <span class="o">=</span> <span class="n">use_bn</span>
+        <span class="k">if</span> <span class="n">use_bn</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">bn1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">BatchNorm1d</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">bn2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">BatchNorm1d</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">bn3</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">BatchNorm1d</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">relu</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">zero_act</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dead_units</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">layer</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc3</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">out</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">init_mode</span> <span class="o">==</span> <span class="s2">"kaiming"</span><span class="p">:</span>
+                <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">kaiming_normal_</span><span class="p">(</span>
+                    <span class="n">layer</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">nonlinearity</span><span class="o">=</span><span class="s2">"relu"</span>
+                <span class="p">)</span>
+            <span class="k">elif</span> <span class="n">init_mode</span> <span class="o">==</span> <span class="s2">"small"</span><span class="p">:</span>
+                <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">normal_</span><span class="p">(</span><span class="n">layer</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">normal_</span><span class="p">(</span><span class="n">layer</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">layer</span><span class="o">.</span><span class="n">bias</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">zeros_</span><span class="p">(</span><span class="n">layer</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bn1</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_bn</span> <span class="k">else</span> <span class="n">h</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bn2</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_bn</span> <span class="k">else</span> <span class="n">h</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc3</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bn3</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_bn</span> <span class="k">else</span> <span class="n">h</span><span class="p">)</span>
+        <span class="c1"># Per-element ReLU sparsity vs. permanently dead neurons</span>
+        <span class="n">zero_mask</span> <span class="o">=</span> <span class="n">h</span> <span class="o">&lt;=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">zero_act</span> <span class="o">=</span> <span class="n">zero_mask</span><span class="o">.</span><span class="n">float</span><span class="p">()</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dead_units</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">zero_mask</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">()</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">out</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Look closely at <code>zero_act</code> and <code>dead_units</code> near the end of <code>forward()</code> (lines <code>220-224</code>)—they track two ReLU numbers that newcomers often mix up:</p>
+<ul>
+<li><em>Per-entry ReLU sparsity (<code>zero_act</code>)</em> checks what share of all <code>(ticket, neuron)</code> slots equal <code>0</code> on a batch. Healthy ReLU layers zero roughly half their entries (<code>~50%</code>), since half of zero-centered inputs sit below zero.</li>
+<li><em>Inactive / dead ReLU neurons (<code>dead_units</code>)</em> checks <code>zero_mask.all(dim=0)</code>—the share of units outputting <code>0</code> for <em>every ticket</em> in the batch. Remember from Week 4 that ReLU’s slope is <code>0</code> whenever <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z \le 0"><mrow><mi>z</mi><mo>≤</mo><mn>0</mn></mrow></math>. While a downstream layer like <code>fc3</code> can still wake up if upstream weights (<code>fc1</code>/<code>fc2</code>) push its inputs positive later, units with fixed inputs (<code>fc1</code> without weight decay) or a <code>100%</code>-zero bottleneck layer die permanently because zero gradient flows back.</li>
+</ul>
+<p>Now check the real per-layer gradient L2 norms across epochs 1–6 in the plot below.<sup class="fn-ref" id="fnref-ch05-week-5-debugging-silent-neural-netwo-3"><a href="#fn-ch05-week-5-debugging-silent-neural-netwo-3" role="doc-noteref">3</a></sup></p>
+<figure class="image-figure"><img src="../assets/images/companion-ch05-layer_grad_norms.svg" alt="Two-panel log-scale line chart computed by ch05/relaydesk_debug_loop.py showing per-layer gradient L2 norms across 6 epochs for fc1, fc2, fc3, and out: Panel A (Kaiming + BatchNorm1d) stays clustered near 0.2 with fc1/out ratio 1.19x, while Panel B (Small init std=0.05, no BN) drops fc1 to 0.00180 with fc1/out ratio 0.089x." /><figcaption>Figure 5.3: Kaiming init plus BatchNorm keeps per-layer gradient norms balanced (fc1/out = 1.19x), while small unnormalized weights collapse early-layer gradients 125x.</figcaption></figure>
+
+<p>Compare all three measured setups from <code>ch05/relaydesk_debug_loop.py</code> at epoch 6:</p>
+<ol>
+<li><em>Healthy (<code>Kaiming + BatchNorm1d</code>, Panel A):</em> All four layers ride tightly together near <code>0.2</code>, ending at <code>fc1 = 0.2253</code> and <code>out = 0.1891</code> (<code>fc1/out = 1.19x</code>). Per-entry sparsity sits in the sweet spot (<code>zero_act = 54.6%</code>), with <code>dead_units = 0.0%</code>.</li>
+<li><em>Vanishing (<code>Small init std=0.05</code>, no BatchNorm, Panel B):</em> Gradients shrink sharply moving backward from <code>out = 0.0202</code> down to <code>fc1 = 0.00180</code>. That’s a <code>~125x</code> drop versus Kaiming plus BatchNorm (<code>fc1/out = 0.089x</code>), leaving <code>25.0%</code> of <code>fc3</code> units silent across the batch (<code>zero_act = 33.8%</code>).</li>
+<li><em>Exploding into total ReLU death (<code>Large init std=2.5</code>, no BatchNorm):</em> Oversized weights trigger violent early SGD steps that push every hidden pre-activation below zero. By epoch 6, <code>zero_act = 100.0%</code>, <code>dead_units = 100.0%</code>, and both <code>fc1</code> and <code>out</code> norms flatline at <code>0.00</code>—total silent network death with zero <code>NaN</code> crash <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>!</li>
+</ol>
+<p>Keep two production caveats in mind when using <code>BatchNorm1d</code>. First, BatchNorm relies on mini-batch stats, so tiny batches (<code>batch_size &lt;= 4</code>) make both batch and running stats noisy. In those cases, engineers switch to <em>Layer Normalization</em> (<code>nn.LayerNorm</code>), which normalizes per example instead of across the batch—a core building block in Week 6.</p>
+<p>Second, when live traffic drifts away from training data, stale <code>running_mean</code> and <code>running_var</code> buffers can hurt eval calibration even when weights look fine. Always audit BatchNorm models on held-out time splits before deploying.</p>
+<p>Clean activations and train/eval hygiene keep gradients flowing—so why do two identical architectures diverge wildly depending on the optimizer and learning-rate schedule?</p>
+<h2 id="sec-optimizers-warmup-seeding">5.4 Optimizers, Learning-Rate Warmup, and Reproducible Seeding</h2>
+<p>Trace what happens inside <code>RelayDeskNet</code> on one <code>64</code>-ticket batch. Dense tabular columns like <code>account_age_days</code> get nonzero gradients on every step. Rare word rows inside <code>nn.EmbeddingBag</code>—like security keywords—appear in only a few batches per epoch. That contrast explains why <code>AdamW</code> (Adam with decoupled weight decay) and cosine decay outperform plain SGD (gradient descent on random mini-batches) on text embeddings.</p>
+<p>Plain SGD with momentum applies one shared learning rate across all weights. Set it high enough to move rare token rows, and dense tabular weights bounce wildly. Set it low enough to steady dense layers, and rare word embeddings barely move.</p>
+<p>Learning-rate scale creates a similar illusion. Pick a rate <code>10x</code> too small, and a solid model looks totally stuck. Pick one <code>10x</code> too big, and validation loss spikes like noisy data. Always test learning-rate scale and optimizer choice <em>before</em> blaming your model design <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">8</a>]</span>.</p>
+<h3 id="why-decoupled-weight-decay-adamw-beats-coupled-adam">Why Decoupled Weight Decay (<code>AdamW</code>) Beats Coupled <code>Adam</code></h3>
+<p>Adaptive optimizers fix that sparse-versus-dense split with two per-weight averages. They track a smoothed gradient direction (first moment) and a running average of squared gradients <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v_t"><mrow><msub><mi>v</mi><mi>t</mi></msub></mrow></math> (second moment). Busy dense weights get damped steps; rare token rows get larger effective steps.</p>
+<p>Yet one subtle detail splits <code>torch.optim.Adam</code> from <code>torch.optim.AdamW</code>—and trips up teams migrating hyperparameters. Let <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta"><mrow><mi>η</mi></mrow></math> be the learning rate and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\lambda"><mrow><mi>λ</mi></mrow></math> be weight-decay strength (<code>weight_decay</code>). Trace a rare <code>EmbeddingBag</code> weight <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w = 0.5"><mrow><mi>w</mi><mo>=</mo><mn>0.5</mn></mrow></math> on a batch where its token doesn’t appear, so its true gradient is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0"><mrow><mn>0</mn></mrow></math>.</p>
+<p>Classic <code>Adam</code> adds the L2 penalty <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\lambda w"><mrow><mi>λ</mi><mi>w</mi></mrow></math> <em>inside</em> the gradient before dividing by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{v_t}"><mrow><msqrt><msub><mi>v</mi><mi>t</mi></msub></msqrt></mrow></math>. With <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\lambda = 0.02"><mrow><mi>λ</mi><mo>=</mo><mn>0.02</mn></mrow></math>, the penalized gradient becomes <code>0.01</code>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{v_t}"><mrow><msqrt><msub><mi>v</mi><mi>t</mi></msub></msqrt></mrow></math> soon settles near <code>0.01</code> too. Dividing <code>0.01 / 0.01</code> gives <code>~1.0</code>, so coupled <code>Adam</code> takes nearly a full learning-rate step (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm \eta"><mrow><mo>±</mo><mi>η</mi></mrow></math>) crushing that rare <a class="glossary-term" href="glossary.html#term-embedding" data-term="embedding" data-def="A dense, learned vector representation mapping discrete tokens, words, or passages into continuous space where similar items lie closer together.">embedding</a> every batch! Meanwhile, on a busy tabular weight with large <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{v_t}"><mrow><msqrt><msub><mi>v</mi><mi>t</mi></msub></msqrt></mrow></math>, dividing <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\lambda w"><mrow><mi>λ</mi><mi>w</mi></mrow></math> by big <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{v_t}"><mrow><msqrt><msub><mi>v</mi><mi>t</mi></msub></msqrt></mrow></math> shrinks decay to almost nothing.</p>
+<p><code>AdamW</code> <em>decouples</em> weight decay from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{v_t}"><mrow><msqrt><msub><mi>v</mi><mi>t</mi></msub></msqrt></mrow></math>, scaling every weight cleanly by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(1 - \eta \lambda)"><mrow><mo>(</mo><mn>1</mn><mo>−</mo><mi>η</mi><mi>λ</mi><mo>)</mo></mrow></math>—subtracting <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta \lambda w"><mrow><mi>η</mi><mi>λ</mi><mi>w</mi></mrow></math> outside the adaptive step.<sup class="fn-ref" id="fnref-ch05-week-5-debugging-silent-neural-netwo-4"><a href="#fn-ch05-week-5-debugging-silent-neural-netwo-4" role="doc-noteref">4</a></sup></p>
+<p>At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta = 0.015"><mrow><mi>η</mi><mo>=</mo><mn>0.015</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\lambda = 0.02"><mrow><mi>λ</mi><mo>=</mo><mn>0.02</mn></mrow></math>, that trims <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w = 0.5"><mrow><mi>w</mi><mo>=</mo><mn>0.5</mn></mrow></math> by just <code>0.03%</code> per step instead of a full <code>0.015</code> drop. That’s why passing AdamW-scale <code>wd=2e-2</code> into coupled <code>Adam</code> stalls RelayDesk at <code>0.817</code> val loss, while <code>AdamW</code> hits <code>0.402</code>.</p>
+<p>Pair <code>AdamW</code> with <strong>linear warmup</strong> across epoch 1 so second moments settle before full steps hit. Then add <strong>cosine annealing</strong> to taper the learning rate smoothly along a half-cosine curve.</p>
+<p>Listing <code>ch05/relaydesk_debug_loop.py</code> wires that batch-level <code>LambdaLR</code> schedule and restores the lowest-validation-loss checkpoint instead of keeping the last epoch:</p>
+<p><strong>Listing 5.8 — <code>ch05/relaydesk_debug_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">make_warmup_cosine</span><span class="p">(</span>
+    <span class="n">opt</span><span class="p">,</span> <span class="n">warmup_steps</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">total_steps</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">min_ratio</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""PyTorch LambdaLR: linear warmup (from step 0) + cosine."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">lr_lambda</span><span class="p">(</span><span class="n">step</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">step</span> <span class="o">&lt;</span> <span class="n">warmup_steps</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">warmup_steps</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">prog</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
+            <span class="mf">1.0</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">step</span> <span class="o">-</span> <span class="n">warmup_steps</span><span class="p">)</span>
+            <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">total_steps</span> <span class="o">-</span> <span class="n">warmup_steps</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="n">cos</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">math</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">prog</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">min_ratio</span> <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">min_ratio</span><span class="p">)</span> <span class="o">*</span> <span class="n">cos</span>
+
+    <span class="k">return</span> <span class="n">optim</span><span class="o">.</span><span class="n">lr_scheduler</span><span class="o">.</span><span class="n">LambdaLR</span><span class="p">(</span><span class="n">opt</span><span class="p">,</span> <span class="n">lr_lambda</span><span class="o">=</span><span class="n">lr_lambda</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>Listing 5.9 — <code>ch05/relaydesk_debug_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_experiment</span><span class="p">(</span>
+    <span class="n">tr_data</span><span class="p">,</span>
+    <span class="n">va_data</span><span class="p">,</span>
+    <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">tab_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">opt_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">use_bn</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">dropout_p</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.25</span><span class="p">,</span>
+    <span class="n">epochs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">7</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Train RelayDeskNet, restore best-val checkpoint, evaluate."""</span>
+    <span class="n">seed_everything</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">RelayDeskNet</span><span class="p">(</span>
+        <span class="n">vocab_size</span><span class="p">,</span>
+        <span class="n">tab_dim</span><span class="p">,</span>
+        <span class="n">dropout_p</span><span class="o">=</span><span class="n">dropout_p</span><span class="p">,</span>
+        <span class="n">use_bn</span><span class="o">=</span><span class="n">use_bn</span><span class="p">,</span>
+        <span class="n">head_gain</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">w_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">crit</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">CrossEntropyLoss</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="n">w_t</span><span class="p">)</span>
+    <span class="n">steps_per_ep</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">tr_data</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="o">/</span> <span class="mi">64</span><span class="p">)</span>
+    <span class="n">total_steps</span> <span class="o">=</span> <span class="n">steps_per_ep</span> <span class="o">*</span> <span class="n">epochs</span>
+    <span class="n">sched</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">if</span> <span class="n">opt_name</span> <span class="o">==</span> <span class="s2">"sgd_mom"</span><span class="p">:</span>
+        <span class="n">opt</span> <span class="o">=</span> <span class="n">optim</span><span class="o">.</span><span class="n">SGD</span><span class="p">(</span>
+            <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.08</span><span class="p">,</span> <span class="n">momentum</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span>
+            <span class="n">weight_decay</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">elif</span> <span class="n">opt_name</span> <span class="o">==</span> <span class="s2">"adam"</span><span class="p">:</span>
+        <span class="n">opt</span> <span class="o">=</span> <span class="n">optim</span><span class="o">.</span><span class="n">Adam</span><span class="p">(</span>
+            <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.015</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="mf">2e-2</span>
+        <span class="p">)</span>
+    <span class="k">elif</span> <span class="n">opt_name</span> <span class="o">==</span> <span class="s2">"adamw"</span><span class="p">:</span>
+        <span class="n">opt</span> <span class="o">=</span> <span class="n">optim</span><span class="o">.</span><span class="n">AdamW</span><span class="p">(</span>
+            <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.015</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="mf">2e-2</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">opt</span> <span class="o">=</span> <span class="n">optim</span><span class="o">.</span><span class="n">AdamW</span><span class="p">(</span>
+            <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.018</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="mf">2e-2</span>
+        <span class="p">)</span>
+        <span class="n">sched</span> <span class="o">=</span> <span class="n">make_warmup_cosine</span><span class="p">(</span>
+            <span class="n">opt</span><span class="p">,</span> <span class="n">steps_per_ep</span><span class="p">,</span> <span class="n">total_steps</span><span class="p">,</span> <span class="n">min_ratio</span><span class="o">=</span><span class="mf">1e-3</span> <span class="o">/</span> <span class="mf">0.018</span>
+        <span class="p">)</span>
+
+    <span class="n">best_val</span> <span class="o">=</span> <span class="mf">999.0</span>
+    <span class="n">best_state</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">best_tr</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">ep</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">epochs</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+        <span class="n">ep_loss</span><span class="p">,</span> <span class="n">nb</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">b_tok</span><span class="p">,</span> <span class="n">b_tab</span><span class="p">,</span> <span class="n">b_y</span> <span class="ow">in</span> <span class="n">iter_batches</span><span class="p">(</span>
+            <span class="o">*</span><span class="n">tr_data</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span> <span class="o">+</span> <span class="n">ep</span>
+        <span class="p">):</span>
+            <span class="n">opt</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
+            <span class="n">t_in</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">b_tok</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+            <span class="n">x_in</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">b_tab</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+            <span class="n">logits</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">t_in</span><span class="p">,</span> <span class="n">x_in</span><span class="p">)</span>
+            <span class="n">y_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">b_y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+            <span class="n">loss</span> <span class="o">=</span> <span class="n">crit</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">y_t</span><span class="p">)</span>
+            <span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+            <span class="n">opt</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">sched</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">sched</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+            <span class="n">ep_loss</span> <span class="o">+=</span> <span class="n">loss</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+            <span class="n">nb</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">tr_l</span> <span class="o">=</span> <span class="n">ep_loss</span> <span class="o">/</span> <span class="n">nb</span>
+        <span class="n">va_loss</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">evaluate_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">va_data</span><span class="p">,</span> <span class="n">crit</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">va_loss</span> <span class="o">&lt;</span> <span class="n">best_val</span><span class="p">:</span>
+            <span class="n">best_val</span> <span class="o">=</span> <span class="n">va_loss</span>
+            <span class="n">best_tr</span> <span class="o">=</span> <span class="n">tr_l</span>
+            <span class="n">best_state</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">state_dict</span><span class="p">())</span>
+
+    <span class="k">if</span> <span class="n">best_state</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">best_state</span><span class="p">)</span>
+    <span class="n">va_loss</span><span class="p">,</span> <span class="n">va_acc</span><span class="p">,</span> <span class="n">va_probs</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">evaluate_model</span><span class="p">(</span>
+        <span class="n">model</span><span class="p">,</span> <span class="n">va_data</span><span class="p">,</span> <span class="n">crit</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">model</span><span class="p">,</span> <span class="n">best_tr</span><span class="p">,</span> <span class="n">va_loss</span><span class="p">,</span> <span class="n">va_acc</span><span class="p">,</span> <span class="n">va_probs</span>
+</code></pre></div>
+
+<p>Watch two details in <code>train_experiment()</code>. First, <code>sched.step()</code> runs <em>every mini-batch</em> right after <code>opt.step()</code>, not once per epoch. Second, <code>copy.deepcopy(model.state_dict())</code> saves the best validation weights so late-epoch overfitting never overwrites them.</p>
+<h3 id="deterministic-seeding-across-python-numpy-and-pytorch">Deterministic Seeding Across Python, NumPy, and PyTorch</h3>
+<p>Before comparing optimizers, lock down randomness so two runs diff cleanly. If every run shuffles batches and initializes weights differently, a <code>0.02</code> shift could be pure luck instead of a real fix.</p>
+<p>In <code>ch05/relaydesk_debug_loop.py</code>, <code>seed_everything(seed=42)</code> locks Python’s <code>random</code> and <code>torch.manual_seed(seed)</code>. In multi-worker production pipelines with NumPy and GPUs, seed NumPy, CUDA, deterministic ops, and each <code>DataLoader</code> worker too:</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">seed_everything</span><span class="p">(</span><span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">42</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">manual_seed_all</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">backends</span><span class="o">.</span><span class="n">cudnn</span><span class="o">.</span><span class="n">benchmark</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">use_deterministic_algorithms</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">warn_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">seed_worker</span><span class="p">(</span><span class="n">worker_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">worker_seed</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">initial_seed</span><span class="p">()</span> <span class="o">%</span> <span class="mi">2</span><span class="o">**</span><span class="mi">32</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">worker_seed</span><span class="p">)</span>
+    <span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">worker_seed</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Pass <code>worker_init_fn=seed_worker</code> and a seeded <code>torch.Generator().manual_seed(42)</code> into <code>DataLoader</code> so parallel workers never repeat identical random shuffles.<sup class="fn-ref" id="fnref-ch05-week-5-debugging-silent-neural-netwo-5"><a href="#fn-ch05-week-5-debugging-silent-neural-netwo-5" role="doc-noteref">5</a></sup></p>
+<h3 id="full-verified-telemetry-optimizer-trade-offs-and-relaydesk-slice-audit">Full Verified Telemetry: Optimizer Trade-Offs and RelayDesk Slice Audit</h3>
+<p>Run <code>ch05/relaydesk_debug_loop.py</code> end to end to see all five stages together. You’ll inspect step-0 loss, single-batch overfit, grad telemetry, optimizer sweeps, determinism, and our Week 3 GBDT comparison:</p>
+<div class="codehilite"><pre><span></span><code>1. Step-0 Initialization-Loss Check
+   Theoretical -ln(1/4) : 1.3863
+   Bad large head init  : 3.7945 (hockey-stick)
+   Scaled head init     : 1.3773 (PASS)
+
+2. Single-Batch Overfit Gate (16 tickets, 70 steps)
+   Clean pipeline   : 1.376 -&gt; 0.0000 (acc=100.0%) PASS
+   Wrong opt params : 1.376 -&gt; 1.3760 (acc=25.0%) FAIL
+   Shuffled labels  : 1.392 -&gt; 1.3599 (acc=25.0%) FAIL
+
+3. Per-Layer Grad Norms (Ep 6), Sparsity &amp; Dead Units
+   Kaiming+BN  : fc1=0.2411 out=0.2212 zero_act=56.1% dead_units= 0.0%
+   Small no-BN : fc1=0.00072 out=0.0062 zero_act=78.9% dead_units=56.2%
+   Large no-BN : fc1=0.00 out=0.00 zero_act=100.0% dead_units=100.0%
+
+4. Optimizer, Schedule &amp; Regularization (Best Val Ckpt)
+--------------------------------------------------------------
+Config                TrLoss  VaLoss   VaAcc   SecPR
+NoBN_NoDrop_AdamW      0.533   0.752  83.0%   0.358
+SGD+Momentum           0.577   0.940  71.8%   0.323
+Adam (coupled L2)      0.280   0.592  81.7%   0.288
+AdamW (const LR)       0.470   0.606  82.0%   0.387
+AdamW+WarmupCos        0.551   0.588  82.0%   0.363
+
+Determinism check: eval_flips=0/600, max_prob_diff=0.0e+00, reseed_diff=0.0e+00
+
+5. RelayDesk Security Slice Audit vs. Week 3 GBDT (t*=0.514)
+   Support: val_pos=18/600, test_pos=13/360
+----------------------------------------------------------------
+Model          PR-AUC  ValRec  EntF1  GrwF1  LngF1  TstRec  TstF1
+W3 HistGBDT     0.617   83.3%  0.471  0.320  0.174   84.6%  0.158
+W5 PyTorchNN    0.363  72.2%  0.207  0.429  0.444  53.8%  0.130
+
+Top-5 Highest-Loss Validation Errors (W5 PyTorchNN)
+----------------------------------------------------------------
+TKT-1996 | loss=8.42 | true=billing           pred=security_incident | Hard cap alert ERR_402_FLEX_CAP 
+TKT-2004 | loss=8.30 | true=billing           pred=security_incident | Flex Credits overage spike after
+TKT-1977 | loss=8.15 | true=billing           pred=security_incident | Hard cap alert ERR_402_FLEX_CAP 
+TKT-2040 | loss=8.09 | true=billing           pred=security_incident | Flex Credits overage spike after
+TKT-1935 | loss=8.02 | true=billing           pred=api_integration | Hard cap alert ERR_402_FLEX_CAP 
+Saved figure: layer_grad_norms.svg
+</code></pre></div>
+
+<p>Start with Section 4 of that output and compare all four optimizer setups side by side:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Optimizer &amp; Schedule Setup</th>
+<th scope="col" style="text-align: center;">RelayDesk <code>TrLoss</code> / <code>VaLoss</code></th>
+<th scope="col" style="text-align: center;"><code>VaAcc</code> / <code>SecPR</code></th>
+<th scope="col" style="text-align: left;">Strength</th>
+<th scope="col" style="text-align: left;">Primary Failure Mode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>SGD + Momentum</code> (<code>lr=0.08</code>)</td>
+<td style="text-align: center;"><code>0.577</code> / <code>0.940</code></td>
+<td style="text-align: center;"><code>71.8%</code> / <code>0.323</code></td>
+<td style="text-align: left;">Low optimizer memory; strong on vision Convolutional Neural Networks (CNNs)</td>
+<td style="text-align: left;">Trails AdamW on sparse text embeddings (<code>VaLoss=0.940</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>Adam (coupled L2)</code> (<code>wd=2e-2</code>)</td>
+<td style="text-align: center;"><code>0.280</code> / <code>0.592</code></td>
+<td style="text-align: center;"><code>81.7%</code> / <code>0.288</code></td>
+<td style="text-align: left;">Fast early start when paired with tiny <code>wd</code> (<code>1e-5</code>–<code>1e-4</code>)</td>
+<td style="text-align: left;">Reusing AdamW-scale <code>wd=2e-2</code> shrinks sparse embeddings (<code>SecPR=0.288</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>AdamW (const LR)</code> (<code>lr=0.015</code>)</td>
+<td style="text-align: center;"><code>0.470</code> / <code>0.606</code></td>
+<td style="text-align: center;"><code>82.0%</code> / <code>0.387</code></td>
+<td style="text-align: left;">Decouples decay safely at <code>wd=2e-2</code>; avoids sparse underfitting</td>
+<td style="text-align: left;">Constant peak LR bounces around narrow optima late in training</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>AdamW + Warmup + Cosine</code> (<code>lr=0.018</code>)</td>
+<td style="text-align: center;"><code>0.551</code> / <code>0.588</code></td>
+<td style="text-align: center;"><code>82.0%</code> / <code>0.363</code></td>
+<td style="text-align: left;">Lowest val loss (<code>0.588</code>); smooth late taper</td>
+<td style="text-align: left;">Needs <code>total_steps</code> set cleanly for cosine decay horizon</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep two method caveats in mind before judging that table. First, <code>Adam</code> and <code>AdamW</code> use different weight-decay scales: <code>wd=2e-2</code> fits <code>AdamW</code>, while coupled <code>Adam</code> needs <code>1e-5</code> to <code>1e-4</code>. Don’t copy an AdamW decay blindly into <code>optim.Adam</code>.</p>
+<p>Second, <code>AdamW+WarmupCos</code> also raised peak <code>lr</code> from <code>0.015</code> to <code>0.018</code>. Small single-seed shifts blend peak LR, schedule, and initialization noise.</p>
+<p>Check the top row of Section 4 too: <code>NoBN_NoDrop_AdamW</code> hit <code>VaLoss=0.752</code>, <code>83.0%</code> accuracy, and <code>SecPR=0.358</code>. On small splits (<code>1,440</code> train rows), adding <code>BatchNorm</code> + <code>Dropout(0.25)</code> dropped validation loss substantially (<code>0.752</code> → <code>0.588</code>). Test toggling regularizers off one at a time on held-out splits!</p>
+<p>Check the determinism line right below: <code>eval_flips=0/600</code>, <code>max_prob_diff=0.0e+00</code>, and <code>reseed_diff=0.0e+00</code>. Re-running <code>AdamW+WarmupCos</code> with <code>seed=42</code> reproduces the exact validation loss to machine precision.</p>
+<h3 id="judging-the-neural-upgrade-against-week-3s-gbdt-baseline">Judging the Neural Upgrade Against Week 3’s GBDT Baseline</h3>
+<p>Now run Part I’s <a class="glossary-term" href="glossary.html#term-slice-based-evaluation" data-term="slice-based evaluation" data-def="Measuring model metrics separately on critical subgroups—such as rare categories, enterprise accounts, or short tickets—to uncover failures hidden by global averages.">slice-based evaluation</a> from Week 3 on our debugged <code>W5 PyTorchNN</code> (<code>AdamW+WarmupCos</code>, threshold <code>t*=0.514</code>, <code>val_pos=18/600</code>, <code>test_pos=13/360</code>). Because <code>pick_val_threshold()</code> tunes <code>t*=0.514</code> on the validation split, validation slice metrics carry mild in-sample optimism, while held-out <code>TstRec</code> and <code>TstF1</code> stay unbiased.</p>
+<p>Don’t cherry-pick a win. On real PyTorch CPU outputs, <code>W5 PyTorchNN</code> hits <code>0.363</code> validation <code>PR-AUC</code>, <code>72.2%</code> <code>ValRec</code>, <code>0.207</code> <code>EntF1</code>, <code>0.429</code> <code>GrwF1</code>, <code>0.444</code> <code>LngF1</code>, <code>53.8%</code> <code>TstRec</code>, and <code>0.130</code> <code>TstF1</code>—trailing Week 3’s real scikit-learn <code>HistGradientBoostingClassifier</code> (<code>0.555</code> <code>PR-AUC</code>, <code>77.8%</code> <code>ValRec</code>) on overall ranking while still beating it on long tickets (<code>0.444</code> vs. <code>0.235</code>). Never ship a neural net just because its loss curve looks clean—always compare against your Week 3 slice scorecard!</p>
+<p>Yet slicing hints at <em>where</em> dense embeddings may pull ahead. On long tickets (<code>&gt;= 55</code> words, <code>LngF1</code>), where Week 3’s trees suffered from bag-of-words dilution, <code>W5 PyTorchNN</code> rises from <code>0.174</code> to <code>0.421</code>. Growth-tier F1 sits at <code>0.353</code> vs. <code>0.320</code>, <code>TstRec</code> matches at <code>84.6%</code>, and held-out test F1 sits at <code>0.177</code> vs. <code>0.158</code>.</p>
+<p>Keep two strict statistical and production checks front and center before celebrating those numbers. First, support is tiny: only <code>18</code> validation positives, <code>13</code> test positives, and single-digit positives per slice—where one flipped ticket moves recall by <code>5.6%–7.7%</code>. Small single-seed deltas like <code>0.353</code> vs. <code>0.320</code> or <code>0.177</code> vs. <code>0.158</code> sit inside 1–2 ticket sampling noise and need multi-seed runs or bootstrap intervals before calling a winner.</p>
+<p>Second, do the precision math on <code>TstF1 = 0.177</code> at <code>TstRec = 84.6%</code> (<code>11/13</code> security tickets caught). That F1 implies roughly <code>10%</code> test precision—about <code>100</code> false security alarms out of <code>360</code> test tickets! Neither Week 3’s <code>HistGBDT</code> (<code>0.158</code>) nor Week 5’s <code>PyTorchNN</code> (<code>0.177</code>) is production-ready until we fix the false-alarm shortcut below and calibrate thresholds.</p>
+<h3 id="inspecting-the-top-5-highest-loss-validation-errors">Inspecting the Top-5 Highest-Loss Validation Errors</h3>
+<p>Check the Top-5 Highest-Loss Validation Errors at the bottom of <code>ch05/relaydesk_debug_loop.py</code>. Every single worst miss (<code>TKT-1974</code> at <code>5.80</code>, <code>TKT-1996</code> at <code>5.73</code>, <code>TKT-2035</code> at <code>5.68</code>, <code>TKT-1977</code> at <code>5.55</code>, and <code>TKT-1935</code> at <code>5.40</code>) is the <em>exact same error</em>. All five are <code>billing</code> tickets misrouted as <code>security_incident</code>, all carrying the subject <code>Hard cap alert ERR_402_FLEX_CAP</code>.</p>
+<p>That five-line audit—fast.ai’s top-loss inspection habit before blind tuning <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>—pinpoints the exact shortcut. Our order-blind <code>EmbeddingBag</code> saw <code>"alert"</code> plus an <code>ERR_*</code> code (boosted by our <code>2.5x</code> security weight) and fired a confident false alarm. It missed that <code>ERR_402</code> is a billing spend cap. Looking at those five rows turns a vague <code>0.470</code> <a class="glossary-term" href="glossary.html#term-pr-auc" data-term="PR-AUC" data-def="Area under the Precision-Recall curve (average precision), preferred over ROC-AUC when positive cases are rare and false alarms are costly.">PR-AUC</a> into a clear modeling fix.</p>
+<p>With clean plumbing, grad telemetry, fixed seeds, and an honest slice audit ready, you can now pack every step into a repeatable ten-minute triage playbook.</p>
+<h2 id="sec-ten-minute-triage">5.5 A Ten-Minute Triage Sequence for Stalled or Diverging Loss Curves</h2>
+<p>When a run breaks, most teams guess blindly. They double layer width, swap <code>ReLU</code> for Week 4’s smooth <code>GELU</code> curve, or launch a 20-run grid search. Meanwhile, a missing <code>zero_grad()</code> or bad label map sits quietly on line 40.</p>
+<p>Work top-down through a strict ten-minute triage funnel instead. Each gate rules out a whole class of silent bugs before you touch the next layer, following Karpathy’s step-by-step recipe <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. Use the flowchart in <a class="xref" href="#fig-ch05-triage-flow" title="A ten-minute PyTorch triage sequence isolating silent plumbing bugs before touching model capacity or data.">Figure 5.3</a> whenever a run misbehaves.</p>
+<figure class="diagram-figure" id="fig-ch05-triage-flow"><img src="../assets/diagrams/fig-ch05-week-5-debugging-silent-neural-netwo-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch05-week-5-debugging-silent-neural-netwo-01.svg" data-dark-src="../assets/diagrams/fig-ch05-week-5-debugging-silent-neural-netwo-01-dark.svg" alt="Top-down flowchart with seven nodes walking through four ordered gates: step-0 init loss near ln(C), overfitting 16 rows to zero loss, balanced layer gradient norms with zero dead ReLUs, and eval-mode determinism plus top-10 slice error analysis." /><figcaption>Figure 5.1: A ten-minute PyTorch triage sequence isolating silent plumbing bugs before touching model capacity or data.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Top-down flowchart with seven nodes walking through four ordered gates: step-0 init loss near ln(C), overfitting 16 rows to zero loss, balanced layer gradient norms with zero dead ReLUs, and eval-mode determinism plus top-10 slice error analysis.</p></details></figure>
+
+<p>Skipping the top two gates in <a class="xref" href="#fig-ch05-triage-flow" title="A ten-minute PyTorch triage sequence isolating silent plumbing bugs before touching model capacity or data.">Figure 5.3</a> is the single costliest mistake in deep learning. Say an engineer spends two hours on a rented GPU sweeping learning rates and swapping <code>ReLU</code> for <code>GELU</code>, watching validation loss sit stuck at <code>0.84</code>. Gate 1 would have caught a <code>5.5</code> hockey-stick init loss or a <code>0.744</code> double-softmax floor in three seconds flat—on a laptop CPU.</p>
+<p>Keep one emergency PyTorch tool handy when loss prints <code>NaN</code> or <code>Inf</code>. Wrap a single failing step in <code>with torch.autograd.detect_anomaly():</code>. It’s too slow for normal training, yet on a quick debug step it prints the exact forward op that first spawned a non-finite gradient.</p>
+<h3 id="printable-ten-minute-pytorch-debugging-checklist">Printable Ten-Minute PyTorch Debugging Checklist</h3>
+<p>Keep these six verifiable checks beside your terminal before starting any multi-epoch PyTorch run:</p>
+<ul>
+<li>[ ] Check step-0 loss in <code>model.eval()</code> and <code>torch.inference_mode()</code> before step 1 (<code>abs(loss - ln(C)) &lt; 0.15</code> on any <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C"><mrow><mi>C</mi></mrow></math>-class task with near-zero initial logits, and verify raw logits don’t sit in <code>[0, 1]</code> summing to <code>1.0</code>).</li>
+<li>[ ] Run the single-batch overfit gate on <code>16</code> fixed rows with dropout, weight decay, and augmentation off; require <code>loss &lt; 0.05</code> and <code>100%</code> batch accuracy first.</li>
+<li>[ ] Log <code>param.grad.detach().norm()</code> for both the first and final linear layers over five batches; verify <code>optimizer.zero_grad()</code> stops steady upward creep and <code>fc1/out</code> ratios stay within <code>10x</code>.</li>
+<li>[ ] Track both per-entry ReLU sparsity (<code>zero_act</code>, healthy near <code>50%</code>) and permanently dead units (<code>(h &lt;= 0).all(dim=0)</code>, target <code>0%</code>); add Kaiming init plus normalization if units die.</li>
+<li>[ ] Sweep learning rate across powers of ten (like <code>3e-4</code>, <code>3e-3</code>, <code>3e-2</code>) with <code>AdamW</code> plus warmup and cosine decay, locking Python, NumPy, and PyTorch seeds so runs diff cleanly.</li>
+<li>[ ] Score validation twice back-to-back in <code>model.eval()</code> and <code>torch.inference_mode()</code>, asserting <code>0</code> flips and <code>0.0</code> prob delta, then audit minority-slice PR-AUC and top-10 errors against Week 3’s tree baseline.</li>
+</ul>
+<h3 id="interview-signal-your-60-second-answer-to-the-loss-isnt-converging">Interview Signal: Your 60-Second Answer to “The Loss Isn’t Converging”</h3>
+<p>This question appears in nearly every ML Engineer and Applied AI Scientist screen. Weak candidates guess random tweaks (“add layers, tune dropout, grab more data”). Here’s the crisp 60-second spoken answer that separates engineers who’ve debugged real PyTorch models:</p>
+<blockquote>
+<p>“Before touching hyperparameters, I run a ten-minute funnel to isolate plumbing bugs from model limits. First, I verify decoded labels across splits and check step-0 loss in <code>model.eval()</code>—on four classes, it should sit near <code>ln(4) = 1.386</code> using unbounded raw logits, not <code>5.5</code> from oversized head weights or stuck above a <code>0.744</code> double-softmax floor. Second, I turn off dropout and weight decay and overfit <code>16</code> rows to <code>0.00</code> loss; if it stalls, I know immediately I have frozen optimizer params, a stray <code>.detach()</code>, or miswired targets. Third, I log first- and last-layer grad norms plus dead-ReLU ratios, confirm <code>zero_grad()</code> stops gradient blowups, and sweep <code>AdamW</code> across three LR scales. Only after those pass do I assert zero eval-mode flips across repeated validation passes—avoiding bugs like <code>35/600</code> wobbly predictions—and inspect the top-10 highest-loss errors on minority slices, which often expose label or shortcut traps like our <code>ERR_402_FLEX_CAP</code> billing false alarms faster than any architecture swap <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">8</a>]</span>.”</p>
+</blockquote>
+<h3 id="week-5-study-plan-and-core-open-resources">Week 5 Study Plan and Core Open Resources</h3>
+<p>Pair this week’s two RelayDesk scripts (<code>ch05/wrong_way_double_softmax.py</code> and <code>ch05/relaydesk_debug_loop.py</code>) with five trusted resources that sharpen every habit here:</p>
+<ul>
+<li><em>End-to-end debugging recipe:</em> Study Andrej Karpathy’s <em>A Recipe for Training Neural Networks</em> <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>, then watch <em>Neural Networks: Zero to Hero</em> (<code>makemore</code> Part 3 on activations, gradients, and BatchNorm) to see live activation plots and Kaiming init in action <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>.</li>
+<li><em>Top-down error audits and LR tuning:</em> Review fast.ai’s <em>Practical Deep Learning for Coders</em> on top-loss error inspection and fast learning-rate checks <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+<li><em>Structured optimization and regularization theory:</em> Work through DeepLearning.AI’s <em>Deep Learning Specialization</em> (Course 2: <em>Improving Deep Neural Networks</em>), NYU’s <em>Deep Learning</em> optimization lectures, and UC Berkeley’s <em>CS182</em> modules on gradient flow and neural net diagnostics.</li>
+</ul>
+<p>Before wrapping Week 5, check that your RelayDesk repo holds three tested deliverables. Keep the four-bug trace and double-softmax plot from <code>ch05/wrong_way_double_softmax.py</code>. Add the five-stage pre-flight and per-layer gradient norm plot from <code>ch05/relaydesk_debug_loop.py</code>. Finish with the passing repair lab below.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Repair Four Silent Bugs and Audit Against GBDT</div><div class="callout-body"><p>Finish both hands-on labs to lock in Week 5’s debugging loop and retrieve Part I’s evaluation habits:</p>
+<ol>
+<li><em>Completion Lab — Fix Four Seeded Silent Bugs (Retrieves Week 4 Autograd &amp; Shape Hygiene):</em> Run <code>companion/exercises/ch05/exercise_fix_silent_loop.py</code> as-is. Check each failing assertion to spot all four bugs: <code>BuggyTicketNet</code>’s trailing <code>nn.Softmax</code>, missing <code>opt.zero_grad()</code> in <code>train_one_batch</code>, missing <code>model.eval()</code> / <code>torch.inference_mode()</code> in <code>eval_logits</code>, and per-split frequency sorting in <code>build_label_map</code>. Fix all four <code>TODO</code> items without editing <code>run_tests()</code>, and match <code>companion/solutions/ch05/solution_fix_silent_loop.py</code> (<code>init_loss=1.3496</code>, <code>overfit_loss=0.0000</code>, <code>grad_norm=0.0001</code>, <code>eval_diff=0.0e+00</code>).</li>
+<li><em>Completion Lab — Slice &amp; Top-10 Error Audit vs. Week 3 GBDT (Retrieves Week 3 Slices &amp; Week 4 Training Loop):</em> Train your repaired model (<code>BuggyTicketNet</code>, renamed <code>FixedTicketNet</code> in <code>companion/solutions/ch05/solution_fix_silent_loop.py</code>) for <code>7</code> epochs with class weights <code>[1.0, 1.0, 1.0, 2.5]</code> and <code>AdamW</code> (<code>lr=0.018</code>, <code>weight_decay=2e-2</code>) plus linear warmup and cosine decay, restoring the best validation checkpoint. Pick the security threshold using <code>pick_val_threshold(..., min_recall=0.70)</code> from <code>ch05/_relaydesk_nn.py</code>, then audit RelayDesk’s minority <code>security_incident</code> slice and top-10 validation errors against Week 3’s <code>HistGBDT</code> (<code>Val PR-AUC=0.470</code> vs. <code>0.617</code>, <code>Rec=72.2%</code>, <code>LongF1=0.421</code> vs. <code>0.174</code>, with <code>9/10</code> top-10 errors from <code>ERR_402_FLEX_CAP</code> billing tickets).</li>
+</ol></div></aside>
+
+<p>With a bug-free CPU training loop and a ten-minute triage harness in place, RelayDesk’s PyTorch base is verified from step 0 through slice eval. In Week 6, we move past shallow MLPs into deeper residual nets, 16-bit numerical speedups, and modern PyTorch 2.x execution hygiene—without silent NaN blowups.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch05-week-5-debugging-silent-neural-netwo-1" role="doc-footnote">On skewed data—like RelayDesk’s under-<code>5%</code> security slice—you can init output biases to log priors $b_c = \ln(p_c)$, starting loss at entropy $-\sum_c p_c \ln p_c$. With near-zero logits, weighted <code>CrossEntropyLoss(reduction="mean")</code> still equals $\ln(C)$. Weights only shift step-0 loss with log-prior biases or <code>reduction="sum"</code>. Running <code>check_init_loss()</code> in <code>model.eval()</code> leaves BatchNorm at identity (<code>mean=0</code>, <code>var=1</code>), which works on z-scored inputs. Standardized regression expects step-0 MSE near <code>1.0</code>. <a class="fn-back" href="#fnref-ch05-week-5-debugging-silent-neural-netwo-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-week-5-debugging-silent-neural-netwo-2" role="doc-footnote">Both <code>torch.no_grad()</code> and <code>torch.inference_mode()</code> skip gradient tracking and save memory during eval. PyTorch 2.x prefers <code>torch.inference_mode()</code> for pure eval and serving because it also skips view and version tracking. Use <code>torch.no_grad()</code> only if downstream code mutates those tensors inside a grad-enabled block. <a class="fn-back" href="#fnref-ch05-week-5-debugging-silent-neural-netwo-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-week-5-debugging-silent-neural-netwo-3" role="doc-footnote">Raw L2 grad norms scale with $\sqrt{\text{numel}}$ across layer shapes (<code>fc1</code> has <code>13 * 16 = 208</code> weights vs. <code>out</code>’s <code>64</code>). Production monitors prefer RMS grad norm (<code>grad.norm() / sqrt(numel)</code>) or the update-to-weight ratio (<code>lr * grad.norm() / param.norm()</code>, near <code>1e-3</code>). Also note that <code>DeepProbeMLP</code> checks <code>zero_mask.all(dim=0)</code> only on <code>fc3</code> over the last <code>64</code>-ticket batch; full audits hook every ReLU layer across the training split. <a class="fn-back" href="#fnref-ch05-week-5-debugging-silent-neural-netwo-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-week-5-debugging-silent-neural-netwo-4" role="doc-footnote">For brevity, <code>ch05/relaydesk_debug_loop.py</code> passes <code>model.parameters()</code> straight to <code>AdamW(weight_decay=2e-2)</code>. That also decays 1D biases (<code>fc2.bias</code>, <code>bn1.bias</code>) and <code>BatchNorm1d</code> scale (<code>bn1.weight</code>). Production PyTorch code splits parameter groups to set <code>weight_decay=0.0</code> on biases and norm tensors (<code>p.ndim &lt; 2</code>). <a class="fn-back" href="#fnref-ch05-week-5-debugging-silent-neural-netwo-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-week-5-debugging-silent-neural-netwo-5" role="doc-footnote">CPU runs with fixed seeds and <code>torch.use_deterministic_algorithms(True)</code> match bit-for-bit (<code>0.0e+00</code> diff). On GPUs, parallel ops like <code>atomicAdd</code> in embedding backward passes can still add <code>1e-7</code> drift. Disable <code>torch.backends.cudnn.benchmark</code> and set <code>CUBLAS_WORKSPACE_CONFIG=:4096:8</code> <em>before</em> CUDA initializes (ideally before launching Python). <a class="fn-back" href="#fnref-ch05-week-5-debugging-silent-neural-netwo-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch04.html">&larr; Week 4: Tensors, Autograd, and Backpropagation From Scratch</a><a href="ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

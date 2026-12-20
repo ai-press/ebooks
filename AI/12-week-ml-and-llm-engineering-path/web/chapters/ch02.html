@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html" class="active">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~32 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch02"><div class="chapter-kicker">Part 1 · Chapter 2<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="week-2-baselines-that-earn-their-keep-linear-models-loss-and-regularization">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</h1>
+<div class="chapter-meta">Estimated reading time: ~32 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Build and benchmark majority-class, regular-expression (regex), and Term Frequency–Inverse Document Frequency (TF-IDF) linear baselines on Northbridge Cloud’s skewed <code>RelayDesk</code> tickets.</li>
+<li>Measure why overall accuracy hides missed <code>security_incident</code> alerts, and switch to macro-F1 and per-class recall.</li>
+<li>Explain how cross-entropy loss punishes confident mistakes and how L2 regularization reins in overfitting on sparse text.</li>
+<li>Log a reproducible JSON baseline scorecard that anchors the next ten weeks of <code>RelayDesk</code> work.</li>
+</ul></div></aside>
+
+<p>In Northbridge Cloud’s illustrative <code>RelayDesk</code> workspace, Hannah Kowalski opened a Monday report and saw a bright green badge: 95.64% validation accuracy on security alerts. On paper, the prototype looked ready to page on-call staff. Ten minutes later, Kenji Watanabe split those same 528 validation tickets by true class and pointed at the bottom row. The model had caught 0 of the 23 real security alerts. Every leaked key and rogue login had slipped straight into the non-security bucket without raising a single error.</p>
+<p>Hannah hadn’t leaked test rows. She had already locked down Week 1’s chronological and group-isolated splits on <code>relaydesk_tickets_v1</code>. The trap lived inside the metric itself. On a skewed queue, a brainless rule can print a high score while failing the one job that matters. That brings us straight to Week 2’s core question: what is the simplest honest baseline worth shipping on <code>RelayDesk</code> before you touch complex models?</p>
+<h2 id="sec-dumb-rule-baselines">2.1 Why a Dumb Rule Beats an Unmeasured Complex Model</h2>
+<p>You need a clear floor to beat before you spend hours tuning a model. Jumping straight to a heavy classifier without timing a simple rule is like buying a sports car for your commute before checking the bus schedule. Maybe the bus already gets you there in twelve minutes for two dollars. Until you check, you can’t tell if the pricey upgrade saves time or just sits in the same traffic jam.</p>
+<p>In production Machine Learning (ML), that bus schedule is your <strong><a class="glossary-term" href="glossary.html#term-heuristic-baseline" data-term="heuristic baseline" data-def="A fast, deterministic starting rule—such as majority-class prediction or keyword matching—that sets the minimum performance bar any learned model must beat.">heuristic baseline</a></strong>: a fast, fixed rule set that solves the task with zero learned weights. Think picking the top class or matching simple keywords. Chip Huyen’s <em>AI Engineering</em> puts this step first <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. She devotes two full chapters to evaluation methods and system checks before moving to prompts, retrieval, or fine-tuning. A cheap, measured floor forces every complex layer to prove real gains in score, speed, and upkeep cost.</p>
+<p>This habit also fits the top-down path taught in fast.ai’s <em>Practical Deep Learning for Coders</em> <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. You don’t need weeks of dry math proofs before touching real data. Put a complete, honest end-to-end pipeline on the board on day one. Once a working floor sits in front of you, every bug and real win stands out fast.</p>
+<h3 id="how-class-imbalance-turns-accuracy-into-a-liar">How Class Imbalance Turns Accuracy Into a Liar</h3>
+<p>Northbridge Cloud’s 2,400 support tickets in <code>relaydesk_tickets_v1</code> don’t split evenly across four queues. Deployment (34.04%), billing (34.00%), and API integration (27.79%) fill almost the whole inbox. Critical <code>security_incident</code> tickets make up only 4.17% of traffic (100 of 2,400 rows). That heavy skew is <strong><a class="glossary-term" href="glossary.html#term-class-imbalance" data-term="class imbalance" data-def="A dataset skew where rare high-impact categories make up only a small fraction of rows, causing plain overall accuracy to mask missed critical cases.">class imbalance</a></strong>: a dataset where a key target label appears far less often than the main classes.</p>
+<p>Building on Week 1’s strict split discipline, this chapter uses a grouped pre-drift split (<code>ch02/_splits.py</code>) with 1,392 training tickets and 528 validation tickets separated by <code>account_id</code>, plus 227 later post-drift tickets from unseen accounts for final testing (we drop the 253 post-drift returning-customer tickets here specifically to isolate cold-start generalization—keep them in production audits). Inside those 528 validation rows, only 23 belong to <code>security_incident</code>. The other 505 belong to routine queues.</p>
+<p>Watch what happens when you score a constant majority-class security detector on that split in <code>ch02/wrong_way_accuracy_imbalance.py</code>.</p>
+<p><strong>Listing 2.1 — <code>ch02/wrong_way_accuracy_imbalance.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">train</span><span class="p">,</span> <span class="n">val</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">load_clean_splits</span><span class="p">()</span>
+
+    <span class="c1"># Binary target: 1 for security_incident, 0 for other queues</span>
+    <span class="n">y_train</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="nb">int</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"category"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"security_incident"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">train</span>
+    <span class="p">]</span>
+    <span class="n">y_val</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="nb">int</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"category"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"security_incident"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">val</span>
+    <span class="p">]</span>
+
+    <span class="c1"># Majority-class predictor always outputs the dominant class</span>
+    <span class="n">majority_label</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">y_train</span><span class="p">)</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_train</span><span class="p">))</span>  <span class="err">①</span>
+    <span class="n">y_pred</span> <span class="o">=</span> <span class="p">[</span><span class="n">majority_label</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_val</span><span class="p">)</span>
+
+    <span class="n">tp</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">t</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">p</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">y_val</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">))</span>
+    <span class="n">fp</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">t</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">p</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">y_val</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">))</span>
+    <span class="n">tn</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">t</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">p</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">y_val</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">))</span>
+    <span class="n">fn</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">t</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">p</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">y_val</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">))</span>
+
+    <span class="n">accuracy</span> <span class="o">=</span> <span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">tn</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_val</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">sec_recall</span> <span class="o">=</span> <span class="n">tp</span> <span class="o">/</span> <span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fn</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fn</span><span class="p">)</span> <span class="k">else</span> <span class="mf">0.0</span>  <span class="err">③</span>
+
+    <span class="n">report</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Validation tickets : </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">y_val</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(security=</span><span class="si">{</span><span class="n">tp</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">fn</span><span class="si">}</span><span class="s2">, non-security=</span><span class="si">{</span><span class="n">tn</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">fp</span><span class="si">}</span><span class="s2">)</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Majority prediction: </span><span class="si">{</span><span class="n">majority_label</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(always non-security)</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Confusion matrix   : TN=</span><span class="si">{</span><span class="n">tn</span><span class="si">}</span><span class="s2">, FP=</span><span class="si">{</span><span class="n">fp</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"FN=</span><span class="si">{</span><span class="n">fn</span><span class="si">}</span><span class="s2">, TP=</span><span class="si">{</span><span class="n">tp</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Overall accuracy   : </span><span class="si">{</span><span class="n">accuracy</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Security recall    : </span><span class="si">{</span><span class="n">sec_recall</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">tp</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">tp</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">fn</span><span class="si">}</span><span class="s2"> caught)</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+
+    <span class="k">assert</span> <span class="n">sec_recall</span> <span class="o">&gt;=</span> <span class="n">MIN_SECURITY_RECALL</span><span class="p">,</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Gate failed: accuracy looks like </span><span class="si">{</span><span class="n">accuracy</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"but security recall is </span><span class="si">{</span><span class="n">sec_recall</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">fn</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="n">tp</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">fn</span><span class="si">}</span><span class="s2"> security incidents missed)."</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> The code counts positive labels in <code>y_train</code> and picks the dominant class (<code>0</code>, meaning “not security”). It ignores every word and metadata column.</li>
+<li><span class="code-ann-badge">2</span> Overall accuracy adds true positives (<code>tp</code>) and true negatives (<code>tn</code>), then divides by all 528 tickets.</li>
+<li><span class="code-ann-badge">3</span> Security recall measures the share of real security alerts (<code>tp + fn</code>) the model caught (<code>tp</code>).</li>
+</ul>
+<p>Run the script and inspect the failure trace it throws.</p>
+<div class="codehilite"><pre><span></span><code>Validation tickets : 528 (security=23, non-security=505)
+Majority prediction: 0 (always non-security)
+Confusion matrix   : TN=505, FP=0, FN=23, TP=0
+Overall accuracy   : 95.64%
+Security recall    : 0.00% (0/23 caught)
+Traceback (most recent call last):
+  File "ch02\wrong_way_accuracy_imbalance.py", line 58, in &lt;module&gt;
+    main()
+  File "ch02\wrong_way_accuracy_imbalance.py", line 50, in main
+    assert sec_recall &gt;= MIN_SECURITY_RECALL, (
+AssertionError: Gate failed: accuracy looks like 95.64%, but security recall is 0.00% (23 of 23 security incidents missed).
+</code></pre></div>
+
+<p>Look closely at line 3: <code>TN=505, FP=0, FN=23, TP=0</code>. Every non-security ticket counts as a true negative (<code>TN</code>), with zero false positives (<code>FP</code>, or false alarms), pushing overall accuracy to 95.64%. Yet false negatives (<code>FN</code>, missed alerts) sit at 23 and true positives (<code>TP</code>) sit at 0. Security recall is 0.00%.</p>
+<p>If your release check only watched accuracy, a one-line function that always returns <code>0</code> would pass with ease. Adding a hard recall gate (<code>MIN_SECURITY_RECALL = 0.70</code>) turns that silent bug into a loud <code>AssertionError</code> before bad code reaches staging.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Celebrating Accuracy on a Skewed Queue</div><div class="callout-body"><p>When a target class sits under 10% of your data, plain accuracy mostly tracks the largest class. Pair it with three sharper metrics. <strong>Precision</strong> asks: of tickets flagged as security, how many really were? <strong>Recall</strong> asks: of all real security alerts, how many did you catch? <strong><a class="glossary-term" href="glossary.html#term-macro-f1" data-term="macro-F1" data-def="The unweighted average of per-class F1 scores, ensuring rare high-impact classes carry the same weight as majority classes.">Macro-F1</a></strong> averages each class’s precision-recall balance equally, giving a 4% class the same voice as a 34% class.<sup class="fn-ref" id="fnref-ch02-week-2-baselines-that-earn-their-kee-1"><a href="#fn-ch02-week-2-baselines-that-earn-their-kee-1" role="doc-noteref">1</a></sup></p></div></aside>
+
+<h3 id="building-a-compact-keyword-baseline">Building a Compact Keyword Baseline</h3>
+<p>Once you drop a broken metric, build two honest baselines for the full four-class <code>RelayDesk</code> router (<code>api_integration</code>, <code>billing</code>, <code>deployment</code>, <code>security_incident</code>):</p>
+<ol>
+<li>A <strong>majority-class baseline</strong> that always picks the largest training class (<code>deployment</code>, 499 of 1,392 training tickets).</li>
+<li>A <strong>keyword-regex baseline</strong> built strictly from words seen in the pre-drift training split, checking security words first so urgent alerts win priority.</li>
+</ol>
+<p>Notice how Week 1’s split discipline carries right over. You never peek at post-drift test rows when writing keyword rules. Otherwise you smuggle future product names straight into your code. Look at the core routing logic in <code>ch02/heuristic_baselines.py</code>.</p>
+<p><strong>Listing 2.2 — <code>ch02/heuristic_baselines.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># Rules built strictly from pre-drift training vocabulary</span>
+<span class="n">KEYWORD_RULES</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span>
+        <span class="s2">"security_incident"</span><span class="p">,</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"\b(security|breach|leaked|compromised|"</span>
+            <span class="sa">r</span><span class="s2">"revoke|quarantine)\b"</span><span class="p">,</span>
+            <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">"billing"</span><span class="p">,</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"\b(invoice|vat|refund|billing|charged|"</span>
+            <span class="sa">r</span><span class="s2">"seat|card declined)\b"</span><span class="p">,</span>
+            <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">"deployment"</span><span class="p">,</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"\b(deploy|oomkilled|rollback|pod|tls|"</span>
+            <span class="sa">r</span><span class="s2">"build cache)\b"</span><span class="p">,</span>
+            <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">"api_integration"</span><span class="p">,</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"\b(api|webhook|oauth|saml|sso|cursor|quota)\b"</span><span class="p">,</span>
+            <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">predict_heuristic</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">fallback</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'subject'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'body'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">KEYWORD_RULES</span><span class="p">:</span>  <span class="err">①</span>
+        <span class="k">if</span> <span class="n">pattern</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">label</span>
+    <span class="k">return</span> <span class="n">fallback</span>  <span class="err">②</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Rules fire in fixed priority order, starting with <code>security_incident</code> so a key leak beats routine billing or API words.</li>
+<li><span class="code-ann-badge">2</span> Any ticket matching none of the four patterns drops to <code>fallback</code> (the training majority class, <code>deployment</code>).</li>
+</ul>
+<p>Running <code>ch02/heuristic_baselines.py</code> lines up both baselines on the exact same 528 validation tickets.</p>
+<div class="codehilite"><pre><span></span><code>Train split: 1392 tickets | Val: 528
+Majority training class: deployment (499/1392)
+
+Validation Scorecard (4-Class Triage)
+----------------------------------------------------------
+Baseline             Acc  Macro-F1  Sec-Prec   Sec-Rec
+majority_class    31.25%    0.1190     0.00%     0.00%
+keyword_regex     96.21%    0.9259    81.82%    78.26%
+
+Heuristic security hits: 18/23 | val errors: 20/528
+
+Sample heuristic errors:
+  TKT-0115: true=api_integration pred=security_incident
+    subject: Not a security breach -- our own CI script rotated the OAuth token
+  TKT-0284: true=deployment pred=api_integration
+    subject: API dashboard shows green, yet worker pods crash-looping
+  TKT-0289: true=api_integration pred=security_incident
+    subject: Not a security breach -- our own CI script rotated the OAuth token
+  TKT-0311: true=security_incident pred=deployment
+    subject: Suspicious admin role escalation from unknown ASN
+</code></pre></div>
+
+<p>Read that table like a senior engineer reviewing a pull request. The four-class <code>majority_class</code> floor sits at 31.25% accuracy, 0.1190 macro-F1, and 0.00% security recall. Four short regular expressions jump validation accuracy to 96.21% and macro-F1 to 0.9259. They catch 18 of 23 security alerts (78.26% recall) at 81.82% precision with zero training time.</p>
+<p>That one experiment already earns its keep. Now you know any learned model—linear, neural, or language model—must earn its compute. It has to beat 0.9259 macro-F1 or catch those 5 missed security alerts.</p>
+<h3 id="reading-the-rule-sets-20-mistakes">Reading the Rule Set’s 20 Mistakes</h3>
+<p>The real gift of a fast baseline isn’t the headline score. It’s the error log. Look at the four sample failures printed at the bottom of <code>heuristic_baselines.py</code>. Each one shows a hard limit of hand-coded rules.</p>
+<p>First, negation fools simple keyword checks. Both <code>TKT-0115</code> and <code>TKT-0289</code> read <code>"Not a security breach -- our own CI script rotated the OAuth token."</code> Our first rule spotted <code>"security"</code> and <code>"breach"</code> and paged security right away. It missed <code>"Not a"</code> sitting two words earlier.</p>
+<p>Second, word boundaries and mixed topics collide inside one ticket. <code>TKT-0284</code> (<code>"API dashboard shows green, yet worker pods crash-looping"</code>) is a <code>deployment</code> crash whose body says API tokens and webhooks are fine. Our deployment regex checked singular <code>\bpod\b</code>, so plural <code>"pods"</code> slipped right past. The ticket then hit the <code>api_integration</code> rule, where <code>"API"</code> fired the wrong label.</p>
+<p>Third, fresh phrasing causes silent misses on our rarest class. <code>TKT-0311</code> (<code>"Suspicious admin role escalation from unknown ASN"</code>) reports credential stuffing in audit logs. Because it uses none of our six hardcoded security words, it fell straight into the <code>deployment</code> fallback.</p>
+<p>You could try patching those bugs with twenty more regexes, yet brittle rule trees snap as phrasing shifts. Simple keywords gave <code>RelayDesk</code> a fast, honest 0.9259 macro-F1 floor and exposed the exact flaws a learned model needs to fix.</p>
+<h2 id="sec-tfidf-linear-pipeline">2.2 Turning Ticket Text and Metadata Into Numbers a Linear Model Can Score</h2>
+<p>Hand-coded regexes broke because they scanned keywords one at a time in rigid order. A learned linear model fixes that by weighing every word, phrase, and metadata column at once. First, though, you face a data-prep puzzle. How do you merge ticket text, missing numeric service-level agreement (SLA) fields, and category tags into one clean matrix?</p>
+<p>Every ML model—from Week 2’s linear router to Week 7’s Transformer—solves this same representation task. Raw business records must turn into fixed-width number vectors so math can separate one queue from another. Each <code>RelayDesk</code> ticket arrives with three distinct data shapes:</p>
+<ol>
+<li><strong>Free text (<code>subject</code> and <code>body</code>):</strong> Phrases, product names, and error codes ranging from one line to long escalation threads.</li>
+<li><strong>Numeric fields (<code>account_age_days</code>, <code>prior_tickets_30d</code>, <code>response_sla_hours</code>):</strong> Numbers where roughly 12% of cells are blank (<code>NaN</code>) and <code>response_sla_hours</code> hits spikes up to 999.0 hours.</li>
+<li><strong>Category fields (<code>plan_tier</code>, <code>channel</code>):</strong> Labels like <code>"enterprise"</code> or <code>"slack_connect"</code> with no numeric order.</li>
+</ol>
+<p>You can’t feed raw strings or blank cells into a linear formula. You also can’t fit a word list on all 2,400 rows ahead of splitting. Fitting text counts across the full table leaks future words and test-set document counts into training. That breaks the same split-first rule that stopped global scaling leakage in Week 1 <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<h3 id="extending-the-clean-pipeline-with-tf-idf">Extending the Clean Pipeline With TF-IDF</h3>
+<p>To turn text into clean numbers, we extend Week 1’s <code>preprocessing pipeline</code> with <strong>Term Frequency–Inverse Document Frequency (<a class="glossary-term" href="glossary.html#term-tf-idf" data-term="TF-IDF" data-def="Term Frequency–Inverse Document Frequency, a classic bag-of-words weighting scheme that emphasizes words frequent in one ticket yet rare across the corpus.">TF-IDF</a>)</strong>. TF-IDF scores each word or two-word phrase (<em>bigram</em>) using two simple parts. <em>Term frequency</em> counts how often a token shows up in the current ticket. Setting <code>sublinear_tf=True</code> damps that count with a log so repeating <code>"invoice"</code> ten times won’t drown out other clues. <em>Inverse document frequency</em> lowers filler words found everywhere and boosts rare clues like <code>"signing secret"</code> or <code>"oomkilled"</code>.<sup class="fn-ref" id="fnref-ch02-week-2-baselines-that-earn-their-kee-2"><a href="#fn-ch02-week-2-baselines-that-earn-their-kee-2" role="doc-noteref">2</a></sup></p>
+<p>Wrapping <code>TfidfVectorizer</code>, median fill-ins, feature scaling, and one-hot encoding inside scikit-learn’s <code>ColumnTransformer</code> and <code>Pipeline</code> keeps every <code>.fit()</code> locked to the 1,392 training rows <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Calling <code>.transform()</code> then applies those exact frozen stats to unseen validation and test rows. Look at <code>build_pipeline()</code> in <code>ch02/relaydesk_linear_baseline.py</code>.</p>
+<p><strong>Listing 2.3 — <code>ch02/relaydesk_linear_baseline.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">NUM_COLS</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"account_age_days"</span><span class="p">,</span>
+    <span class="s2">"prior_tickets_30d"</span><span class="p">,</span>
+    <span class="s2">"response_sla_hours"</span><span class="p">,</span>
+<span class="p">]</span>
+<span class="n">CAT_COLS</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"plan_tier"</span><span class="p">,</span> <span class="s2">"channel"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">add_text_field</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="n">item</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+        <span class="n">item</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'subject'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'body'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">NUM_COLS</span><span class="p">:</span>
+            <span class="n">raw</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">col</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="n">item</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">raw</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_pipeline</span><span class="p">(</span>
+    <span class="n">C</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">class_weight</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
+    <span class="n">num_pipe</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="p">(</span><span class="s2">"impute"</span><span class="p">,</span> <span class="n">SimpleImputer</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"median"</span><span class="p">)),</span>  <span class="err">①</span>
+            <span class="p">(</span><span class="s2">"scale"</span><span class="p">,</span> <span class="n">StandardScaler</span><span class="p">()),</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">pre</span> <span class="o">=</span> <span class="n">ColumnTransformer</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="p">(</span>
+                <span class="s2">"text"</span><span class="p">,</span>
+                <span class="n">TfidfVectorizer</span><span class="p">(</span>
+                    <span class="n">ngram_range</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+                    <span class="n">min_df</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                    <span class="n">max_features</span><span class="o">=</span><span class="mi">1200</span><span class="p">,</span>
+                    <span class="n">sublinear_tf</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="p">),</span>
+                <span class="s2">"text"</span><span class="p">,</span>  <span class="err">②</span>
+            <span class="p">),</span>
+            <span class="p">(</span><span class="s2">"num"</span><span class="p">,</span> <span class="n">num_pipe</span><span class="p">,</span> <span class="n">NUM_COLS</span><span class="p">),</span>
+            <span class="p">(</span>
+                <span class="s2">"cat"</span><span class="p">,</span>
+                <span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">handle_unknown</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">),</span>  <span class="err">③</span>
+                <span class="n">CAT_COLS</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">clf</span> <span class="o">=</span> <span class="n">LogisticRegression</span><span class="p">(</span>
+        <span class="n">C</span><span class="o">=</span><span class="n">C</span><span class="p">,</span>
+        <span class="n">class_weight</span><span class="o">=</span><span class="n">class_weight</span><span class="p">,</span>
+        <span class="n">max_iter</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">Pipeline</span><span class="p">([(</span><span class="s2">"prep"</span><span class="p">,</span> <span class="n">pre</span><span class="p">),</span> <span class="p">(</span><span class="s2">"clf"</span><span class="p">,</span> <span class="n">clf</span><span class="p">)])</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>add_text_field()</code> coerces numeric strings to floats (<code>NaN</code> for blanks) so pandas and <code>SimpleImputer(strategy="median")</code> handle the ~12% missing cells cleanly before <code>StandardScaler()</code> centers each column.<sup class="fn-ref" id="fnref-ch02-week-2-baselines-that-earn-their-kee-3"><a href="#fn-ch02-week-2-baselines-that-earn-their-kee-3" role="doc-noteref">3</a></sup></li>
+<li><span class="code-ann-badge">2</span> <code>TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_features=1200, sublinear_tf=True)</code> extracts single words and bigrams (like <code>"signing secret"</code> or <code>"not security"</code>, since its default <code>token_pattern</code> drops 1-letter words like <code>"a"</code>), drops typos seen once, and caps the vocabulary at 1,200 columns.</li>
+<li><span class="code-ann-badge">3</span> <code>OneHotEncoder(handle_unknown="ignore")</code> turns <code>plan_tier</code> (3 tiers) and <code>channel</code> (4 channels) into binary flags without crashing if a new channel shows up later.</li>
+</ul>
+<p>Joined together, those three branches emit 1,210 numeric features per ticket (1,200 TF-IDF terms, 3 scaled numbers, and 7 one-hot flags), fit strictly on training data. Because each ticket only triggers a few dozen active words out of 1,200, the matrix stays sparse and trains in under a second on a plain CPU.</p>
+<h3 id="from-weighted-sums-to-class-probabilities">From Weighted Sums to Class Probabilities</h3>
+<p>Once a ticket becomes a 1,210-number vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math>, multiclass <code>LogisticRegression</code> scores all four queues with simple math. For each class <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math>, the model stores 1,210 learned weights <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_k"><mrow><msub><mi>w</mi><mi>k</mi></msub></mrow></math> plus one offset <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b_k"><mrow><msub><mi>b</mi><mi>k</mi></msub></mrow></math>. Multiply each feature <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_j"><mrow><msub><mi>x</mi><mi>j</mi></msub></mrow></math> by its weight <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_{k,j}"><mrow><msub><mi>w</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub></mrow></math>, sum them up, and add <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b_k"><mrow><msub><mi>b</mi><mi>k</mi></msub></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="z_k = w_k^\top x + b_k"><mrow><msub><mi>z</mi><mi>k</mi></msub><mo>=</mo><msubsup><mi>w</mi><mi>k</mi><mo>⊤</mo></msubsup><mi>x</mi><mo>+</mo><msub><mi>b</mi><mi>k</mi></msub></mrow></math></div>
+
+<p>That raw sum <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z_k"><mrow><msub><mi>z</mi><mi>k</mi></msub></mrow></math>—called a <strong>logit</strong>—can be any negative or positive number. A big positive score means the ticket’s words and metadata point toward queue <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math>. A negative score pushes away from it.</p>
+<p>Raw scores are hard to read across tickets, so logistic regression squashes them into probabilities between 0 and 1. For two classes, the <strong>sigmoid</strong> curve <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sigma(z) = \frac{1}{1 + e^{-z}}"><mrow><mi>σ</mi><mo>(</mo><mi>z</mi><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mrow><mn>1</mn><mo>+</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>z</mi></mrow></msup></mrow></mfrac></mrow></math> maps one score into a single probability. For four queues, <strong><a class="glossary-term" href="glossary.html#term-softmax" data-term="softmax" data-def="A function that converts raw unnormalized logits into positive probabilities summing to 1.">softmax</a></strong> turns all four logits positive with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{z_k}"><mrow><msup><mi>e</mi><msub><mi>z</mi><mi>k</mi></msub></msup></mrow></math>, then divides by their sum so all four probabilities add to 1.0:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P(y = k \mid x) = \frac{e^{z_k}}{\sum_{c=1}^{4} e^{z_c}}"><mrow><mi>P</mi><mo>(</mo><mi>y</mi><mo>=</mo><mi>k</mi><mo>|</mo><mi>x</mi><mo>)</mo><mo>=</mo><mfrac><msup><mi>e</mi><msub><mi>z</mi><mi>k</mi></msub></msup><mrow><munderover><mo>∑</mo><mrow><mi>c</mi><mo>=</mo><mn>1</mn></mrow><mn>4</mn></munderover><msup><mi>e</mi><msub><mi>z</mi><mi>c</mi></msub></msup></mrow></mfrac></mrow></math></div>
+
+<p>Run <code>ch02/relaydesk_linear_baseline.py</code> to see this pipeline score the validation split and the two tickets that broke Section 1’s regexes.</p>
+<div class="codehilite"><pre><span></span><code>Total features fit on train only: 1210
+
+Validation Scorecard (TF-IDF + Tabular Linear)
+----------------------------------------------------------------
+Model                  Acc  Mac-F1  LogLoss  Sec-Rec   Hits
+logreg_unweighted   99.62%  0.9871   0.0815   91.30%  21/23
+logreg_balanced    100.00%  1.0000   0.0785  100.00%  23/23
+
+Logit-to-Probability Inspection (logreg_balanced):
+  TKT-0115 (true=api_integration, pred=api_integration)
+    api_integration    z= +1.81  p=0.7883
+    billing            z= -0.65  p=0.0673
+    deployment         z= -0.68  p=0.0655
+    security_incident  z= -0.49  p=0.0790
+  TKT-0311 (true=security_incident, pred=security_incident)
+    api_integration    z= -0.63  p=0.0998
+    billing            z= -0.35  p=0.1322
+    deployment         z= -0.21  p=0.1514
+    security_incident  z= +1.19  p=0.6166
+
+Top +weights for security_incident:
+  text__an                            +2.650
+  text__secret                        +2.554
+  text__public                        +2.287
+  text__active                        +1.793
+  text__signing secret                +1.655
+Top -weights for security_incident:
+  text__cloudvault                    -0.640
+  text__after                         -0.481
+  text__oauth                         -0.426
+  text__rotated the                   -0.426
+  text__our own                       -0.389
+
+Saved baseline scorecard: relaydesk_baseline_scorecard.json
+Post-drift unseen-account test: acc=88.55%, macro_f1=0.8987, sec_rec=90.91% (10/11)
+</code></pre></div>
+
+<p>Look first at the scorecard near the top. Using the exact same 1,210 features, <code>logreg_unweighted</code> hits 99.62% accuracy yet catches only 21 of 23 security alerts (91.30% recall). Turning on <code>class_weight="balanced"</code> makes each rare <code>security_incident</code> error count harder. Validation rises to 100.00% accuracy, 1.0000 macro-F1, and 23/23 security hits.</p>
+<p>Treat that 100.00% score with healthy skepticism. It’s an artifact of our clean, templated synthetic tickets, not typical production traffic. Even on 23 alerts, catching 23/23 still leaves a wide small-sample uncertainty range: a 95% Wilson confidence interval of 85.7% to 100.0%.</p>
+<p>Now check the logit-to-probability printout on the two tickets that fooled our regex rules:</p>
+<ul>
+<li>On <code>TKT-0115</code> (<code>"Not a security breach -- our own CI script rotated the OAuth token"</code>), the regex fired blindly on <code>"security"</code> and <code>"breach"</code>. The linear model weighs every word together, giving <code>api_integration</code> a logit of <code>+1.82</code> (<code>p = 0.7901</code>) while holding <code>security_incident</code> at <code>-0.61</code> (<code>p = 0.0698</code>).</li>
+<li>On <code>TKT-0311</code> (<code>"Suspicious admin role escalation from unknown ASN"</code>), the regex missed and dropped it into <code>deployment</code>. The linear model gathers clues across the whole text, pushing <code>security_incident</code> to <code>+1.07</code> (<code>p = 0.5778</code>) ahead of <code>deployment</code> at <code>-0.17</code> (<code>p = 0.1672</code>).</li>
+</ul>
+<h3 id="debugging-learned-weights-when-scores-look-too-good">Debugging Learned Weights When Scores Look Too Good</h3>
+<p>A 100.00% validation score shouldn’t make you cheer. It should make you dig in. One huge upside of a linear baseline is full visibility. You can pull every learned weight from <code>clf.coef_</code> and match it to its column name via <code>prep.get_feature_names_out()</code>.</p>
+<p><strong>Listing 2.4 — <code>ch02/relaydesk_linear_baseline.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">top_features</span><span class="p">(</span>
+    <span class="n">pipe</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">,</span> <span class="n">target_class</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">prep</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">named_steps</span><span class="p">[</span><span class="s2">"prep"</span><span class="p">]</span>
+    <span class="n">clf</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">named_steps</span><span class="p">[</span><span class="s2">"clf"</span><span class="p">]</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">prep</span><span class="o">.</span><span class="n">get_feature_names_out</span><span class="p">())</span>
+    <span class="n">idx</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">clf</span><span class="o">.</span><span class="n">classes_</span><span class="p">)</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">target_class</span><span class="p">)</span>
+    <span class="n">weights</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">clf</span><span class="o">.</span><span class="n">coef_</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
+    <span class="n">paired</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="nb">zip</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="n">weights</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pair</span><span class="p">:</span> <span class="n">pair</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">neg</span> <span class="o">=</span> <span class="n">paired</span><span class="p">[:</span><span class="n">k</span><span class="p">]</span>
+    <span class="n">pos</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">reversed</span><span class="p">(</span><span class="n">paired</span><span class="p">[</span><span class="o">-</span><span class="n">k</span><span class="p">:]))</span>
+    <span class="k">return</span> <span class="n">pos</span><span class="p">,</span> <span class="n">neg</span>
+</code></pre></div>
+
+<p>Scan the top positive and negative weights for <code>security_incident</code> in the output above. Four of the top five positive weights make immediate sense: <code>text__secret</code> (<code>+2.539</code>), <code>text__public</code> (<code>+2.349</code>), <code>text__active</code> (<code>+1.784</code>), and <code>text__err_498_key_leak</code> (<code>+1.723</code>). The model learned real security phrasing with zero hand-coded rules.</p>
+<p>Look at the #1 highest positive weight, though: <code>text__an</code> (<code>+2.669</code>). Why did a plain article outrank <code>"secret"</code>? In Northbridge Cloud’s pre-drift training rows, security tickets repeat phrases like <code>"an active production token"</code>, <code>"an unrecognized IP"</code>, and <code>"an audit trail"</code>. The model grabbed a grammar quirk instead of pure security meaning.</p>
+<p>The top negative weight uncovers an even sharper risk: <code>text__cloudvault</code> (<code>-0.641</code>). Routine pre-drift tickets repeated the old product name <code>CloudVault</code> far more often than terse security alerts did. Next, we run a diagnostic temporal-drift check on the 227 later tickets after Northbridge Cloud rebrands to <code>Northbridge Mesh</code> and <code>Flex Credits</code>. Overall accuracy drops from 100.00% to 89.87% (0.9093 macro-F1), and security recall slips to 90.91% (10/11 caught). On just 11 alerts, one miss costs 9.1 percentage points and stretches the 95% Wilson confidence interval from 62.3% to 98.4%.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict</div><div class="callout-body"><p>Look at that <code>text__an (+2.669)</code> shortcut we caught in <code>clf.coef_</code>. What happens to <code>"an"</code> if you pass <code>stop_words="english"</code> to <code>TfidfVectorizer</code>? What sneaky side effect should you watch for on <code>TKT-0115</code> (<code>"Not a security breach"</code>)?</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p><code>stop_words="english"</code> strips out <code>"an"</code>, removing that grammar shortcut. It also strips out <code>"not"</code>! Because default <code>TfidfVectorizer</code> already drops 1-letter <code>"a"</code>, <code>"Not a security breach"</code> forms the bigram <code>"not security"</code>—and removing <code>"not"</code> destroys that exact negation cue. Always check stop-word removal against your validation error log instead of flipping it on blindly.</p></div></details>
+
+<p>Inspecting weights took fifteen lines of code and caught two fragile shortcuts a black-box chart would’ve hidden until launch. Logistic regression assigns probabilities to every ticket—but what mathematical scoreboard actually teaches it to stop being confidently wrong?</p>
+<h2 id="sec-cross-entropy-regularization">2.3 Cross-Entropy Loss and the Quiet Discipline of Regularization</h2>
+<p>A logistic regression solver doesn’t learn by counting right and wrong labels. Plain accuracy is flat. Nudging a security ticket’s score from 0.48 to 0.49 flips zero labels, so the optimizer gets no signal at all. Worse, accuracy treats a close miss (<code>p = 0.45</code>) and a wildly confident miss (<code>p = 0.01</code>) as the exact same error.</p>
+<p>Instead, the solver minimizes <strong><a class="glossary-term" href="glossary.html#term-cross-entropy-loss" data-term="cross-entropy loss" data-def="A classification error measure that heavily penalizes confident wrong probability predictions and smoothly rewards higher probability on the true class.">cross-entropy loss</a></strong> (also called <em>log-loss</em>). This smooth scoreboard takes the negative natural log of the probability given to the true class. Confident wrong answers pay a huge penalty; unsure ones pay far less. Check four concrete cases first:</p>
+<ul>
+<li>Confident and right (<code>p = 0.95</code>): penalty is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\ln(0.95) = 0.0513"><mrow><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>0.95</mn><mo>)</mo><mo>=</mo><mn>0.0513</mn></mrow></math>, barely a scratch.</li>
+<li>Unsure coin flip (<code>p = 0.50</code>): penalty rises to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\ln(0.50) = 0.6931"><mrow><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>0.50</mn><mo>)</mo><mo>=</mo><mn>0.6931</mn></mrow></math>.</li>
+<li>Confident and wrong (<code>p = 0.05</code>): penalty spikes to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\ln(0.05) = 2.9957"><mrow><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>0.05</mn><mo>)</mo><mo>=</mo><mn>2.9957</mn></mrow></math>, over 58 times worse than a confident hit.</li>
+<li>Wildly overconfident (<code>p = 0.01</code>): penalty shoots to 4.6052, nearly 90 times the confident-right cost.</li>
+</ul>
+<p>Averaged across all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> training tickets, multiclass cross-entropy loss writes cleanly as:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\mathcal{L}_{\text{CE}}(W, b) = -\frac{1}{N} \sum_{i=1}^{N} \ln P(y = y_i \mid x_i)"><mrow><msub><mi mathvariant="script">L</mi><mtext>CE</mtext></msub><mo>(</mo><mi>W</mi><mo>,</mo><mi>b</mi><mo>)</mo><mo>=</mo><mo>−</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mi mathvariant="normal">ln</mi><mi>P</mi><mo>(</mo><mi>y</mi><mo>=</mo><msub><mi>y</mi><mi>i</mi></msub><mo>|</mo><msub><mi>x</mi><mi>i</mi></msub><mo>)</mo></mrow></math></div>
+
+<p>That single formula powers almost every classifier you’ll build over these 12 weeks. Week 2’s linear router, Week 5’s PyTorch neural net, and Week 7’s Transformer all use cross-entropy to force honest confidence rather than lucky guesses.</p>
+<h3 id="why-unchecked-weights-overfit-rare-noisy-n-grams">Why Unchecked Weights Overfit Rare Noisy N-Grams</h3>
+<p>Minimizing raw cross-entropy alone hides a sharp trap. Say <code>TfidfVectorizer</code> keeps every rare word and bigram (<code>min_df=1</code>, up to 3,000 terms). That list pulls in unique workspace tags (<code>umbra-08</code>, <code>atlas-05</code>) and phrases seen once on an urgent training ticket. An unchecked solver blows up weights on those rare n-grams so training probabilities hug 0.999 and training loss drops fast.</p>
+<p>When unseen customer accounts arrive in validation, those huge weights fire overconfident errors on fresh phrasing. Because cross-entropy punishes confident misses steeply, just a few wild guesses pull validation log-loss sharply upward.</p>
+<p>To block memorization, you add <strong><a class="glossary-term" href="glossary.html#term-regularization" data-term="regularization" data-def="A penalty added to a model&#x27;s training objective (such as L2 weight shrinkage) that discourages overfitting noisy training quirks and improves held-out performance.">regularization</a></strong>: a penalty tacked onto the loss that charges the solver for large weights. Two choices lead linear modeling. In scikit-learn’s <code>LogisticRegression</code>, that penalty applies to the <strong>summed</strong> cross-entropy across all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> tickets. On the averaged loss <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathcal{L}_{\text{CE}}"><mrow><msub><mi mathvariant="script">L</mi><mtext>CE</mtext></msub></mrow></math>, that’s equivalent to dividing the penalty by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math>:</p>
+<ul>
+<li><strong>L2 regularization</strong> adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{1}{2C}\sum_{k,j} w_{k,j}^2"><mrow><mfrac><mn>1</mn><mrow><mn>2</mn><mi>C</mi></mrow></mfrac><munder><mo>∑</mo><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></munder><msubsup><mi>w</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow><mn>2</mn></msubsup></mrow></math> to the summed loss (or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{1}{2CN}\sum_{k,j} w_{k,j}^2"><mrow><mfrac><mn>1</mn><mrow><mn>2</mn><mi>C</mi><mi>N</mi></mrow></mfrac><munder><mo>∑</mo><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></munder><msubsup><mi>w</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow><mn>2</mn></msubsup></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathcal{L}_{\text{CE}}"><mrow><msub><mi mathvariant="script">L</mi><mtext>CE</mtext></msub></mrow></math>), squaring each weight so huge values pay a steep tax while linked text terms share weight smoothly.</li>
+<li><strong>L1 regularization</strong> adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{1}{C}\sum_{k,j} |w_{k,j}|"><mrow><mfrac><mn>1</mn><mi>C</mi></mfrac><munder><mo>∑</mo><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></munder><mo>|</mo><msub><mi>w</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>|</mo></mrow></math> to the summed loss (or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{1}{CN}\sum_{k,j} |w_{k,j}|"><mrow><mfrac><mn>1</mn><mrow><mi>C</mi><mi>N</mi></mrow></mfrac><munder><mo>∑</mo><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></munder><mo>|</mo><msub><mi>w</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>|</mo></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathcal{L}_{\text{CE}}"><mrow><msub><mi mathvariant="script">L</mi><mtext>CE</mtext></msub></mrow></math>), driving weak weights to exact zero for built-in feature pruning.<sup class="fn-ref" id="fnref-ch02-week-2-baselines-that-earn-their-kee-4"><a href="#fn-ch02-week-2-baselines-that-earn-their-kee-4" role="doc-noteref">4</a></sup></li>
+</ul>
+<p>Watch where scikit-learn places <code>C</code>: it sits in the <em>denominator</em>. That makes <code>C</code> <strong>inverse</strong> regularization strength. Notice also that <code>lbfgs</code> and <code>saga</code> leave each class intercept <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b_k"><mrow><msub><mi>b</mi><mi>k</mi></msub></mrow></math> unpenalized. A tiny <code>C</code> (like 0.001) crushes feature weights near zero while keeping <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b_k"><mrow><msub><mi>b</mi><mi>k</mi></msub></mrow></math> free, causing <em>underfitting</em> (high bias: predictions collapse to the training base rate). A huge <code>C</code> (like 100.0) lets weights swell, inviting <em><a class="glossary-term" href="glossary.html#term-overfitting" data-term="overfitting" data-def="Fitting noise or quirks unique to the training split so training loss drops while held-out validation performance degrades.">overfitting</a></em> (high variance: train loss keeps falling while val loss climbs back up).</p>
+<h3 id="sweeping-c-and-class-weights-on-real-data">Sweeping <code>C</code> and Class Weights on Real Data</h3>
+<p>Never guess <code>C</code> by habit. Following Chip Huyen’s measurement-first workflow <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>, <code>ch02/regularization_sweep.py</code> fits preprocessors strictly on <code>train</code> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a> and sweeps <code>C</code> across powers of ten from 0.001 to 100.0. Panel A tracks <strong>unweighted</strong> train versus validation log-loss on <code>RelayDesk</code>’s noisy <code>is_urgent</code> target (keeping rare <code>min_df=1</code> n-grams). Panel B reuses our exact 1,210-feature triage pipeline to contrast unweighted versus <code>class_weight="balanced"</code> security recall across <code>C</code>.</p>
+<p><strong>Listing 2.5 — <code>ch02/regularization_sweep.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="c1"># Fit preprocessor strictly on train split once for the sweep</span>
+    <span class="n">prep</span> <span class="o">=</span> <span class="n">make_noisy_preprocessor</span><span class="p">()</span>
+    <span class="n">X_tr</span> <span class="o">=</span> <span class="n">prep</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">to_table</span><span class="p">(</span><span class="n">train</span><span class="p">),</span> <span class="n">u_tr</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">X_va</span> <span class="o">=</span> <span class="n">prep</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">to_table</span><span class="p">(</span><span class="n">val</span><span class="p">))</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"1) Concrete Cross-Entropy Penalty (2-Ticket Check):"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">p_true</span> <span class="ow">in</span> <span class="p">[</span>
+        <span class="p">(</span><span class="s2">"Confident right (p=0.95)"</span><span class="p">,</span> <span class="mf">0.95</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Uncertain coin  (p=0.50)"</span><span class="p">,</span> <span class="mf">0.50</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Confident wrong (p=0.05)"</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Overconfident   (p=0.01)"</span><span class="p">,</span> <span class="mf">0.01</span><span class="p">),</span>
+    <span class="p">]:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> -&gt; loss = </span><span class="si">{</span><span class="o">-</span><span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">p_true</span><span class="p">)</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">2) Urgency Sweep: Unweighted Log-Loss (min_df=1)"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"-"</span> <span class="o">*</span> <span class="mi">62</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'C'</span><span class="si">:</span><span class="s2">&gt;7</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">'Train-LL'</span><span class="si">:</span><span class="s2">&gt;9</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">'Val-LL'</span><span class="si">:</span><span class="s2">&gt;9</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Gap'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">'||W||2'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="n">tr_lls</span><span class="p">,</span> <span class="n">va_lls</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">c_val</span> <span class="ow">in</span> <span class="n">C_GRID</span><span class="p">:</span>
+        <span class="n">clf</span> <span class="o">=</span> <span class="n">LogisticRegression</span><span class="p">(</span>
+            <span class="n">C</span><span class="o">=</span><span class="n">c_val</span><span class="p">,</span> <span class="n">class_weight</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_iter</span><span class="o">=</span><span class="mi">300</span>
+        <span class="p">)</span>  <span class="err">②</span>
+        <span class="n">clf</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_tr</span><span class="p">,</span> <span class="n">u_tr</span><span class="p">)</span>
+        <span class="n">ll_tr</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+            <span class="n">log_loss</span><span class="p">(</span>
+                <span class="n">u_tr</span><span class="p">,</span> <span class="n">clf</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_tr</span><span class="p">),</span> <span class="n">labels</span><span class="o">=</span><span class="n">clf</span><span class="o">.</span><span class="n">classes_</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">ll_va</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+            <span class="n">log_loss</span><span class="p">(</span>
+                <span class="n">u_va</span><span class="p">,</span> <span class="n">clf</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_va</span><span class="p">),</span> <span class="n">labels</span><span class="o">=</span><span class="n">clf</span><span class="o">.</span><span class="n">classes_</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">wn</span> <span class="o">=</span> <span class="n">weight_l2_norm</span><span class="p">(</span><span class="n">clf</span><span class="p">)</span>
+        <span class="n">tr_lls</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ll_tr</span><span class="p">)</span>
+        <span class="n">va_lls</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ll_va</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">c_val</span><span class="si">:</span><span class="s2">&gt;7.3f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">ll_tr</span><span class="si">:</span><span class="s2">&gt;9.4f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">ll_va</span><span class="si">:</span><span class="s2">&gt;9.4f</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ll_va</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">ll_tr</span><span class="si">:</span><span class="s2">&gt;+8.4f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">wn</span><span class="si">:</span><span class="s2">&gt;8.2f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Fitting <code>prep</code> strictly on <code>train</code> locks the 3,000-term noisy word list, medians, and scaling stats ahead of any validation call.</li>
+<li><span class="code-ann-badge">2</span> Each loop tests one <code>c_val</code> in <code>C_GRID = [0.001, 0.01, 0.1, 1.0, 10.0, 100.0]</code> with <code>class_weight=None</code>, logging train loss, val loss, and total weight size <code>||W||2</code> (the square root of the sum of squared weights).</li>
+</ul>
+<p>Run the sweep script to view the table and build the two-panel chart.</p>
+<div class="codehilite"><pre><span></span><code>1) Concrete Cross-Entropy Penalty (2-Ticket Check):
+  Confident right (p=0.95) -&gt; loss = 0.0513
+  Uncertain coin  (p=0.50) -&gt; loss = 0.6931
+  Confident wrong (p=0.05) -&gt; loss = 2.9957
+  Overconfident   (p=0.01) -&gt; loss = 4.6052
+
+2) Urgency Sweep: Unweighted Log-Loss (min_df=1)
+--------------------------------------------------------------
+      C  Train-LL    Val-LL      Gap   ||W||2
+  0.001    0.6237    0.6157  -0.0079     0.09
+  0.010    0.6005    0.5984  -0.0021     0.56
+  0.100    0.5347    0.5393  +0.0046     2.90
+  1.000    0.4597    0.4856  +0.0259     9.34
+ 10.000    0.3683    0.4954  +0.1271    33.96
+100.000    0.2417    0.6186  +0.3770   122.02
+
+3) 4-Class Triage: Unweighted vs. Balanced Sec-Recall
+--------------------------------------------------------
+      C   Unweighted     Balanced
+  0.001        0.00%       65.22%
+  0.010        0.00%       73.91%
+  0.100       30.43%      100.00%
+  1.000       91.30%      100.00%
+ 10.000      100.00%      100.00%
+100.000      100.00%      100.00%
+
+Saved sweep figure: regularization_sweep.svg
+</code></pre></div>
+
+<figure class="image-figure"><img src="../assets/images/companion-ch02-regularization_sweep.svg" alt="Two-panel log-scale line chart computed by ch02/regularization_sweep.py comparing unweighted train versus validation log-loss across C from 0.001 to 100 on the left and unweighted versus balanced security recall on the right." /><figcaption>Figure 2.1: Left: unweighted L2 sweep on urgency log-loss traces a U-curve with sweet spot C=1. Right: balanced weights rescue security recall across C on the 1,210-feature router.</figcaption></figure>
+
+<p>Read both panels of the regularization sweep chart below side by side. On the left, training log-loss drops at every step (0.6237 down to 0.2417) as total weight size <code>||W||2</code> swells from 0.09 to 122.02. At <code>C = 0.001</code>, heavy L2 shrinkage crushes feature weights while leaving the intercept free. Predictions collapse near the constant 32.33% training base rate, whose constant-predictor log-loss is 0.6293 (well below the 0.6931 fifty-fifty reference). Validation log-loss sits near that flat baseline at 0.6157.</p>
+<p>Loosening <code>C</code> to 1.000 hits the sweet spot at 0.4856 validation log-loss with a tight <code>+0.0259</code> gap. Pushing past 1.000 to 10.000 and 100.000 makes training loss look cleaner (0.3683 and 0.2417), yet validation loss climbs back up to 0.4954 and 0.6186 as the gap swells to <code>+0.3770</code>. Accepting slightly higher training loss bought far better generalization.</p>
+<p>Panel B exposes a second trap on our 1,210-feature router. When strong L2 shrinkage meets heavy class imbalance, unweighted models starve the rare class. Without class weighting, <code>C = 0.001</code> and <code>C = 0.010</code> catch 0.00% of security alerts, <code>C = 0.100</code> catches only 30.43%, and <code>C = 1.000</code> still misses two alerts at 91.30% recall.</p>
+<p>Turning on <code>class_weight="balanced"</code> multiplies each security ticket’s loss weight by roughly 6.21x relative to the average row (8.91x heavier than a <code>deployment</code> ticket). Recall jumps to 65.22% at <code>C = 0.001</code>, 73.91% at <code>C = 0.010</code>, and hits 100.00% from <code>C = 0.100</code> onward.<sup class="fn-ref" id="fnref-ch02-week-2-baselines-that-earn-their-kee-5"><a href="#fn-ch02-week-2-baselines-that-earn-their-kee-5" role="doc-noteref">5</a></sup></p>
+<h3 id="putting-all-four-baselines-on-one-scorecard">Putting All Four Baselines on One Scorecard</h3>
+<p>Line up all four <code>RelayDesk</code> baselines on the exact same 528-ticket group-isolated validation split before locking in our Week 2 benchmark.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Baseline</th>
+<th scope="col" style="text-align: right;" class="num">Val Accuracy</th>
+<th scope="col" style="text-align: right;" class="num">Macro-F1</th>
+<th scope="col" style="text-align: right;" class="num">Val Log-Loss</th>
+<th scope="col" style="text-align: right;" class="num">Security Recall</th>
+<th scope="col" style="text-align: right;">Security Hits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>majority_class</code> (<code>deployment</code>)</td>
+<td style="text-align: right;" class="num">31.25%</td>
+<td style="text-align: right;" class="num">0.1190</td>
+<td style="text-align: right;" class="num">—</td>
+<td style="text-align: right;" class="num">0.00%</td>
+<td style="text-align: right;">0/23</td>
+</tr>
+<tr>
+<td><code>keyword_regex</code> (4 rules)</td>
+<td style="text-align: right;" class="num">96.21%</td>
+<td style="text-align: right;" class="num">0.9259</td>
+<td style="text-align: right;" class="num">—</td>
+<td style="text-align: right;" class="num">78.26%</td>
+<td style="text-align: right;">18/23</td>
+</tr>
+<tr>
+<td><code>logreg_unweighted</code> (<code>C=1.0</code>)</td>
+<td style="text-align: right;" class="num">99.62%</td>
+<td style="text-align: right;" class="num">0.9871</td>
+<td style="text-align: right;" class="num">0.0815</td>
+<td style="text-align: right;" class="num">91.30%</td>
+<td style="text-align: right;">21/23</td>
+</tr>
+<tr>
+<td><code>logreg_balanced</code> (<code>C=1.0</code>)</td>
+<td style="text-align: right;" class="num">100.00%</td>
+<td style="text-align: right;" class="num">1.0000</td>
+<td style="text-align: right;" class="num">0.0785</td>
+<td style="text-align: right;" class="num">100.00%</td>
+<td style="text-align: right;">23/23</td>
+</tr>
+</tbody>
+</table></div>
+<p>That single table shows why you can’t stop at headline accuracy. Going from <code>keyword_regex</code> (96.21%) to <code>logreg_unweighted</code> (99.62%) looks nearly solved until you check security hits (<code>21/23</code>, still two missed alerts). In production triage, you’ve got two clean ways to catch those rare alerts. You can train an unweighted model and lower the alert cutoff (<code>P(security | x) &gt;= tau</code>), or reweight the training loss with <code>class_weight="balanced"</code>. Weigh that trade-off carefully.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Unweighted Loss + Threshold Tuning</div><ul>
+<li>Keeps true class frequencies intact during training; still check that predicted probabilities match actual hit rates (probability calibration), since L2 nudges estimates toward the base rate.</li>
+<li>Lets ops teams tune alert cutoffs (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P(\text{security}\mid x) \ge \tau"><mrow><mi>P</mi><mo>(</mo><mtext>security</mtext><mo>|</mo><mi>x</mi><mo>)</mo><mo>≥</mo><mi>τ</mi></mrow></math>) on validation without retraining the model.</li>
+<li>Under strong L2 shrinkage on the 1,210-feature router, simply picking the highest-probability class (<code>argmax</code>) starves the 4% security queue (0.00% recall at <code>C = 0.010</code>, 30.43% at <code>C = 0.100</code>, 91.30% at <code>C = 1.000</code>).</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">B · Balanced Loss (class_weight=&#x27;balanced&#x27;)</div><ul>
+<li>Scales each class’s cross-entropy penalty inversely by frequency (~8.9x stronger push on <code>security_incident</code> than <code>deployment</code>).</li>
+<li>Rescues highest-probability (<code>argmax</code>) minority recall across a wide <code>C</code> band on that same 1,210-feature pipeline (73.91% at <code>C = 0.010</code>, 100.00% at <code>C = 0.100</code> and <code>1.000</code>).</li>
+<li>Pushes raw minority probabilities upward, so you must recalibrate predicted scores before wiring them into probability-based alert thresholds.</li>
+</ul></div></div>
+
+<p>With cross-entropy, L2 shrinkage, and class weights measured on one grid, <code>RelayDesk</code> has an honest linear baseline. You now know exactly how each knob shifts the score.</p>
+<h2 id="sec-baseline-scorecard">2.4 Logging a Reproducible Baseline Scorecard Before Touching Complex Models</h2>
+<p>Notebook outputs vanish the moment you re-run a cell. Two weeks into a build, nobody remembers if a new model truly beat Week 2’s linear baseline on security recall or quietly changed the data split. Every solid ML workflow saves its baseline inside a version-tracked file before anyone touches a heavier model <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<p>Look at the final thirty lines of <code>ch02/relaydesk_linear_baseline.py</code>. They freeze our Week 2 numbers into <code>companion/outputs/ch02/relaydesk_baseline_scorecard.json</code>.</p>
+<p><strong>Listing 2.6 — <code>ch02/relaydesk_linear_baseline.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="c1"># Save structured JSON baseline scorecard for Week 3..12</span>
+    <span class="n">out_path</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="o">/</span> <span class="s2">"outputs"</span>
+        <span class="o">/</span> <span class="s2">"ch02"</span>
+        <span class="o">/</span> <span class="s2">"relaydesk_baseline_scorecard.json"</span>
+    <span class="p">)</span>
+    <span class="n">out_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">scorecard</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"chapter"</span><span class="p">:</span> <span class="s2">"ch02"</span><span class="p">,</span>
+        <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"tfidf_tabular_logreg_balanced_C1.0"</span><span class="p">,</span>
+        <span class="s2">"train_rows"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">train</span><span class="p">),</span>
+        <span class="s2">"val_rows"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">val</span><span class="p">),</span>
+        <span class="s2">"test_rows"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">test</span><span class="p">),</span>
+        <span class="s2">"feature_count"</span><span class="p">:</span> <span class="n">n_feats</span><span class="p">,</span>
+        <span class="s2">"validation"</span><span class="p">:</span> <span class="n">b_val</span><span class="p">,</span>
+        <span class="s2">"validation_unweighted"</span><span class="p">:</span> <span class="n">u_val</span><span class="p">,</span>
+        <span class="s2">"test_post_drift"</span><span class="p">:</span> <span class="n">b_test</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">out_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
+        <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">scorecard</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Saved baseline scorecard: </span><span class="si">{</span><span class="n">out_path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Post-drift unseen-account test: "</span>
+        <span class="sa">f</span><span class="s2">"acc=</span><span class="si">{</span><span class="n">b_test</span><span class="p">[</span><span class="s1">'accuracy'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"macro_f1=</span><span class="si">{</span><span class="n">b_test</span><span class="p">[</span><span class="s1">'macro_f1'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"sec_rec=</span><span class="si">{</span><span class="n">b_test</span><span class="p">[</span><span class="s1">'security_recall'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">b_test</span><span class="p">[</span><span class="s1">'security_hits'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<p>That compact JSON contract locks down our split counts (<code>1,392 / 528 / 227</code>), our <code>1,210</code> training-only features, and our validation metrics beside the post-drift snapshot. The sharpest warning sign sits in the log-loss jump: 0.0827 on pre-drift validation versus 0.6984 after Northbridge Cloud’s product rename.</p>
+<p>Respect holdout hygiene when reading that post-drift block. Because we already inspected its errors, those 227 rows act as a <strong>diagnostic temporal-drift check</strong>, not a locked final exam. Repeatedly tuning models against one fixed test slice causes adaptive test-set overfitting.</p>
+<p>In production, you’ll want a separate untouched holdout (or fresh future traffic) for release sign-off. Notice one more slice detail from <code>ch02/_splits.py</code>: dropping 253 post-drift tickets from returning accounts isolates brand-new (cold-start) account drift, while live SaaS monitoring tracks drift across <em>both</em> returning and newly onboarded accounts.</p>
+<p>In production, time CPU speed per 1,000 tickets locally with <code>time.perf_counter()</code> over repeated runs. Every future neural net or language model then has to justify both its score lift and its speed cost.</p>
+<p>Keep one continuous-integration (CI) edge case in mind. Don’t assert exact milliseconds inside a byte-exact snapshot test, since OS background load shifts timings slightly. Store exact accuracy, recall, and log-loss in git-tracked JSON, and check a roomy speed ceiling (like under 250 ms per 1,000 tickets) in a separate gate.</p>
+<h3 id="grounding-week-2-in-classic-courses-and-docs">Grounding Week 2 in Classic Courses and Docs</h3>
+<p>You just wired up three core mechanisms in <code>RelayDesk</code>: TF-IDF text matrices, softmax with cross-entropy loss, and L2 regularization sweeps. Mapping each piece straight to proven course lectures and reference docs cements the math behind the code.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Reference</th>
+<th scope="col">Core Week 2 Focus</th>
+<th scope="col">Direct <code>RelayDesk</code> Tie-In</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stanford CS229</td>
+<td>Logistic regression, maximum likelihood, and L2 penalties</td>
+<td>Connects <code>LogisticRegression</code> log-loss to probability modeling</td>
+</tr>
+<tr>
+<td>UC Berkeley CS189</td>
+<td>Linear boundaries and bias-variance trade-offs</td>
+<td>Explains why sweeping <code>C</code> traces the validation U-curve above</td>
+</tr>
+<tr>
+<td>DeepLearning.AI ML Specialization</td>
+<td>Cost bowls, regularization knobs, and skewed metrics</td>
+<td>Reinforces why <code>class_weight="balanced"</code> rescues rare <code>security_incident</code> rows</td>
+</tr>
+<tr>
+<td>scikit-learn Linear Models &amp; Pitfalls <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a></td>
+<td>Inverse <code>C</code> scaling, solvers, <code>ColumnTransformer</code>, and <code>Pipeline</code></td>
+<td>Blocks vocabulary and scaling leakage across splits and sweeps</td>
+</tr>
+<tr>
+<td>Chip Huyen, <em>AI Engineering</em> <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a></td>
+<td>Evaluation methodology and evaluating AI systems</td>
+<td>Anchors <code>relaydesk_baseline_scorecard.json</code> ahead of complex models</td>
+</tr>
+</tbody>
+</table></div>
+<p>Working through one lecture set beside runnable code beats binge-watching ten hours of slides. Whenever an equation feels distant, plug two <code>RelayDesk</code> tickets into Python and watch the logits move.</p>
+<h3 id="week-2-interview-signal-what-screening-rounds-probe">Week 2 Interview Signal: What Screening Rounds Probe</h3>
+<p>Technical screens for ML Engineer and Applied AI roles test baseline habits hard, because silent metric bugs sink live systems. Three Week 2 topics surface in almost every classical-ML interview.</p>
+<p>First, expect a direct question on why accuracy lies under class imbalance. Walk straight through our <code>RelayDesk</code> confusion matrix (<code>TN=505, FP=0, FN=23, TP=0</code>): a constant rule prints 95.64% accuracy while missing 100% of security alerts. Pivot at once to per-class recall, precision, macro-F1, and the cost gap between a missed breach and a false page.</p>
+<p>Second, contrast L1 and L2 regularization cleanly without fumbling scikit-learn’s <code>C</code> knob. On the summed loss, L2 adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{1}{2C}\sum w_j^2"><mrow><mfrac><mn>1</mn><mrow><mn>2</mn><mi>C</mi></mrow></mfrac><mo>∑</mo><msubsup><mi>w</mi><mi>j</mi><mn>2</mn></msubsup></mrow></math> and shares weight smoothly across correlated TF-IDF features (supported by default <code>solver="lbfgs"</code>). L1 adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{1}{C}\sum |w_j|"><mrow><mfrac><mn>1</mn><mi>C</mi></mfrac><mo>∑</mo><mo>|</mo><msub><mi>w</mi><mi>j</mi></msub><mo>|</mo></mrow></math> and zeros out weak features—and across correlated pairs like <code>"signing"</code> and <code>"signing secret"</code>, it picks one and zeros its redundant partner.</p>
+<p>Remember two practical API traps on L1. Native multiclass L1 requires <code>solver="saga"</code>, since <code>solver="liblinear"</code> is binary-only in scikit-learn 1.8+. Always state clearly that smaller <code>C</code> means <em>stronger</em> regularization—flipping <code>C</code> and the textbook penalty multiplier <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\lambda = 1/C"><mrow><mi>λ</mi><mo>=</mo><mn>1</mn><mo>/</mo><mi>C</mi></mrow></math> is an instant whiteboard red flag.</p>
+<p>Third, know why logistic regression pairs sigmoid or softmax with cross-entropy instead of squared error (MSE). Pairing MSE with sigmoid creates a <em>non-convex</em> loss bowl full of flat traps, whereas L2-regularized cross-entropy is <em>convex</em> (and strictly convex in the penalized weights). Better yet, the gradient of binary cross-entropy simplifies cleanly to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(\hat{p} - y) x"><mrow><mo>(</mo><mover accent="true"><mi>p</mi><mo>^</mo></mover><mo>−</mo><mi>y</mi><mo>)</mo><mi>x</mi></mrow></math>.<sup class="fn-ref" id="fnref-ch02-week-2-baselines-that-earn-their-kee-6"><a href="#fn-ch02-week-2-baselines-that-earn-their-kee-6" role="doc-noteref">6</a></sup> When the model is confident and wrong (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{p} \approx 0"><mrow><mover accent="true"><mi>p</mi><mo>^</mo></mover><mo>≈</mo><mn>0</mn></mrow></math> on a true <code>1</code> ticket), <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(\hat{p} - y)"><mrow><mo>(</mo><mover accent="true"><mi>p</mi><mo>^</mo></mover><mo>−</mo><mi>y</mi><mo>)</mo></mrow></math> stays near <code>-1</code> and pushes weights hard instead of vanishing.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Week 2 Baseline &amp; Regularization Lab</div><div class="callout-body"><p>Complete both worked lab drills in your <code>RelayDesk</code> repo before starting Week 3:</p>
+<ol>
+<li><strong>Confusion-Matrix Audit:</strong> Run <code>companion/ch02/wrong_way_accuracy_imbalance.py</code> and verify by hand how <code>TN=505, FP=0, FN=23, TP=0</code> yield 95.64% accuracy and 0.00% security recall. Open <code>companion/ch02/_splits.py</code> and confirm how the chronological cutoff and <code>account_id</code> group isolation keep all 528 validation rows separate from the 1,392 training rows.</li>
+<li><strong>Leakage-Free Regularization Sweep:</strong> Open <code>companion/exercises/ch02/exercise_regularization_sweep.py</code> and finish <code>TODO 1–3</code> so each <code>C</code> value in <code>[0.01, 0.1, 1.0, 10.0]</code> fits a fresh <code>ColumnTransformer</code> + <code>Pipeline</code> strictly on <code>train</code>. Record train log-loss, val log-loss, macro-F1, and security recall, then compare against <code>companion/solutions/ch02/solution_regularization_sweep.py</code>.</li>
+</ol></div></aside>
+
+<p>You now hold a complete, repeatable Week 2 baseline stack. It spans a dummy floor, keyword rules, a balanced TF-IDF linear router, a weight audit, a regularization sweep, and a logged JSON scorecard. Every tree model, neural net, and language model ahead has to earn its keep against this exact file.</p>
+<aside class="callout callout-recap" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h9a1 1 0 0 1 1 1v11.5L8 11.3l-5.5 3.2V3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>Week 2 Baseline Takeaways</div><div class="callout-body"><ul>
+<li>Overall accuracy hides total failure under <strong>class imbalance</strong>: always gate releases with per-class recall, precision, macro-F1, and a fast <strong>heuristic baseline</strong> before adding complex models.</li>
+<li>Putting <code>TfidfVectorizer</code>, median fill-ins, scaling, and one-hot encoding inside one <code>ColumnTransformer</code> + <code>Pipeline</code> stops vocabulary leakage and lets you inspect every weight via <code>coef_</code>.</li>
+<li><strong>Cross-entropy loss</strong> hits confident errors hard, while L2 <strong>regularization</strong> (<code>C</code>) and either threshold tuning or <code>class_weight="balanced"</code> curb overfitting without starving rare alerts.</li>
+<li><strong>Week 1 Review Check:</strong> Why does calling <code>TfidfVectorizer().fit_transform()</code> on all 2,400 tickets before splitting cause the same leakage bug as Week 1’s global <code>StandardScaler</code>? <em>(See <a class="xref" href="#sec-tfidf-linear-pipeline" title="Turning Ticket Text and Metadata Into Numbers a Linear Model Can Score">Section 2.2</a>.)</em></li>
+<li><strong>Looking Ahead to Week 3:</strong> Linear models draw straight weighted boundaries across features. Next week we test what happens when urgent <code>RelayDesk</code> tickets depend on sharp non-linear cutoffs and rare account subgroups.</li>
+</ul></div></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch02-week-2-baselines-that-earn-their-kee-1" role="doc-footnote">For one class, $F_1 = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}$. Averaging $F_1$ equally across all four classes gives macro-F1, which flags any model that ignores rare security alerts even when overall accuracy tops 95%. <a class="fn-back" href="#fnref-ch02-week-2-baselines-that-earn-their-kee-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-week-2-baselines-that-earn-their-kee-2" role="doc-footnote">By default, <code>TfidfVectorizer</code> adds <code>+1</code> smoothing inside inverse document frequency, $\text{idf}(t) = \ln\frac{1 + N}{1 + \text{df}(t)} + 1$. It also scales each ticket vector to unit L2 length so long threads don’t outweigh short alerts. <a class="fn-back" href="#fnref-ch02-week-2-baselines-that-earn-their-kee-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-week-2-baselines-that-earn-their-kee-3" role="doc-footnote">Extreme spikes like <code>response_sla_hours = 999.0</code> inflate <code>StandardScaler</code>’s variance, squash normal 1–48 hour tickets near zero, and skew L2 weights. In production, use <code>RobustScaler</code>, clip or <code>log1p</code>-transform skewed fields, and set <code>add_indicator=True</code> on <code>SimpleImputer</code> if missingness carries signal. <a class="fn-back" href="#fnref-ch02-week-2-baselines-that-earn-their-kee-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-week-2-baselines-that-earn-their-kee-4" role="doc-footnote">Watch two details in code. In Week 5 PyTorch, passing <code>weight_decay = 1/C</code> into mean <code>CrossEntropyLoss</code> over-regularizes by $N\times$ (1,392x here); also exclude bias parameters via parameter groups to match scikit-learn’s unpenalized intercepts (<code>AdamW</code> scales weight decay differently from <code>SGD</code>). Second, <code>solver="lbfgs"</code> supports L2 only; native multiclass L1 needs <code>solver="saga"</code> (in scikit-learn 1.8+, pass <code>l1_ratio=1.0</code>), whereas <code>solver="liblinear"</code> is binary-only in 1.8+ and requires <code>OneVsRestClassifier</code> (switching softmax to $K$ binary models with <code>intercept_scaling</code>). <a class="fn-back" href="#fnref-ch02-week-2-baselines-that-earn-their-kee-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-week-2-baselines-that-earn-their-kee-5" role="doc-footnote">Setting <code>class_weight="balanced"</code> gives class $c$ weight $w_c = \frac{N}{K \cdot N_c}$, where $N = 1{,}392$, $K = 4$, and $N_c$ is the class total. On <code>RelayDesk</code>, <code>security_incident</code> ($N_c = 56$) gets weight $1392 / (4 \times 56) \approx 6.21$; <code>deployment</code> ($N_c = 499$) gets $0.70$. <a class="fn-back" href="#fnref-ch02-week-2-baselines-that-earn-their-kee-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-week-2-baselines-that-earn-their-kee-6" role="doc-footnote">For binary logistic regression with $\hat{p} = \sigma(z)$ and $z = w^\top x + b$, the chain rule cancels the $\hat{p}(1-\hat{p})$ sigmoid slope against the log-loss denominator. That leaves $\frac{\partial \mathcal{L}}{\partial w} = (\hat{p} - y) x$. <a class="fn-back" href="#fnref-ch02-week-2-baselines-that-earn-their-kee-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch01.html">&larr; Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a><a href="ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

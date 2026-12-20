@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html" class="active">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~39 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch06"><div class="chapter-kicker">Part 2 · Chapter 6<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="week-6-modern-pytorch-architectures-residuals-mixed-precision-and-compilation">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</h1>
+<div class="chapter-meta">Estimated reading time: ~39 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Build a residual 1D Convolutional Neural Network (1D-CNN) text-plus-tabular PyTorch model with sequence-safe normalization.</li>
+<li>Run safe Automatic Mixed Precision (AMP) with <code>unscale_</code> before <code>clip_grad_norm_</code> to stop Not-a-Number (NaN) errors and tiny updates.</li>
+<li>Track training memory across weights, gradients, optimizer states, and activations in 32-bit floating-point (FP32) vs. Brain Float 16 (BF16) and half-precision (FP16), plus <code>torch.compile</code> and <code>weights_only=True</code> checkpoints.</li>
+<li>Close Part II by comparing classical Gradient-Boosted Decision Trees (GBDTs) against PyTorch sequence encoders and showing where local windows fail on long tickets.</li>
+</ul></div></aside>
+
+<p>Take 15 seconds and triage two support tickets from Northbridge Cloud’s queue:</p>
+<ul>
+<li>Ticket A: <code>"Not a billing error — security token breach."</code></li>
+<li>Ticket B: <code>"Not a security breach — billing token error."</code></li>
+</ul>
+<p>You spotted the opposite actions right away. Ticket A pages security on-call, while Ticket B goes to billing support. Yet both lines contain the exact same seven words (<code>not</code>, <code>a</code>, <code>billing</code>, <code>error</code>, <code>security</code>, <code>token</code>, <code>breach</code>). Feed both into the bag-of-embeddings Multi-Layer Perceptron (MLP) from Weeks 4–5, and it averages them into one identical vector. Every output logit matches to six decimal places.</p>
+<p>Fixing word order brings a second snag. Stack deeper sequence layers in PyTorch, and early gradients fade out. Naive 16-bit math also turns loss into <code>NaN</code>. How do modern neural nets stack deeper layers, train faster in lower precision without <code>NaN</code>s, and track word order that flat bags of embeddings miss?</p>
+<h2 id="sec-residuals-and-order">6.1 Why Depth Breaks Without Residual Connections (and Why Order Matters)</h2>
+<p>Bag-of-embeddings models work well on plain topic routing because single words carry strong clues. Words like <code>oomkilled</code>, <code>invoice</code>, or <code>err_498_key_leak</code> point right to one queue. In Northbridge Cloud’s <code>relaydesk_tickets_v1</code> data, though, users often place negated notes right in the subject line.</p>
+<p>Read two real tickets from our data. <code>TKT-0036</code> says <code>"Not a billing dispute -- deploy halted right after invoice renewal"</code>. <code>TKT-0112</code> says <code>"Not a security breach -- our own CI script rotated the OAuth token"</code>. A bag-of-embeddings layer looks up one vector per word and averages them. Addition doesn’t care about order (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="a + b = b + a"><mrow><mi>a</mi><mo>+</mo><mi>b</mi><mo>=</mo><mi>b</mi><mo>+</mo><mi>a</mi></mrow></math>), so <code>"not a security breach"</code> and <code>"security breach, not a..."</code> feed identical inputs upward.</p>
+<p>You can see that blind spot live in <code>ch06/relaydesk_resnet_text_amp.py</code>. Our Word-Order Probe runs Ticket A (<code>"Not a billing error — security token breach."</code>) against Ticket B (<code>"Not a security breach — billing token error."</code>). The Bag-of-Embeddings MLP prints a max logit shift of <code>0.000000</code> across all four classes. Flip those seven words however you like; the model can’t tell anything changed.</p>
+<h3 id="local-n-gram-filters-vs-step-by-step-sequence-encoders">Local N-Gram Filters vs. Step-by-Step Sequence Encoders</h3>
+<p>To track word order, sequence models bake structural rules—called <em>inductive biases</em>—into how layers mix nearby tokens. Before Transformers took over text work, two designs led PyTorch sequence modeling. Both are staples in Stanford CS231n and <em>Dive into Deep Learning</em> (<code>d2l.ai</code>):</p>
+<ol>
+<li><strong>1D Convolutional Neural Networks (1D-CNNs)</strong> slide a learned weight window over nearby word vectors. With <code>kernel_size=3</code>, each filter reads three words in a row. It spots phrases like <code>"not a billing"</code>, <code>"not a security"</code>, or <code>"not refunded after"</code> in one parallel pass. Stacking <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> layers widens each word’s view (its <em>receptive field</em>) to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2k + 1"><mrow><mn>2</mn><mi>k</mi><mo>+</mo><mn>1</mn></mrow></math> words.</li>
+<li><strong>Recurrent Neural Networks (RNNs)</strong> and <strong>Gated Recurrent Units (GRUs)</strong> read a ticket one word at a time from left to right. At word <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math>, the layer blends the current vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_t"><mrow><msub><mi>x</mi><mi>t</mi></msub></mrow></math> with a summary vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="h_{t-1}"><mrow><msub><mi>h</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub></mrow></math> from prior words. A GRU adds learned <em>reset</em> and <em>update</em> gates so an early clue like <code>"Not a"</code> can stay alive across a longer clause.</li>
+</ol>
+<p>Weigh those trade-offs like an engineer sizing a Graphics Processing Unit (GPU) job. A 1D-CNN scores every word window in parallel, so GPUs stay busy. Its limit is short reach: two <code>kernel_size=3</code> layers can’t link word 3 to word 45.</p>
+<p>An RNN or GRU can carry state farther, yet it pays two heavy costs. Step <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> must wait for step <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t - 1"><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></math>, which blocks parallel GPU runs. It also packs a 300-word thread into one fixed-size vector, so early facts fade out fast.</p>
+<h3 id="why-sequence-layers-prefer-layernorm-over-batchnorm">Why Sequence Layers Prefer LayerNorm Over BatchNorm</h3>
+<p>Once you stack sequence layers, normalization matters just as much as the filter. In Week 5, you used <a class="glossary-term" href="glossary.html#term-batch-normalization" data-term="batch normalization" data-def="A layer that stabilizes hidden activations using batch statistics during training and running population averages during evaluation, requiring explicit train/eval mode switching.">batch normalization</a> on dense tabular layers. You saw why skipping <code>model.eval()</code> breaks test runs. Sequence batches add a worse trap for batch norm.</p>
+<p>Support tickets range from 12 words to over 90 words. To pack a batch into a clean tensor of shape <code>(batch_size, seq_len, embed_dim)</code>, you pad short rows with <code>&lt;pad&gt;</code> tokens. Batch norm computes means and variances <em>across the batch</em>. Varying pad lengths and small GPU batches inject noise straight into hidden values.</p>
+<p>Modern sequence models use <strong>Layer Normalization (LayerNorm)</strong> (<code>nn.LayerNorm(dim)</code>) instead. LayerNorm doesn’t compare word 5 across 32 tickets. It normalizes across the <code>embed_dim</code> channels <em>inside each token on its own</em>. Every token acts the same whether your batch holds 64 tickets or 1 live request, and <code>&lt;pad&gt;</code> tokens never skew other rows.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: BatchNorm vs. LayerNorm on Variable-Length Tickets</div><div class="callout-body"><p>Say Hannah runs RelayDesk at <code>batch_size = 1</code>—either fine-tuning single tickets or forgetting <code>model.eval()</code> in live serving. Why does <code>nn.LayerNorm</code> behave identically at <code>batch_size = 1</code> and <code>64</code>, while <code>nn.BatchNorm1d</code> breaks on 2D inputs and skews padded 3D sequences?</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>In training mode on 2D tabular tensors <code>(B, C)</code>—or 1-token sequences where <code>B * L == 1</code>—<code>nn.BatchNorm1d</code> sees one element per channel and raises a <code>ValueError</code>. On 3D sequence tensors <code>(B, C, L)</code>, it computes channel stats across <code>(B, L)</code> jointly. Calling <code>model.eval()</code> avoids crashes during live serving, yet <code>&lt;pad&gt;</code> tokens corrupt running stats during training and cause train-vs.-serving drift. <code>nn.LayerNorm</code> normalizes strictly over <code>embed_dim</code> inside each token, staying identical at any batch size.</p></div></details>
+
+<h3 id="designing-a-residual-1d-cnn-tabular-fusion-block">Designing a Residual 1D-CNN + Tabular Fusion Block</h3>
+<p>One 1D-CNN block trains cleanly, yet deep text encoders stack 4, 6, or dozens of layers. That depth lets upper blocks blend short phrases into full intent. Here’s where plain deep stacks hit a wall. Stack raw <code>Conv1d -&gt; Activation -&gt; Linear</code> layers with no shortcuts, and training scores stall—or even drop below a 2-layer net.</p>
+<p>The fix behind modern deep learning is the <strong><a class="glossary-term" href="glossary.html#term-residual-connection" data-term="residual connection" data-def="A shortcut pathway that adds a layer&#x27;s input directly to its output (x + F(x)), preserving clean gradient flow through deep neural architectures.">residual connection</a></strong>. It adds a layer’s input directly to its output (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="y = x + F(x)"><mrow><mi>y</mi><mo>=</mo><mi>x</mi><mo>+</mo><mi>F</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow></math>), keeping gradients clean across deep stacks. A block doesn’t need to rebuild the whole vector from scratch. It only learns a small <em>residual update</em> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F(x)"><mrow><mi>F</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow></math> added onto <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math>.</p>
+<p>Trace that layout in <a class="xref" href="#fig-res-cnn-fusion" title="RelayDesk Residual 1D-CNN and tabular fusion layout showing the identity skip path (x + F(x)) inside each Pre-LayerNorm block.">Figure 6.1</a>. RelayDesk runs ordered tokens through Pre-LayerNorm residual 1D-CNN blocks (<code>x + F(x)</code>), then pools the sequence. A parallel dense branch encodes our tabular fields (<code>account_age_days</code>, <code>prior_tickets_30d</code>, <code>response_sla_hours</code>, <code>plan_tier</code>, <code>channel</code>). Finally, the head fuses both vectors.</p>
+<figure class="diagram-figure" id="fig-res-cnn-fusion"><img src="../assets/diagrams/fig-ch06-week-6-modern-pytorch-architectures-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch06-week-6-modern-pytorch-architectures-01.svg" data-dark-src="../assets/diagrams/fig-ch06-week-6-modern-pytorch-architectures-01-dark.svg" alt="Flowchart showing token IDs entering an embedding layer, splitting around a Pre-LayerNorm Conv1D GELU Linear block to rejoin at an elementwise addition residual node, mean-pooling into a text vector, concatenating with a parallel tabular linear ReLU branch, and passing to a 4-class linear logit head." /><figcaption>Figure 6.1: RelayDesk Residual 1D-CNN and tabular fusion layout showing the identity skip path (x + F(x)) inside each Pre-LayerNorm block.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing token IDs entering an <a class="glossary-term" href="glossary.html#term-embedding" data-term="embedding" data-def="A dense, learned vector representation mapping discrete tokens, words, or passages into continuous space where similar items lie closer together.">embedding</a> layer, splitting around a Pre-LayerNorm Conv1D GELU Linear block to rejoin at an elementwise addition residual node, mean-pooling into a text vector, concatenating with a parallel tabular linear ReLU branch, and passing to a 4-class linear logit head.</p></details></figure>
+
+<p>Following fast.ai’s top-down habit, let’s read working PyTorch code before unpacking the calculus <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Notice <code>nn.GELU()</code> inside the block—Gaussian Error Linear Unit (GELU), a smooth activation related to ReLU used across modern language models. Here’s <code>ResidualConv1DBlock</code> from <code>ch06/relaydesk_resnet_text_amp.py</code>:</p>
+<p><strong>Listing 6.1 — <code>ch06/relaydesk_resnet_text_amp.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ResidualConv1DBlock</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Pre-LayerNorm 1D-CNN block with optional residual skip path."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">kernel_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span>
+        <span class="n">dropout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
+        <span class="n">use_residual</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="k">assert</span> <span class="n">kernel_size</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"kernel_size must be odd"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_residual</span> <span class="o">=</span> <span class="n">use_residual</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>  <span class="err">①</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv1d</span><span class="p">(</span>
+            <span class="n">dim</span><span class="p">,</span>
+            <span class="n">dim</span><span class="p">,</span>
+            <span class="n">kernel_size</span><span class="o">=</span><span class="n">kernel_size</span><span class="p">,</span>
+            <span class="n">padding</span><span class="o">=</span><span class="n">kernel_size</span> <span class="o">//</span> <span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>  <span class="err">②</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">act</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">GELU</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">proj</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">drop</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="n">dropout</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">pad_mask</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">pad_mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="n">h</span> <span class="o">*</span> <span class="n">pad_mask</span>  <span class="err">③</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">proj</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">act</span><span class="p">(</span><span class="n">h</span><span class="p">)))</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span> <span class="o">+</span> <span class="n">h</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_residual</span> <span class="k">else</span> <span class="n">h</span>  <span class="err">④</span>
+        <span class="k">return</span> <span class="n">out</span> <span class="o">*</span> <span class="n">pad_mask</span> <span class="k">if</span> <span class="n">pad_mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">out</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>nn.LayerNorm(dim)</code> runs <em>before</em> the conv (<strong>Pre-LayerNorm</strong>). Normalizing the branch input instead of the sum leaves the identity highway wide open during backpropagation.</li>
+<li><span class="code-ann-badge">2</span> <code>padding=kernel_size // 2</code> (with an odd-kernel check) keeps sequence length <code>L</code> unchanged for any odd <code>kernel_size</code> (3, 5, 7) so <code>h</code> always matches <code>x</code>’s shape.</li>
+<li><span class="code-ann-badge">3</span> Masking <code>h = h * pad_mask</code> right after <code>LayerNorm</code> (before <code>Conv1d</code>) is vital once weights train. Otherwise trained <code>LayerNorm.bias</code> on <code>&lt;pad&gt;</code> slots leaks across the real/<code>&lt;pad&gt;</code> boundary into the last real token. Note also <code>.transpose(1, 2)</code> aligns <code>(B, L, D)</code> with <code>Conv1d</code>’s channel-first <code>(B, D, L)</code> layout.</li>
+<li><span class="code-ann-badge">4</span> <code>out = x + h</code> builds the residual connection, and multiplying <code>out * pad_mask</code> clears biases written into <code>&lt;pad&gt;</code> positions before the next block.</li>
+</ul>
+<p>Next, see how <code>RelayDeskResNetTextTabular</code> stacks those blocks, applies a final <code>LayerNorm</code>, and fuses masked text with tabular metadata:</p>
+<p><strong>Listing 6.2 — <code>ch06/relaydesk_resnet_text_amp.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">RelayDeskResNetTextTabular</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Fuses masked residual 1D-CNN text (or bag-of-embeddings baseline) with tabular metadata."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">tab_dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">num_classes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
+        <span class="n">embed_dim</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span><span class="p">,</span>
+        <span class="n">num_blocks</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+        <span class="n">dropout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
+        <span class="n">arch</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"res_cnn"</span><span class="p">,</span>
+        <span class="n">use_residual</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">arch</span> <span class="o">=</span> <span class="n">arch</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">emb</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">,</span> <span class="n">embed_dim</span><span class="p">,</span> <span class="n">padding_idx</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="err">①</span>
+        <span class="k">if</span> <span class="n">arch</span> <span class="o">==</span> <span class="s2">"res_cnn"</span> <span class="ow">and</span> <span class="n">num_blocks</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ModuleList</span><span class="p">(</span>
+                <span class="p">[</span>
+                    <span class="n">ResidualConv1DBlock</span><span class="p">(</span>
+                        <span class="n">embed_dim</span><span class="p">,</span>
+                        <span class="n">dropout</span><span class="o">=</span><span class="n">dropout</span><span class="p">,</span>
+                        <span class="n">use_residual</span><span class="o">=</span><span class="n">use_residual</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_blocks</span><span class="p">)</span>
+                <span class="p">]</span>
+            <span class="p">)</span>  <span class="err">②</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ModuleList</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">final_norm</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">embed_dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tab_net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">tab_dim</span><span class="p">,</span> <span class="n">embed_dim</span><span class="p">),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">head</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">embed_dim</span> <span class="o">*</span> <span class="mi">2</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">)</span>  <span class="err">③</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token_ids</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">tab_x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+        <span class="n">pad_mask</span> <span class="o">=</span> <span class="p">(</span><span class="n">token_ids</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">()</span>
+        <span class="n">seq</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">emb</span><span class="p">(</span><span class="n">token_ids</span><span class="p">)</span> <span class="o">*</span> <span class="n">pad_mask</span>
+        <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span><span class="p">:</span>
+            <span class="n">seq</span> <span class="o">=</span> <span class="n">block</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">pad_mask</span><span class="o">=</span><span class="n">pad_mask</span><span class="p">)</span>  <span class="err">④</span>
+        <span class="n">seq</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">final_norm</span><span class="p">(</span><span class="n">seq</span><span class="p">)</span> <span class="o">*</span> <span class="n">pad_mask</span>
+        <span class="n">lengths</span> <span class="o">=</span> <span class="n">pad_mask</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="nb">min</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+        <span class="n">text_vec</span> <span class="o">=</span> <span class="p">(</span><span class="n">seq</span> <span class="o">*</span> <span class="n">pad_mask</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">lengths</span>
+        <span class="n">tab_vec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tab_net</span><span class="p">(</span><span class="n">tab_x</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">text_vec</span><span class="p">,</span> <span class="n">tab_vec</span><span class="p">],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">))</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>padding_idx=0</code> locks <code>&lt;pad&gt;</code> at zero so padding never picks up stray weights. Our runner also keeps <code>&lt;unk&gt;</code> frozen at zero so unseen drift words stay neutral.</li>
+<li><span class="code-ann-badge">2</span> <code>nn.ModuleList</code> registers every block inside <code>model.parameters()</code> and <code>state_dict()</code>. Don’t store layers in a plain Python <code>list</code>, or the optimizer will quietly skip them.</li>
+<li><span class="code-ann-badge">3</span> The head <code>nn.Linear(embed_dim * 2, num_classes)</code> outputs <strong>raw logits</strong> for <code>nn.CrossEntropyLoss</code>. That keeps Week 5’s rule against putting <code>nn.Softmax()</code> at the end.</li>
+<li><span class="code-ann-badge">4</span> Passing <code>pad_mask</code> inside each block stops <code>LayerNorm.bias</code> and <code>Conv1d</code> windows from leaking across <code>&lt;pad&gt;</code> boundaries. Because Pre-LN residual streams accumulate variance with depth, <code>self.final_norm</code> normalizes the sequence right before masked mean pooling (<code>(seq * pad_mask).sum(dim=1) / lengths</code>), so trained <code>batch_size = 1</code> matches padded batches cleanly.</li>
+</ul>
+<h3 id="why-x-fx-stops-deep-gradients-from-vanishing">Why <code>x + F(x)</code> Stops Deep Gradients From Vanishing</h3>
+<p>Now check the chain rule behind <code>return x + h</code>. Andrej Karpathy’s <em>Zero to Hero</em> and <em>A Recipe for Training Neural Networks</em> stress one core habit <span class="cite-group">[<a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">7</a>, <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">8</a>]</span>. Debugging gets far easier once you trace gradients through addition versus multiplication.</p>
+<p>In a plain stack without skips, each layer outputs <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_{l+1} = F_l(x_l)"><mrow><msub><mi>x</mi><mrow><mi>l</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>F</mi><mi>l</mi></msub><mo>(</mo><msub><mi>x</mi><mi>l</mi></msub><mo>)</mo></mrow></math>. During <a class="glossary-term" href="glossary.html#term-backpropagation" data-term="backpropagation" data-def="The chain-rule algorithm that walks backward through a computational graph from the scalar loss to calculate how much each weight contributed to the error.">backpropagation</a>, the error reaching Layer 1 multiplies every layer’s derivative in a row:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\frac{\partial \mathcal{L}}{\partial x_0} = \frac{\partial \mathcal{L}}{\partial x_L} \frac{\partial F_{L-1}(x_{L-1})}{\partial x_{L-1}} \cdots \frac{\partial F_0(x_0)}{\partial x_0}"><mrow><mfrac><mrow><mo>∂</mo><mi mathvariant="script">L</mi></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mn>0</mn></msub></mrow></mfrac><mo>=</mo><mfrac><mrow><mo>∂</mo><mi mathvariant="script">L</mi></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mi>L</mi></msub></mrow></mfrac><mfrac><mrow><mo>∂</mo><msub><mi>F</mi><mrow><mi>L</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>(</mo><msub><mi>x</mi><mrow><mi>L</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>)</mo></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mrow><mi>L</mi><mo>−</mo><mn>1</mn></mrow></msub></mrow></mfrac><mo>⋯</mo><mfrac><mrow><mo>∂</mo><msub><mi>F</mi><mn>0</mn></msub><mo>(</mo><msub><mi>x</mi><mn>0</mn></msub><mo>)</mo></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mn>0</mn></msub></mrow></mfrac></mrow></math></div>
+
+<p>If each layer scales gradients by <code>0.5</code>, six layers shrink them to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.5^6 = 0.0156"><mrow><msup><mn>0.5</mn><mn>6</mn></msup><mo>=</mo><mn>0.0156</mn></mrow></math>. Over <code>98%</code> of the signal dies before reaching the word embeddings. Add a residual connection (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_{l+1} = x_l + F_l(x_l)"><mrow><msub><mi>x</mi><mrow><mi>l</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mi>l</mi></msub><mo>+</mo><msub><mi>F</mi><mi>l</mi></msub><mo>(</mo><msub><mi>x</mi><mi>l</mi></msub><mo>)</mo></mrow></math>), and each block’s derivative gains an identity term:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\frac{\partial (x_l + F_l(x_l))}{\partial x_l} = I + \frac{\partial F_l(x_l)}{\partial x_l}"><mrow><mfrac><mrow><mo>∂</mo><mo>(</mo><msub><mi>x</mi><mi>l</mi></msub><mo>+</mo><msub><mi>F</mi><mi>l</mi></msub><mo>(</mo><msub><mi>x</mi><mi>l</mi></msub><mo>)</mo><mo>)</mo></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mi>l</mi></msub></mrow></mfrac><mo>=</mo><mi>I</mi><mo>+</mo><mfrac><mrow><mo>∂</mo><msub><mi>F</mi><mi>l</mi></msub><mo>(</mo><msub><mi>x</mi><mi>l</mi></msub><mo>)</mo></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mi>l</mi></msub></mrow></mfrac></mrow></math></div>
+
+<p>Addition sends gradients straight down both paths. That identity term <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math> builds a clear highway from the loss head back to Layer 1, even when <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{\partial F_l}{\partial x_l}"><mrow><mfrac><mrow><mo>∂</mo><msub><mi>F</mi><mi>l</mi></msub></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mi>l</mi></msub></mrow></mfrac></mrow></math> is tiny.</p>
+<p>You don’t need to take that math on trust. Panel A of the residual-depth chart below plots real embedding gradient norms from <code>ch06/relaydesk_resnet_text_amp.py</code>. We tested 1, 2, 4, and 6 <code>Conv1d</code> blocks on RelayDesk tickets, scaled to each model’s 1-layer run.<sup class="fn-ref" id="fnref-ch06-week-6-modern-pytorch-architectures-1"><a href="#fn-ch06-week-6-modern-pytorch-architectures-1" role="doc-noteref">1</a></sup></p>
+<figure class="image-figure"><img src="../assets/images/companion-ch06-ch06_residual_slices.svg" alt="Two-panel chart: Panel A shows plain 1D-CNN embedding gradient norm dropping from 1.00 at 1 layer to 0.2414 at 6 layers while Pre-LayerNorm residual 1D-CNN keeps 0.9062 at 6 layers; Panel B compares Bag-of-Embeddings MLP and Residual 1D-CNN validation accuracy across Overall, Negation, and Long ticket slices." /><figcaption>Figure 6.3: Measured embedding gradient retention across 1 to 6 blocks (left) and RelayDesk validation slice accuracy for Bag-of-Embeddings MLP vs. Residual 1D-CNN (right).</figcaption></figure>
+
+<p>Check Panel A’s 3-seed average under identical PyTorch default initialization (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathcal{U}(-1/\sqrt{\text{fan\_in}}, 1/\sqrt{\text{fan\_in}})"><mrow><mi mathvariant="script">U</mi><mo>(</mo><mo>−</mo><mn>1</mn><mo>/</mo><msqrt><mtext>fan_in</mtext></msqrt><mo>,</mo><mn>1</mn><mo>/</mo><msqrt><mtext>fan_in</mtext></msqrt><mo>)</mo></mrow></math> for both <code>Conv1d</code> and <code>Linear</code>). Without shortcuts, embedding gradient norm decays monotonically from <code>1.0000</code> at 1 layer to <code>0.5396</code> at 2 layers, <code>0.4366</code> at 4 layers, and <code>0.2414</code> at 6 layers—losing over three-quarters of its signal. With Pre-LayerNorm skips on the exact same initialization, the 6-layer stack retains <code>0.9062</code> (<code>3.8x</code> stronger).</p>
+<p>Panel B and our Word-Order Probe show an honest trade-off too. On our identical-multiset tickets (<code>"Not a billing error — security token breach."</code> vs. <code>"Not a security breach — billing token error."</code>), the Residual 1D-CNN shifts logits by <code>1.741142</code>, while Bag-of-Embeddings stays stuck at <code>0.000000</code>.</p>
+<p>On RelayDesk’s <code>600</code>-ticket validation split, <strong>both</strong> models score <code>100.0%</code> on the 31 real negation tickets (those templates also carry single-word clues like <code>deploy</code> or <code>ERR_403_TOKEN_SCOPE</code>). On <code>max_len=48</code> tokens, <code>Residual 1D-CNN</code> edges <code>Bag-of-Embeddings MLP</code> on validation accuracy (<code>95.5%</code> vs. <code>94.3%</code>) and long tickets (<code>96.6%</code> vs. <code>92.6%</code>), while <code>Bag-of-Embeddings MLP</code> holds higher <a class="glossary-term" href="glossary.html#term-macro-f1" data-term="macro-F1" data-def="The unweighted average of per-class F1 scores, ensuring rare high-impact classes carry the same weight as majority classes.">Macro-F1</a> (<code>0.936</code> vs. <code>0.919</code>).</p>
+<p>This Pre-LayerNorm skip pattern (<code>x + sublayer(LayerNorm(x))</code>) isn’t just a 1D-CNN trick. Next week you’ll build a Transformer from scratch, and every block will reuse this exact residual template so deep stacks train cleanly.</p>
+<h2 id="sec-mixed-precision-gradscaler">6.2 Mixed Precision Without Not-a-Number (NaN) Explosions: 16-Bit Formats and GradScaler</h2>
+<p>Why does calling <code>clip_grad_norm_()</code> one line too early stall your mixed-precision training loop?</p>
+<p>In our illustrative <code>RelayDesk</code> sprint, Hannah Kowalski switches her residual 1D-CNN to 16-bit mixed precision on Northbridge Cloud’s GPUs. She leaves Week 5’s <code>clip_grad_norm_(model.parameters(), max_norm=1.0)</code> right under <code>.backward()</code>. The script runs cleanly with zero errors, and GPU memory drops. Yet validation loss stays completely flat after four epochs.</p>
+<p>That’s a textbook silent neural bug from Andrej Karpathy’s checklist: broken training code runs smoothly while quietly failing to learn <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. To fix it—and ace a common ML interview question—let’s look at what 16-bit numbers actually trade away inside GPU chips.</p>
+<h3 id="floating-point-precision-budgets-fp32-bf16-fp16-and-an-8-bit-preview">Floating-Point Precision Budgets: FP32, BF16, FP16, and an 8-Bit Preview</h3>
+<p>Every PyTorch float uses three bit fields. The <em>sign bit</em> sets plus or minus, while <em>exponent bits</em> set the numeric range. <em>Mantissa bits</em> set the decimal precision between steps.</p>
+<p>Standard <strong>32-bit floating-point (FP32)</strong> uses 1 sign bit, 8 exponent bits, and 23 mantissa bits. That gives wide range (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\approx 1.18 \times 10^{-38}"><mrow><mo>≈</mo><mn>1.18</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>38</mn></mrow></msup></mrow></math> up to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="3.4 \times 10^{38}"><mrow><mn>3.4</mn><mo>×</mo><msup><mn>10</mn><mn>38</mn></msup></mrow></math>) plus crisp accuracy.</p>
+<p>Hardware limits push teams below 32 bits. Modern GPU Tensor Cores run 16-bit matrix multiplies far faster than FP32 while moving half the bytes. On NVIDIA Blackwell B200 GPUs, tuned BF16 attention kernels reach <code>1,613</code> trillions of floating-point operations per second (TFLOPs/s, <code>71%</code> utilization) <a class="cite-ref" href="references.html#ref-15" role="doc-biblioref">[15]</a>. Because Tensor Core compute outgrows on-chip shared memory bandwidth and exponential units, moving fewer bytes per op pays off directly.</p>
+<p>Dropping from 32 bits to 16 bits forces one choice: do you shrink exponent range or mantissa precision?</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Format</th>
+<th scope="col" style="text-align: right;" class="num">Total Bits</th>
+<th scope="col" style="text-align: left;">Sign / Exp / Mantissa</th>
+<th scope="col" style="text-align: left;">Largest Value</th>
+<th scope="col" style="text-align: left;">Smallest Positive Normal</th>
+<th scope="col" style="text-align: left;">Scaling Strategy</th>
+<th scope="col" style="text-align: left;">Primary Training Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">FP32 (Standard)</td>
+<td style="text-align: right;" class="num">32</td>
+<td style="text-align: left;">1 / 8 / 23</td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\approx 3.40 \times 10^{38}"><mrow><mo>≈</mo><mn>3.40</mn><mo>×</mo><msup><mn>10</mn><mn>38</mn></msup></mrow></math></td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\approx 1.18 \times 10^{-38}"><mrow><mo>≈</mo><mn>1.18</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>38</mn></mrow></msup></mrow></math></td>
+<td style="text-align: left;">None</td>
+<td style="text-align: left;">Master weights, AdamW states, losses, norms</td>
+</tr>
+<tr>
+<td style="text-align: left;">BF16 (Brain Float 16)</td>
+<td style="text-align: right;" class="num">16</td>
+<td style="text-align: left;">1 / 8 / 7</td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\approx 3.39 \times 10^{38}"><mrow><mo>≈</mo><mn>3.39</mn><mo>×</mo><msup><mn>10</mn><mn>38</mn></msup></mrow></math></td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\approx 1.18 \times 10^{-38}"><mrow><mo>≈</mo><mn>1.18</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>38</mn></mrow></msup></mrow></math></td>
+<td style="text-align: left;">None</td>
+<td style="text-align: left;">Default 16-bit training on Ampere/Hopper/Blackwell GPUs</td>
+</tr>
+<tr>
+<td style="text-align: left;">FP16 (Half Precision)</td>
+<td style="text-align: right;" class="num">16</td>
+<td style="text-align: left;">1 / 5 / 10</td>
+<td style="text-align: left;"><code>65,504</code></td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\approx 6.10 \times 10^{-5}"><mrow><mo>≈</mo><mn>6.10</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></math></td>
+<td style="text-align: left;"><code>GradScaler</code></td>
+<td style="text-align: left;">Older GPUs (T4/V100) and legacy 16-bit inference</td>
+</tr>
+<tr>
+<td style="text-align: left;">FP8 Preview (<code>E4M3</code> / <code>E5M2</code>)</td>
+<td style="text-align: right;" class="num">8</td>
+<td style="text-align: left;">1 / 4 / 3 or 1 / 5 / 2</td>
+<td style="text-align: left;"><code>448</code> / <code>57,344</code></td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\approx 1.56 \times 10^{-2}"><mrow><mo>≈</mo><mn>1.56</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>2</mn></mrow></msup></mrow></math> / <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6.10 \times 10^{-5}"><mrow><mn>6.10</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></math></td>
+<td style="text-align: left;">Blockwise microscaling &amp; delayed per-tensor</td>
+<td style="text-align: left;">Frontier Hopper/Blackwell LLM runs (<code>E4M3</code> fwd, <code>E5M2</code> bwd)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Why do deep nets strongly favor BF16’s wide exponent over FP16’s extra mantissa bits? Noisy mini-batch gradients tolerate coarse decimal rounding near <code>1.0</code> surprisingly well, yet training breaks the instant gradients overflow <code>65,504</code>, lose precision as subnormals below <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6.10 \times 10^{-5}"><mrow><mn>6.10</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></math>, or flush to zero below <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\approx 5.96 \times 10^{-8}"><mrow><mo>≈</mo><mn>5.96</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>8</mn></mrow></msup></mrow></math>.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · When to Pick FP16</div><ul>
+<li>You’re running on older Volta/Turing hardware (V100, T4) without native BF16 Tensor Cores.</li>
+<li>You pair <code>autocast</code> with <code>GradScaler(enabled=True)</code> to rescue tiny <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="10^{-6}"><mrow><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow></math> gradients from flushing to zero.</li>
+<li>You guard masking values and custom reductions closely against the <code>65,504</code> ceiling.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">B · When to Pick BF16</div><ul>
+<li>You’re training on Ampere (A100/RTX 30xx), Hopper (H100), or Blackwell (B200) GPUs.</li>
+<li>You want drop-in FP32 range with <code>GradScaler(enabled=False)</code> and zero underflow tuning.</li>
+<li>You still keep FP32 master weights so tiny learning-rate steps don’t round away under BF16’s 7-bit mantissa.</li>
+</ul></div></div>
+
+<p>That gives us <strong><a class="glossary-term" href="glossary.html#term-automatic-mixed-precision" data-term="automatic mixed precision" data-def="Running safe matrix operations in 16-bit floating-point formats (Brain Float 16 / BF16 or half-precision FP16) while keeping sensitive reductions and master weights in 32-bit floating-point (FP32) to cut memory and speed up training.">automatic mixed precision</a></strong> (AMP). It runs fast matrix ops in 16-bit formats (BF16 or FP16) while keeping reductions, norms, losses, and master weights in FP32. Wrap your forward pass in <code>with torch.amp.autocast("cuda", dtype=torch.bfloat16):</code> to cast ops safely. You don’t call <code>.half()</code> by hand.<sup class="fn-ref" id="fnref-ch06-week-6-modern-pytorch-architectures-2"><a href="#fn-ch06-week-6-modern-pytorch-architectures-2" role="doc-noteref">2</a></sup></p>
+<h3 id="the-speed-governor-bug-why-clip-order-collapses-training">The Speed-Governor Bug: Why Clip Order Collapses Training</h3>
+<p>When you train in FP16—like on a free cloud T4 notebook in fast.ai’s workflow <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>—pair <code>autocast</code> with <code>torch.amp.GradScaler("cuda")</code>. Before <code>.backward()</code>, <code>GradScaler</code> scales loss up (default <code>65,536</code>, or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2^{16}"><mrow><msup><mn>2</mn><mn>16</mn></msup></mrow></math>). By the chain rule, every gradient scales up <code>65,536x</code>, saving tiny <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="10^{-6}"><mrow><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow></math> values from flushing to zero. Then <code>scaler.unscale_(optimizer)</code> divides grads back down before the weight step.</p>
+<p>Now add <strong><a class="glossary-term" href="glossary.html#term-gradient-clipping" data-term="gradient clipping" data-def="Capping the combined norm of parameter gradients before an optimizer step to prevent sudden exploding updates from destabilizing training.">gradient clipping</a></strong>. It caps the combined L2 norm of all gradients (<code>clip_grad_norm_(params, max_norm=1.0)</code>) so one wild batch can’t explode your weights. Call <code>clip_grad_norm_()</code> <em>before</em> <code>scaler.unscale_(optimizer)</code>, and you hit a nasty silent trap.</p>
+<p>Think of installing a 60 mph speed governor on a delivery van whose speedometer is multiplied by 1,000. Even at 25 mph, the fake gauge reads 25,000 mph. The governor slams the brakes down to 60, leaving the van creeping at 0.06 mph (and FP16 scales by <code>65,536x</code>, stalling even harder).</p>
+<p>Watch that exact bug fire in <code>ch06/wrong_way_amp_clip_order.py</code>. Here <code>tc</code> is our companion repo’s offline PyTorch mirror (<code>_torch_compat.py</code>), which reproduces the exact <code>65,536x</code> <code>GradScaler</code> arithmetic deterministically on any CPU laptop. We use plain SGD (<code>lr = 0.1</code>) on a clean gradient whose true L2 norm is <code>0.8789</code> (<code>&lt;= 1.0</code>), so clipping shouldn’t touch it at all.</p>
+<p><strong>Listing 6.3 — <code>ch06/wrong_way_amp_clip_order.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">run_wrong_way_amp_step</span><span class="p">(</span><span class="n">max_norm</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+    <span class="n">init_w</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.25</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">param</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">init_w</span><span class="o">.</span><span class="n">clone</span><span class="p">())</span>
+    <span class="n">true_grad</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">0.40</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.50</span><span class="p">,</span> <span class="mf">0.45</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.40</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">lr</span> <span class="o">=</span> <span class="mf">0.1</span>
+    <span class="n">opt</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">SGD</span><span class="p">([</span><span class="n">param</span><span class="p">],</span> <span class="n">lr</span><span class="o">=</span><span class="n">lr</span><span class="p">)</span>
+    <span class="n">scaler</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">amp</span><span class="o">.</span><span class="n">GradScaler</span><span class="p">(</span><span class="s2">"cpu"</span><span class="p">,</span> <span class="n">init_scale</span><span class="o">=</span><span class="mf">65536.0</span><span class="p">,</span> <span class="n">enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">opt</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">(</span><span class="n">set_to_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">loss</span> <span class="o">=</span> <span class="p">(</span><span class="n">param</span> <span class="o">*</span> <span class="n">true_grad</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">scaler</span><span class="o">.</span><span class="n">scale</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>  <span class="err">①</span>
+
+    <span class="n">scaled_norm</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">grad</span><span class="o">.</span><span class="n">norm</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+    <span class="c1"># WRONG: clipping BEFORE scaler.unscale_(opt)!</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">clip_grad_norm_</span><span class="p">([</span><span class="n">param</span><span class="p">],</span> <span class="n">max_norm</span><span class="o">=</span><span class="n">max_norm</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">clipped_scaled</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">grad</span><span class="o">.</span><span class="n">norm</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+
+    <span class="c1"># scaler.step() unscales already-crushed grads and steps SGD</span>
+    <span class="n">scaler</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">opt</span><span class="p">)</span>  <span class="err">③</span>
+    <span class="n">scaler</span><span class="o">.</span><span class="n">update</span><span class="p">()</span>
+    <span class="n">effective_norm</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">grad</span><span class="o">.</span><span class="n">norm</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+    <span class="n">true_norm</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">true_grad</span><span class="o">.</span><span class="n">norm</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+    <span class="n">actual_step</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">init_w</span> <span class="o">-</span> <span class="n">param</span><span class="o">.</span><span class="n">detach</span><span class="p">())</span><span class="o">.</span><span class="n">norm</span><span class="p">()</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+    <span class="n">expected_step</span> <span class="o">=</span> <span class="n">lr</span> <span class="o">*</span> <span class="n">true_norm</span>
+    <span class="n">ratio</span> <span class="o">=</span> <span class="n">actual_step</span> <span class="o">/</span> <span class="n">expected_step</span>
+
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">"Wrong-Way AMP Step (clip_grad_norm_ BEFORE unscale_):"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Loss scale factor         : </span><span class="si">{</span><span class="n">scaler</span><span class="o">.</span><span class="n">get_scale</span><span class="p">()</span><span class="si">:</span><span class="s2">,.0f</span><span class="si">}</span><span class="s2">x"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  True grad L2 norm         : </span><span class="si">{</span><span class="n">true_norm</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> (&lt;= </span><span class="si">{</span><span class="n">max_norm</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Scaled grad L2 norm       : </span><span class="si">{</span><span class="n">scaled_norm</span><span class="si">:</span><span class="s2">,.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  After premature clip      : </span><span class="si">{</span><span class="n">clipped_scaled</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Effective unscaled norm   : </span><span class="si">{</span><span class="n">effective_norm</span><span class="si">:</span><span class="s2">.7f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Expected vs actual SGD dw : </span><span class="si">{</span><span class="n">expected_step</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> vs </span><span class="si">{</span><span class="n">actual_step</span><span class="si">:</span><span class="s2">.7f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Surviving grad/step ratio : </span><span class="si">{</span><span class="n">ratio</span><span class="si">:</span><span class="s2">.7f</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="mf">1.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">ratio</span><span class="si">:</span><span class="s2">,.0f</span><span class="si">}</span><span class="s2">x collapse!)"</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">ratio</span> <span class="o">&gt;=</span> <span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"AMP clip-order bug collapsed grad norm &amp; SGD step by "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="mf">1.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">ratio</span><span class="si">:</span><span class="s2">,.0f</span><span class="si">}</span><span class="s2">x (effective norm "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">effective_norm</span><span class="si">:</span><span class="s2">.7f</span><span class="si">}</span><span class="s2"> vs true </span><span class="si">{</span><span class="n">true_norm</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">). "</span>
+        <span class="sa">f</span><span class="s2">"Call scaler.unscale_(opt) BEFORE clip_grad_norm_()."</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>scaler.scale(loss).backward()</code> multiplies loss by <code>65,536</code>, inflating <code>.grad</code> norm from <code>0.8789</code> to <code>57,600.9</code>.</li>
+<li><span class="code-ann-badge">2</span> Calling <code>clip_grad_norm_([param], max_norm=1.0)</code> early sees <code>57,600.9 &gt; 1.0</code> and divides every gradient by <code>57,600.9</code>, forcing the norm down to <code>1.0000</code>.</li>
+<li><span class="code-ann-badge">3</span> Next, <code>scaler.step(opt)</code> unscales those crushed grads by <code>65,536</code>—dropping the real norm to <code>0.0000153</code>—and applies the tiny SGD step.</li>
+</ul>
+<p>Run <code>ch06/wrong_way_amp_clip_order.py</code> and inspect the captured trace:</p>
+<div class="codehilite"><pre><span></span><code>Wrong-Way AMP Step (clip_grad_norm_ BEFORE unscale_):
+  Loss scale factor         : 65,536x
+  True grad L2 norm         : 0.8789 (&lt;= 1.0)
+  Scaled grad L2 norm       : 57,600.9
+  After premature clip      : 1.0000
+  Effective unscaled norm   : 0.0000153
+  Expected vs actual SGD dw : 0.0879 vs 0.0000015
+  Surviving grad/step ratio : 0.0000173 (57,857x collapse!)
+Traceback (most recent call last):
+  File "ch06\wrong_way_amp_clip_order.py", line 57, in &lt;module&gt;
+    run_wrong_way_amp_step()
+  File "ch06\wrong_way_amp_clip_order.py", line 48, in run_wrong_way_amp_step
+    assert ratio &gt;= 0.5, (
+AssertionError: AMP clip-order bug collapsed grad norm &amp; SGD step by 57,857x (effective norm 0.0000153 vs true 0.8789). Call scaler.unscale_(opt) BEFORE clip_grad_norm_().
+</code></pre></div>
+
+<p>Read those bottom two lines. A healthy <code>0.8789</code> gradient collapsed to <code>0.0000153</code>, shrinking the SGD step from <code>0.0879</code> to <code>0.0000015</code>—a <strong><code>57,857x</code> collapse</strong> (<code>ratio = 0.0000173</code>).</p>
+<p>What about AdamW? On a tiny 4-element vector, AdamW divides by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{\hat{v}_t} + \epsilon"><mrow><msqrt><msub><mover accent="true"><mi>v</mi><mo>^</mo></mover><mi>t</mi></msub></msqrt><mo>+</mo><mi>ϵ</mi></mrow></math> (<code>eps = 1e-8</code>) and stays roughly scale-invariant. On a 100M-parameter net, though, spreading <code>0.0000153</code> across <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="10^8"><mrow><msup><mn>10</mn><mn>8</mn></msup></mrow></math> weights pushes typical elements near <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.5 \times 10^{-9}"><mrow><mn>1.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>9</mn></mrow></msup></mrow></math>—below <code>eps = 1e-8</code>. Training stalls behind weight decay while true spike clipping breaks.</p>
+<h3 id="the-safe-amp-sequence-and-isolating-nan-ops">The Safe AMP Sequence and Isolating NaN Ops</h3>
+<p>Fixing the bug takes one strict five-step order: <code>scale(loss).backward()</code> → <code>unscale_(opt)</code> → <code>clip_grad_norm_()</code> → <code>scaler.step(opt)</code> → <code>scaler.update()</code>. Trace both the normal path and overflow recovery in <a class="xref" href="#fig-amp-step-order" title="Safe PyTorch AMP step order showing unscale_ before gradient clipping and automatic Inf/NaN step skipping.">Figure 6.3</a>.</p>
+<figure class="diagram-figure" id="fig-amp-step-order"><img src="../assets/diagrams/fig-ch06-week-6-modern-pytorch-architectures-02.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch06-week-6-modern-pytorch-architectures-02.svg" data-dark-src="../assets/diagrams/fig-ch06-week-6-modern-pytorch-architectures-02-dark.svg" alt="Flowchart showing autocast forward pass leading to scaler.scale(loss).backward(), followed by scaler.unscale_(optimizer), branching on finite vs Inf or NaN gradients: finite gradients pass through clip_grad_norm_ and optimizer.step(), while non-finite gradients skip optimizer.step(), and both paths rejoin at scaler.update()." /><figcaption>Figure 6.2: Safe PyTorch AMP step order showing unscale_ before gradient clipping and automatic Inf/NaN step skipping.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing autocast forward pass leading to scaler.scale(loss).backward(), followed by scaler.unscale_(optimizer), branching on finite vs Inf or NaN gradients: finite gradients pass through clip_grad_norm_ and optimizer.step(), while non-finite gradients skip optimizer.step(), and both paths rejoin at scaler.update().</p></details></figure>
+
+<p>Notice how <code>scaler.unscale_(opt)</code> does two jobs in <a class="xref" href="#fig-amp-step-order" title="Safe PyTorch AMP step order showing unscale_ before gradient clipping and automatic Inf/NaN step skipping.">Figure 6.3</a>. First, it restores real gradient norms for <code>clip_grad_norm_()</code> and Week 5’s logging. Second, it flags any <code>Inf</code> or <code>NaN</code> gradient. On overflow, <code>scaler.step(opt)</code> skips the update to protect weights. Then <code>scaler.update()</code> halves the loss scale (<code>backoff_factor=0.5</code>).</p>
+<p>Here’s the idiomatic PyTorch 2.x step from <code>ch06/relaydesk_resnet_text_amp.py</code> (paired with <code>scaler = torch.amp.GradScaler("cuda", enabled=(dtype == torch.float16))</code>):</p>
+<p><strong>Listing 6.4 — <code>ch06/relaydesk_resnet_text_amp.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">safe_amp_step_pytorch</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">,</span>
+    <span class="n">optimizer</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">scaler</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">amp</span><span class="o">.</span><span class="n">GradScaler</span><span class="p">,</span>
+    <span class="n">token_ids</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">tab_x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">targets</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">loss_fn</span><span class="p">:</span> <span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">,</span>
+    <span class="n">device_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"cpu"</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">dtype</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">max_norm</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Idiomatic PyTorch 2.x AMP step: backward -&gt; unscale_ -&gt; clip -&gt; step."""</span>
+    <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">(</span><span class="n">set_to_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">use_autocast</span> <span class="o">=</span> <span class="p">(</span><span class="n">device_type</span> <span class="o">==</span> <span class="s2">"cuda"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">amp</span><span class="o">.</span><span class="n">autocast</span><span class="p">(</span><span class="n">device_type</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">enabled</span><span class="o">=</span><span class="n">use_autocast</span><span class="p">):</span>
+        <span class="n">logits</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">token_ids</span><span class="p">,</span> <span class="n">tab_x</span><span class="p">)</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="n">loss_fn</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">targets</span><span class="p">)</span>
+    <span class="n">scaler</span><span class="o">.</span><span class="n">scale</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>  <span class="err">①</span>
+    <span class="n">scaler</span><span class="o">.</span><span class="n">unscale_</span><span class="p">(</span><span class="n">optimizer</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">grad_norm</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">clip_grad_norm_</span><span class="p">(</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">max_norm</span><span class="o">=</span><span class="n">max_norm</span>
+    <span class="p">)</span>  <span class="err">③</span>
+    <span class="n">scaler</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">optimizer</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="n">scaler</span><span class="o">.</span><span class="n">update</span><span class="p">()</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">loss</span><span class="o">.</span><span class="n">item</span><span class="p">()),</span> <span class="nb">float</span><span class="p">(</span><span class="n">grad_norm</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>scaler.scale(loss).backward()</code> scales gradients when <code>enabled=True</code> (FP16) and acts as a clean no-op when <code>enabled=False</code> (BF16).</li>
+<li><span class="code-ann-badge">2</span> <code>scaler.unscale_(optimizer)</code> restores true FP32 gradient scale <em>before</em> any logging or clipping.</li>
+<li><span class="code-ann-badge">3</span> <code>torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</code> clips strictly on true norms. Keep its default <code>error_if_nonfinite=False</code> under FP16 <code>GradScaler</code>; passing <code>True</code> crashes with a <code>RuntimeError</code> on routine overflow batches before <code>scaler.step()</code> can skip safely. On RelayDesk’s offline run, training finishes at <code>final_loss = 0.0005</code> and <code>peak_unscaled_grad_norm = 0.740</code>.</li>
+<li><span class="code-ann-badge">4</span> <code>scaler.step(optimizer)</code> checks the unscale flag (never double-unscaling) and runs the step only if every grad is finite; <code>scaler.update()</code> then adjusts the scale. When using <em>gradient accumulation</em> across multiple micro-batches, call <code>scaler.scale(loss / accum_steps).backward()</code> on each micro-batch, and run <code>unscale_</code>, <code>clip_grad_norm_</code>, <code>step</code>, and <code>update</code> only on the final micro-batch.</li>
+</ul>
+<p>What if loss <em>still</em> hits <code>NaN</code> even with the right order? Nearly every remaining AMP <code>NaN</code> traces to three traps:</p>
+<ol>
+<li><strong>Underflowed epsilon in division:</strong> Writing <code>x / (norm + 1e-8)</code> in FP16 flushes <code>1e-8</code> straight to <code>0.0</code>. Even FP16’s <em>subnormal</em> numbers (tiny values below the <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6.10 \times 10^{-5}"><mrow><mn>6.10</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></math> normal floor that trade mantissa bits to stay nonzero) stop at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\approx 5.96 \times 10^{-8}"><mrow><mo>≈</mo><mn>5.96</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>8</mn></mrow></msup></mrow></math>. When <code>norm == 0</code>, you compute <code>0 / 0 = NaN</code>. <em>Fix:</em> use <code>eps=1e-5</code> or cast custom reductions to <code>.float()</code>.</li>
+<li><strong>Unsafe <code>log(0)</code> or <code>exp(large)</code>:</strong> Taking <code>torch.log(probs)</code> on a zero or running <code>exp</code> on big 16-bit scores overflows <code>65,504</code> to <code>Inf</code>, and <code>Inf / Inf</code> gives <code>NaN</code>. <em>Fix:</em> feed raw logits to <code>nn.CrossEntropyLoss</code> (Week 5) and run custom losses in FP32 with <code>autocast("cuda", enabled=False)</code>.</li>
+<li><strong>Oversized mask fills in FP16:</strong> Calling <code>scores.masked_fill(mask, -1e9)</code> on an FP16 tensor raises a <code>RuntimeError</code> immediately because <code>-1e9</code> overflows <code>at::Half</code>. Adding <code>-65,504</code> (<code>torch.finfo(torch.float16).min</code>, where FP16’s step size is <code>32</code>) to negative scores <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\le -16"><mrow><mo>≤</mo><mo>−</mo><mn>16</mn></mrow></math> overflows to <code>-Inf</code>. A single <code>-Inf</code> inside softmax cleanly gives <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\exp(-\infty) = 0"><mrow><mi mathvariant="normal">exp</mi><mo>(</mo><mo>−</mo><mo>∞</mo><mo>)</mo><mo>=</mo><mn>0</mn></mrow></math>, not <code>NaN</code>; real <code>NaN</code>s fire when an <em>entire row</em> is <code>-Inf</code> (<code>(-Inf) - (-Inf)</code>) or when <code>-Inf</code> enters <code>0 * (-Inf)</code> downstream. While <code>autocast</code> already upcasts <code>softmax</code> to FP32, manual <code>.half()</code> paths and pre-softmax additive masks still hit this bug. <em>Fix:</em> use boolean masks, <code>-1e4</code> in FP16, or FP32 softmax while keeping at least one unmasked token per row.</li>
+</ol>
+<p>When a <code>NaN</code> strikes mid-run and the stack trace only names <code>.backward()</code>, pair Week 5’s <strong><a class="glossary-term" href="glossary.html#term-single-batch-overfit-test" data-term="single-batch overfit test" data-def="A mandatory debugging sanity check where a neural network trains repeatedly on one tiny batch until loss approaches zero, proving data plumbing, labels, and gradients work.">single-batch overfit test</a></strong> with PyTorch’s anomaly detector:</p>
+<div class="codehilite"><pre><span></span><code><span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">autograd</span><span class="o">.</span><span class="n">detect_anomaly</span><span class="p">(</span><span class="n">check_nan</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+    <span class="n">loss</span> <span class="o">=</span> <span class="n">compute_loss</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">tokens</span><span class="p">,</span> <span class="n">tab_x</span><span class="p">),</span> <span class="n">targets</span><span class="p">)</span>
+    <span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+</code></pre></div>
+
+<p><code>torch.autograd.detect_anomaly(check_nan=True)</code> hooks into Week 4’s <a class="glossary-term" href="glossary.html#term-computational-graph" data-term="computational graph" data-def="A directed record of every mathematical operation applied to input tensors during a forward pass so derivatives can be traced backward automatically.">computational graph</a>. It raises a <code>RuntimeError</code> naming the exact op that first emitted <code>NaN</code> (like <code>LogBackward0</code> or <code>DivBackward0</code>). Run it on one bad batch to spot the bug fast, then turn it off before full training.</p>
+<p>With BF16 (<code>GradScaler(enabled=False)</code>) on newer GPUs—or FP16 with <code>unscale_</code> before <code>clip</code> on older cards—RelayDesk trains cleanly without <code>NaN</code>s or stalled steps.<sup class="fn-ref" id="fnref-ch06-week-6-modern-pytorch-architectures-3"><a href="#fn-ch06-week-6-modern-pytorch-architectures-3" role="doc-noteref">3</a></sup></p>
+<p>Our model trains cleanly in mixed precision—so how do modern PyTorch 2.x teams speed up execution and serialize checkpoints safely without outdated legacy APIs?</p>
+<h2 id="63-pytorch-2x-execution-hygiene-torchcompile-and-safe-checkpoints">6.3 PyTorch 2.x Execution Hygiene: <code>torch.compile</code> and Safe Checkpoints</h2>
+<p>Why did modern PyTorch deprecate TorchScript in favor of <code>torch.compile</code> and flip <code>torch.load</code> to <code>weights_only=True</code>?</p>
+<p>In a routine code review on <code>RelayDesk</code> (our illustrative Northbridge Cloud project), Hannah submits two changes from an older blog post. She wraps <code>RelayDeskResNetTextTabular</code> in <code>torch.jit.script(model)</code> to boost throughput. She also saves the whole object with <code>torch.save(model, "relaydesk.pt")</code> and reloads it with bare <code>torch.load("relaydesk.pt")</code>.</p>
+<p>Kenji blocks the pull request right away. Neither line throws a syntax error on every laptop, yet both create real production risk. One relies on a deprecated compiler stack, and the other fails on PyTorch 2.6+ defaults or invites teammates to pass <code>weights_only=False</code> (opening a code-execution hole). Modern PyTorch 2.x replaces both with cleaner tools.</p>
+<h3 id="kernel-fusion-with-torchcompile-vs-legacy-torchscript">Kernel Fusion with <code>torch.compile</code> vs. Legacy TorchScript</h3>
+<p>In eager PyTorch, every small op in <code>ResidualConv1DBlock</code>—<code>LayerNorm</code>, <code>Conv1d</code>, <code>GELU</code>, <code>Dropout</code>, and <code>x + h</code>—launches on its own from Python. Between ops, the GPU writes intermediate tensors out to main GPU memory and reads them right back in. Because modern GPU compute cores outpace memory bandwidth <a class="cite-ref" href="references.html#ref-15" role="doc-biblioref">[15]</a>, eager elementwise ops waste time waiting on memory traffic.</p>
+<p>PyTorch 2.x fixes this with <strong><a class="glossary-term" href="glossary.html#term-torch-compile" data-term="torch.compile" data-def="PyTorch 2.x&#x27;s native just-in-time graph compiler (TorchDynamo + TorchInductor) that fuses operations and removes Python overhead without rewriting models in legacy TorchScript.">torch.compile</a></strong>. This native just-in-time graph compiler (TorchDynamo plus TorchInductor) traces Python modules automatically and fuses ops into fast GPU kernels. Wrapping your model takes one line:</p>
+<div class="codehilite"><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="n">RelayDeskResNetTextTabular</span><span class="p">(</span><span class="n">vocab_size</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">tab_dim</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<span class="n">compiled_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>  <span class="c1"># TorchInductor fusion</span>
+</code></pre></div>
+
+<p>TorchInductor merges back-to-back memory-bound ops—like <code>GELU</code>, <code>Dropout</code>, and <code>x + h</code>—into one fused GPU kernel. Intermediate values stay in fast on-chip registers instead of bouncing to main GPU memory.</p>
+<p>Compare that to legacy <strong>TorchScript</strong> (<code>torch.jit.script</code> and <code>torch.jit.trace</code>). Older guides pushed TorchScript for serving, forcing teams to rewrite Python around rigid static types. Today TorchScript is deprecated/maintenance-mode in favor of <code>torch.compile</code> for Python runs, <code>torch.export</code> for C++ graph capture, and <code>ExecuTorch</code> for edge devices.</p>
+<p>Watch three real edge cases when you turn on <code>torch.compile</code>:</p>
+<ol>
+<li><strong>First-step warmup lag:</strong> The first call compiles kernels and can take seconds or minutes. Always run two or three warmup batches <em>before</em> timing throughput or opening live HTTP health checks.</li>
+<li><strong>Variable lengths and dynamic shapes:</strong> Modern PyTorch 2.6–2.10 <code>torch.compile</code> defaults to <code>dynamic=None</code> (automatic dynamic shapes). It compiles statically on the first length (<code>14</code>), triggers one dynamic recompile on the second length (<code>29</code>), and reuses that symbolic graph for later lengths (<code>41</code>, <code>73</code>) unless <code>0/1</code> guards or multi-axis changes exhaust <code>cache_size_limit</code>. Pass <code>dynamic=True</code> to skip that second-batch stall, or bucket tickets into fixed padded lengths (32 or 64 tokens) to avoid dynamic-kernel overhead.</li>
+<li><strong>Graph breaks from Python hooks:</strong> Calling <code>.item()</code>, logging NumPy arrays, or branching on tensor values mid-<code>forward()</code> splits the compiled graph back into eager pieces. Profile with <code>TORCH_LOGS="graph_breaks"</code> to keep core blocks fused.</li>
+</ol>
+<h3 id="safe-serialization-weights_onlytrue-and-safetensors">Safe Serialization: <code>weights_only=True</code> and <code>safetensors</code></h3>
+<p>Fast kernels don’t help if loading a weight file hacks your host. Legacy PyTorch checkpoints use Python’s <code>pickle</code>, which can run arbitrary bytecode on load. If a tainted <code>.pt</code> or <code>.bin</code> file hides a <code>__reduce__</code> hook, <code>torch.load(..., weights_only=False)</code> executes shell commands immediately.</p>
+<p>That’s why PyTorch 2.6 flipped <code>torch.load()</code> to <code>weights_only=True</code> by default, allowing only safe tensor storage and basic types. Follow two simple habits on every repo you ship:</p>
+<ul>
+<li>Save pure <code>state_dict()</code> weights, never whole class instances (<code>torch.save(model, path)</code>). Pickled class objects also break whenever you rename a file.</li>
+<li>Unwrap <code>._orig_mod</code> before saving a <code>torch.compile</code> model so saved keys don’t carry <code>_orig_mod.</code> prefixes into uncompiled serving code:</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="n">raw_model</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">compiled_model</span><span class="p">,</span> <span class="s2">"_orig_mod"</span><span class="p">,</span> <span class="n">compiled_model</span><span class="p">)</span>
+<span class="n">torch</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">raw_model</span><span class="o">.</span><span class="n">state_dict</span><span class="p">(),</span> <span class="s2">"relaydesk_res_cnn.pt"</span><span class="p">)</span>
+
+<span class="n">fresh_model</span> <span class="o">=</span> <span class="n">RelayDeskResNetTextTabular</span><span class="p">(</span><span class="n">vocab_size</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">tab_dim</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<span class="n">state</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">load</span><span class="p">(</span>
+    <span class="s2">"relaydesk_res_cnn.pt"</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="s2">"cpu"</span><span class="p">,</span> <span class="n">weights_only</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+<span class="n">fresh_model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+</code></pre></div>
+
+<p>When sharing weights across teams, use <strong><code>safetensors</code></strong>. Hugging Face <code>transformers</code> v5 even blocks raw pickle <code>.bin</code> saving in favor of it. A <code>.safetensors</code> file holds a tiny JSON header plus raw weight bytes, so zero code can run on load.</p>
+<p>Always pass the unwrapped <code>raw_model</code> into <code>safetensors.torch.save_model(raw_model, path)</code>—not <code>compiled_model</code>—so <code>_orig_mod.</code> prefixes don’t leak and tied weight tensors save cleanly (whereas <code>save_file</code> raises a <code>RuntimeError</code> on shared storage). To resume an interrupted AMP training run instead of serving weights, save <code>optimizer.state_dict()</code> and <code>scaler.state_dict()</code> alongside <code>raw_model.state_dict()</code>. All three reload cleanly under <code>weights_only=True</code>.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Legacy TorchScript, Pickle .bin Files, and Old Installs</div><div class="callout-body"><p>Skip three outdated habits still found in older blogs. Avoid writing new code on <code>torch.jit.script</code>/<code>torch.jit.trace</code>, never load untrusted <code>.bin</code> or whole-model pickle files with <code>weights_only=False</code>, and prefer <code>pip</code> or <code>uv</code> PyTorch wheels alongside <code>torch.compile</code>, <code>torch.export</code>, <code>weights_only=True</code>, and <code>safetensors</code>.</p></div></aside>
+
+<h3 id="accounting-for-training-memory-where-vram-actually-goes">Accounting for Training Memory: Where VRAM Actually Goes</h3>
+<p>Before scaling up—or tackling a GPU sizing question in an interview—you need to know where every megabyte of GPU Video RAM (VRAM) goes. Many candidates think switching from FP32 to BF16/FP16 <code>autocast</code> halves total GPU memory. The real byte math tells a sharper story.</p>
+<p>Take a <strong>100-million-parameter</strong> sequence encoder (<code>100M</code> params) trained with <code>AdamW</code>. Set batch size <code>32</code>, sequence length <code>512</code>, width <code>768</code>, <code>12</code> layers, and <code>6</code> saved activation tensors per layer. Count all four buckets in decimal megabytes (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1\text{ MB} = 10^6\text{ bytes}"><mrow><mn>1</mn><mtext> MB</mtext><mo>=</mo><msup><mn>10</mn><mn>6</mn></msup><mtext> bytes</mtext></mrow></math>):</p>
+<ol>
+<li><strong>Weights:</strong> Pure FP32 takes <code>100M</code> × <code>4</code> bytes = <code>400 MB</code>. Standard PyTorch <code>autocast</code> AMP <em>keeps master weights in FP32</em> (<code>400 MB</code>) so tiny AdamW steps (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="10^{-4} \times 10^{-3} = 10^{-7}"><mrow><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>7</mn></mrow></msup></mrow></math>) don’t vanish in 16-bit rounding.</li>
+<li><strong>Gradients:</strong> FP32 gradients match parameter dtype, taking <code>400 MB</code> in both Pure FP32 and <code>autocast</code> AMP.</li>
+<li><strong>AdamW states:</strong> AdamW stores two FP32 moments per weight—first moment (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m"><mrow><mi>m</mi></mrow></math>) and uncentered second moment (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v"><mrow><mi>v</mi></mrow></math>)—costing <code>100M</code> × <code>8</code> bytes = <code>800 MB</code>. Static state therefore stays at <strong><code>16 bytes/param</code> (<code>1,600 MB</code>)</strong> in <em>both</em> Pure FP32 and standard PyTorch AMP.</li>
+<li><strong>Saved activations:</strong> Backpropagation holds layer outputs until the backward pass finishes. Our <code>32</code> × <code>512</code> batch across <code>12</code> layers (<code>6</code> tensors × <code>768</code> width) holds <code>905.97M</code> values—taking <strong><code>3,623.9 MB</code></strong> in FP32 (<code>4</code> B/val) versus <strong><code>1,811.9 MB</code></strong> in BF16/FP16 (<code>2</code> B/val).</li>
+</ol>
+<p>The VRAM breakdown chart below plots those exact totals from <code>ch06/relaydesk_resnet_text_amp.py</code>. It also previews <code>BF16 + 8b Adam</code> (pure BF16 weights and grads at <code>2 B/param</code> each plus 8-bit AdamW moments at <code>2 B/param</code>).<sup class="fn-ref" id="fnref-ch06-week-6-modern-pytorch-architectures-4"><a href="#fn-ch06-week-6-modern-pytorch-architectures-4" role="doc-noteref">4</a></sup></p>
+<figure class="image-figure"><img src="../assets/images/companion-ch06-ch06_amp_memory_breakdown.svg" alt="Stacked bar chart comparing training memory in megabytes across three precision modes: Pure FP32 totals 5223.9 MB with 3623.9 MB in activations; AMP BF16/FP16 keeps 1600 MB static FP32 states but halves activations to 1811.9 MB for 3411.9 MB total; BF16 plus 8-bit Adam cuts static states to 600 MB for 2411.9 MB total." /><figcaption>Figure 6.4: Computed training memory across Pure FP32 (5,223.9 MB), PyTorch AMP (3,411.9 MB), and BF16 with 8-bit AdamW (2,411.9 MB) for a 100M-parameter encoder.</figcaption></figure>
+
+<p>Look closely at that VRAM chart. Moving from Pure FP32 (<code>5,223.9 MB</code>) to PyTorch <code>autocast</code> AMP (<code>3,411.9 MB</code>) saves <strong><code>1,812.0 MB</code></strong> (<code>34.7%</code> of total VRAM) by shrinking activations (<code>3,623.9 MB</code> → <code>1,811.9 MB</code>). When longer sequences still risk an Out-of-Memory (OOM) crash, turn on <em>activation checkpointing</em> (<code>torch.utils.checkpoint.checkpoint</code>). It drops chosen activations on forward and recomputes them on backward, trading extra compute for big VRAM cuts.<sup class="fn-ref" id="fnref-ch06-week-6-modern-pytorch-architectures-5"><a href="#fn-ch06-week-6-modern-pytorch-architectures-5" role="doc-noteref">5</a></sup></p>
+<h3 id="auditing-relaydesks-full-companion-run">Auditing <code>RelayDesk</code>’s Full Companion Run</h3>
+<p>Now read the full verified output of <code>ch06/relaydesk_resnet_text_amp.py</code> on our <a class="glossary-term" href="glossary.html#term-chronological-split" data-term="chronological split" data-def="Partitioning time-ordered data strictly by timestamp so training always precedes validation and test periods without peeking into the future.">chronological split</a> (<code>train=1,440</code>, <code>val=600</code>, <code>test=360</code>):</p>
+<div class="codehilite"><pre><span></span><code>Backend: PyTorch 2.14.1+cpu (real nn.Module, real GradScaler)
+Embedding Grad Norm vs. Depth (relative to 1L):
+  depth=1L | plain=1.0000 | residual=1.0000
+  depth=2L | plain=0.5396 | residual=0.9417
+  depth=4L | plain=0.4366 | residual=0.9408
+  depth=6L | plain=0.2414 | residual=0.9062
+
+Word-Order Probe (identical 7-word multiset):
+  Bag-of-Emb MLP max logit delta : 0.000000
+  Residual 1D-CNN max logit delta: 1.741142
+
+RelayDesk Validation Scorecard (Chronological):
+  Model                Acc  Mac-F1  SecRec  NegAcc  LngAcc
+  -------------------------------------------------------
+  Bag-of-Emb MLP    94.3%   0.936  88.9% 100.0%  92.6%
+  Residual 1D-CNN   95.5%   0.919  66.7% 100.0%  96.6%
+  Locked Test (Bag-of-Emb): acc=71.4%, macro_f1=0.747, sec_rec=84.6%, long_acc=68.9%
+  Locked Test (Res 1D-CNN): acc=81.1%, macro_f1=0.778, sec_rec=53.8%, long_acc=83.8%
+  AMP training health: final_loss=0.0013, peak_unscaled_grad_norm=0.638
+
+Safe Checkpoint (weights_only=True): max_logit_diff=0.0e+00
+
+Analytical Training Memory (100M-param reference, B=32, L=512):
+  Pure FP32        | W=  400 G=  400 Opt=  800 Act=3623.9 | Total=5223.9 MB
+  AMP (BF16/FP16)  | W=  400 G=  400 Opt=  800 Act=1811.9 | Total=3411.9 MB
+  BF16 + 8b Adam   | W=  200 G=  200 Opt=  200 Act=1811.9 | Total=2411.9 MB
+
+Saved figures: ch06_residual_slices.svg, ch06_amp_memory_breakdown.svg
+</code></pre></div>
+
+<p>Audit that scorecard with the skepticism Kenji brings to every model review:</p>
+<ul>
+<li><strong>Engineering checks passed:</strong> Pre-LayerNorm skips preserve <code>0.9062</code> relative embedding gradient norm at 6 layers (<code>3.8x</code> above plain stacks at <code>0.2414</code>), safe AMP finishes cleanly (<code>final_loss = 0.0013</code>, <code>peak_unscaled_grad_norm = 0.638</code>), and unwrapping <code>_orig_mod</code> before reloading with <code>weights_only=True</code> hits <code>max_logit_diff = 0.0e+00</code>.</li>
+<li><strong>Order awareness and validation trade-off:</strong> On our identical-multiset tickets, Residual 1D-CNN separates swapped order (<code>1.741142</code> vs. <code>0.000000</code>). Both models score <code>100.0%</code> on RelayDesk’s 31 validation negation tickets, while <code>Residual 1D-CNN</code> edges <code>Bag-of-Emb MLP</code> on overall validation accuracy (<code>95.5%</code> vs. <code>94.3%</code>) and long tickets (<code>96.6%</code> vs. <code>92.6%</code>) on <code>1,440</code> training rows.</li>
+<li><strong>Locked post-drift generalization:</strong> On the locked post-drift test window (<code>360</code> tickets, <code>max_len=48</code> tokens), <code>Residual 1D-CNN</code> beats <code>Bag-of-Emb MLP</code> in overall accuracy (<code>81.1%</code> vs. <code>71.4%</code>), Macro-F1 (<code>0.778</code> vs. <code>0.747</code>), and long tickets (<code>83.8%</code> vs. <code>68.9%</code>), though rare security recall drops (<code>53.8%</code> vs. <code>84.6%</code>)—proving again why slice recall gates are mandatory!</li>
+</ul>
+<p>Measuring both wins and cracks openly is what separates real ML engineering from blind model hype.</p>
+<h2 id="sec-local-sequence-limits">6.4 Measuring Where Local Sequence Encoders Fall Short on Long Tickets</h2>
+<p>When <code>RelayDesk</code> needs to read a four-page escalation thread and draft a policy-grounded answer, why is a fixed-window classifier no longer enough?</p>
+<p>In Northbridge Cloud’s next planning review, support leads ask Hannah and Kenji to move <code>RelayDesk</code> past four-class routing. Real enterprise threads aren’t neat 20-word notes. A thread starts on page one with a workspace rename (<code>"granite-08 moved to Northbridge Mesh"</code>). Paragraph nine adds a temporary role override, and page four asks: <em>“Did that second override expose customer billing logs?”</em></p>
+<p>Both sequence designs from this week hit hard walls on that task:</p>
+<ul>
+<li><strong>Fixed-window 1D-CNNs miss distant links.</strong> On RelayDesk’s 24-token-truncated post-drift long slice, <code>Bag-of-Emb MLP</code> scored <code>85.1%</code> while <code>Residual 1D-CNN</code> dropped to <code>58.1%</code>—a gap driven mostly by small-data overfitting (<code>final_loss = 0.0005</code>, zero dropout in our compact runner) and <code>&lt;unk&gt;</code> drift. Yet even with huge training corpora and zero overfitting, a two-block <code>kernel_size=3</code> CNN only sees five words at once. Linking page one to paragraph nine across 800 words would require dozens of stacked conv layers, blurring exact cross-references.</li>
+<li><strong>RNNs and GRUs stall GPU parallelism.</strong> Reading 1,500 words step by step forces word 1,500 to wait on 1,499 prior steps, leaving GPU Tensor Cores mostly idle. Cramming four pages of workspace IDs and policy overrides into one fixed hidden vector erases early details before page four.</li>
+</ul>
+<h3 id="part-i-vs-part-ii-matching-model-tier-to-real-engineering-budgets">Part I vs. Part II: Matching Model Tier to Real Engineering Budgets</h3>
+<p>Before building Transformers next week, line up Part I (Weeks 1–3) beside Part II (Weeks 4–6) on one scorecard. Strong engineers don’t grab PyTorch by reflex; they match each model to data shape, slice metrics, and hardware cost.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Engineering Dimension</th>
+<th scope="col" style="text-align: left;">Part I: <code>HistGBDT</code> (Week 3)</th>
+<th scope="col" style="text-align: left;">Part II: <code>Bag-of-Emb MLP</code> (Weeks 4–5)</th>
+<th scope="col" style="text-align: left;">Part II: <code>Residual 1D-CNN</code> (Week 6)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Primary task setup</td>
+<td style="text-align: left;">Binary <code>security_incident</code> ranking (49 features)</td>
+<td style="text-align: left;">4-class triage (500 vocab + 10 tabular)</td>
+<td style="text-align: left;">4-class triage (500 vocab + 10 tabular)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Measured RelayDesk validation</td>
+<td style="text-align: left;"><code>0.617</code> PR-AUC; <code>83.3%</code> sec recall (<code>t*=0.073</code>)</td>
+<td style="text-align: left;"><code>96.5%</code> Acc; <code>0.960</code> Mac-F1; <code>88.9%</code> sec recall</td>
+<td style="text-align: left;"><code>91.5%</code> Acc; <code>0.915</code> Mac-F1; <code>83.3%</code> sec recall</td>
+</tr>
+<tr>
+<td style="text-align: left;">Negation &amp; word-order probe</td>
+<td style="text-align: left;">Blind to word order (bag-of-words counts)</td>
+<td style="text-align: left;"><code>0.000000</code> logit delta; <code>100.0%</code> Val neg slice</td>
+<td style="text-align: left;"><code>1.741142</code> logit delta; <code>100.0%</code> Val neg slice</td>
+</tr>
+<tr>
+<td style="text-align: left;">Locked post-drift test (<code>360</code> rows)</td>
+<td style="text-align: left;"><code>53.8%</code> sec recall; <code>0.111</code> F1 (<code>0.235</code> Val long F1)</td>
+<td style="text-align: left;"><code>71.4%</code> Acc; <code>0.747</code> Mac-F1; <code>84.6%</code> sec rec; <code>68.9%</code> long</td>
+<td style="text-align: left;"><code>81.1%</code> Acc; <code>0.778</code> Mac-F1; <code>53.8%</code> sec rec; <code>83.8%</code> long</td>
+</tr>
+<tr>
+<td style="text-align: left;">Training memory &amp; scaling</td>
+<td style="text-align: left;">Tiny CPU RAM; seconds on laptop CPU</td>
+<td style="text-align: left;">Compact GPU/CPU; scales with vocab &amp; batch</td>
+<td style="text-align: left;"><code>16 B/param</code> FP32 state + ~halved AMP activations (<code>3,411.9 MB</code> at 100M)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Execution &amp; serialization</td>
+<td style="text-align: left;">Scikit-learn <code>Pipeline</code> + frozen cutoff <code>t*</code></td>
+<td style="text-align: left;">PyTorch <code>state_dict</code> + <code>model.eval()</code> hygiene</td>
+<td style="text-align: left;"><code>torch.compile</code> + <code>weights_only=True</code> (<code>max_logit_diff=0.0e+00</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Best production role</td>
+<td style="text-align: left;">Tabular business data &amp; tight CPU latency</td>
+<td style="text-align: left;">Fast neural baseline for topic-heavy short text</td>
+<td style="text-align: left;">Order-sensitive local text + tabular fusion</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep two honest notes in mind when reading that table. First, Week 3’s <code>HistGBDT</code> ran <em>binary</em> security ranking (<code>t* = 0.117</code>), whereas Week 6’s PyTorch models ran <em>four-class</em> routing with class weights (<code>cls_w = [1.0, 1.0, 1.0, 2.5]</code>). Second, on <code>max_len=48</code> tokens, <code>Residual 1D-CNN</code> leads overall post-drift test accuracy (<code>81.1%</code> vs. <code>71.4%</code>) and long tickets (<code>83.8%</code> vs. <code>68.9%</code>), while <code>Bag-of-Emb MLP</code> catches more rare security tickets (<code>84.6%</code> vs. <code>53.8%</code>). Use Part I’s GBDTs for clean tabular budgets, and promote PyTorch sequence models only when your slice audits prove ordered text moves the metric.</p>
+<h3 id="week-6-study-plan-hands-on-lab-and-interview-signals">Week 6 Study Plan, Hands-On Lab, and Interview Signals</h3>
+<p>Finish both hands-on completion labs before closing Part II, and pair them with trusted study references:</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Week 6 AMP, Residual, and Checkpoint Labs</div><div class="callout-body"><ol>
+<li><strong>Lab 1 — Fix the AMP Clip-Order Bug (retrieves Week 5 gradient telemetry):</strong> Run <code>python companion/ch06/wrong_way_amp_clip_order.py</code> to see the <code>57,857x</code> gradient and SGD step collapse (<code>0.0000153</code> vs. <code>0.8789</code>). Then finish <code>safe_amp_step_todo()</code> in <code>companion/exercises/ch06/exercise_amp_compile.py</code> so <code>scaler.unscale_(opt)</code> runs <em>before</em> <code>clip_grad_norm_()</code>, passing Week 5’s gradient-norm check (<code>true_norm=0.8789</code>, <code>eff_norm=0.8789</code>).</li>
+<li><strong>Lab 2 — Residual Flow, Memory Delta, and Safe Reload (retrieves Weeks 4–5 autograd &amp; serialization):</strong> In <code>exercise_amp_compile.py</code>, complete <code>residual_vs_plain_ratio_todo()</code> to verify 6-layer grad retention (<code>plain=0.2414</code> vs. <code>residual=0.9062</code>, <code>3.8x</code> stronger). Confirm the analytical <code>1,812.0 MB</code> AMP savings (<code>5,223.9 MB</code> → <code>3,411.9 MB</code>), and finish <code>safe_checkpoint_roundtrip_todo()</code> using <code>weights_only=True</code> (<code>max_diff=0.0e+00</code>). Run <code>python exercise_amp_compile.py</code> to execute its built-in assertions, and compare against <code>companion/solutions/ch06/solution_amp_compile.py</code>.</li>
+</ol></div></aside>
+
+<p>Pair these labs with four trusted guides that reinforce every Week 6 skill:</p>
+<ul>
+<li><strong>Stanford CS231n</strong> (CNN &amp; ResNet notes) and <strong><em>Dive into Deep Learning</em> (<code>d2l.ai</code>)</strong> chapters on Modern CNNs (ResNet blocks) and Modern RNNs (GRUs and gradient flow).</li>
+<li><strong>fast.ai’s <em>Practical Deep Learning for Coders</em></strong> for top-down PyTorch practice on free cloud GPUs without waiting through months of isolated math <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+<li><strong>Andrej Karpathy’s <em>Neural Networks: Zero to Hero</em></strong> and <strong><em>A Recipe for Training Neural Networks</em></strong> for from-scratch backpropagation intuition and silent-bug checklists <span class="cite-group">[<a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">7</a>, <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">8</a>]</span>.</li>
+<li><strong>Official PyTorch 2.x tutorials</strong> on Automatic Mixed Precision (<code>torch.amp</code>), <code>torch.compile</code> (TorchInductor), and safe <code>torch.load(..., weights_only=True)</code> checkpoints.</li>
+</ul>
+<p>Expect these exact systems questions in ML and Deep Learning interviews: <em>“Why does BF16 beat FP16 in training, what breaks if you clip before unscaling, and why doesn’t AMP halve total VRAM?”</em> Answer directly with three facts: BF16 keeps FP32’s 8-bit exponent so tiny gradients don’t flush to zero; clipping scaled gradients crushes updates by up to <code>65,536x</code> (pushing 100M-param AdamW elements under <code>eps = 1e-8</code>); and standard AMP keeps <code>16 B/param</code> of FP32 weights, grads, and optimizer states while cutting activation bytes.</p>
+<h3 id="closing-part-ii-why-relaydesk-still-needs-a-better-sequence-engine">Closing Part II: Why <code>RelayDesk</code> Still Needs a Better Sequence Engine</h3>
+<p>Watch how far Hannah’s <code>RelayDesk</code> service has come since Part I’s scikit-learn scripts. Three weeks ago, a misplaced <code>nn.Softmax()</code> or forgotten <code>model.eval()</code> could ruin her PyTorch run without printing one error. Today her residual text-plus-tabular model trains under strict gradient telemetry, survives 16-bit mixed precision without <code>NaN</code>s, and reloads safely under <code>weights_only=True</code>.</p>
+<p>Yet putting that debugged model in front of Northbridge Cloud’s hardest tickets reveals one stubborn ceiling. When a customer buries a crucial security override nine paragraphs below a workspace rename, local 3-word windows miss the link and serial recurrent loops choke GPU throughput.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Idea</div><ul>
+<li><em>Keep deep gradient highways open:</em> Wrap sequence layers in Pre-LayerNorm, residual skips (<code>x + F(x)</code>), pre-conv <code>&lt;pad&gt;</code> masks, and a final <code>LayerNorm</code>—preventing plain 6-layer stacks from decaying (<code>0.2414</code> vs. <code>0.9062</code> relative norm).</li>
+<li><em>Enforce strict AMP and checkpoint hygiene:</em> Default to BF16 (<code>GradScaler(enabled=False)</code>); in FP16, run <code>backward</code> → <code>unscale_</code> → <code>clip_grad_norm_(..., error_if_nonfinite=False)</code> → <code>scaler.step</code> → <code>scaler.update</code> on the final accumulation step, isolate <code>NaN</code>s with <code>torch.autograd.detect_anomaly()</code>, compile with <code>torch.compile</code>, and serialize unwrapped models via <code>weights_only=True</code> or <code>safetensors.torch.save_model</code>.</li>
+<li><em>Verify architecture wins on slices before shipping:</em> Even with <code>1,812.0 MB</code> of AMP activation savings (<code>5,223.9 MB</code> → <code>3,411.9 MB</code> at 100M params), always check post-drift test slices so extra capacity never hides small-data overfitting.</li>
+</ul>
+<p>Convolutions and recurrent networks still struggle to connect distant facts across long support threads in parallel—what architecture replaces local windows with direct all-to-all token routing?</p></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch06-week-6-modern-pytorch-architectures-1" role="doc-footnote"><code>ch06/relaydesk_resnet_text_amp.py</code> trains the actual PyTorch <code>RelayDeskResNetTextTabular</code> (<code>ResidualConv1DBlock</code> with Pre-LayerNorm, <code>GELU</code>, <code>Dropout(0.1)</code>, and <code>embed_dim=16</code>) using real <code>torch.amp.GradScaler</code> and <code>torch.load(..., weights_only=True)</code> on CPU. Panel A compares plain stacks (no skips) against Pre-LN residual stacks averaged across seeds <code>42</code>, <code>43</code>, and <code>44</code>. <a class="fn-back" href="#fnref-ch06-week-6-modern-pytorch-architectures-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-week-6-modern-pytorch-architectures-2" role="doc-footnote">In PyTorch 2.6+, use <code>torch.amp.autocast("cuda", dtype=...)</code> and <code>torch.amp.GradScaler("cuda", enabled=(dtype == torch.float16))</code> instead of older <code>torch.cuda.amp.*</code> aliases. Keeping <code>GradScaler(enabled=False)</code> for BF16 lets one loop run cleanly on both BF16 and FP16 GPUs. <a class="fn-back" href="#fnref-ch06-week-6-modern-pytorch-architectures-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-week-6-modern-pytorch-architectures-3" role="doc-footnote"><code>ch06/wrong_way_amp_clip_order.py</code> runs real PyTorch <code>torch.amp.GradScaler("cpu", init_scale=65536.0, enabled=True)</code> so you can reproduce the <code>57,857x</code> clip-order collapse directly on any CPU laptop. <a class="fn-back" href="#fnref-ch06-week-6-modern-pytorch-architectures-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-week-6-modern-pytorch-architectures-4" role="doc-footnote">Pure BF16 weights + 8-bit AdamW (<code>6 B/param</code>) without FP32 master weights stalls during full training under BF16’s 7-bit mantissa (step size $\approx 7.8 \times 10^{-3}$ near <code>1.0</code>). Real systems pair it with randomized rounding, Kahan error-compensated summation, or frozen-base adapters (covered in Week 8). <a class="fn-back" href="#fnref-ch06-week-6-modern-pytorch-architectures-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-week-6-modern-pytorch-architectures-5" role="doc-footnote">In live PyTorch runs, <code>torch.amp.autocast(cache_enabled=True)</code> caches <code>+2 B/param</code> of 16-bit weights during forward. Distributed AMP frameworks often keep persistent 16-bit copies (<code>18–20 B/param</code> static state). Because LayerNorm, Softmax, and CrossEntropyLoss keep activations in FP32 and CUDA’s allocator adds workspace overhead, live savings sit slightly below a full 50% activation cut. <a class="fn-back" href="#fnref-ch06-week-6-modern-pytorch-architectures-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch05.html">&larr; Week 5: Debugging Silent Neural Network Failures in PyTorch</a><a href="ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

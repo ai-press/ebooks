@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards — The 12-Week ML and LLM Engineering Path</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">The 12-Week ML and LLM Engineering Path</a></div>
+<div class="book-subtitle">Working Foundations in Classical ML, Deep Learning, and Production Language Models</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Classical ML Foundations and Evaluation Discipline (Weeks 1-3)</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Week 1: Stop Trusting Your Accuracy Score — Splits, Leakage, and Pipelines</a></li>
+<li><a href="../chapters/ch02.html">Week 2: Baselines That Earn Their Keep — Linear Models, Loss, and Regularization</a></li>
+<li><a href="../chapters/ch03.html">Week 3: Trees, Ensembles, and Slice-Based Error Analysis</a></li>
+</ul>
+<div class="toc-part">Part 2: Deep Learning and PyTorch Engineering (Weeks 4-6)</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Week 4: Tensors, Autograd, and Backpropagation From Scratch</a></li>
+<li><a href="../chapters/ch05.html">Week 5: Debugging Silent Neural Network Failures in PyTorch</a></li>
+<li><a href="../chapters/ch06.html">Week 6: Modern PyTorch Architectures — Residuals, Mixed Precision, and Compilation</a></li>
+</ul>
+<div class="toc-part">Part 3: Transformers, Post-Training, RAG, and Tool-Using LLMs (Weeks 7-9)</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a></li>
+<li><a href="../chapters/ch08.html" class="active">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</a></li>
+<li><a href="../chapters/ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents</a></li>
+</ul>
+<div class="toc-part">Part 4: Production ML and LLM Systems, Evaluation, and Career Readiness (Weeks 10-12)</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Week 10: Serving Language Models at Scale — Key-Value Cache Math, Quantization, and Throughput</a></li>
+<li><a href="../chapters/ch11.html">Week 11: Evaluating, Securing, and Monitoring Production AI Systems</a></li>
+<li><a href="../chapters/ch12.html">Week 12: Capstone Deployment, Portfolio Proof, and ML System Design Interviews</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~40 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/12-week-ml-and-llm-engineering-path-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch08"><div class="chapter-kicker">Part 3 · Chapter 8<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="week-8-post-training-and-fine-tuning-adapting-models-with-lora-and-verifiable-rewards">Week 8: Post-Training and Fine-Tuning — Adapting Models With LoRA and Verifiable Rewards</h1>
+<div class="chapter-meta">Estimated reading time: ~40 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Compute exact Graphics Processing Unit (GPU) video memory (VRAM) budgets for full fine-tuning, Low-Rank Adaptation (LoRA), and 4-bit Quantized Low-Rank Adaptation (QLoRA) across 7B, 14B, and 65B models.</li>
+<li>Build a PyTorch LoRA linear adapter from scratch and wire a verifiable-reward Group Relative Policy Optimization (GRPO) group-advantage scorer for RelayDesk tickets.</li>
+<li>Decide cleanly when a product failure calls for prompting, external document retrieval (built in Week 9), Supervised Fine-Tuning (SFT), Direct Preference Optimization (DPO), or GRPO.</li>
+<li>Apply five evidence gates before spending GPU compute on any fine-tuning job.</li>
+</ul></div></aside>
+
+<aside class="callout callout-tip" role="doc-tip"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-2 7.5V11h4V9.5A4 4 0 0 0 8 2zm-1.5 10.5h3v1.3h-3z" fill="currentColor"/></svg>Recommended Two-Session Pacing (8–12 h Total)</div><div class="callout-body"><ul>
+<li><strong>Session A (Core — ~5 h):</strong> When <em>not</em> to fine-tune, VRAM math, LoRA from scratch, and the five evidence gates.</li>
+<li><strong>Session B (Applied &amp; Stretch — ~4–6 h):</strong> QLoRA stack notes, DPO vs. GRPO/RLVR trade-offs, and the Week 8 hands-on lab.</li>
+</ul></div></aside>
+
+<p>Over 780 gigabytes. That is the lower-bound Graphics Processing Unit (GPU) video memory (VRAM) full 16-bit fine-tuning needs for one 65-billion-parameter Large Language Model (LLM). You would wire roughly ten 80 GB A100 cards together before step one even finishes. Yet <strong><a class="glossary-term" href="glossary.html#term-qlora" data-term="QLoRA" data-def="Quantized LoRA fine-tuning that stores frozen base weights in 4-bit NormalFloat precision with double quantization and paged optimizers while training 16-bit adapters.">QLoRA</a></strong> (Quantized Low-Rank Adaptation) packs frozen base weights into 4-bit precision and trains tiny adapters on top. That cuts the same 65B run to under 48 GB on a single GPU in 24 hours.<sup class="fn-ref" id="fnref-ch08-week-8-post-training-and-fine-tuning-1"><a href="#fn-ch08-week-8-post-training-and-fine-tuning-1" role="doc-noteref">1</a></sup></p>
+<p>Last week, you built RelayDesk’s Byte-Pair Encoding (BPE) tokenizer and tiny GPT-style Transformer with multi-head <a class="glossary-term" href="glossary.html#term-causal-self-attention" data-term="causal self-attention" data-def="A sequence mechanism where each token computes relevance weights over itself and earlier tokens only—masking future positions—to build context-aware representations.">causal self-attention</a>. You saw how attention links distant clues across a long support thread in parallel. Yet a pretrained base model only predicts plausible next tokens, not reliable support answers or clean JSON. Now you face a tougher job with open-weight models in production. How do you adapt a 7B-to-70B model on one GPU without blowing VRAM—and when is fine-tuning the wrong choice altogether?</p>
+<h2 id="sec-when-not-to-finetune">8.1 The Interview Red Flag: When Not to Fine-Tune</h2>
+<p>Say Hannah wires an open-weight 7B model into RelayDesk to triage Northbridge Cloud support tickets. On Tuesday morning, two bugs show up in the logs.</p>
+<p>First, the model quotes an old refund window that Northbridge Cloud dropped last quarter. Second, it wraps half its JavaScript Object Notation (JSON) payloads in chatty text like <code>"Sure! Here is your ticket JSON:"</code>. That extra text crashes the parser downstream.</p>
+<p>Hannah opens a cloud console to rent GPUs and fine-tune the model on all 60 Northbridge Cloud policy docs. Kenji stops her before she clicks launch. He points to the whiteboard. Why does saying <em>“I’ll fine-tune the model to stop hallucinations”</em> end a 2026 LLM engineering interview on the spot?</p>
+<p>The answer splits <em>what a model knows</em> from <em>how a model acts</em>. Changing neural network weights is slow, pricey, and hard to undo. Before you touch a single gradient, prove that weight updates fix the real bug in your error log.</p>
+<h3 id="the-adaptation-ladder-prompts-retrieval-then-weights">The Adaptation Ladder: Prompts, Retrieval, Then Weights</h3>
+<p>In <em>AI Engineering</em>, Chip Huyen puts evaluation ahead of every model tweak <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. She spends two full chapters on evaluation before touching prompts, retrieval, or weight updates. Strong production teams work the exact same way. You climb an adaptation ladder from the cheapest fix up to the heaviest one. At each rung, you log your test-set score.</p>
+<p>Start at the bottom rung with a clear system prompt and two or three concrete examples. Run an automated check on your golden ticket set. Prompt edits take ten seconds to test and cost zero training compute. Many teams skip this step and burn a week training away an unclear prompt.</p>
+<p>When your logs show missing or stale facts, step up to rung two. That rung is external document retrieval, called Retrieval-Augmented Generation (RAG), which you’ll build in Week 9. Don’t stuff policy text into model weights. Look up the live Northbridge Cloud snippet at request time and paste it into the prompt. Updating a refund rule then takes one markdown edit instead of a fresh GPU run.</p>
+<p>Climb to rung three only when prompts and retrieval still leave a measured gap. Rung three is <strong><a class="glossary-term" href="glossary.html#term-supervised-fine-tuning" data-term="supervised fine-tuning" data-def="Training a pretrained language model on curated instruction-response demonstrations to teach task formatting, domain tone, and structured behavior.">supervised fine-tuning</a></strong> (updating a pretrained model’s weights on clean input-output pairs so it learns a target format or style). Supervised fine-tuning (SFT) shines for strict output schemas, steady brand tone, and shorter prompts that save tokens <span class="cite-group">[<a class="cite-ref" href="references.html#ref-16" role="doc-biblioref">16</a>, <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">6</a>]</span>. It also works well when training a fast 7B student model to match a slower frontier model.</p>
+<h3 id="knowledge-injection-vs-behavioral-adaptation">Knowledge Injection vs. Behavioral Adaptation</h3>
+<p>Look back at Hannah’s two Tuesday bugs in RelayDesk. They sit on opposite sides of the retrieval-versus-weights line. Mixing them up wastes both GPU cash and engineering time.</p>
+<p>The retired refund rule is a <strong>knowledge gap</strong>. Northbridge Cloud edits pricing tiers, Service-Level Agreement (SLA) windows, and regional limits every quarter. Even if you bake today’s 60 policy docs into the weights, those weights go stale the day legal tweaks one line. Worse, weights store facts as fuzzy patterns rather than exact lookups. A fine-tuned model can still blend an old tier name with a new limit and state a smooth lie.</p>
+<p>The chatty text around RelayDesk’s JSON output is a <strong>behavioral gap</strong>. The model already understands the ticket, yet its default assistant habit makes it greet the user before printing curly braces.</p>
+<p>For pure JSON syntax and blocking prose wrappers, start with <em>grammar-constrained decoding</em>. Tools like JSON Schema <code>response_format</code>, XGrammar, or Outlines enforce valid brackets deterministically at zero training cost. Weight updates always stay probabilistic. Reach for SFT or LoRA when you also need shorter prompts, steady brand tone, cheaper 7B distillation, or better routing accuracy <em>under</em> those schema guardrails.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">RelayDesk Requirement</th>
+<th scope="col" style="text-align: left;">Failure Type</th>
+<th scope="col" style="text-align: left;">Primary Tool</th>
+<th scope="col" style="text-align: left;">Why This Tool Fits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Quote current refund and SLA rules from Northbridge Cloud’s 60 policy docs</td>
+<td style="text-align: left;">Dynamic knowledge gap</td>
+<td style="text-align: left;">External document retrieval (Week 9)</td>
+<td style="text-align: left;">Policies change often; updating an index takes seconds and cites exact source text.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Emit strict JSON triage payloads with zero prose leakage</td>
+<td style="text-align: left;">Syntax + behavioral gap</td>
+<td style="text-align: left;">Grammar-constrained decoding first, plus SFT / LoRA</td>
+<td style="text-align: left;">Constrained decoding guarantees syntax at zero training cost; SFT cuts prompt bloat and boosts routing accuracy.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Match Northbridge Cloud’s concise, calm support reply tone</td>
+<td style="text-align: left;">Style and behavioral gap</td>
+<td style="text-align: left;">Prompting first, then SFT if drift persists</td>
+<td style="text-align: left;">Tone is hard to enforce with rigid rules, yet a few hundred clean pairs lock it in.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Cut per-ticket inference cost by replacing a slow frontier model with a 7B model</td>
+<td style="text-align: left;">Latency and cost distillation</td>
+<td style="text-align: left;">Supervised fine-tuning (distillation)</td>
+<td style="text-align: left;">A smaller model learns the larger model’s routing patterns from verified teacher logs.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Flag rare security incidents tied to a customer’s recent account history</td>
+<td style="text-align: left;">Private, per-user state gap</td>
+<td style="text-align: left;">External document retrieval + account lookup</td>
+<td style="text-align: left;">Account events change every minute and must never leak into shared weights.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep this rule handy for design reviews. Put changing or per-customer facts in external retrieval, and guard strict syntax with constrained decoding. Save model weights for stable habits like tone, short prompts, and distilled routing accuracy.</p>
+<h3 id="why-noisy-scrapes-trigger-catastrophic-forgetting">Why Noisy Scrapes Trigger Catastrophic Forgetting</h3>
+<p>Say Hannah agrees that policy facts belong in external retrieval. She now turns to fixing RelayDesk’s JSON format with SFT. Her first instinct is a classic trap. She wants to export all 2,400 raw rows from <code>relaydesk_tickets_v1</code>, scrape old chat logs, and train for many epochs.</p>
+<p>During SFT, raw row count often hurts you. A pretrained 7B model already learned huge amounts of grammar, code, and logic before reaching your laptop. Pushing hard gradient updates across messy chat logs triggers <strong>catastrophic forgetting</strong>. The model overwrites broad pretraining skills while memorizing typos, slang, and half-broken agent replies.</p>
+<p>Think back to Week 2’s <strong><a class="glossary-term" href="glossary.html#term-regularization" data-term="regularization" data-def="A penalty added to a model&#x27;s training objective (such as L2 weight shrinkage) that discourages overfitting noisy training quirks and improves held-out performance.">regularization</a></strong> rule. When a linear model chased noisy features with no penalty, validation loss rose while training loss fell. SFT fails the exact same way at a larger scale. Every mislabeled ticket or broken JSON bracket in your file teaches the model to repeat that bug with high confidence.</p>
+<p>Practical guides like the Hugging Face LLM Course stress clean data over big row counts <a class="cite-ref" href="references.html#ref-16" role="doc-biblioref">[16]</a>. A few hundred clean, deduplicated, human-checked ticket-to-JSON pairs beat thousands of messy scraped logs almost every time. Keep Week 1’s leakage rule here too. Split by <code>account_id</code> and timestamp <em>before</em> building SFT pairs so you never grade the model on customers it just memorized.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Interview Signal: Why &#x27;Fine-Tune Away Hallucinations&#x27; Fails the Whiteboard</div><div class="callout-body"><p>In 2026 ML and LLM interviews, saying <em>“I’ll fine-tune the model on our docs”</em> for a hallucination bug is an instant red flag. Interviewers hear two missing skills. You skipped error slicing, and you treated static weights like a live database.</p>
+<p>Strong candidates flip the order, matching Chip Huyen’s evaluation-first rule <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. First, they sort failed tickets into missing facts versus broken format. Next, they use external document retrieval (Week 9) to fetch only the few relevant policy snippets instead of stuffing an entire policy manual into the prompt. When latency or throughput is the real bottleneck, they look at serving levers (Week 10) before touching weights. Only when logs prove a stable format, tone, or distillation gap do they pitch SFT with an automated test suite.</p></div></aside>
+
+<p>Once your error log proves a stable behavioral gap—like stripping prose wrappers from JSON triage payloads—you’ve earned the right to update weights. Now the real hardware bottleneck hits. How do you fit those weight updates onto a real GPU without running out of memory?</p>
+<h2 id="sec-full-ft-vs-lora">8.2 Why Full Fine-Tuning Blows Up GPU Memory (and How LoRA Shrinks It)</h2>
+<p>Hannah downloads an open-weight 7B model onto Northbridge Cloud’s 48 GB workstation GPU. Loading weights for inference takes just <code>14.0 GB</code> in Brain Float 16 (BF16)—2 bytes per weight. She figures fine-tuning on RelayDesk’s JSON tickets will leave <code>34 GB</code> free. Then she launches a full AdamW script and hits <code>CUDA out of memory</code> before batch one finishes. Why does a <code>14.0 GB</code> model suddenly demand over <code>110 GB</code> for full AdamW training?</p>
+<h3 id="the-16-bytes-per-parameter-memory-trap-wrong-way-trace">The 16-Bytes-Per-Parameter Memory Trap (Wrong-Way Trace)</h3>
+<p>That crash isn’t a PyTorch bug. It’s pure math from Week 6’s <strong><a class="glossary-term" href="glossary.html#term-automatic-mixed-precision" data-term="automatic mixed precision" data-def="Running safe matrix operations in 16-bit floating-point formats (Brain Float 16 / BF16 or half-precision FP16) while keeping sensitive reductions and master weights in 32-bit floating-point (FP32) to cut memory and speed up training.">automatic mixed precision</a></strong> memory budget scaled up seventy times. Inference stores only forward weights. Mixed-precision AdamW stores four buffers for <em>every trainable weight</em> before you even load a batch <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>:</p>
+<ol>
+<li><strong>BF16 weights (<code>2 bytes/param</code>):</strong> <code>14.0 GB</code> for fast forward and backward matrix math.</li>
+<li><strong>BF16 gradients (<code>2 bytes/param</code>):</strong> <code>14.0 GB</code> to store backward derivatives on each step.</li>
+<li><strong>FP32 master weights (<code>4 bytes/param</code>):</strong> <code>28.0 GB</code> so tiny learning-rate steps don’t round away under BF16’s 7-bit mantissa.</li>
+<li><strong>AdamW momentum and variance (<code>8 bytes/param</code>):</strong> <code>56.0 GB</code> for the FP32 first moment (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m"><mrow><mi>m</mi></mrow></math>) and second moment (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v"><mrow><mi>v</mi></mrow></math>).</li>
+</ol>
+<p>Add those four lines: <code>2 + 2 + 4 + 8 = 16 bytes/param</code>. Times 7 billion weights, that’s <code>112.0 GB</code> of static state before reading one ticket.<sup class="fn-ref" id="fnref-ch08-week-8-post-training-and-fine-tuning-2"><a href="#fn-ch08-week-8-post-training-and-fine-tuning-2" role="doc-noteref">2</a></sup> Add <code>4.0 GB</code> for checkpointed activations (dropping mid-layer tensors on forward and recomputing them on backward, from Week 6). A 7B full fine-tune needs <code>116.0 GB</code>—missing a 48 GB card by <code>68.0 GB</code>.</p>
+<p>Watch that Out-of-Memory (OOM) failure fire in <code>ch08/wrong_way_full_finetune_oom.py</code>:</p>
+<p><strong>Listing 8.1 — <code>ch08/wrong_way_full_finetune_oom.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">full_finetune_vram_gb</span><span class="p">(</span>
+    <span class="n">params_b</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">act_overhead_gb</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">4.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Exact mixed-precision AdamW VRAM in decimal GB (1e9 B)."""</span>
+    <span class="n">bf16_weights</span> <span class="o">=</span> <span class="n">params_b</span> <span class="o">*</span> <span class="mf">2.0</span>  <span class="err">①</span>
+    <span class="n">bf16_grads</span> <span class="o">=</span> <span class="n">params_b</span> <span class="o">*</span> <span class="mf">2.0</span>
+    <span class="n">fp32_master</span> <span class="o">=</span> <span class="n">params_b</span> <span class="o">*</span> <span class="mf">4.0</span>  <span class="err">②</span>
+    <span class="n">adam_m</span> <span class="o">=</span> <span class="n">params_b</span> <span class="o">*</span> <span class="mf">4.0</span>
+    <span class="n">adam_v</span> <span class="o">=</span> <span class="n">params_b</span> <span class="o">*</span> <span class="mf">4.0</span>
+    <span class="n">static_gb</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">bf16_weights</span> <span class="o">+</span> <span class="n">bf16_grads</span> <span class="o">+</span> <span class="n">fp32_master</span> <span class="o">+</span> <span class="n">adam_m</span> <span class="o">+</span> <span class="n">adam_v</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"bf16_weights"</span><span class="p">:</span> <span class="n">bf16_weights</span><span class="p">,</span>
+        <span class="s2">"bf16_grads"</span><span class="p">:</span> <span class="n">bf16_grads</span><span class="p">,</span>
+        <span class="s2">"fp32_master"</span><span class="p">:</span> <span class="n">fp32_master</span><span class="p">,</span>
+        <span class="s2">"adam_moments"</span><span class="p">:</span> <span class="n">adam_m</span> <span class="o">+</span> <span class="n">adam_v</span><span class="p">,</span>
+        <span class="s2">"static_total"</span><span class="p">:</span> <span class="n">static_gb</span><span class="p">,</span>
+        <span class="s2">"activations"</span><span class="p">:</span> <span class="n">act_overhead_gb</span><span class="p">,</span>
+        <span class="s2">"grand_total"</span><span class="p">:</span> <span class="n">static_gb</span> <span class="o">+</span> <span class="n">act_overhead_gb</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">launch_wrong_way_full_ft</span><span class="p">(</span>
+    <span class="n">params_b</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">7.0</span><span class="p">,</span>
+    <span class="n">gpu_vram_gb</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">48.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">mem</span> <span class="o">=</span> <span class="n">full_finetune_vram_gb</span><span class="p">(</span><span class="n">params_b</span><span class="p">,</span> <span class="n">act_overhead_gb</span><span class="o">=</span><span class="mf">4.0</span><span class="p">)</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="sa">f</span><span class="s2">"Wrong-Way Full 16-bit AdamW Plan (</span><span class="si">{</span><span class="n">params_b</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">B "</span>
+        <span class="sa">f</span><span class="s2">"model on </span><span class="si">{</span><span class="n">gpu_vram_gb</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> GB GPU):"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  BF16 weights (2 B/param)     : "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mem</span><span class="p">[</span><span class="s1">'bf16_weights'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2"> GB"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  BF16 gradients (2 B/param)   : "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mem</span><span class="p">[</span><span class="s1">'bf16_grads'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2"> GB"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  FP32 master copy (4 B/param) : "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mem</span><span class="p">[</span><span class="s1">'fp32_master'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2"> GB"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  AdamW m + v (8 B/param)      : "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mem</span><span class="p">[</span><span class="s1">'adam_moments'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2"> GB"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Static total (16 B/param)    : "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mem</span><span class="p">[</span><span class="s1">'static_total'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2"> GB"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Checkpointed activations     : "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mem</span><span class="p">[</span><span class="s1">'activations'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2"> GB"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Total VRAM required          : "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mem</span><span class="p">[</span><span class="s1">'grand_total'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2"> GB"</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mem</span><span class="p">[</span><span class="s2">"grand_total"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">gpu_vram_gb</span><span class="p">:</span>  <span class="err">③</span>
+        <span class="n">shortfall</span> <span class="o">=</span> <span class="n">mem</span><span class="p">[</span><span class="s2">"grand_total"</span><span class="p">]</span> <span class="o">-</span> <span class="n">gpu_vram_gb</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"CUDA out of memory: </span><span class="si">{</span><span class="n">params_b</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">B full AdamW "</span>
+            <span class="sa">f</span><span class="s2">"needs </span><span class="si">{</span><span class="n">mem</span><span class="p">[</span><span class="s1">'grand_total'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> GB, exceeding "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">gpu_vram_gb</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> GB GPU by </span><span class="si">{</span><span class="n">shortfall</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> GB. "</span>
+            <span class="sa">f</span><span class="s2">"Freeze base weights with LoRA or 4-bit QLoRA."</span>
+        <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> BF16 weights and gradients each take <code>2 bytes/param</code> (<code>14.0 GB</code> each on a 7B model).</li>
+<li><span class="code-ann-badge">2</span> Adding an FP32 master copy (<code>4 B/param</code>) and FP32 AdamW moments (<code>8 B/param</code>) pushes static memory to <code>16 B/param</code> (<code>112.0 GB</code>).</li>
+<li><span class="code-ann-badge">3</span> Checking <code>grand_total &gt; gpu_vram_gb</code> mirrors CUDA failing the moment static state plus activations pass <code>48.0 GB</code>.</li>
+</ul>
+<p>Run <code>ch08/wrong_way_full_finetune_oom.py</code> and inspect the output trace:</p>
+<div class="codehilite"><pre><span></span><code>Wrong-Way Full 16-bit AdamW Plan (7B model on 48 GB GPU):
+  BF16 weights (2 B/param)     :   14.0 GB
+  BF16 gradients (2 B/param)   :   14.0 GB
+  FP32 master copy (4 B/param) :   28.0 GB
+  AdamW m + v (8 B/param)      :   56.0 GB
+  Static total (16 B/param)    :  112.0 GB
+  Checkpointed activations     :    4.0 GB
+  Total VRAM required          :  116.0 GB
+Traceback (most recent call last):
+  File "ch08\wrong_way_full_finetune_oom.py", line 67, in &lt;module&gt;
+    launch_wrong_way_full_ft(params_b=7.0, gpu_vram_gb=48.0)
+  File "ch08\wrong_way_full_finetune_oom.py", line 58, in launch_wrong_way_full_ft
+    raise RuntimeError(
+RuntimeError: CUDA out of memory: 7B full AdamW needs 116.0 GB, exceeding 48 GB GPU by 68.0 GB. Freeze base weights with LoRA or 4-bit QLoRA.
+</code></pre></div>
+
+<p>Check the numbers in that trace. Weights take only <code>14.0 GB</code> of the <code>116.0 GB</code> bill. Over <code>84%</code> (<code>98.0 GB</code>) pays for gradients (<code>14.0 GB</code>), FP32 master weights (<code>28.0 GB</code>), and AdamW moments (<code>56.0 GB</code>) on weights that already know English, code, and JSON.</p>
+<h3 id="forging-a-folding-multi-tool-how-lora-shrinks-training-state">Forging a Folding Multi-Tool: How LoRA Shrinks Training State</h3>
+<p>Updating all 7 billion weights to stop chatty JSON wrappers is like hauling an entire workshop to every job site just to tighten one bolt. A <strong><a class="glossary-term" href="glossary.html#term-lora-adapter" data-term="LoRA adapter" data-def="A parameter-efficient fine-tuning method that freezes base model weights and injects small trainable low-rank update matrices into linear layers.">LoRA adapter</a></strong> (Low-Rank Adaptation) acts like forging a compact folding multi-tool instead. It bolts two tiny trainable matrices, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="A"><mrow><mi>A</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math>, beside each frozen pretrained weight matrix <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W"><mrow><mi>W</mi></mrow></math>.</p>
+<p>You don’t edit a big projection matrix <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}"><mrow><mi>W</mi><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mrow><msub><mi>d</mi><mtext>out</mtext></msub><mo>×</mo><msub><mi>d</mi><mtext>in</mtext></msub></mrow></msup></mrow></math>. You freeze <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W"><mrow><mi>W</mi></mrow></math> (<code>requires_grad = False</code>). Once <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W"><mrow><mi>W</mi></mrow></math> freezes, its gradients, FP32 master copy, and AdamW moments drop from <code>14 bytes/param</code> to <strong>zero</strong>.</p>
+<p>Beside <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W"><mrow><mi>W</mi></mrow></math>, you attach two skinny trainable matrices: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="A \in \mathbb{R}^{r \times d_{\text{in}}}"><mrow><mi>A</mi><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mrow><mi>r</mi><mo>×</mo><msub><mi>d</mi><mtext>in</mtext></msub></mrow></msup></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B \in \mathbb{R}^{d_{\text{out}} \times r}"><mrow><mi>B</mi><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mrow><msub><mi>d</mi><mtext>out</mtext></msub><mo>×</mo><mi>r</mi></mrow></msup></mrow></math>. Here the inner rank <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> is tiny next to the layer width (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r \ll \min(d_{\text{in}}, d_{\text{out}})"><mrow><mi>r</mi><mi>ll</mi><mi mathvariant="normal">min</mi><mo>(</mo><msub><mi>d</mi><mtext>in</mtext></msub><mo>,</mo><msub><mi>d</mi><mtext>out</mtext></msub><mo>)</mo></mrow></math>). On each forward pass, the layer adds the scaled low-rank update to the frozen output:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="y = x W^\top + \frac{\alpha}{r} \, x A^\top B^\top"><mrow><mi>y</mi><mo>=</mo><mi>x</mi><msup><mi>W</mi><mo>⊤</mo></msup><mo>+</mo><mfrac><mi>α</mi><mi>r</mi></mfrac><mspace width="0.2em"/><mi>x</mi><msup><mi>A</mi><mo>⊤</mo></msup><msup><mi>B</mi><mo>⊤</mo></msup></mrow></math></div>
+
+<p>Check the quick math on one <code>4,096 x 4,096</code> Transformer matrix (<code>16.78M</code> weights). With rank <code>r = 8</code>, matrix <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="A"><mrow><mi>A</mi></mrow></math> takes <code>4,096 * 8 = 32,768</code> weights, and matrix <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> takes <code>8 * 4,096 = 32,768</code> weights. Together, <code>32,768 + 32,768 = 65,536</code> trainable weights—a 256x drop. Across a 7B model with <code>0.5%</code> adapter weights, total trainable state (adapter weights, gradients, FP32 master copies, and AdamW moments) falls from <code>98.0 GB</code> to <code>0.56 GB</code>. Keeping the exact same <code>4.0 GB</code> checkpointed activations, total 7B VRAM drops from <code>116.0 GB</code> down to <code>18.6 GB</code>.</p>
+<p>Two quiet setup choices keep LoRA steady from step one. First, <code>lora_A</code> uses Kaiming uniform init (random weights scaled to layer width so early activations stay calm), while <code>lora_B</code> starts at <strong>all zeros</strong>. Because <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B A = 0"><mrow><mi>B</mi><mi>A</mi><mo>=</mo><mn>0</mn></mrow></math> at step 0, the wrapped model outputs the exact same logits as the untouched base model. Second, scaling by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha / r"><mrow><mi>α</mi><mo>/</mo><mi>r</mi></mrow></math> keeps step sizes steady when you tune rank <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math>. That tight low-rank bottleneck also works as structural <strong>regularization</strong> (from Week 2), curbing catastrophic forgetting on small SFT sets <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<p>In production serving, 16-bit LoRA adds zero latency once you merge the adapter into the base matrix (<code>W_merged = W + (alpha / r) * (B @ A)</code>). Or you can keep <code>W</code> frozen in VRAM and hot-swap tiny adapter files per workflow without copying a 14 GB base model <a class="cite-ref" href="references.html#ref-16" role="doc-biblioref">[16]</a>. (With 4-bit QLoRA, avoid merging into dequantized 4-bit weights and re-quantizing, which hurts accuracy; merge into the original unquantized BF16 checkpoint or serve unmerged.)</p>
+<h3 id="building-loralinear-from-scratch-on-relaydesks-tiny-transformer">Building <code>LoRALinear</code> From Scratch on RelayDesk’s Tiny Transformer</h3>
+<p>You don’t need a black-box library to see how LoRA hooks into Week 7’s <strong><a class="glossary-term" href="glossary.html#term-query-key-value-projections" data-term="query-key-value projections" data-def="Three learned linear transformations inside attention: Queries express what a token seeks, Keys advertise what each token offers, and Values supply the weighted content retrieved.">query-key-value projections</a></strong>. Here is the full 26-line PyTorch <code>LoRALinear</code> wrapper from <code>ch08/relaydesk_lora_and_grpo_sim.py</code>:<sup class="fn-ref" id="fnref-ch08-week-8-post-training-and-fine-tuning-3"><a href="#fn-ch08-week-8-post-training-and-fine-tuning-3" role="doc-noteref">3</a></sup></p>
+<p><strong>Listing 8.2 — <code>ch08/relaydesk_lora_and_grpo_sim.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">LoRALinear</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""LoRA wrapper: y = xW^T + (alpha/r) * xA^TB^T."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">base_layer</span><span class="p">:</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">,</span>
+        <span class="n">rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
+        <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">8.0</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">base</span> <span class="o">=</span> <span class="n">base_layer</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">base</span><span class="o">.</span><span class="n">parameters</span><span class="p">():</span>
+            <span class="n">p</span><span class="o">.</span><span class="n">requires_grad</span> <span class="o">=</span> <span class="kc">False</span>  <span class="err">①</span>
+        <span class="n">in_f</span> <span class="o">=</span> <span class="n">base_layer</span><span class="o">.</span><span class="n">in_features</span>
+        <span class="n">out_f</span> <span class="o">=</span> <span class="n">base_layer</span><span class="o">.</span><span class="n">out_features</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scaling</span> <span class="o">=</span> <span class="n">alpha</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">rank</span><span class="p">)</span>  <span class="err">②</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lora_A</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">rank</span><span class="p">,</span> <span class="n">in_f</span><span class="p">))</span>
+        <span class="n">nn</span><span class="o">.</span><span class="n">init</span><span class="o">.</span><span class="n">kaiming_uniform_</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">lora_A</span><span class="p">,</span> <span class="n">a</span><span class="o">=</span><span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">5</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lora_B</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span>
+            <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">out_f</span><span class="p">,</span> <span class="n">rank</span><span class="p">)</span>
+        <span class="p">)</span>  <span class="err">③</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">base_out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">base</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">delta</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">lora_A</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">lora_B</span><span class="o">.</span><span class="n">T</span>  <span class="err">④</span>
+        <span class="k">return</span> <span class="n">base_out</span> <span class="o">+</span> <span class="n">delta</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">scaling</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Freezing every tensor in <code>self.base</code> stops PyTorch autograd from storing <code>.grad</code> buffers on pretrained weights.</li>
+<li><span class="code-ann-badge">2</span> <code>self.scaling = alpha / float(rank)</code> keeps update scale steady across rank sweeps (often <code>alpha = 2 * rank</code>).</li>
+<li><span class="code-ann-badge">3</span> Zero-initializing <code>self.lora_B</code> ensures <code>delta == 0</code> at step 0 so the layer starts equal to the base model.</li>
+<li><span class="code-ann-badge">4</span> Computing <code>(x @ self.lora_A.T) @ self.lora_B.T</code> projects <code>x</code> to width <code>rank</code> first instead of building a huge <code>out_f x in_f</code> matrix.</li>
+</ul>
+<p>To adapt Week 7’s tiny GPT (<code>TinyRelayGPT</code>), <code>inject_lora_attention</code> freezes every base weight. It then wraps only <code>q_proj</code>, <code>k_proj</code>, <code>v_proj</code>, and <code>o_proj</code> inside each attention block:</p>
+<p><strong>Listing 8.3 — <code>ch08/relaydesk_lora_and_grpo_sim.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">inject_lora_attention</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">TinyRelayGPT</span><span class="p">,</span> <span class="n">rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span> <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">8.0</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Freeze all base params and wrap Q/K/V/O with LoRALinear."""</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">():</span>
+        <span class="n">p</span><span class="o">.</span><span class="n">requires_grad</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">blk</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">blocks</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"q_proj"</span><span class="p">,</span> <span class="s2">"k_proj"</span><span class="p">,</span> <span class="s2">"v_proj"</span><span class="p">,</span> <span class="s2">"o_proj"</span><span class="p">):</span>
+            <span class="n">layer</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">blk</span><span class="p">,</span> <span class="n">attr</span><span class="p">)</span>
+            <span class="nb">setattr</span><span class="p">(</span><span class="n">blk</span><span class="p">,</span> <span class="n">attr</span><span class="p">,</span> <span class="n">LoRALinear</span><span class="p">(</span><span class="n">layer</span><span class="p">,</span> <span class="n">rank</span><span class="p">,</span> <span class="n">alpha</span><span class="p">))</span>
+</code></pre></div>
+
+<p>In <code>ch08/relaydesk_lora_and_grpo_sim.py</code>, we run this wrapper on four fixed RelayDesk JSON targets (<code>S-&gt;{"q":"sec"}</code>, <code>B-&gt;{"q":"bil"}</code>, <code>D-&gt;{"q":"dep"}</code>, <code>A-&gt;{"q":"api"}</code>). To keep the CPU toy demo minimal, it computes cross-entropy across every character, including the <code>S-&gt;</code> prefix. In real SFT runs, always mask prompt tokens to <code>-100</code> (see <a class="xref" href="#sec-qlora-and-hf-stack" title="4-Bit Quantized Fine-Tuning (QLoRA) and Modern Hugging Face Stack Discipline">Section 8.3</a>). We sweep ranks <code>r in {2, 4, 8}</code> for 34 AdamW steps (<code>lr = 0.03</code>), plotted in the two-panel chart below:</p>
+<ul>
+<li>At <code>rank = 2</code>, just <code>768</code> of <code>32,160</code> weights train (<code>97.61%</code> frozen), pulling loss from <code>3.102</code> down to <code>1.260</code>.</li>
+<li>At <code>rank = 4</code>, <code>1,536</code> of <code>32,928</code> weights train (<code>95.34%</code> frozen), bringing loss from <code>3.102</code> down to <code>1.120</code>.</li>
+<li>At <code>rank = 8</code>, <code>3,072</code> of <code>34,464</code> weights train (<code>91.09%</code> frozen), reaching <code>0.841</code>.</li>
+<li>On all three runs, step-0 logit shift is <code>0.000000</code> (proving zero-init <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> starts exact) and base weight change is <code>0.000000</code> (proving frozen weights never moved).</li>
+</ul>
+<figure class="image-figure"><img src="../assets/images/companion-ch08-ch08_vram_and_lora_loss.svg" alt="Two-panel chart. Panel A shows log-scale grouped bars for estimated training GPU VRAM across 7B, 14B, and 65B models using matched checkpointed activations (4, 6, and 8 GB): Full 16-bit takes 116.0, 230.0, and 1048.0 GB; 16-bit LoRA takes 18.6, 35.1, and 143.2 GB; 4-bit QLoRA takes 8.2, 14.3, and 46.7 GB, with a red dashed line at 48 GB showing only QLoRA fits 65B on one 48 GB GPU. Panel B shows measured AdamW loss on TinyRelayGPT dropping from 3.13 down to 1.04 for r=2, 0.88 for r=4, and 0.68 for r=8." /><figcaption>Figure 8.1: Panel A: Estimated training GPU VRAM (analytical budget with matched checkpointed activations) across 7B, 14B, and 65B models. Panel B: Measured TinyRelayGPT LoRA loss curves across ranks r=2, 4, and 8 on RelayDesk JSON targets.</figcaption></figure>
+
+<p>Watch out for one silent PyTorch trap when wiring custom adapters. Stock PyTorch <code>AdamW</code> allocates moment buffers lazily only when <code>p.grad is not None</code>, so truly frozen tensors stay cheap on their own. The OOM crash hits when base weights or embeddings stay unfrozen by mistake. It also hits if an eager fused or distributed optimizer pre-allocates buffers for every tensor, or if <code>zero_grad(set_to_none=False)</code> leaves zero gradients attached. For strict hygiene, pass <code>[p for p in model.parameters() if p.requires_grad]</code> into <code>AdamW</code> and assert your trainable share before step 1.</p>
+<p>Now check the 65B bars in Panel A of that VRAM and LoRA chart. Even with 16-bit LoRA slashing optimizer state, a 65B model’s frozen BF16 weights still take <code>130.0 GB</code> (<code>143.2 GB</code> total). That blows past any single 48 GB or 80 GB GPU. Freezing weights cuts optimizer RAM—but what if the frozen 16-bit base weights still won’t fit on your card?</p>
+<h2 id="sec-qlora-and-hf-stack">8.3 4-Bit Quantized Fine-Tuning (QLoRA) and Modern Hugging Face Stack Discipline</h2>
+<p>Look back at Panel A of the VRAM comparison chart above. Freezing base weights with 16-bit LoRA cut a 7B run from <code>116.0 GB</code> down to <code>18.6 GB</code>. Yet a 65B model still hit <code>143.2 GB</code> because its frozen BF16 weights alone take <code>130.0 GB</code>.</p>
+<p>When Tariq checks Northbridge Cloud’s GPU bill for RelayDesk, renting multi-GPU nodes just to hold frozen weights wastes cash. <strong>QLoRA</strong> breaks that wall by packing frozen weights into 4-bit storage while running math and adapter updates in clean 16-bit precision <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. How did it fit a 65B model onto one 48 GB card without wrecking quality?</p>
+<h3 id="inside-qloras-three-memory-saving-mechanics">Inside QLoRA’s Three Memory-Saving Mechanics</h3>
+<p>Roughly chopping 16-bit weights down to plain 4-bit integers (<code>INT4</code>) hurts quality. Plain <code>INT4</code> spaces its 16 buckets evenly from min to max. Outliers stretch that span wide, leaving too few buckets near zero where most weights sit. QLoRA fixes that drop with three focused ideas:</p>
+<ol>
+<li><strong>4-Bit NormalFloat (NF4) storage:</strong> Pretrained weights follow a bell curve near zero. NF4 places its 16 levels at equal-probability quantiles of a normal curve, packing fine detail near zero. Weights sit in VRAM as 4-bit NF4 (<code>0.5 bytes/param</code>, shrinking 65B weights from <code>130.0 GB</code> toward <code>32.5 GB</code>). Right before each matrix multiply, the GPU unpacks each small block back into BF16.</li>
+<li><strong>Double Quantization:</strong> Packing weights in 64-weight blocks needs one 32-bit scale per block. That adds <code>32 / 64 = 0.50 bits/param</code> of overhead. Double quantization packs those scales in groups of 256 down to 8-bit floats (<code>8 / 64 + 32 / (64 * 256) = 0.127 bits/param</code>). In <code>ch08/relaydesk_lora_and_grpo_sim.py</code>, that step saves <code>0.373 bits/param</code>. On a 65B model, it cuts <strong><code>3.03 GB</code></strong>—matching the original study’s ~3 GB cut.</li>
+<li><strong>Paged Optimizers:</strong> Even when normal VRAM stays under <code>48 GB</code>, one long ticket thread can cause an activation spike during backprop. Paged optimizers use unified memory to swap AdamW states out to Central Processing Unit (CPU) RAM during spikes, then page them back for the weight step. That prevents surprise Out-of-Memory (OOM) crashes.</li>
+</ol>
+<p>Check the analytical budgets from <code>ch08/relaydesk_lora_and_grpo_sim.py</code> (<code>=== 1. GPU VRAM Budget ===</code>), holding checkpointed activations equal across all three modes (<code>4.0 GB</code> at 7B, <code>6.0 GB</code> at 14B, <code>8.0 GB</code> at 65B):<sup class="fn-ref" id="fnref-ch08-week-8-post-training-and-fine-tuning-4"><a href="#fn-ch08-week-8-post-training-and-fine-tuning-4" role="doc-noteref">4</a></sup></p>
+<ul>
+<li><strong>7B model:</strong> <code>116.0 GB</code> (full 16-bit) → <code>18.6 GB</code> (16-bit LoRA) → <strong><code>8.2 GB</code></strong> (4-bit QLoRA).</li>
+<li><strong>14B model:</strong> <code>230.0 GB</code> (full 16-bit) → <code>35.1 GB</code> (16-bit LoRA) → <strong><code>14.3 GB</code></strong> (4-bit QLoRA).</li>
+<li><strong>65B model:</strong> <code>1,048.0 GB</code> (full 16-bit) → <code>143.2 GB</code> (16-bit LoRA) → <strong><code>46.7 GB</code></strong> (4-bit QLoRA, fitting inside one 48 GB card).</li>
+</ul>
+<p>Why does our 65B full-tuning row read <code>1,048.0 GB</code> when the QLoRA paper quotes <code>&gt;780 GB</code>? The paper’s <code>&gt;780 GB</code> figure is a <code>12 B/param</code> lower bound (<code>65B * 12 = 780 GB</code>), leaving out separate FP32 master weights and activations. Full mixed-precision AdamW (<code>16 B/param</code>) plus <code>8.0 GB</code> of checkpointed activations reaches <code>1,048.0 GB</code>.</p>
+<p>Plan for two real QLoRA trade-offs before shipping. First, unpacking 4-bit blocks on every pass makes QLoRA slower per step than 16-bit LoRA. Pick 16-bit LoRA when the base fits (like 7B on a 48 GB card at <code>18.6 GB</code>), and pick 4-bit QLoRA when VRAM is tight.<sup class="fn-ref" id="fnref-ch08-week-8-post-training-and-fine-tuning-5"><a href="#fn-ch08-week-8-post-training-and-fine-tuning-5" role="doc-noteref">5</a></sup></p>
+<p>Second, never merge a trained QLoRA adapter into dequantized 4-bit weights and re-quantize to 4-bit. That double rounding hurts accuracy. Merge into the original unquantized BF16 checkpoint, or serve the adapter unmerged.</p>
+<h3 id="2026-hugging-face-stack-discipline-transformers-v5-peft-trl">2026 Hugging Face Stack Discipline (<code>transformers</code> v5 + <code>PEFT</code> + <code>TRL</code>)</h3>
+<p>Once you move past our small <code>LoRALinear</code> class to real 7B–70B models, use a modern PyTorch 2.x + Hugging Face <code>transformers</code>, <code>PEFT</code>, and <code>TRL</code> stack <span class="cite-group">[<a class="cite-ref" href="references.html#ref-16" role="doc-biblioref">16</a>, <a class="cite-ref" href="references.html#ref-17" role="doc-biblioref">17</a>, <a class="cite-ref" href="references.html#ref-18" role="doc-biblioref">18</a>]</span>.</p>
+<p>Watch what happens when Hannah pastes a 2023 QLoRA snippet into her repo. <code>TFAutoModel</code> fails to import, <code>use_auth_token=</code> throws a <code>TypeError</code>, and security scans flag raw pickle <code>.bin</code> files. Follow this 2026 migration card instead:</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Avoid: Retired Pre-v5 Patterns</div><ul>
+<li>Importing <code>TFAutoModelForCausalLM</code> or <code>FlaxAutoModelForCausalLM</code> (removed in <code>transformers</code> v5).</li>
+<li>Passing <code>use_auth_token=True</code> or forcing blind <code>.half()</code> casts instead of native checkpoint dtypes.</li>
+<li>Saving raw pickle <code>pytorch_model.bin</code> checkpoints or wrapping models with legacy <code>torch.jit</code> TorchScript.</li>
+<li>Installing PyTorch from legacy Conda channels or wrapping multi-GPU jobs in single-process <code>nn.DataParallel</code>.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">&#10003; 2026 Standard: transformers v5 + PEFT + TRL</div><ul>
+<li>Loading PyTorch-native <code>AutoModelForCausalLM</code> with <code>dtype="auto"</code> and <code>token=os.environ["HF_TOKEN"]</code>.</li>
+<li>Configuring 4-bit NF4 + double quantization explicitly with BF16 compute (<code>torch.bfloat16</code>).</li>
+<li>Saving adapters and checkpoints strictly in <code>safetensors</code> format (<code>safe_serialization=True</code>) and <code>weights_only=True</code>.</li>
+<li>Installing PyTorch via <code>pip</code> or <code>uv</code>, accelerating with <code>torch.compile</code>, and scaling across GPUs with Fully Sharded Data Parallel v2 (FSDP2, <code>fully_shard</code>).</li>
+</ul></div></div>
+
+<p>Here is a clean 2026 QLoRA training setup using <code>transformers</code> v5, <code>bitsandbytes</code>, <code>PEFT</code>, and <code>TRL</code>’s <code>SFTTrainer</code> <a class="cite-ref" href="references.html#ref-16" role="doc-biblioref">[16]</a>:</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">AutoModelForCausalLM</span><span class="p">,</span>
+    <span class="n">AutoTokenizer</span><span class="p">,</span>
+    <span class="n">BitsAndBytesConfig</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoraConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTConfig</span><span class="p">,</span> <span class="n">SFTTrainer</span>
+
+<span class="n">model_id</span> <span class="o">=</span> <span class="s2">"org/relaydesk-base-7b"</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="n">model_id</span><span class="p">,</span> <span class="n">token</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HF_TOKEN"</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="n">bnb_cfg</span> <span class="o">=</span> <span class="n">BitsAndBytesConfig</span><span class="p">(</span>
+    <span class="n">load_in_4bit</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">bnb_4bit_quant_type</span><span class="o">=</span><span class="s2">"nf4"</span><span class="p">,</span>  <span class="err">①</span>
+    <span class="n">bnb_4bit_use_double_quant</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>  <span class="err">②</span>
+    <span class="n">bnb_4bit_compute_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="n">model_id</span><span class="p">,</span>
+    <span class="n">quantization_config</span><span class="o">=</span><span class="n">bnb_cfg</span><span class="p">,</span>
+    <span class="n">device_map</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>  <span class="err">③</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>
+    <span class="n">token</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HF_TOKEN"</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">lora_cfg</span> <span class="o">=</span> <span class="n">LoraConfig</span><span class="p">(</span>
+    <span class="n">r</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+    <span class="n">lora_alpha</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
+    <span class="n">lora_dropout</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span>
+    <span class="n">target_modules</span><span class="o">=</span><span class="s2">"all-linear"</span><span class="p">,</span>  <span class="err">④</span>
+    <span class="n">task_type</span><span class="o">=</span><span class="s2">"CAUSAL_LM"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">sft_cfg</span> <span class="o">=</span> <span class="n">SFTConfig</span><span class="p">(</span>
+    <span class="n">output_dir</span><span class="o">=</span><span class="s2">"runs/relaydesk_json"</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">2e-4</span><span class="p">,</span>  <span class="err">⑤</span>
+    <span class="n">bf16</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">optim</span><span class="o">=</span><span class="s2">"paged_adamw_8bit"</span><span class="p">,</span>
+    <span class="n">gradient_checkpointing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">completion_only_loss</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">sft_cfg</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">train_ds</span><span class="p">,</span>  <span class="c1"># illustrative: load via datasets.load_dataset(...)</span>
+    <span class="n">processing_class</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+    <span class="n">peft_config</span><span class="o">=</span><span class="n">lora_cfg</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">save_model</span><span class="p">(</span><span class="s2">"adapters/relaydesk_json"</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>bnb_4bit_quant_type="nf4"</code> turns on 4-bit NormalFloat quantization built for bell-curved weights.</li>
+<li><span class="code-ann-badge">2</span> <code>bnb_4bit_use_double_quant=True</code> packs the per-block scales, saving <code>0.373 bits/param</code>.</li>
+<li><span class="code-ann-badge">3</span> <code>device_map="auto"</code> places 4-bit layers onto the GPU on single-card runs (switch to per-rank placement like <code>{"": local_rank}</code> for multi-GPU training).</li>
+<li><span class="code-ann-badge">4</span> <code>target_modules="all-linear"</code> puts LoRA on both attention (<code>q/k/v/o</code>) and Multi-Layer Perceptron (MLP) layers instead of starving MLP capacity.</li>
+<li><span class="code-ann-badge">5</span> Setting <code>learning_rate=2e-4</code>, <code>bf16=True</code>, and <code>processing_class=tokenizer</code> avoids inheriting the lower full-tuning default (<code>2e-5</code> in TRL <code>SFTConfig</code>) or mismatched dtypes. Use <code>optim="paged_adamw_8bit"</code> for paged 8-bit AdamW and enable gradient checkpointing for memory savings before <code>trainer.train()</code> and <code>trainer.save_model()</code> write the trained <code>safetensors</code> adapter. (In a custom PyTorch loop, call <code>prepare_model_for_kbit_training(model)</code> before <code>get_peft_model</code> so gradient checkpointing receives gradients cleanly.) Note: this snippet is illustrative and requires <code>transformers</code>, <code>peft</code>, <code>trl</code>, and <code>bitsandbytes</code> on a CUDA GPU.</li>
+</ul>
+<h3 id="production-edge-cases-rank-target-modules-overfitting-and-split-leakage">Production Edge Cases: Rank, Target Modules, Overfitting, and Split Leakage</h3>
+<p>Wiring <code>SFTTrainer</code> is the easy part. Debugging why an adapter underfits—or quietly cheats on validation—is where ML engineers earn their keep.</p>
+<p>First, <strong>layer coverage beats chasing huge rank</strong>. In <a class="xref" href="#sec-full-ft-vs-lora" title="Why Full Fine-Tuning Blows Up GPU Memory (and How LoRA Shrinks It)">Section 8.2</a>, raising rank from <code>r = 2</code> (<code>1.260</code>) to <code>r = 8</code> (<code>0.841</code>) gave our tiny model room to learn JSON syntax. On real 7B–70B models, a rank-16 adapter across <em>all</em> linear layers usually beats a rank-64 adapter stuck on <code>q_proj</code> and <code>v_proj</code> <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. It stays smaller and easier to regularize too.</p>
+<p>Second, <strong>tell underfitting from <a class="glossary-term" href="glossary.html#term-overfitting" data-term="overfitting" data-def="Fitting noise or quirks unique to the training split so training loss drops while held-out validation performance degrades.">overfitting</a> by reading train and val curves together</strong>:</p>
+<ul>
+<li><strong>Underfitting signal:</strong> Train loss stays high, and the model still leaks prose on <em>training</em> tickets. Run Week 5’s single-batch overfit check first. Make sure you targeted all linear layers, try <code>r = 16</code> or <code>32</code>, and remember LoRA likes a higher learning rate (<code>1e-4</code> to <code>2e-4</code>) than full tuning (<code>1e-5</code>).</li>
+<li><strong>Overfitting signal:</strong> Train loss drops near zero while val loss climbs after epoch 2 or 3. The adapter starts echoing canned phrases on new wording. Keep small SFT runs to <code>1–3</code> epochs, use <code>lora_dropout=0.05</code>, and scan your file for noisy rows.</li>
+</ul>
+<p>Third, <strong>block two quiet data bugs before you launch</strong>. Bug one is Week 1’s leakage in a fresh coat of paint. Teams export tickets to JSON Lines (<code>.jsonl</code>), shuffle rows, and split 90/10.</p>
+<p>If account <code>acct_0142</code> filed four billing tickets in one week, three land in train and one lands in val. Your score jumps while real accuracy on new customers lags. Always group-split by <code>account_id</code> and timestamp <em>before</em> writing SFT prompts, and strip near-duplicates.</p>
+<p>Bug two is <strong>unmasked prompt loss</strong>. If your loop grades cross-entropy on the long system prompt <em>plus</em> the short JSON reply, gradients waste budget memorizing your instructions. Set prompt labels to <code>-100</code> so <code>nn.CrossEntropyLoss</code> grades only the assistant’s reply. In <code>TRL</code>, <code>completion_only_loss=True</code> works on prompt-completion datasets (<code>prompt</code>/<code>completion</code> columns) and raises a <code>ValueError</code> with a custom <code>formatting_func</code>. Conversational <code>messages</code> datasets use <code>assistant_only_loss=True</code> with a generation-aware chat template instead.</p>
+<p>With NF4 packing, clean <code>transformers</code> v5 hygiene, and leakage-free splits, you can teach a 7B–65B model strict formats on modest hardware. Still, SFT only teaches a model to <em>copy</em> gold answers you already wrote. It can’t teach a model to weigh rival choices or fix its own mistakes through trial and feedback.</p>
+<h2 id="sec-dpo-and-grpo">8.4 Preference Alignment and Verifiable-Reward Reasoning (DPO and GRPO)</h2>
+<p>Look at Hannah’s RelayDesk logs after her first QLoRA SFT run. On clean single-issue tickets, the 7B adapter now emits crisp JSON with zero prose leakage. Yet on messy two-part tickets—like a billing dispute that hints at an exposed API key—the model hesitates. Half the time it picks <code>billing</code> instead of <code>security_incident</code>, or slips a polite note outside the closing brace.</p>
+<p>Pure SFT hits a wall here. It only pushes probability up on one gold string per prompt. It never tells the model <em>“this JSON payload beats that prose-wrapped reply”</em>, and it can’t run a live parser check. Why did modern reasoning post-training move past SFT—and past critic-heavy Proximal Policy Optimization (PPO)—toward <a class="glossary-term" href="glossary.html#term-group-relative-policy-optimization" data-term="group relative policy optimization" data-def="A critic-free reinforcement learning algorithm (GRPO, introduced in DeepSeekMath) that scores groups of sampled completions relative to the group mean; often paired with verifiable rewards (RLVR) when deterministic verifiers are available.">Group Relative Policy Optimization</a> (GRPO)?</p>
+<h3 id="from-imitation-to-preferences-sft-dpo-and-legacy-ppo">From Imitation to Preferences: SFT, DPO, and Legacy PPO</h3>
+<p>Right after SFT, most teams try <strong>Direct Preference Optimization (DPO)</strong>. Instead of single gold answers, DPO trains on pairs: one <code>chosen</code> reply and one <code>rejected</code> reply for the same prompt <span class="cite-group">[<a class="cite-ref" href="references.html#ref-16" role="doc-biblioref">16</a>, <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">6</a>]</span>. Its closed-form loss nudges probability up on <code>chosen</code> and down on <code>rejected</code>, anchored to the SFT reference model.</p>
+<p>For a RelayDesk billing apology, one DPO training row looks like this:</p>
+<ul>
+<li><em>Prompt:</em> <code>"Draft a short reply for an Enterprise customer charged twice on invoice #408."</code></li>
+<li><em>Chosen:</em> <code>"We spotted the duplicate charge on invoice #408 and issued a full refund. It will post in 3–5 business days."</code></li>
+<li><em>Rejected:</em> <code>"Hi there!! So sorry for the inconvenience—billing glitches happen! Please reach back out next week if it's still there!"</code></li>
+</ul>
+<p>DPO shines for soft style choices like calm tone or safe refusals, where no parser can grade the reply. Better yet, it skips training a separate reward model. Still, DPO learns strictly from offline pairs you wrote ahead of time. It can’t generate fresh candidate answers during training or test them against live code.</p>
+<p>Older Reinforcement Learning from Human Feedback (RLHF) stacks filled that gap with Proximal Policy Optimization (PPO). PPO lets the model sample live answers and learn from scores. In GPU memory, though, PPO is heavy. Standard PPO keeps <em>four</em> huge models active at once:</p>
+<ol>
+<li>The <em>policy model</em> you’re updating.</li>
+<li>One frozen <em>reference model</em> to anchor updates via a Kullback-Leibler (KL) divergence penalty.</li>
+<li>A separate <em>reward model</em> that scores each reply.</li>
+<li>A full <em>value (critic) network</em>—often as large as the policy—that guesses a baseline score for every token so updates stay calm.</li>
+</ol>
+<p>Holding a policy-sized critic beside a 7B or 70B policy eats massive static VRAM. Worse, learned neural reward models are easy to trick with long, confident fluff.</p>
+<h3 id="critic-free-grpo-and-verifiable-rewards-rlvr">Critic-Free GRPO and Verifiable Rewards (RLVR)</h3>
+<p>Introduced in DeepSeekMath <a class="cite-ref" href="references.html#ref-20" role="doc-biblioref">[20]</a> and scaled in DeepSeek-R1 <a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">[21]</a> alongside open implementations in Hugging Face <code>TRL</code> <a class="cite-ref" href="references.html#ref-16" role="doc-biblioref">[16]</a>, <strong>group relative policy optimization</strong> (GRPO) removes the separate critic network by scoring a group of replies per prompt against the group average. When paired with Reinforcement Learning from Verifiable Rewards (RLVR), deterministic code/unit-test verifiers replace the learned neural reward model for tasks like math and code.</p>
+<p>Here is the core trick behind GRPO. Why hold a giant critic network just to guess a baseline score? Sample <code>G</code> replies for one prompt and use their real mean instead. Dropping both the policy-sized critic and the neural reward model cuts active models in memory from four down to two (policy plus frozen reference). PEFT/LoRA runs go leaner still by sharing one frozen base via <code>disable_adapter()</code>. Many 2025–2026 RLVR stacks—like DAPO and modern <code>TRL</code>’s <code>GRPOConfig(beta=0.0)</code> default—drop the KL reference model altogether, halving static model VRAM again.</p>
+<p>Trace one GRPO step on a single RelayDesk ticket:</p>
+<ol>
+<li>Sample <code>G</code> candidate JSON outputs (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="o_1, o_2, \dots, o_G"><mrow><msub><mi>o</mi><mn>1</mn></msub><mo>,</mo><msub><mi>o</mi><mn>2</mn></msub><mo>,</mo><mo>…</mo><mo>,</mo><msub><mi>o</mi><mi>G</mi></msub></mrow></math>) from your current policy for one prompt.</li>
+<li>Pass each output through a deterministic verifier—a JSON parser, schema check, math solver, or unit test—to get exact rewards (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_1, r_2, \dots, r_G"><mrow><msub><mi>r</mi><mn>1</mn></msub><mo>,</mo><msub><mi>r</mi><mn>2</mn></msub><mo>,</mo><mo>…</mo><mo>,</mo><msub><mi>r</mi><mi>G</mi></msub></mrow></math>).</li>
+<li>Compute the group mean (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu"><mrow><mi>μ</mi></mrow></math>) and standard deviation (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sigma"><mrow><mi>σ</mi></mrow></math>), adding a tiny floor <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\epsilon = 10^{-8}"><mrow><mi>ϵ</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>8</mn></mrow></msup></mrow></math> to prevent divide-by-zero when all rewards tie:<sup class="fn-ref" id="fnref-ch08-week-8-post-training-and-fine-tuning-6"><a href="#fn-ch08-week-8-post-training-and-fine-tuning-6" role="doc-noteref">6</a></sup></li>
+</ol>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="A_i = \frac{r_i - \mu}{\sigma + \epsilon}"><mrow><msub><mi>A</mi><mi>i</mi></msub><mo>=</mo><mfrac><mrow><msub><mi>r</mi><mi>i</mi></msub><mo>−</mo><mi>μ</mi></mrow><mrow><mi>σ</mi><mo>+</mo><mi>ϵ</mi></mrow></mfrac></mrow></math></div>
+
+<p>Outputs above the group mean get positive advantage (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="A_i &gt; 0"><mrow><msub><mi>A</mi><mi>i</mi></msub><mo>&gt;</mo><mn>0</mn></mrow></math>), boosting their probability. Outputs below the mean get negative advantage (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="A_i &lt; 0"><mrow><msub><mi>A</mi><mi>i</mi></msub><mo>&lt;</mo><mn>0</mn></mrow></math>), pushing them down. When KL regularization is enabled (<code>beta &gt; 0</code>), it anchors the policy to the frozen SFT reference—Week 2’s <strong>regularization</strong> discipline—so the model doesn’t break syntax chasing rewards.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Post-Training Stage</th>
+<th scope="col" style="text-align: left;">Training Signal</th>
+<th scope="col" style="text-align: left;">Extra Models in VRAM</th>
+<th scope="col" style="text-align: left;">Best Fit for RelayDesk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">SFT (LoRA / QLoRA)</td>
+<td style="text-align: left;">Curated <code>(prompt, gold_output)</code> pairs</td>
+<td style="text-align: left;">Frozen base only (<code>+</code> tiny adapters)</td>
+<td style="text-align: left;">Teaching strict JSON schema, tone, or distilling a faster 7B model.</td>
+</tr>
+<tr>
+<td style="text-align: left;">DPO</td>
+<td style="text-align: left;">Offline <code>(prompt, chosen, rejected)</code> pairs</td>
+<td style="text-align: left;">Frozen reference policy (or shared LoRA base)</td>
+<td style="text-align: left;">Locking in calm brand tone and preference ranking without a reward model.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Legacy PPO (avoid as default)</td>
+<td style="text-align: left;">Learned reward model + live rollouts</td>
+<td style="text-align: left;">Reference + reward + full critic network</td>
+<td style="text-align: left;">Legacy RLHF stacks; four active models and prone to reward hacking.</td>
+</tr>
+<tr>
+<td style="text-align: left;">GRPO + RLVR</td>
+<td style="text-align: left;">Live <code>G</code>-reply groups + deterministic verifiers</td>
+<td style="text-align: left;">Optional frozen reference (1–2 active models; shared base with LoRA)</td>
+<td style="text-align: left;">Exact JSON parsing, code unit tests, math, and multi-step routing logic.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="catching-reward-hacking-in-code-verifier-vs-prose-rubric">Catching Reward Hacking in Code: Verifier vs. Prose Rubric</h3>
+<p>Why do deterministic checks beat fuzzy rubrics so decisively? Inspect <code>verifiable_json_reward</code>, <code>unverified_prose_rubric</code>, and <code>grpo_group_advantages</code> in <code>ch08/relaydesk_lora_and_grpo_sim.py</code>:</p>
+<p><strong>Listing 8.4 — <code>ch08/relaydesk_lora_and_grpo_sim.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">verifiable_json_reward</span><span class="p">(</span>
+    <span class="n">completion</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">expected_queue</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">expected_priority</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Deterministic verifier for RelayDesk JSON triage output."""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">completion</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">notes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">score</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"{"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">text</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"}"</span><span class="p">):</span>  <span class="err">①</span>
+        <span class="n">score</span> <span class="o">+=</span> <span class="mf">0.25</span>
+        <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"no_prose"</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">0.0</span><span class="p">,</span> <span class="p">[</span><span class="s2">"prose_wrapper_rejected"</span><span class="p">]</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">obj</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="k">except</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">score</span><span class="p">,</span> <span class="p">[</span><span class="s2">"invalid_json"</span><span class="p">]</span>
+    <span class="n">score</span> <span class="o">+=</span> <span class="mf">0.25</span>
+    <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"valid_json"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">score</span><span class="p">,</span> <span class="p">[</span><span class="s2">"not_json_object"</span><span class="p">]</span>
+    <span class="n">keys_ok</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"queue"</span><span class="p">,</span> <span class="s2">"priority"</span><span class="p">}</span>
+    <span class="n">q_val</span><span class="p">,</span> <span class="n">p_val</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"queue"</span><span class="p">),</span> <span class="n">obj</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"priority"</span><span class="p">)</span>
+    <span class="n">vals_ok</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">q_val</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">q_val</span> <span class="ow">in</span> <span class="n">VALID_QUEUES</span>
+        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">p_val</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">p_val</span> <span class="ow">in</span> <span class="n">VALID_PRIORITIES</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">keys_ok</span> <span class="ow">and</span> <span class="n">vals_ok</span><span class="p">:</span>  <span class="err">③</span>
+        <span class="n">score</span> <span class="o">+=</span> <span class="mf">0.25</span>
+        <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"schema_ok"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">q_val</span> <span class="o">==</span> <span class="n">expected_queue</span>
+            <span class="ow">and</span> <span class="n">p_val</span> <span class="o">==</span> <span class="n">expected_priority</span>
+        <span class="p">):</span>  <span class="err">④</span>
+            <span class="n">score</span> <span class="o">+=</span> <span class="mf">0.25</span>
+            <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"exact_label"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">score</span><span class="p">,</span> <span class="n">notes</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">unverified_prose_rubric</span><span class="p">(</span><span class="n">completion</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Naive length+keyword heuristic easily gamed by fluff."""</span>
+    <span class="n">low</span> <span class="o">=</span> <span class="n">completion</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="n">pts</span> <span class="o">=</span> <span class="mf">0.2</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">completion</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">45</span> <span class="k">else</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">kw</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"security"</span><span class="p">,</span> <span class="s2">"urgent"</span><span class="p">,</span> <span class="s2">"escalate"</span><span class="p">,</span> <span class="s2">"queue"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">kw</span> <span class="ow">in</span> <span class="n">low</span><span class="p">:</span>
+            <span class="n">pts</span> <span class="o">+=</span> <span class="mf">0.2</span>
+    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">pts</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">grpo_group_advantages</span><span class="p">(</span>
+    <span class="n">rewards</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-8</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Critic-free GRPO relative advantage: (r_i - mu) / std."""</span>
+    <span class="n">mu</span> <span class="o">=</span> <span class="n">statistics</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">rewards</span><span class="p">)</span>
+    <span class="n">std</span> <span class="o">=</span> <span class="n">statistics</span><span class="o">.</span><span class="n">pstdev</span><span class="p">(</span><span class="n">rewards</span><span class="p">)</span>
+    <span class="n">advs</span> <span class="o">=</span> <span class="p">[(</span><span class="n">r</span> <span class="o">-</span> <span class="n">mu</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">std</span> <span class="o">+</span> <span class="n">eps</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rewards</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">mu</span><span class="p">,</span> <span class="n">std</span><span class="p">,</span> <span class="n">advs</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Step one checks that the stripped output starts with <code>{</code> and ends with <code>}</code>. Any chatty wrapper fails immediately with <code>0.0</code>.</li>
+<li><span class="code-ann-badge">2</span> Step two parses the string with <code>json.loads()</code>, catching missing values or trailing commas. (Note: Python’s <code>json.loads()</code> silently keeps the last value on duplicate JSON keys unless you pass an <code>object_pairs_hook</code> to reject duplicates.)</li>
+<li><span class="code-ann-badge">3</span> Step three confirms the parsed JSON is a dictionary with exact keys (<code>{"queue", "priority"}</code>), string values (<code>isinstance(..., str)</code> so malformed lists can’t raise <code>TypeError</code>), and allowed category values.</li>
+<li><span class="code-ann-badge">4</span> Step four awards the final <code>0.25</code> <em>only</em> inside that passing schema check when both queue and priority match the ground-truth label, blocking extra-key payloads from farming label credit.</li>
+</ul>
+<p>Now read the full verified output of <code>ch08/relaydesk_lora_and_grpo_sim.py</code>, including Section 3’s side-by-side GRPO scoring run:</p>
+<div class="codehilite"><pre><span></span><code>=== 1. GPU VRAM Budget: Full vs. LoRA vs. QLoRA ===
+Model    Full 16b   16b LoRA   4b QLoRA   Fits 48GB?
+7B        116.0GB     18.6GB      8.2GB   LoRA/QLoRA
+14B       230.0GB     35.1GB     14.3GB   LoRA/QLoRA
+65B      1048.0GB    143.2GB     46.7GB   QLoRA only
+Double Quantization savings: 0.373 bits/param (3.03 GB on 65B)
+
+=== 2. PyTorch LoRALinear on TinyRelayGPT ===
+rank=2 | total=32,160 | trainable=768 | frozen=97.61% | step0_diff=0.000000 | base_diff=0.000000 | loss: 3.102 -&gt; 1.260
+rank=4 | total=32,928 | trainable=1,536 | frozen=95.34% | step0_diff=0.000000 | base_diff=0.000000 | loss: 3.102 -&gt; 1.120
+rank=8 | total=34,464 | trainable=3,072 | frozen=91.09% | step0_diff=0.000000 | base_diff=0.000000 | loss: 3.102 -&gt; 0.841
+Saved figure: ch08_vram_and_lora_loss.svg
+
+=== 3. GRPO Verifiable Reward vs. Prose Rubric ===
+C1 (Exact JSON)      | verifier=1.00 | prose_rubric=0.80 | checks=no_prose,valid_json,schema_ok,exact_label
+C2 (Wrong queue)     | verifier=0.75 | prose_rubric=0.20 | checks=no_prose,valid_json,schema_ok
+C3 (Prose wrapper)   | verifier=0.00 | prose_rubric=1.00 | checks=prose_wrapper_rejected
+C4 (Broken JSON)     | verifier=0.25 | prose_rubric=0.40 | checks=invalid_json
+GRPO group (G=4): mean=0.500, std=0.395
+  C1 (Exact JSON)     : r=1.00 -&gt; A_i=+1.265
+  C2 (Wrong queue)    : r=0.75 -&gt; A_i=+0.632
+  C3 (Prose wrapper)  : r=0.00 -&gt; A_i=-1.265
+  C4 (Broken JSON)    : r=0.25 -&gt; A_i=-0.632
+</code></pre></div>
+
+<p>Pause on Candidate <code>C3</code> in Section 3 of that output. That’s <strong>reward hacking</strong> caught in broad daylight:</p>
+<ul>
+<li><em><code>C3 (Prose wrapper)</code></em> prints <code>"Sure! Escalate this urgent security queue ticket: {...}"</code>. That exact string crashes RelayDesk’s JSON parser. Yet the naive <code>prose_rubric</code> gives it a perfect <code>1.00</code> because it’s long and packs buzzwords like <code>security</code>, <code>urgent</code>, <code>escalate</code>, and <code>queue</code>.</li>
+<li>Our deterministic verifier gives <code>C3</code> <code>0.00</code>. Across the group (<code>G = 4</code>, <code>mean = 0.500</code>, <code>std = 0.395</code>), <code>C3</code> gets a harsh <code>A_3 = -1.265</code> penalty, while exact JSON (<code>C1</code>, <code>r = 1.00</code>) gets <code>A_1 = +1.265</code>.</li>
+<li>Notice the partial-credit gradient too. <code>C2 (Wrong queue)</code> has valid schema (<code>r = 0.75</code>, <code>A_2 = +0.632</code>), beating broken JSON (<code>C4</code>, <code>r = 0.25</code>, <code>A_4 = -0.632</code>). Staged verifiable rewards keep gradients alive while blocking fluff.</li>
+</ul>
+<p>Don’t treat GRPO as a cure-all. If a task lacks a crisp verifier—like writing empathetic refund apologies—stick to SFT plus DPO. Also budget for three real GRPO engineering trade-offs:</p>
+<ul>
+<li><em>Rollout compute and KV-cache cost:</em> Dropping the critic cuts <em>static</em> model VRAM, yet sampling <code>G</code> completions per prompt multiplies generation compute and KV-cache memory (cached attention keys and values, built in Week 10) by <code>G</code>, usually needing a fast inference engine like <code>vLLM</code> during rollouts.</li>
+<li><em>Coarser credit assignment and length bias:</em> GRPO applies one sequence-level advantage <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="A_i"><mrow><msub><mi>A</mi><mi>i</mi></msub></mrow></math> across every generated token—coarser than PPO’s token-by-token credit scoring (Generalized Advantage Estimation, or GAE). Standard GRPO’s std normalization and per-sequence averaging can also introduce difficulty and response-length biases, which 2025–2026 variants like Dr. GRPO and DAPO correct.</li>
+<li><em>Zero-variance groups and partial verifiers:</em> Whenever every sampled completion passes or every one fails, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sigma = 0"><mrow><mi>σ</mi><mo>=</mo><mn>0</mn></mrow></math> and the whole rollout group produces zero gradient. And if your verifier checks only syntax (<code>valid_json</code>) without checking labels, the model can output <code>{"queue":"billing","priority":"low"}</code> on every ticket to farm easy syntax points.</li>
+</ul>
+<p>With SFT, QLoRA, DPO, and GRPO on your belt, you now have the full 2026 post-training toolkit. The final skill is discipline: proving a run deserves GPU compute before you spend a dime.</p>
+<h2 id="sec-five-evidence-gates">8.5 Five Evidence Gates to Pass Before Paying for a Fine-Tuning Run</h2>
+<p>On Friday afternoon, Hannah brings her RelayDesk fine-tuning proposal to Kenji and Tariq. She doesn’t lead with hype or a giant chat dump. She opens a one-page design doc and walks through five strict gates. At Northbridge Cloud, no fine-tuning job gets GPU time until all five gates turn green.</p>
+<h3 id="inside-hannahs-friday-design-review">Inside Hannah’s Friday Design Review</h3>
+<p><em>Gate 1: Logged prompt and retrieval baseline.</em> Hannah opens with numbers, not a hunch. On Northbridge Cloud’s locked validation tickets, her best system prompt plus three few-shot examples hit strong routing accuracy. It still needed bloated rules to curb JSON prose drift. That saved baseline is the exact bar any weight update has to beat.</p>
+<p><em>Gate 2: Error slices prove a behavioral gap.</em> Next, she shows 50 tagged validation failures. Policy errors—like quoting last quarter’s refund window—went straight to Week 9’s external document retrieval backlog. Only the remaining prompt-bloat and routing-accuracy gaps justified updating weights.</p>
+<p><em>Gate 3: Clean, deduplicated, leak-free split.</em> Hannah grouped <code>relaydesk_tickets_v1</code> by <code>account_id</code> and timestamp <em>before</em> writing SFT prompts. She then stripped near-duplicate templates. Prompt tokens are masked to <code>-100</code> (<code>completion_only_loss=True</code>), so gradients sharpen only the JSON reply.</p>
+<p><em>Gate 4: Exact VRAM math and safe artifacts.</em> Tariq checks the hardware sheet first. Because Northbridge Cloud already owns a 48 GB card, Hannah skips 4-bit QLoRA (<code>8.2 GB</code>, slower per step). She picks 16-bit LoRA at <code>18.6 GB</code>, leaving almost <code>30 GB</code> of headroom. Her script asserts trainable weights stay under <code>1%</code> before step one and writes <code>safetensors</code> under <code>transformers</code> v5.</p>
+<p><em>Gate 5: Automated regression suite ready.</em> Before Kenji signs off, Hannah runs her post-training test harness. It pairs our deterministic JSON verifier with Week 3’s minority-class <code>security_incident</code> recall check. A small general sanity set also guards against catastrophic forgetting.</p>
+<p>Turn Hannah’s five gates into your reusable pre-flight checklist on every future project:</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Pre-Fine-Tuning Evidence Gate Checklist</div><ul>
+<li>[ ] <em>Baseline logged:</em> Prompt + few-shot score recorded on the held-out golden set.</li>
+<li>[ ] <em>Gap verified:</em> Error tags confirm a stable format, style, or distillation gap (not stale policy facts).</li>
+<li>[ ] <em>Data hygienic:</em> Group- and time-split by <code>account_id</code>, deduplicated, with prompt loss masked (<code>-100</code>).</li>
+<li>[ ] <em>Compute sized:</em> Exact VRAM math checked; <code>trainable_params</code> asserted; <code>transformers</code> v5 + <code>safetensors</code> enforced.</li>
+<li>[ ] <em>Regressions guarded:</em> Automated JSON verifier, minority-slice recall check, and general sanity prompts ready to run post-training.</li>
+</ul></aside>
+
+<h3 id="week-8-hands-on-lab-study-roadmap-and-interview-signals">Week 8 Hands-On Lab, Study Roadmap, and Interview Signals</h3>
+<p>Lock these mechanics into muscle memory with two independent coding labs. Both retrieve earlier debugging habits—Week 5’s single-batch overfit check and Week 7’s GPT attention projections—inside one self-checked script:</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Week 8 LoRA Rank Budget and GRPO Verifier Labs</div><div class="callout-body"><ol>
+<li><em>Lab 1 — LoRA Rank Sweep and Overfit Check (retrieves Weeks 5 &amp; 7):</em> Open <code>companion/exercises/ch08/exercise_lora_rank_budget.py</code> and finish <code>audit_lora_ranks_todo()</code>. Inject <code>LoRALinear</code> into <code>TinyRelayGPT</code> <code>Q/K/V/O</code> layers across ranks <code>r in {2, 4, 8}</code>, confirm <code>&gt;95%</code> frozen weights at <code>r = 4</code> (<code>95.34%</code>), verify <code>base_delta == 0.0</code>, and prove Week 5’s single-batch overfit cuts loss by over 60%.</li>
+<li><em>Lab 2 — Verifiable JSON Reward and GRPO Advantages (retrieves Week 7):</em> In the same file, finish <code>grpo_json_verifier_todo()</code>. Reject prose-wrapped JSON with <code>0.0</code>, award staged credit for valid JSON, schema, and exact labels, and compute normalized group advantages <code>A_i = (r_i - mu) / (std + eps)</code>. Run <code>python companion/exercises/ch08/exercise_lora_rank_budget.py</code> to pass all assertions, then check <code>companion/solutions/ch08/solution_lora_rank_budget.py</code>.</li>
+</ol></div></aside>
+
+<p>Pair this week’s labs with four top study references that deepen every concept you built:</p>
+<ul>
+<li><em>Hugging Face LLM &amp; Reasoning Course (<code>transformers</code>, <code>PEFT</code>, <code>TRL</code>, Open R1):</em> Hands-on walkthroughs of SFT, QLoRA, DPO, and critic-free GRPO using the exact 2026 PyTorch API stack <a class="cite-ref" href="references.html#ref-16" role="doc-biblioref">[16]</a>.</li>
+<li><em>Stanford CS336 (Language Modeling from Scratch, post-training lectures):</em> Sharp systems breakdowns of optimizer memory math, LoRA rank trade-offs, and RLVR scaling.</li>
+<li><em>DeepLearning.AI (Generative AI with LLMs):</em> Clear visual guides to parameter-efficient tuning, instruction datasets, and alignment trade-offs.</li>
+<li><em>Chip Huyen’s AI Engineering (Chapters 7 and 8):</em> Practical coverage of fine-tuning memory limits, LoRA configuration, and dataset curation before touching weights <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</li>
+</ul>
+<p>In 2026 ML and LLM interviews, expect four sharp post-training questions:</p>
+<ol>
+<li><em>“Why does a 7B model take over 110 GB for full AdamW fine-tuning?”</em> Walk through <code>16 bytes/param</code>: <code>2 B</code> BF16 weights, <code>2 B</code> BF16 grads, <code>4 B</code> FP32 master weights, and <code>8 B</code> FP32 AdamW moments (<code>112 GB</code> static + activations).</li>
+<li><em>“Why initialize LoRA’s <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> matrix to zeros?”</em> So <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="BA = 0"><mrow><mi>B</mi><mi>A</mi><mo>=</mo><mn>0</mn></mrow></math> at step 0, starting at exact identity instead of injecting random noise into a trained model.</li>
+<li><em>“How does QLoRA fit 65B on one 48 GB card?”</em> Combine 4-bit NormalFloat (NF4) quantiles, double quantization (saving <code>0.373 bits/param</code> or ~3 GB), and paged optimizers for activation spikes.</li>
+<li><em>“Why pick GRPO over PPO for structured or reasoning tasks?”</em> Dropping PPO’s policy-sized critic network and neural reward model cuts active models from four down to two, and deterministic verifiers block prose reward hacking.</li>
+</ol>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Idea</div><ul>
+<li><em>Climb the ladder in order:</em> Start with prompts and retrieval before touching weights; put changing facts in retrieval and steady habits in weights.</li>
+<li><em>Respect VRAM math:</em> Full 16-bit AdamW costs <code>16 B/param</code>; LoRA freezes the base to slash optimizer state (<code>116.0 GB</code> → <code>18.6 GB</code> on 7B), and 4-bit QLoRA packs frozen weights to fit 65B under <code>48 GB</code> (<code>46.7 GB</code>).</li>
+<li><em>Align with verifiable signals:</em> Use SFT for format imitation, DPO for offline style pairs, and critic-free GRPO with deterministic verifiers when code or parsers can grade outputs directly.</li>
+</ul></aside>
+
+<p>Fine-tuning shapes behavior and output format, not changing company policies. Next, we ground RelayDesk in live Northbridge Cloud documents and tools without drowning in hallucinations.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch08-week-8-post-training-and-fine-tuning-1" role="doc-footnote">The &gt;780 GB versus sub-48 GB headline comes from the LLaMA-65B QLoRA study [@src-qlora]. That &gt;780 GB figure corresponds to roughly 12 bytes/param (<code>65B * 12 = 780 GB</code>, our reconstruction before separate FP32 master copies and activations). Section 3 reconciles it with our full 16-bytes/param mixed-precision AdamW budget (<code>1,048.0 GB</code>). <a class="fn-back" href="#fnref-ch08-week-8-post-training-and-fine-tuning-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-week-8-post-training-and-fine-tuning-2" role="doc-footnote">Decimal gigabytes (<code>10^9</code> bytes) match GPU and model spec sheets where 7B weights at 2 bytes/param equal <code>14.0 GB</code>. In binary gibibytes (<code>1,024^3</code> bytes), <code>112.0 GB</code> is <code>104.3 GiB</code> static plus activations—still far past one 48 GB or 80 GB GPU. <a class="fn-back" href="#fnref-ch08-week-8-post-training-and-fine-tuning-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-week-8-post-training-and-fine-tuning-3" role="doc-footnote">Our CPU-friendly <code>LoRALinear</code> uses <code>torch.empty(...)</code> and <code>torch.zeros(...)</code>, which default to CPU FP32 tensors. On a CUDA or BF16 base layer in production, pass <code>device=base_layer.weight.device</code> and an explicit <code>dtype</code> (or cast inputs). Otherwise forward passes crash on a device or dtype mismatch. <a class="fn-back" href="#fnref-ch08-week-8-post-training-and-fine-tuning-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-week-8-post-training-and-fine-tuning-4" role="doc-footnote"><code>estimate_vram_gb</code> simplifies 4-bit storage by applying <code>4.127 bits/param</code> to all weights. In real QLoRA checkpoints, token embeddings (<code>tok_emb</code>), <code>lm_head</code>, and normalization layers stay in BF16 or FP32—adding roughly 1–3 GB on modern 128k–152k vocabulary models. <a class="fn-back" href="#fnref-ch08-week-8-post-training-and-fine-tuning-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-week-8-post-training-and-fine-tuning-5" role="doc-footnote">For compute-cost context, Andrej Karpathy’s <code>llm.c</code> trained GPT-2 (124M) on 10B tokens in ~90 minutes for ~\$20 in 2024 [@src-14], while GPT-2 XL (1.5B) ran in ~24 hours for ~\$672 [@src-llmc677]. With 4-bit QLoRA [@src-qlora], 7B–65B post-training fits modest single-node budgets. <a class="fn-back" href="#fnref-ch08-week-8-post-training-and-fine-tuning-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-week-8-post-training-and-fine-tuning-6" role="doc-footnote">Our toy script uses population standard deviation (<code>statistics.pstdev</code>, <code>ddof=0</code>). PyTorch’s <code>torch.std</code> and <code>TRL</code>’s <code>GRPOTrainer</code> default to sample std (<code>ddof=1</code>). That scales the denominator ($\sigma$) by $\sqrt{G/(G-1)}$ and therefore scales small-<code>G</code> advantages $A_i$ by $\sqrt{(G-1)/G}$ (for <code>G=4</code>, multiplying advantages by $\approx 0.866$ via dividing by <code>0.456</code> instead of <code>0.395</code>). <a class="fn-back" href="#fnref-ch08-week-8-post-training-and-fine-tuning-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch07.html">&larr; Week 7: Transformers From Scratch — Tokenization, Causal Attention, and Hardware Reality</a><a href="ch09.html">Week 9: Retrieval-Augmented Generation, Context Rot, and Tool-Using Agents &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

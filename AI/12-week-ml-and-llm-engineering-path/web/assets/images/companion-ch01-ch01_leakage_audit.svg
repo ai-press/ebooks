@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 320" width="720" height="320">
+<style>
+  text { font-family: "DejaVu Sans", Arial, sans-serif; fill: #1E293B; }
+  .title { font-size: 13px; font-weight: bold; }
+  .sub { font-size: 10.5px; fill: #475569; }
+  .lbl { font-size: 10.5px; }
+  .val { font-size: 10.5px; font-weight: bold; }
+  .axis { stroke: #CBD5E1; stroke-width: 1; }
+  .grid { stroke: #E2E8F0; stroke-width: 0.7; }
+</style>
+<rect width="720" height="320" fill="#FFFFFF"/>
+<text x="46" y="28" class="title">A. Fitted account_age_days Mean (Days)</text>
+<text x="46" y="44" class="sub">Global scaling pulls train stats toward future test rows</text>
+<line x1="46" y1="256.0" x2="332" y2="256.0" class="grid"/>
+<text x="40" y="259.5" text-anchor="end" class="sub">0</text>
+<line x1="46" y1="206.0" x2="332" y2="206.0" class="grid"/>
+<text x="40" y="209.5" text-anchor="end" class="sub">200</text>
+<line x1="46" y1="156.0" x2="332" y2="156.0" class="grid"/>
+<text x="40" y="159.5" text-anchor="end" class="sub">400</text>
+<line x1="46" y1="106.0" x2="332" y2="106.0" class="grid"/>
+<text x="40" y="109.5" text-anchor="end" class="sub">600</text>
+<line x1="46" y1="56.0" x2="332" y2="56.0" class="grid"/>
+<text x="40" y="59.5" text-anchor="end" class="sub">800</text>
+<line x1="46" y1="56" x2="46" y2="256" class="axis"/>
+<line x1="46" y1="256" x2="332" y2="256" class="axis"/>
+<rect x="75.5" y="72.6" width="56" height="183.4" rx="3" fill="#0D9488"/>
+<text x="103.5" y="66.6" text-anchor="middle" class="val">733.7d</text>
+<text x="103.5" y="274" text-anchor="middle" class="lbl">Train-Only</text>
+<rect x="161.0" y="84.4" width="56" height="171.6" rx="3" fill="#DC2626"/>
+<text x="189.0" y="78.4" text-anchor="middle" class="val">686.3d</text>
+<text x="189.0" y="274" text-anchor="middle" class="lbl">Global Fit</text>
+<rect x="246.5" y="136.7" width="56" height="119.3" rx="3" fill="#475569"/>
+<text x="274.5" y="130.7" text-anchor="middle" class="val">477.4d</text>
+<text x="274.5" y="274" text-anchor="middle" class="lbl">Future Test</text>
+<text x="394" y="28" class="title">B. Chronological Test Accuracy (%)</text>
+<text x="394" y="44" class="sub">Predicting is_urgent on final 20% RelayDesk tickets</text>
+<line x1="394" y1="256.0" x2="698" y2="256.0" class="grid"/>
+<text x="388" y="259.5" text-anchor="end" class="sub">0%</text>
+<line x1="394" y1="206.0" x2="698" y2="206.0" class="grid"/>
+<text x="388" y="209.5" text-anchor="end" class="sub">25%</text>
+<line x1="394" y1="156.0" x2="698" y2="156.0" class="grid"/>
+<text x="388" y="159.5" text-anchor="end" class="sub">50%</text>
+<line x1="394" y1="106.0" x2="698" y2="106.0" class="grid"/>
+<text x="388" y="109.5" text-anchor="end" class="sub">75%</text>
+<line x1="394" y1="56.0" x2="698" y2="56.0" class="grid"/>
+<text x="388" y="59.5" text-anchor="end" class="sub">100%</text>
+<line x1="394" y1="56" x2="394" y2="256" class="axis"/>
+<line x1="394" y1="256" x2="698" y2="256" class="axis"/>
+<rect x="414.8" y="123.5" width="50" height="132.5" rx="3" fill="#0D9488"/>
+<text x="439.8" y="117.5" text-anchor="middle" class="val">66.2%</text>
+<text x="439.8" y="272" text-anchor="middle" class="lbl">Clean</text>
+<text x="439.8" y="285" text-anchor="middle" class="lbl">Train-Only</text>
+<rect x="485.6" y="90.6" width="50" height="165.4" rx="3" fill="#DC2626"/>
+<text x="510.6" y="84.6" text-anchor="middle" class="val">82.7%</text>
+<text x="510.6" y="272" text-anchor="middle" class="lbl">Target-Leak</text>
+<text x="510.6" y="285" text-anchor="middle" class="lbl">Offline</text>
+<rect x="556.4" y="133.5" width="50" height="122.5" rx="3" fill="#D97706"/>
+<text x="581.4" y="127.5" text-anchor="middle" class="val">61.3%</text>
+<text x="581.4" y="272" text-anchor="middle" class="lbl">Target-Leak</text>
+<text x="581.4" y="285" text-anchor="middle" class="lbl">Live</text>
+<rect x="627.2" y="128.1" width="50" height="127.9" rx="3" fill="#7C3AED"/>
+<text x="652.2" y="122.1" text-anchor="middle" class="val">64.0%</text>
+<text x="652.2" y="272" text-anchor="middle" class="lbl">Unscaled</text>
+<text x="652.2" y="285" text-anchor="middle" class="lbl">Test</text>
+</svg>
