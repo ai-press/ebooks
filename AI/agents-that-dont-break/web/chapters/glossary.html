@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Glossary — Agents That Don&#x27;t Break</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Agents That Don&#x27;t Break</a></div>
+<div class="book-subtitle">Building Reliable AI Agents from First Principles</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Restraint, Bounded Loops, and Tool Contracts</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Climb the Autonomy Ladder Last</a></li>
+<li><a href="../chapters/ch02.html">The Bounded Agent Loop and Strict Schemas</a></li>
+<li><a href="../chapters/ch03.html">Tool Design as API Engineering and MCP</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Memory Hygiene and Beating Context Rot</a></li>
+<li><a href="../chapters/ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta</a></li>
+<li><a href="../chapters/ch06.html">Risk-Sized Guardrails, Budgets, and Model Routing</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Observability, OpenTelemetry Spans, and Deterministic Replay</a></li>
+<li><a href="../chapters/ch08.html">Multi-Agent Patterns and When They Hurt More Than Help</a></li>
+<li><a href="../chapters/ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html" class="active">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/agents-that-don-t-break-building-reliable-ai-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="glossary"><h1 id="glossary">Glossary</h1>
+<ul>
+<li id="term-agent-harness"><strong>Agent harness</strong> <em>(Chapter 1)</em>: The deterministic software layer wrapped around an LLM—enforcing state transitions, schemas, tool contracts, retries, budgets, and telemetry—that makes an unreliable model safe to operate.</li>
+<li id="term-autonomy-ladder"><strong>Autonomy ladder</strong> <em>(Chapter 1)</em>: A step-by-step scale of system designs—from a single LLM call through fixed chains, routers, workflows, bounded agent loops, and multi-agent systems—used to pick the simplest architecture that reliably solves a task.</li>
+<li id="term-blast-radius"><strong>Blast radius</strong> <em>(Chapter 3)</em>: The maximum real-world damage—financial loss, data exposure, or corrupted state—an agent or faulty tool call can cause in a single malfunctioning or compromised run.</li>
+<li id="term-circuit-breaker"><strong>Circuit breaker</strong> <em>(Chapter 5)</em>: A deterministic runtime guard that halts an agent loop immediately when it detects repeated identical errors, hallucinated tools, or runaway retries.</li>
+<li id="term-compounding-step-failure"><strong>Compounding step failure</strong> <em>(Chapter 1)</em>: The rapid drop in overall success rate as an agent takes more sequential steps, because each step’s small error rate multiplies across the chain and early mistakes derail later turns.</li>
+<li id="term-context-compaction"><strong>Context compaction</strong> <em>(Chapter 4)</em>: The practice of replacing finished raw tool dumps and multi-turn conversation clutter with a compact, structured state summary before sending the next LLM turn.</li>
+<li id="term-context-rot"><strong>Context rot</strong> <em>(Chapter 4)</em>: The measurable decline in an LLM’s accuracy and instruction-following as input length and distracting text accumulate, occurring well before a model hits its advertised token ceiling.</li>
+<li id="term-context-window-budget"><strong>Context window budget</strong> <em>(Chapter 4)</em>: An explicit per-turn token limit allocated across system instructions, active task state, retrieved facts, and recent tool outputs so prompts stay compact and predictable.</li>
+<li id="term-control-data-separation"><strong>Control-data separation</strong> <em>(Chapter 5)</em>: An architectural defense (exemplified by Dual-LLM and CaMeL designs) that isolates untrusted text extraction from privileged tool execution so external data can never steer control flow.</li>
+<li id="term-deterministic-replay"><strong>Deterministic replay</strong> <em>(Chapter 7)</em>: Re-running a recorded production agent trace offline against stubbed LLM and tool responses so engineers can reproduce incidents and verify fixes without live API variance.</li>
+<li id="term-distributed-trace"><strong>Distributed trace</strong> <em>(Chapter 7)</em>: An end-to-end structured timeline linking every LLM call, retrieval lookup, and tool execution inside one agent run under a single shared correlation ID.</li>
+<li id="term-dry-run-mode"><strong>Dry-run mode</strong> <em>(Chapter 3)</em>: A non-destructive execution option where a tool validates inputs, runs policy checks, and returns a preview of the planned change without writing to live state or moving money.</li>
+<li id="term-environment-isolation"><strong>Environment isolation</strong> <em>(Chapter 9)</em>: Strict separation of credentials, network routes, and data stores across development, staging, and production so a misbehaving test agent can never read or mutate live customer state.</li>
+<li id="term-error-cascade"><strong>Error cascade</strong> <em>(Chapter 5)</em>: A chain reaction where one early hallucination, poisoned field, or malformed tool result propagates unverified across downstream turns or agents, compounding into a severe system failure.</li>
+<li id="term-execution-budget"><strong>Execution budget</strong> <em>(Chapter 6)</em>: Hard harness-enforced ceilings on maximum steps, total tokens, wall-clock latency, and dollar spend for a single agent run.</li>
+<li id="term-genai-span"><strong>GenAI span</strong> <em>(Chapter 7)</em>: A single timed record inside a distributed trace following OpenTelemetry GenAI semantic conventions (such as <code>invoke_agent</code>, <code>chat</code>, <code>retrieval</code>, or <code>execute_tool</code>) capturing model, token usage, and latency attributes.</li>
+<li id="term-human-in-the-loop-hitl"><strong>Human-in-the-loop (HITL)</strong> <em>(Chapter 6)</em>: A deterministic approval checkpoint that pauses execution and hands a previewed action to a human reviewer whenever financial value, policy ambiguity, or irreversibility crosses a set threshold.</li>
+<li id="term-idempotency-key"><strong>Idempotency key</strong> <em>(Chapter 3)</em>: A unique, deterministic identifier attached to a logical business operation (such as a receipt claim) so repeated retries return the original result instead of executing a duplicate side effect.</li>
+<li id="term-immutable-audit-log"><strong>Immutable audit log</strong> <em>(Chapter 9)</em>: An append-only, tamper-evident record of every agent decision, tool invocation, approval, and policy version required for incident forensics and regulatory compliance.</li>
+<li id="term-indirect-prompt-injection"><strong>Indirect prompt injection</strong> <em>(Chapter 5)</em>: An attack where hostile instructions are hidden inside external data an agent reads—such as a hotel receipt, email, or web page—to hijack subsequent tool calls.</li>
+<li id="term-inter-agent-misalignment"><strong>Inter-agent misalignment</strong> <em>(Chapter 8)</em>: Coordination breakdowns between collaborating agents—such as ignored peer outputs, role drift, withheld context, or endless clarification loops—that degrade reliability and inflate token spend.</li>
+<li id="term-kill-switch"><strong>Kill switch</strong> <em>(Chapter 9)</em>: An operational runtime switch outside the LLM that instantly disables autonomous writes or falls back to a safe deterministic workflow during a live incident.</li>
+<li id="term-least-privilege"><strong>Least privilege</strong> <em>(Chapter 3)</em>: A security rule granting every tool and credential only the narrowest permissions, data scope, and environment access strictly required to perform its job.</li>
+<li id="term-lethal-trifecta"><strong>Lethal trifecta</strong> <em>(Chapter 5)</em>: Simon Willison’s name for the dangerous combination of three capabilities in one agent session: access to private data, exposure to untrusted external content, and an outbound communication or write channel.</li>
+<li id="term-model-context-protocol-mcp"><strong>Model Context Protocol (MCP)</strong> <em>(Chapter 3)</em>: An open, vendor-neutral standard (governed by the Linux Foundation’s Agentic AI Foundation) for discovering and calling external tools and resources through stateless, scoped HTTP interfaces instead of custom per-tool glue.</li>
+<li id="term-model-routing"><strong>Model routing</strong> <em>(Chapter 6)</em>: Choosing which LLM tier handles a given turn upfront—sending routine parsing to a fast, low-cost model and reserving expensive frontier models for genuinely hard reasoning.</li>
+<li id="term-observe-think-act-loop"><strong>Observe-think-act loop</strong> <em>(Chapter 2)</em>: The core runtime cycle of a bounded agent: inspect current state and tool results (observe), choose the next action or final answer (think), and execute one validated tool call (act) until a stop condition fires.</li>
+<li id="term-orchestrator-worker-pattern"><strong>Orchestrator-worker pattern</strong> <em>(Chapter 8)</em>: A multi-agent architecture where one central coordinator decomposes a task into bounded subtasks, dispatches them to specialized workers, and synthesizes their structured results.</li>
+<li id="term-pass-k-consistency"><strong>pass^k consistency</strong> <em>(Chapter 7)</em>: A reliability metric measuring the probability that an agent succeeds on every single one of <em>k</em> repeated trials of the same policy-constrained task, exposing flakiness hidden by single-run demos.</li>
+<li id="term-ping-pong-loop"><strong>Ping-pong loop</strong> <em>(Chapter 8)</em>: A runaway multi-agent failure where two or more agents repeatedly pass an unresolved task back and forth—asking for clarifications or revisions—multiplying token spend without making progress.</li>
+<li id="term-prompt-caching"><strong>Prompt caching</strong> <em>(Chapter 4)</em>: An LLM API optimization that reuses the precomputed opening prefix of a prompt across repeated turns—cutting latency and input token cost—as long as system instructions and tool definitions stay byte-identical.</li>
+<li id="term-retrieval-augmented-generation-rag"><strong>Retrieval-augmented generation (RAG)</strong> <em>(Chapter 4)</em>: Fetching only the small set of relevant policy snippets or records from an external store for the current turn instead of pasting entire manuals into the prompt.</li>
+<li id="term-reviewer-critic-pattern"><strong>Reviewer-critic pattern</strong> <em>(Chapter 8)</em>: A two-role verification setup where an independent checker inspects a worker’s draft output against explicit policy criteria—effective only when paired with deterministic checks and strict iteration limits.</li>
+<li id="term-schema-validation"><strong>Schema validation</strong> <em>(Chapter 2)</em>: Runtime verification (using tools like Pydantic v2) that checks types, value bounds, and required fields on model-generated payloads before any downstream tool or database code runs.</li>
+<li id="term-staged-canary-rollout"><strong>Staged canary rollout</strong> <em>(Chapter 9)</em>: A gradual production release progression—shadow mode, dry-run, narrow-scope canary traffic, and finally full rollout—gated by automated telemetry and error budgets.</li>
+<li id="term-structured-output"><strong>Structured output</strong> <em>(Chapter 2)</em>: An LLM response constrained to follow a predefined machine-readable format (such as a JSON object with required keys and types) instead of free-form prose.</li>
+<li id="term-tool-calling"><strong>Tool calling</strong> <em>(Chapter 2)</em>: A mechanism where an LLM outputs a structured JSON request naming a function and arguments, which your Python harness validates and executes before returning the result on the next API turn.</li>
+<li id="term-weak-to-strong-cascading"><strong>Weak-to-strong cascading</strong> <em>(Chapter 6)</em>: A two-stage inference strategy that tries a small, cheap model first and escalates to a frontier model only when a deterministic verifier flags low confidence or a validation failure.</li>
+<li id="term-workflow"><strong>Workflow</strong> <em>(Chapter 1)</em>: A program where developer-written code owns the control flow and step order, calling an LLM only at fixed, predictable points along the path.</li>
+</ul>
+<nav class="chapter-nav"><a href="answers.html">&larr; Answers &amp; Reference Solutions</a><a href="references.html">Further Reading &amp; References &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

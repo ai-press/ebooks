@@ -1,0 +1,197 @@
+[
+  {
+    "term": "Agent harness",
+    "slug": "term-agent-harness",
+    "definition": "The deterministic software layer wrapped around an LLM—enforcing state transitions, schemas, tool contracts, retries, budgets, and telemetry—that makes an unreliable model safe to operate."
+  },
+  {
+    "term": "Autonomy ladder",
+    "slug": "term-autonomy-ladder",
+    "definition": "A step-by-step scale of system designs—from a single LLM call through fixed chains, routers, workflows, bounded agent loops, and multi-agent systems—used to pick the simplest architecture that reliably solves a task."
+  },
+  {
+    "term": "Blast radius",
+    "slug": "term-blast-radius",
+    "definition": "The maximum real-world damage—financial loss, data exposure, or corrupted state—an agent or faulty tool call can cause in a single malfunctioning or compromised run."
+  },
+  {
+    "term": "Circuit breaker",
+    "slug": "term-circuit-breaker",
+    "definition": "A deterministic runtime guard that halts an agent loop immediately when it detects repeated identical errors, hallucinated tools, or runaway retries."
+  },
+  {
+    "term": "Compounding step failure",
+    "slug": "term-compounding-step-failure",
+    "definition": "The rapid drop in overall success rate as an agent takes more sequential steps, because each step's small error rate multiplies across the chain and early mistakes derail later turns."
+  },
+  {
+    "term": "Context compaction",
+    "slug": "term-context-compaction",
+    "definition": "The practice of replacing finished raw tool dumps and multi-turn conversation clutter with a compact, structured state summary before sending the next LLM turn."
+  },
+  {
+    "term": "Context rot",
+    "slug": "term-context-rot",
+    "definition": "The measurable decline in an LLM's accuracy and instruction-following as input length and distracting text accumulate, occurring well before a model hits its advertised token ceiling."
+  },
+  {
+    "term": "Context window budget",
+    "slug": "term-context-window-budget",
+    "definition": "An explicit per-turn token limit allocated across system instructions, active task state, retrieved facts, and recent tool outputs so prompts stay compact and predictable."
+  },
+  {
+    "term": "Control-data separation",
+    "slug": "term-control-data-separation",
+    "definition": "An architectural defense (exemplified by Dual-LLM and CaMeL designs) that isolates untrusted text extraction from privileged tool execution so external data can never steer control flow."
+  },
+  {
+    "term": "Deterministic replay",
+    "slug": "term-deterministic-replay",
+    "definition": "Re-running a recorded production agent trace offline against stubbed LLM and tool responses so engineers can reproduce incidents and verify fixes without live API variance."
+  },
+  {
+    "term": "Distributed trace",
+    "slug": "term-distributed-trace",
+    "definition": "An end-to-end structured timeline linking every LLM call, retrieval lookup, and tool execution inside one agent run under a single shared correlation ID."
+  },
+  {
+    "term": "Dry-run mode",
+    "slug": "term-dry-run-mode",
+    "definition": "A non-destructive execution option where a tool validates inputs, runs policy checks, and returns a preview of the planned change without writing to live state or moving money."
+  },
+  {
+    "term": "Environment isolation",
+    "slug": "term-environment-isolation",
+    "definition": "Strict separation of credentials, network routes, and data stores across development, staging, and production so a misbehaving test agent can never read or mutate live customer state."
+  },
+  {
+    "term": "Error cascade",
+    "slug": "term-error-cascade",
+    "definition": "A chain reaction where one early hallucination, poisoned field, or malformed tool result propagates unverified across downstream turns or agents, compounding into a severe system failure."
+  },
+  {
+    "term": "Execution budget",
+    "slug": "term-execution-budget",
+    "definition": "Hard harness-enforced ceilings on maximum steps, total tokens, wall-clock latency, and dollar spend for a single agent run."
+  },
+  {
+    "term": "GenAI span",
+    "slug": "term-genai-span",
+    "definition": "A single timed record inside a distributed trace following OpenTelemetry GenAI semantic conventions (such as invokeagent, chat, retrieval, or executetool) capturing model, token usage, and latency attributes."
+  },
+  {
+    "term": "Human-in-the-loop (HITL)",
+    "slug": "term-human-in-the-loop-hitl",
+    "definition": "A deterministic approval checkpoint that pauses execution and hands a previewed action to a human reviewer whenever financial value, policy ambiguity, or irreversibility crosses a set threshold."
+  },
+  {
+    "term": "Idempotency key",
+    "slug": "term-idempotency-key",
+    "definition": "A unique, deterministic identifier attached to a logical business operation (such as a receipt claim) so repeated retries return the original result instead of executing a duplicate side effect."
+  },
+  {
+    "term": "Immutable audit log",
+    "slug": "term-immutable-audit-log",
+    "definition": "An append-only, tamper-evident record of every agent decision, tool invocation, approval, and policy version required for incident forensics and regulatory compliance."
+  },
+  {
+    "term": "Indirect prompt injection",
+    "slug": "term-indirect-prompt-injection",
+    "definition": "An attack where hostile instructions are hidden inside external data an agent reads—such as a hotel receipt, email, or web page—to hijack subsequent tool calls."
+  },
+  {
+    "term": "Inter-agent misalignment",
+    "slug": "term-inter-agent-misalignment",
+    "definition": "Coordination breakdowns between collaborating agents—such as ignored peer outputs, role drift, withheld context, or endless clarification loops—that degrade reliability and inflate token spend."
+  },
+  {
+    "term": "Kill switch",
+    "slug": "term-kill-switch",
+    "definition": "An operational runtime switch outside the LLM that instantly disables autonomous writes or falls back to a safe deterministic workflow during a live incident."
+  },
+  {
+    "term": "Least privilege",
+    "slug": "term-least-privilege",
+    "definition": "A security rule granting every tool and credential only the narrowest permissions, data scope, and environment access strictly required to perform its job."
+  },
+  {
+    "term": "Lethal trifecta",
+    "slug": "term-lethal-trifecta",
+    "definition": "Simon Willison's name for the dangerous combination of three capabilities in one agent session: access to private data, exposure to untrusted external content, and an outbound communication or write channel."
+  },
+  {
+    "term": "Model Context Protocol (MCP)",
+    "slug": "term-model-context-protocol-mcp",
+    "definition": "An open, vendor-neutral standard (governed by the Linux Foundation's Agentic AI Foundation) for discovering and calling external tools and resources through stateless, scoped HTTP interfaces instead of custom per-tool glue."
+  },
+  {
+    "term": "Model routing",
+    "slug": "term-model-routing",
+    "definition": "Choosing which LLM tier handles a given turn upfront—sending routine parsing to a fast, low-cost model and reserving expensive frontier models for genuinely hard reasoning."
+  },
+  {
+    "term": "Observe-think-act loop",
+    "slug": "term-observe-think-act-loop",
+    "definition": "The core runtime cycle of a bounded agent: inspect current state and tool results (observe), choose the next action or final answer (think), and execute one validated tool call (act) until a stop condition fires."
+  },
+  {
+    "term": "Orchestrator-worker pattern",
+    "slug": "term-orchestrator-worker-pattern",
+    "definition": "A multi-agent architecture where one central coordinator decomposes a task into bounded subtasks, dispatches them to specialized workers, and synthesizes their structured results."
+  },
+  {
+    "term": "pass^k consistency",
+    "slug": "term-pass-k-consistency",
+    "definition": "A reliability metric measuring the probability that an agent succeeds on every single one of k repeated trials of the same policy-constrained task, exposing flakiness hidden by single-run demos."
+  },
+  {
+    "term": "Ping-pong loop",
+    "slug": "term-ping-pong-loop",
+    "definition": "A runaway multi-agent failure where two or more agents repeatedly pass an unresolved task back and forth—asking for clarifications or revisions—multiplying token spend without making progress."
+  },
+  {
+    "term": "Prompt caching",
+    "slug": "term-prompt-caching",
+    "definition": "An LLM API optimization that reuses the precomputed opening prefix of a prompt across repeated turns—cutting latency and input token cost—as long as system instructions and tool definitions stay byte-identical."
+  },
+  {
+    "term": "Retrieval-augmented generation (RAG)",
+    "slug": "term-retrieval-augmented-generation-rag",
+    "definition": "Fetching only the small set of relevant policy snippets or records from an external store for the current turn instead of pasting entire manuals into the prompt."
+  },
+  {
+    "term": "Reviewer-critic pattern",
+    "slug": "term-reviewer-critic-pattern",
+    "definition": "A two-role verification setup where an independent checker inspects a worker's draft output against explicit policy criteria—effective only when paired with deterministic checks and strict iteration limits."
+  },
+  {
+    "term": "Schema validation",
+    "slug": "term-schema-validation",
+    "definition": "Runtime verification (using tools like Pydantic v2) that checks types, value bounds, and required fields on model-generated payloads before any downstream tool or database code runs."
+  },
+  {
+    "term": "Staged canary rollout",
+    "slug": "term-staged-canary-rollout",
+    "definition": "A gradual production release progression—shadow mode, dry-run, narrow-scope canary traffic, and finally full rollout—gated by automated telemetry and error budgets."
+  },
+  {
+    "term": "Structured output",
+    "slug": "term-structured-output",
+    "definition": "An LLM response constrained to follow a predefined machine-readable format (such as a JSON object with required keys and types) instead of free-form prose."
+  },
+  {
+    "term": "Tool calling",
+    "slug": "term-tool-calling",
+    "definition": "A mechanism where an LLM outputs a structured JSON request naming a function and arguments, which your Python harness validates and executes before returning the result on the next API turn."
+  },
+  {
+    "term": "Weak-to-strong cascading",
+    "slug": "term-weak-to-strong-cascading",
+    "definition": "A two-stage inference strategy that tries a small, cheap model first and escalates to a frontier model only when a deterministic verifier flags low confidence or a validation failure."
+  },
+  {
+    "term": "Workflow",
+    "slug": "term-workflow",
+    "definition": "A program where developer-written code owns the control flow and step order, calling an LLM only at fixed, predictable points along the path."
+  }
+]

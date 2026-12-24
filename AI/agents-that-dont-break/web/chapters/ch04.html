@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Memory Hygiene and Beating Context Rot — Agents That Don&#x27;t Break</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Agents That Don&#x27;t Break</a></div>
+<div class="book-subtitle">Building Reliable AI Agents from First Principles</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Restraint, Bounded Loops, and Tool Contracts</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Climb the Autonomy Ladder Last</a></li>
+<li><a href="../chapters/ch02.html">The Bounded Agent Loop and Strict Schemas</a></li>
+<li><a href="../chapters/ch03.html">Tool Design as API Engineering and MCP</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html" class="active">Memory Hygiene and Beating Context Rot</a></li>
+<li><a href="../chapters/ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta</a></li>
+<li><a href="../chapters/ch06.html">Risk-Sized Guardrails, Budgets, and Model Routing</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Observability, OpenTelemetry Spans, and Deterministic Replay</a></li>
+<li><a href="../chapters/ch08.html">Multi-Agent Patterns and When They Hurt More Than Help</a></li>
+<li><a href="../chapters/ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~39 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/agents-that-don-t-break-building-reliable-ai-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch04"><div class="part-divider-card"><div class="part-divider-kicker">Part 2</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><p style="margin:0;color:var(--muted);">Hardens the running agent against real-world scale and hostility: managing finite context windows against context rot, breaking the lethal trifecta with architectural control-data separation, and enforcing hard budgets, risk-sized HITL gates, and model routing.</p></div>
+<div class="chapter-kicker">Part 2 · Chapter 4<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="memory-hygiene-and-beating-context-rot">Memory Hygiene and Beating Context Rot</h1>
+<div class="chapter-meta">Estimated reading time: ~39 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain why context rot hurts accuracy across frontier models long before token limits, and why look-alike text hurts more than random noise.</li>
+<li>Build a per-turn context window budget for TripTally using policy retrieval (RAG), raw OCR clearing, structured compaction, and prefix-stable prompt caching.</li>
+<li>Split working turn context, read-only RAG stores, and long-term trip ledgers so retired policy versions never poison live claims.</li>
+</ul></div></aside>
+
+<p>In July 2025, Chroma Research tested 18 frontier models across the GPT-4.1, Claude 4, Gemini 2.5, and Qwen3 families. Those families include models advertising 200K- to 1M-token windows. Yet as test prompts scaled from thousands into tens and hundreds of thousands of tokens, every single model—18 out of 18—lost accuracy. That drop hit even on basic retrieval tasks, far short of advertised limits.</p>
+<p>Part I gave TripTally strict schemas and safe tools. When you hand it one clean slip, Hannah Kowalski’s harness works like clockwork. Then field engineer Kenji Watanabe uploads 40 receipts from a 5-day trip beside the 42-page Northline Travel Policy v4.2. By turn six, a million-token model skips a plain 75 USD meal cap sitting right inside its own prompt.</p>
+<p>Why does a million-token model miss a simple rule on turn six? More important, how do you keep TripTally sharp across 40 receipts?</p>
+<h2 id="sec-context-rot">4.1 Why 18 Frontier Models Forget Rules Inside Half-Full Prompts</h2>
+<p>Model spec sheets tempt you with an easy shortcut. When an API sells a 1-million-token or 10-million-token window, pasting a whole manual into the prompt looks free. In practice, that habit triggers <strong><a class="glossary-term" href="glossary.html#term-context-rot" data-term="Context rot" data-def="The measurable decline in an LLM&#x27;s accuracy and instruction-following as input length and distracting text accumulate, occurring well before a model hits its advertised token ceiling.">context rot</a></strong>. Context rot is a steady, uneven drop in recall and rule-following as prompts grow, long before hitting the hard token cap.</p>
+<p>Context rot breaks a common myth that a larger window or newer model fixes reliability on its own. A token limit only tells you how much text the API accepts before throwing a size error. It doesn’t promise that the model reads every line inside that window with equal care.</p>
+<h3 id="why-classic-haystack-tests-hide-real-agent-failures">Why Classic Haystack Tests Hide Real Agent Failures</h3>
+<p>For years, model launches showed off “needle-in-a-haystack” scores with near-perfect recall at huge input sizes. Those tests hide one odd fact, like a secret passcode, inside pages of unrelated essays. Then they ask the model to quote that exact string back. Spot-checking one unique keyword in plain filler is an easy job.</p>
+<p>Chroma Research’s July 2025 Context Rot study broke that illusion across all 18 tested frontier models. Accuracy slid unevenly as prompts grew. Two separate experiments stood out. First, logically coherent essays actually hurt recall <em>more</em> than sentence-shuffled text. Second, semantically similar distractors made error rates climb sharply compared with simple keyword lookup.</p>
+<p>That finding explains why multi-turn agents fail so quietly on business tasks. Kenji’s trip packet doesn’t hold random essays. Instead, his prompt fills with look-alike blocks: five hotel folios, raw cafe OCR dumps, tax notes, and overlapping policy sections. Every page repeats the same words: lodging, meal cap, VAT, Northline, and USD. Rather than spotting one bright needle in hay, the model must pick one live rule out of a heap of look-alike needles.</p>
+<p>Chroma’s tests also showed two distinct habits when noisy context breeds doubt. Claude models tended to abstain when buried in look-alikes. GPT models tended to answer anyway and return the wrong value with high confidence. Both habits hurt TripTally. Abstaining dumps routine slips into finance manager Tariq Haddad’s review queue, while confident wrong answers file bad claims into LedgerCore API.</p>
+<p>Waiting for next quarter’s flagship model won’t save you. All four major model families slid under length and look-alike noise. Reliable memory comes from what your harness keeps out of the prompt, not from buying a bigger input buffer.</p>
+<h3 id="carry-on-backpack-vs-cluttered-moving-van">Carry-On Backpack vs. Cluttered Moving Van</h3>
+<p>To see why unpruned history sinks a loop, look at the wire. Every LLM API call is completely stateless. The model keeps zero memory between step one and step two of your <a class="glossary-term" href="glossary.html#term-observe-think-act-loop" data-term="Observe-think-act loop" data-def="The core runtime cycle of a bounded agent: inspect current state and tool results (observe), choose the next action or final answer (think), and execute one validated tool call (act) until a stop condition fires.">observe-think-act loop</a>.</p>
+<p>On turn one, your Python harness sends the system rules, MCP tool schemas, and receipt one. On turn two, it resends all of turn one plus receipt one’s raw tool output and receipt two. By turn six, the model must re-read every prior step and raw OCR dump just to pick one small next action.</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>Carry-On Backpack vs. Moving Van</div><div class="callout-body"><p>Pack each turn like a tight carry-on backpack, not an unpacked moving van. With a carry-on, you unzip one pocket and grab the exact passport, boarding pass, and travel rule needed at the gate. With a moving van stuffed with old receipts and last month’s binders, you waste time hauling dead weight and digging through look-alike folders. Inside a prompt, extra boxes don’t just slow you down; they actively pull the model toward the wrong page.</p></div></aside>
+
+<p>That backpack rule echoes a core habit from Chapter 2. Back then, you put a hard cap on loop turns so one flaky call couldn’t spin forever. Context tokens obey the same physical rule. Attention is a finite resource, and every extra kilobyte of raw OCR taxes both accuracy and speed.</p>
+<p>Re-sending unpruned history also creates a real cost and uptime risk. Because each turn replays the whole growing chat, input tokens climb fast across a long trip. The OWASP Top 10 for LLM Applications (2026 Edition) flags this risk as <strong>Unbounded Consumption</strong> (<code>LLM06:2026</code>) <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>. Unpruned loops drain token budgets even while every API call returns HTTP 200.<sup class="fn-ref" id="fnref-ch04-memory-hygiene-and-beating-context-r-1"><a href="#fn-ch04-memory-hygiene-and-beating-context-r-1" role="doc-noteref">1</a></sup></p>
+<h3 id="from-prompt-engineering-to-context-engineering">From Prompt Engineering to Context Engineering</h3>
+<p>Chroma’s study and live postmortems pushed teams to drop two outdated habits in 2025 and 2026. The first outdated practice to avoid is dumping whole manuals and full logs into giant windows—the “RAG is dead” myth. Stuffing a 42-page PDF and raw tool dumps into every turn raises noise, slows replies, and inflates bills without helping recall.</p>
+<p>The second outdated practice is leaning on prompt engineering as your main reliability fix. Rewriting system prompts ten times won’t save you. Shouting meal caps in ALL CAPS can’t rescue a rule buried under thirty thousand tokens of stale tool output.</p>
+<p>Modern harnesses replace static prompt tweaks with <strong>context engineering</strong>. Context engineering means building the smallest set of high-signal tokens the model needs for <em>this</em> turn. Once your code parses typed fields, you drop the raw clutter right away.</p>
+<p>Anthropic’s agent guide draws the exact same line <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Keep fixed tasks in plain code workflows where you don’t need a long chat log at all. Whenever you truly need an agent loop, fence it with hard turn caps, tight context caps, and short tool replies. Your Python harness owns memory hygiene, not the LLM.</p>
+<p>Hannah treats TripTally’s prompt buffer the way backend engineers treat RAM on a worker node. You wouldn’t let raw HTTP bodies pile up across 40 jobs and hope luck saves you. Instead, you measure the footprint, drop raw text once Pydantic parses it, and fetch rules only when a slip needs them.</p>
+<p>First, though, let’s watch how fast an unpruned ten-receipt loop actually falls apart.</p>
+<h2 id="sec-moving-van-trace">4.2 Watching Context Rot Happen: The Moving-Van Failure Trace</h2>
+<p>Theory feels abstract until you watch your own code break on a real batch. Hannah pulls ten slips from Northline’s test set across Toronto, Munich, London, Frankfurt, Chicago, and Denver. Six are short 181- to 204-character slips. Four hotel and dining scans carry ~4,400-character raw OCR appendices—including <code>RCP-010</code>, whose raw scan echoes a retired 2024 <code>Policy v3.8</code> meal note.</p>
+<p>How fast does a ten-receipt packet turn a lean assistant into a slow, forgetful token furnace?</p>
+<h3 id="the-wrong-way-prototype-stuffing-manuals-and-raw-ocr">The Wrong-Way Prototype: Stuffing Manuals and Raw OCR</h3>
+<p>Most teams build their first loop the quick way. They pin the whole policy manual to message zero, then append every new receipt and tool reply onto a Python list. The script below (<code>ch04/wrong_way_context_stuffing.py</code>) runs that naive pattern against our offline <code>FakeLLM</code> double with a 6,000-token cutoff.</p>
+<p><strong>Listing 4.1 — <code>ch04/wrong_way_context_stuffing.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">run_wrong_way_stuffing</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Append full 42-page manual + raw OCR until budget fails."""</span>
+    <span class="n">manual_text</span> <span class="o">=</span> <span class="n">build_full_policy_manual_text</span><span class="p">()</span>  <span class="err">①</span>
+    <span class="n">llm</span> <span class="o">=</span> <span class="n">FakeLLM</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"triptally-frontier"</span><span class="p">)</span>
+    <span class="n">llm</span><span class="o">.</span><span class="n">register_handler</span><span class="p">(</span>
+        <span class="s2">"[TASK:STUFFED_AUDIT]"</span><span class="p">,</span> <span class="n">_meal_rule_handler</span>
+    <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"USE_REAL_API"</span><span class="p">,</span> <span class="s2">"0"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"1"</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"[info] USE_REAL_API=1 enabled"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+
+    <span class="c1"># Naive moving-van prompt: full manual pinned at turn 0.</span>
+    <span class="n">history</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">"[TASK:STUFFED_AUDIT]</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"You are TripTally. Apply Northline Travel Policy v4.2.</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="o">+</span> <span class="n">manual_text</span>
+    <span class="p">]</span>
+
+    <span class="n">cumulative_tokens</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">packet</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReceiptRecord</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">get_receipt</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">PACKET_IDS</span>
+    <span class="p">]</span>
+
+    <span class="k">for</span> <span class="n">turn</span><span class="p">,</span> <span class="n">rec</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">packet</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="c1"># Raw OCR appended unpruned; prior turns never cleared.</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>  <span class="err">②</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">--- TURN </span><span class="si">{</span><span class="n">turn</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">merchant</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">category</span><span class="si">}</span><span class="s2">) ---</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">full_prompt</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">history</span><span class="p">)</span>
+        <span class="n">resp</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">full_prompt</span><span class="p">)</span>
+        <span class="n">cumulative_tokens</span> <span class="o">+=</span> <span class="n">resp</span><span class="o">.</span><span class="n">input_tokens</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ASSISTANT_TURN_</span><span class="si">{</span><span class="n">turn</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="n">rule_dropped</span> <span class="o">=</span> <span class="s2">"120.0"</span> <span class="ow">in</span> <span class="n">resp</span><span class="o">.</span><span class="n">text</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"[turn </span><span class="si">{</span><span class="n">turn</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"ocr_chars=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="p">)</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"turn_toks=</span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">input_tokens</span><span class="si">:</span><span class="s2">5d</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"cum_toks=</span><span class="si">{</span><span class="n">cumulative_tokens</span><span class="si">:</span><span class="s2">6d</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"meal_rule_dropped=</span><span class="si">{</span><span class="n">rule_dropped</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">resp</span><span class="o">.</span><span class="n">input_tokens</span> <span class="o">&gt;</span> <span class="n">PER_TURN_TOKEN_CAP</span><span class="p">:</span>  <span class="err">③</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Context budget breached on turn </span><span class="si">{</span><span class="n">turn</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">input_tokens</span><span class="si">}</span><span class="s2"> tokens "</span>
+                <span class="sa">f</span><span class="s2">"&gt; </span><span class="si">{</span><span class="n">PER_TURN_TOKEN_CAP</span><span class="si">}</span><span class="s2"> cap "</span>
+                <span class="sa">f</span><span class="s2">"(cumulative=</span><span class="si">{</span><span class="n">cumulative_tokens</span><span class="si">}</span><span class="s2">, "</span>
+                <span class="sa">f</span><span class="s2">"meal_cap_dropped=</span><span class="si">{</span><span class="n">rule_dropped</span><span class="si">}</span><span class="s2">)."</span>
+            <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Loads the condensed 42-page Northline manual (<code>3,309</code> tokens alone) into <code>history[0]</code> before turn one starts.</li>
+<li><span class="code-ann-badge">2</span> Appends each receipt’s full unpruned <code>raw_ocr_text</code> onto <code>history</code> and never clears finished turns.</li>
+<li><span class="code-ann-badge">3</span> Throws a hard <code>ValueError</code> once any turn passes <code>6,000</code> tokens so the harness stops loudly instead of draining your key.</li>
+</ul>
+<p>Running this script offline prints a sharp turn-by-turn failure trace:</p>
+<div class="codehilite"><pre><span></span><code>[turn 01] RCP-007 ocr_chars= 202 turn_toks= 3395 cum_toks=  3395 meal_rule_dropped=False
+[turn 02] RCP-010 ocr_chars=4398 turn_toks= 4535 cum_toks=  7930 meal_rule_dropped=False
+[turn 03] RCP-015 ocr_chars=4366 turn_toks= 5670 cum_toks= 13600 meal_rule_dropped=False
+[turn 04] RCP-011 ocr_chars= 184 turn_toks= 5756 cum_toks= 19356 meal_rule_dropped=False
+[turn 05] RCP-012 ocr_chars= 204 turn_toks= 5848 cum_toks= 25204 meal_rule_dropped=False
+[turn 06] RCP-022 ocr_chars=4407 turn_toks= 6992 cum_toks= 32196 meal_rule_dropped=True
+Traceback (most recent call last):
+  File "ch04\wrong_way_context_stuffing.py", line 113, in &lt;module&gt;
+    run_wrong_way_stuffing()
+  File "ch04\wrong_way_context_stuffing.py", line 103, in run_wrong_way_stuffing
+    raise ValueError(
+ValueError: Context budget breached on turn 6 (RCP-022): 6992 tokens &gt; 6000 cap (cumulative=32196, meal_cap_dropped=True).
+</code></pre></div>
+
+<p>Look closely at those six lines. Every real token blowup follows this exact shape. On turn 1, <code>RCP-007</code> adds just 202 characters, yet the call already weighs 3,395 tokens because the 42-page manual sits in front of it. On turn 2, <code>RCP-010</code> appends a 4,398-character OCR dump. That jumps the turn to 4,535 tokens and drags in a coherent retired <code>Policy v3.8</code> meal snippet.</p>
+<p>By turn 3 (<code>RCP-015</code>, 4,366 characters), one prompt hits 5,670 tokens. Three slips have eaten almost the entire 6,000-token limit. Now check turns 4 and 5 (<code>RCP-011</code> and <code>RCP-012</code>). Both are tiny ~200-character slips, yet you still re-pay 5,756 and 5,848 tokens every turn just to resend old hotel dumps across the wire.</p>
+<p>Then turn 6 (<code>RCP-022</code>, a London lodging slip with a 4,407-character dump) snaps the beam. Input size hits 6,992 tokens (32,196 cumulative across six turns) and throws <code>ValueError</code>. Look at the end of line 6: <code>meal_rule_dropped=True</code>. In our offline script, <code>FakeLLM</code>’s <code>_meal_rule_handler</code> (lines 38–54) models context rot directly. Once a prompt crosses 6,000 tokens while holding the retired <code>Policy v3.8</code> excerpt, it swaps the live 75.00 USD meal cap for the retired 120.00 USD rule.</p>
+<h3 id="why-unpruned-history-grows-quadratically">Why Unpruned History Grows Quadratically</h3>
+<p>That jump from 3,395 to 32,196 total tokens in six turns isn’t bad luck. It’s simple math built into stateless LLM APIs. Say your prompt opens with a base block of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> tokens and adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d"><mrow><mi>d</mi></mrow></math> new tokens of receipt input on each of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n"><mrow><mi>n</mi></mrow></math> turns. Because every turn resends all prior turns, total billed input tokens grow as:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="T_{\text{total}} = n B + \frac{n(n+1)}{2} d"><mrow><msub><mi>T</mi><mtext>total</mtext></msub><mo>=</mo><mi>n</mi><mi>B</mi><mo>+</mo><mfrac><mrow><mi>n</mi><mo>(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mn>2</mn></mfrac><mi>d</mi></mrow></math></div>
+
+<p>The first term ($n B$) grows in a straight line, while the second scales with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n^2"><mrow><msup><mi>n</mi><mn>2</mn></msup></mrow></math>. Every raw OCR dump left in history gets billed again on turn 4, turn 5, turn 6, and every turn after.<sup class="fn-ref" id="fnref-ch04-memory-hygiene-and-beating-context-r-2"><a href="#fn-ch04-memory-hygiene-and-beating-context-r-2" role="doc-noteref">2</a></sup> OpenTelemetry’s GenAI semantic conventions track <code>gen_ai.usage.input_tokens</code> per turn for this reason. A normal-looking loop can hide a sharp cost curve until the bill hits <a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">[21]</a> <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>.</p>
+<p>Letting the naive loop finish all 10 slips without crashing makes the gap stark. In Figure 4.1, naive stuffing climbs from 3,371 tokens on turn 1 to 8,079 tokens on turn 10, burning 63,554 total input tokens. (Turn 1 is 24 tokens leaner than <code>wrong_way_context_stuffing.py</code>’s 3,395 due to a shorter system header.) Meanwhile, simulated rule retention in <code>_sim_rule_score</code> falls from 94.9% on turn 1 to 18.0% on turn 10.<sup class="fn-ref" id="fnref-ch04-memory-hygiene-and-beating-context-r-3"><a href="#fn-ch04-memory-hygiene-and-beating-context-r-3" role="doc-noteref">3</a></sup></p>
+<figure class="image-figure"><img src="../assets/images/companion-ch04-context_rot_curves.svg" alt="Two-panel line chart comparing naive context stuffing versus budgeted RAG and compaction across 10 TripTally turns for per-turn input tokens and simulated policy rule retention." /><figcaption>Figure 4.2: Naive stuffing climbs to 8,079 tokens/turn (63,554 total) as simulated retention drops to 18.0%; budgeted RAG + compaction stays at 196–318 tokens/turn (2,504 total).</figcaption></figure>
+
+<p>Now look at the flat teal line near the bottom of Figure 4.1. With a budgeted layout, TripTally runs the same ten slips at 196 to 318 tokens per turn, averaging 250.4 tokens. Usage peaks on turn 5, when Kenji’s ledger holds four recent lines plus two policy clauses (the solo meal cap and the EU/UK VAT rule). It then dips to 199 on turn 10 for a fresh employee ledger. Total spend drops to 2,504 tokens—a 96.1% cut—while simulated rule retention stays at 100.0%.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Doubling the Trip Packet</div><div class="callout-body"><p>Say a naive loop starts with a <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B = 3{,}300"><mrow><mi>B</mi><mo>=</mo><mn>3</mn><mo>,</mo><mn>300</mn></mrow></math>-token manual and adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d = 500"><mrow><mi>d</mi><mo>=</mo><mn>500</mn></mrow></math> tokens of raw OCR and replies each turn. Using <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T_{\text{total}} = n B + \frac{n(n+1)}{2} d"><mrow><msub><mi>T</mi><mtext>total</mtext></msub><mo>=</mo><mi>n</mi><mi>B</mi><mo>+</mo><mfrac><mrow><mi>n</mi><mo>(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mn>2</mn></mfrac><mi>d</mi></mrow></math>, how many input tokens does it burn on 10 receipts versus 20 receipts? Does doubling the batch simply double the bill?</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>Plug <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 10"><mrow><mi>n</mi><mo>=</mo><mn>10</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 20"><mrow><mi>n</mi><mo>=</mo><mn>20</mn></mrow></math> into the formula:
+- 10 receipts: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="10(3{,}300) + \frac{10 \times 11}{2}(500) = 33{,}000 + 27{,}500 = 60{,}500"><mrow><mn>10</mn><mo>(</mo><mn>3</mn><mo>,</mo><mn>300</mn><mo>)</mo><mo>+</mo><mfrac><mrow><mn>10</mn><mo>×</mo><mn>11</mn></mrow><mn>2</mn></mfrac><mo>(</mo><mn>500</mn><mo>)</mo><mo>=</mo><mn>33</mn><mo>,</mo><mn>000</mn><mo>+</mo><mn>27</mn><mo>,</mo><mn>500</mn><mo>=</mo><mn>60</mn><mo>,</mo><mn>500</mn></mrow></math> tokens.
+- 20 receipts: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="20(3{,}300) + \frac{20 \times 21}{2}(500) = 66{,}000 + 105{,}000 = 171{,}000"><mrow><mn>20</mn><mo>(</mo><mn>3</mn><mo>,</mo><mn>300</mn><mo>)</mo><mo>+</mo><mfrac><mrow><mn>20</mn><mo>×</mo><mn>21</mn></mrow><mn>2</mn></mfrac><mo>(</mo><mn>500</mn><mo>)</mo><mo>=</mo><mn>66</mn><mo>,</mo><mn>000</mn><mo>+</mo><mn>105</mn><mo>,</mo><mn>000</mn><mo>=</mo><mn>171</mn><mo>,</mo><mn>000</mn></mrow></math> tokens.</p>
+<p>Doubling the batch nearly triples total tokens (<code>2.83x</code>), while replayed history jumps nearly fourfold (<code>3.82x</code>). That quadratic drag breaks unpruned logs on real multi-day trips.</p></div></details>
+
+<h3 id="carving-up-an-explicit-context-window-budget">Carving Up an Explicit Context Window Budget</h3>
+<p>A model can’t watch its own token meter or prune its own mess. Reliability here is pure systems code: your harness must measure and cap every turn before <code>llm.complete()</code> runs. You enforce that wall with a <strong><a class="glossary-term" href="glossary.html#term-context-window-budget" data-term="Context window budget" data-def="An explicit per-turn token limit allocated across system instructions, active task state, retrieved facts, and recent tool outputs so prompts stay compact and predictable.">context window budget</a></strong>. It’s a hard, code-checked per-turn token cap split into named slices so no single input crowds out core rules.</p>
+<p>Hannah splits TripTally’s 2,000-token ceiling into four clear slices. First, a stable opening prefix (<code>prefix_cap=600</code>) holds fixed system rules and compact MCP tool stubs. They never change mid-run. Second, a targeted policy RAG slice (<code>rag_cap=500</code>) holds only the one or two active v4.2 clauses matching this slip. That’s 80 tokens in our corpus check instead of 3,309.</p>
+<p>Next, an active receipt slice (<code>receipt_cap=550</code>) holds only the short header and totals for the current slip, never a multi-kilobyte hotel appendix. Last, a compacted history slice (<code>history_cap=750</code>) holds a typed ledger summary plus the latest four completed lines rather than raw prior chats.</p>
+<p>Here’s how <code>TokenBudgeter</code> in <code>ch04/triptally_context_manager.py</code> enforces those four walls using Pydantic v2:</p>
+<p><strong>Listing 4.2 — <code>ch04/triptally_context_manager.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">TokenBudgeter</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Elastic slice caps (sum 2,400) inside a 2,000 total cap."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
+
+    <span class="n">prefix_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">600</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
+    <span class="n">rag_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
+    <span class="n">receipt_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">550</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
+    <span class="n">history_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">750</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
+    <span class="n">total_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">2000</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">400</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_slices</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">prefix_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">rag_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">receipt_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">history_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Measure each slice and enforce slice + total ceilings."""</span>
+        <span class="n">counts</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"prefix"</span><span class="p">:</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">prefix_text</span><span class="p">),</span>
+            <span class="s2">"rag"</span><span class="p">:</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">rag_text</span><span class="p">),</span>
+            <span class="s2">"receipt"</span><span class="p">:</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">receipt_text</span><span class="p">),</span>
+            <span class="s2">"history"</span><span class="p">:</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">history_text</span><span class="p">),</span>
+        <span class="p">}</span>
+        <span class="n">caps</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"prefix"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">prefix_cap</span><span class="p">,</span>
+            <span class="s2">"rag"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">rag_cap</span><span class="p">,</span>
+            <span class="s2">"receipt"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">receipt_cap</span><span class="p">,</span>
+            <span class="s2">"history"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">history_cap</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">used</span> <span class="ow">in</span> <span class="n">counts</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">used</span> <span class="o">&gt;</span> <span class="n">caps</span><span class="p">[</span><span class="n">name</span><span class="p">]:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Slice '</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">' exceeded cap: "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">used</span><span class="si">}</span><span class="s2"> &gt; </span><span class="si">{</span><span class="n">caps</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="si">}</span><span class="s2"> tokens"</span>
+                <span class="p">)</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">total</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">total_cap</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Total prompt exceeded cap: "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">total</span><span class="si">}</span><span class="s2"> &gt; </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">total_cap</span><span class="si">}</span><span class="s2"> tokens"</span>
+            <span class="p">)</span>
+        <span class="n">counts</span><span class="p">[</span><span class="s2">"total"</span><span class="p">]</span> <span class="o">=</span> <span class="n">total</span>
+        <span class="k">return</span> <span class="n">counts</span>
+</code></pre></div>
+
+<p>Check the defaults on lines 71–75. Those four slice caps add up to <code>2,400</code> tokens (<code>600 + 500 + 550 + 750</code>), while <code>total_cap</code> locks the whole turn at <code>2,000</code> tokens. That elastic headroom is intentional.<sup class="fn-ref" id="fnref-ch04-memory-hygiene-and-beating-context-r-4"><a href="#fn-ch04-memory-hygiene-and-beating-context-r-4" role="doc-noteref">4</a></sup></p>
+<p>One turn might need two longer VAT rules while another has a wordy foreign merchant line. Each slice gets modest flex without letting the full turn slip past 2,000 tokens. Setting <code>ConfigDict(extra="forbid")</code> also catches typoed config keys on startup.</p>
+<p>Hard slice caps turn vague hygiene advice into a fast-failing contract, matching Anthropic’s rule to fence loops behind explicit context caps <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Still, a budget meter only stops overflow; it doesn’t decide <em>where</em> each piece of data belongs.</p>
+<p>Once raw OCR dumps blow past your token ceiling in three bloated turns, what goes where? How do you decide which facts stay in active context, which live in RAG, and which belong in a database?</p>
+<h2 id="sec-rag-compaction-caching">4.3 RAG, Compaction, and Prompt Caching Without Stale Clutter</h2>
+<p>Three sources now fight for room inside Hannah’s 2,000-token cap on every turn. You have Northline’s 42-page policy manual, Kenji’s messy current receipt, and the running totals from his earlier slips. Stuffing all three into one prompt buffer brings back the same clutter.</p>
+<p>When should TripTally pull a policy snippet via RAG? When should it compact an old turn, or rely on <a class="glossary-term" href="glossary.html#term-prompt-caching" data-term="Prompt caching" data-def="An LLM API optimization that reuses the precomputed opening prefix of a prompt across repeated turns—cutting latency and input token cost—as long as system instructions and tool definitions stay byte-identical.">prompt caching</a> to reuse system rules?</p>
+<h3 id="three-memory-tiers-working-context-targeted-rag-and-long-term-ledgers">Three Memory Tiers: Working Context, Targeted RAG, and Long-Term Ledgers</h3>
+<p>Teams often lump everything an agent “remembers” into one bucket called memory. That shortcut causes real bugs because policy manuals, active turn state, and trip totals change on very different schedules.</p>
+<p>Start by separating read-only reference docs from mutable trip state. Handbooks like Northline Travel Policy v4.2 belong in a <strong>retrieval-augmented generation (RAG)</strong> store. A RAG store is an external searchable index. Your harness pulls only the small passages needed for this turn instead of pasting the whole book. RAG data is centrally versioned and read-only during a run.</p>
+<p>By contrast, what Kenji spent earlier this week belongs in a long-term structured ledger (a database or typed state object). That ledger changes after every receipt. Never mix mutable user history with read-only policy text. Doing so risks stale-memory poisoning and cross-user data leaks—a core <strong>Sensitive Information Disclosure</strong> (<code>LLM02:2026</code>) failure in the OWASP Top 10 for LLM Applications (2026 Edition). It also risks <strong>Hidden Context Exposure</strong> (<code>LLM08:2026</code>) when internal system rules or tool schemas leak <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Memory Tier</th>
+<th scope="col" style="text-align: left;">Mutability</th>
+<th scope="col" style="text-align: left;">Staleness &amp; Leakage Risk</th>
+<th scope="col" style="text-align: left;">Per-Turn Token Cost</th>
+<th scope="col" style="text-align: left;">TripTally Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Short-Term Working Context</td>
+<td style="text-align: left;">Ephemeral (rebuilt each turn)</td>
+<td style="text-align: left;">Low across trips; high rot if unpruned</td>
+<td style="text-align: left;">Hard cap (<code>&lt;= 2,000</code> tokens)</td>
+<td style="text-align: left;">Current receipt header, live rules, and compact ledger summary</td>
+</tr>
+<tr>
+<td style="text-align: left;">Targeted RAG Store</td>
+<td style="text-align: left;">Read-only during runs; updated on release</td>
+<td style="text-align: left;">High if retired rules sit unfiltered</td>
+<td style="text-align: left;">Very low (<code>~80</code> tokens for 2 clauses)</td>
+<td style="text-align: left;">Version-tagged rules from Northline Travel Policy v4.2</td>
+</tr>
+<tr>
+<td style="text-align: left;">Long-Term Structured Ledger</td>
+<td style="text-align: left;">Mutable per processed receipt</td>
+<td style="text-align: left;">Severe if raw prose or users mix</td>
+<td style="text-align: left;">Near zero in DB; tiny text block in prompt</td>
+<td style="text-align: left;">Per-employee <code>CompactedTripState</code>, USD totals, and idempotency keys</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Free-Form Memory Notes and Cross-Tenant Bleed</div><div class="callout-body"><p>Many starter guides build “long-term memory” by letting the model write prose summaries into a shared vector store. In a multi-user expense tool, that breaks twice. One bad meal cap written into memory keeps mis-filing claims for months.</p>
+<p>Worse, a sloppy query without an <code>employee_id</code> filter pulls one traveler’s private totals into another employee’s prompt (<code>LLM02:2026</code>). It can also leak hidden prompt context (<code>LLM08:2026</code>) <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>. Keep durable state in tenant-scoped, Pydantic-checked rows, never raw LLM prose.</p></div></aside>
+
+<p><a class="xref" href="#fig-triptally-memory-tiers" title="TripTally builds each 2,000-token turn from a cached prefix, v4.2 policy RAG, trimmed OCR, and a tenant-scoped ledger, then drops raw OCR after validation.">Figure 4.2</a> shows how all three tiers feed each budgeted turn. Verified results write back to the ledger while raw OCR drops right away.</p>
+<figure class="diagram-figure" id="fig-triptally-memory-tiers"><img src="../assets/diagrams/fig-ch04-memory-hygiene-and-beating-context-r-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch04-memory-hygiene-and-beating-context-r-01.svg" data-dark-src="../assets/diagrams/fig-ch04-memory-hygiene-and-beating-context-r-01-dark.svg" alt="Top-down flowchart showing Stable Cached Prefix plus Policy RAG v4.2 and Active Receipt Trimmed OCR feeding into TokenBudgeter capped at 2,000 tokens, which calls LLM Extract and Compact. After validation, raw OCR is discarded while validated state writes into Tenant Trip Ledger (Pydantic) and feeds back into TokenBudgeter on the next turn." /><figcaption>Figure 4.1: TripTally builds each 2,000-token turn from a cached prefix, v4.2 policy RAG, trimmed OCR, and a tenant-scoped ledger, then drops raw OCR after validation.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Top-down flowchart showing Stable Cached Prefix plus Policy RAG v4.2 and Active Receipt Trimmed OCR feeding into TokenBudgeter capped at 2,000 tokens, which calls LLM Extract and Compact. After validation, raw OCR is discarded while validated state writes into Tenant Trip Ledger (Pydantic) and feeds back into TokenBudgeter on the next turn.</p></details></figure>
+
+<h3 id="targeted-policy-rag-and-immediate-tool-output-clearing">Targeted Policy RAG and Immediate Tool-Output Clearing</h3>
+<p>You don’t need a heavy vector server to make RAG pay off on a structured handbook. Northline’s core travel rules fit cleanly into version-tagged Pydantic records (<code>PolicySnippet</code>) inside <code>ch04/policy_corpus.py</code>. For seven crisp categories and jurisdictions, metadata filtering plus keyword scoring works well. It is fast, transparent, and easy to test offline.<sup class="fn-ref" id="fnref-ch04-memory-hygiene-and-beating-context-r-5"><a href="#fn-ch04-memory-hygiene-and-beating-context-r-5" role="doc-noteref">5</a></sup></p>
+<p><strong>Listing 4.3 — <code>ch04/policy_corpus.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">retrieve_policy_snippets</span><span class="p">(</span>
+    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">policy_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">"4.2"</span><span class="p">,</span>
+    <span class="n">include_retired</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">top_k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PolicySnippet</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Deterministic keyword + metadata RAG over policy clauses."""</span>
+    <span class="n">q_tokens</span> <span class="o">=</span> <span class="n">_tokenize</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
+    <span class="n">norm_cat</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">CATEGORY_ALIASES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">category</span><span class="p">,</span> <span class="n">category</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">category</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">PolicySnippet</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">snip</span> <span class="ow">in</span> <span class="n">ALL_POLICY_SNIPPETS</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">include_retired</span> <span class="ow">and</span> <span class="n">snip</span><span class="o">.</span><span class="n">status</span> <span class="o">!=</span> <span class="s2">"active"</span><span class="p">:</span>  <span class="err">①</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">policy_version</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">snip</span><span class="o">.</span><span class="n">policy_version</span> <span class="o">!=</span> <span class="n">policy_version</span>
+        <span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">candidates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">snip</span><span class="p">)</span>
+
+    <span class="n">scored</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">PolicySnippet</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">snip</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
+        <span class="n">overlap</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">q_tokens</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">snip</span><span class="o">.</span><span class="n">keywords</span><span class="p">))</span>
+        <span class="n">cat_bonus</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="mi">4</span> <span class="k">if</span> <span class="p">(</span><span class="n">norm_cat</span> <span class="ow">and</span> <span class="n">snip</span><span class="o">.</span><span class="n">category</span> <span class="o">==</span> <span class="n">norm_cat</span><span class="p">)</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="p">)</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="n">overlap</span> <span class="o">+</span> <span class="n">cat_bonus</span>
+        <span class="k">if</span> <span class="n">score</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">scored</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">score</span><span class="p">,</span> <span class="n">snip</span><span class="o">.</span><span class="n">snippet_id</span><span class="p">,</span> <span class="n">snip</span><span class="p">))</span>
+
+    <span class="n">scored</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">scored</span><span class="p">[:</span><span class="n">top_k</span><span class="p">]]</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Blocks retired clauses by default unless an audit explicitly passes <code>include_retired=True</code>. It then filters to the requested <code>policy_version</code> before scoring.</li>
+</ul>
+<p>Running <code>ch04/policy_corpus.py</code> shows the drop right away:</p>
+<div class="codehilite"><pre><span></span><code>[corpus] active=7 retired=3 full_manual_tokens=3309 rag_2_snippets_tokens=80
+[sample-rag] ids=['POL-4.2-MEALS', 'POL-4.2-VAT']
+</code></pre></div>
+
+<p>Swapping the condensed 42-page manual (<code>3,309</code> tokens) for two targeted clauses (<code>80</code> tokens) cuts handbook tokens by 97.6% before turn 2 even starts.</p>
+<p>Next, TripTally clears the main culprit from <a class="xref" href="#sec-moving-van-trace" title="Watching Context Rot Happen: The Moving-Van Failure Trace">Section 4.2</a>: 4,400-character raw OCR dumps. The fix uses two plain Python steps. First, <code>clear_raw_ocr_appendix</code> cuts long folio tails before the receipt hits the prompt. Next, the model returns JSON and Pydantic checks it. The harness then runs <strong><a class="glossary-term" href="glossary.html#term-context-compaction" data-term="Context compaction" data-def="The practice of replacing finished raw tool dumps and multi-turn conversation clutter with a compact, structured state summary before sending the next LLM turn.">context compaction</a></strong>, folding finished turns and raw tool replies into a tight typed snapshot and dropping raw logs from later turns.</p>
+<p>Watch how <code>ExtractedReceipt</code>, <code>CompactedTripState</code>, and <code>clear_raw_ocr_appendix</code> in <code>ch04/triptally_context_manager.py</code> turn messy chat logs into clean, auditable state:</p>
+<p><strong>Listing 4.4 — <code>ch04/triptally_context_manager.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ExtractedReceipt</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Typed receipt state kept after clearing raw OCR dumps."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^RCP-\d</span><span class="si">{3}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">invoice_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">employee_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^EMP-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">merchant</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"USD"</span><span class="p">,</span> <span class="s2">"CAD"</span><span class="p">,</span> <span class="s2">"EUR"</span><span class="p">,</span> <span class="s2">"GBP"</span><span class="p">]</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"0"</span><span class="p">))</span>
+    <span class="n">amount_usd</span><span class="p">:</span> <span class="n">Decimal</span>
+    <span class="n">has_tax_breakdown</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span>  <span class="err">①</span>
+    <span class="n">action</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"filed"</span><span class="p">,</span> <span class="s2">"escalated"</span><span class="p">]</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CompactedTripState</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Tenant-scoped, idempotent ledger replacing raw logs."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
+
+    <span class="n">owner_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^EMP-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">processed_count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">filed_usd_total</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.00"</span><span class="p">)</span>
+    <span class="n">escalated_usd_total</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.00"</span><span class="p">)</span>
+    <span class="n">running_usd_total</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.00"</span><span class="p">)</span>
+    <span class="n">key_status</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"filed"</span><span class="p">,</span> <span class="s2">"escalated"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span>
+    <span class="p">)</span>
+    <span class="n">key_amounts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Decimal</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">escalated_by_key</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">filed_keys</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">escalated_ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">recent_lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">:</span> <span class="n">ExtractedReceipt</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fold one receipt; dedup repeats &amp; allow esc-&gt;filed."""</span>
+        <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">employee_id</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">owner_id</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Tenant mismatch: </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">employee_id</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"!= </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">owner_id</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">idempotency_key</span>
+        <span class="n">prev</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">key_status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">prev</span> <span class="o">==</span> <span class="s2">"filed"</span> <span class="ow">or</span> <span class="n">prev</span> <span class="o">==</span> <span class="n">item</span><span class="o">.</span><span class="n">action</span><span class="p">:</span>  <span class="err">②</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="n">prev</span> <span class="o">==</span> <span class="s2">"escalated"</span> <span class="ow">and</span> <span class="n">item</span><span class="o">.</span><span class="n">action</span> <span class="o">==</span> <span class="s2">"filed"</span><span class="p">:</span>
+            <span class="n">prev_amt</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">key_amounts</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">escalated_usd_total</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">escalated_usd_total</span> <span class="o">-</span> <span class="n">prev_amt</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">quantize</span><span class="p">(</span><span class="n">CENT</span><span class="p">,</span> <span class="n">rounding</span><span class="o">=</span><span class="n">ROUND_HALF_UP</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">filed_usd_total</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">filed_usd_total</span> <span class="o">+</span> <span class="n">item</span><span class="o">.</span><span class="n">amount_usd</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">quantize</span><span class="p">(</span><span class="n">CENT</span><span class="p">,</span> <span class="n">rounding</span><span class="o">=</span><span class="n">ROUND_HALF_UP</span><span class="p">)</span>
+            <span class="n">old_rid</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">escalated_by_key</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">old_rid</span> <span class="ow">and</span> <span class="n">old_rid</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">escalated_ids</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">escalated_ids</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">old_rid</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">filed_keys</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">processed_count</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">action</span> <span class="o">==</span> <span class="s2">"filed"</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">filed_usd_total</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">filed_usd_total</span> <span class="o">+</span> <span class="n">item</span><span class="o">.</span><span class="n">amount_usd</span>
+                <span class="p">)</span><span class="o">.</span><span class="n">quantize</span><span class="p">(</span><span class="n">CENT</span><span class="p">,</span> <span class="n">rounding</span><span class="o">=</span><span class="n">ROUND_HALF_UP</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">filed_keys</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">escalated_usd_total</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">escalated_usd_total</span> <span class="o">+</span> <span class="n">item</span><span class="o">.</span><span class="n">amount_usd</span>
+                <span class="p">)</span><span class="o">.</span><span class="n">quantize</span><span class="p">(</span><span class="n">CENT</span><span class="p">,</span> <span class="n">rounding</span><span class="o">=</span><span class="n">ROUND_HALF_UP</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">escalated_by_key</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">receipt_id</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">escalated_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">key_status</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">action</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">key_amounts</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">amount_usd</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">running_usd_total</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">filed_usd_total</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">escalated_usd_total</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">quantize</span><span class="p">(</span><span class="n">CENT</span><span class="p">,</span> <span class="n">rounding</span><span class="o">=</span><span class="n">ROUND_HALF_UP</span><span class="p">)</span>
+        <span class="n">line</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">category</span><span class="si">}</span><span class="s2">|"</span>
+            <span class="sa">f</span><span class="s2">"USD </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">amount_usd</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">action</span><span class="si">}</span><span class="s2">|"</span>
+            <span class="sa">f</span><span class="s2">"key=</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">recent_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">recent_lines</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">4</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">recent_lines</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">recent_lines</span><span class="p">[</span><span class="o">-</span><span class="mi">4</span><span class="p">:]</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">render_compact_block</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Render a tight, tenant-isolated state snapshot."""</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"TRIP_LEDGER(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">owner_id</span><span class="si">}</span><span class="s2">): "</span>
+            <span class="sa">f</span><span class="s2">"done=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">processed_count</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"filed_usd=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">filed_usd_total</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"esc_usd=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">escalated_usd_total</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"filed=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">filed_keys</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"escalated=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">escalated_ids</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="o">+</span> <span class="s2">"RECENT:</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="o">+</span> <span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">recent_lines</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"(none)"</span><span class="p">)</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">clear_raw_ocr_appendix</span><span class="p">(</span><span class="n">raw_ocr</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Drop bloated raw folio appendices from prompt context."""</span>
+    <span class="n">header</span> <span class="o">=</span> <span class="n">raw_ocr</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"--- RAW OCR"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>  <span class="err">③</span>
+    <span class="k">return</span> <span class="n">header</span><span class="p">[:</span><span class="mi">420</span><span class="p">]</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Saves Chapter 3’s fixed <code>idempotency_key</code> (<code>submit_claim:{employee_id}:{inv_id}</code>) inside the compacted record so retries keep their deduplication state.</li>
+<li><span class="code-ann-badge">2</span> Tracks per-key status (<code>filed</code> vs <code>escalated</code>) and <code>escalated_by_key</code>, splitting <code>filed_usd_total</code> from <code>escalated_usd_total</code>. Same-state repeats become safe no-ops. A corrected rescan under a new <code>receipt_id</code> upgrades an escalated invoice to <code>filed</code>.</li>
+<li><span class="code-ann-badge">3</span> Drops everything after <code>--- RAW OCR</code> and caps the clean header at 420 characters. Raw hotel dumps never enter the prompt buffer.<sup class="fn-ref" id="fnref-ch04-memory-hygiene-and-beating-context-r-6"><a href="#fn-ch04-memory-hygiene-and-beating-context-r-6" role="doc-noteref">6</a></sup></li>
+</ul>
+<p>Notice how this echoes Chapter 3’s push for inspectable execution. Ask an LLM for a prose recap of turns 1 to 5, and you get fuzzy text like “We filed a few Toronto meals.” That prose drops exact cents and invoice IDs. Compacting into a typed <code>CompactedTripState</code> stays compact <em>and</em> unit-testable. You can verify <code>filed_usd_total</code> apart from pending <code>escalated_usd_total</code>, check tenant walls, and read the latest four lines in plain text.</p>
+<p>Single-slip field extraction (<code>_ch04_extract_handler</code>) only reads <code>ACTIVE_RECEIPT</code>. Still, keeping <code>TRIP_LEDGER</code> in the prompt gives TripTally lightweight continuity—running filed and escalated USD totals plus the last four receipt keys—without bloating the window. Never rely on a four-line sliding window for cross-receipt checks like daily meal totals or split-bill dinners. Compute those rules in Python or SQL over the full ledger (grouped by <code>employee_id</code>, <code>receipt_date</code>, and <code>category</code>/<code>merchant</code>). Then enforce them in code or inject precomputed daily counters.<sup class="fn-ref" id="fnref-ch04-memory-hygiene-and-beating-context-r-7"><a href="#fn-ch04-memory-hygiene-and-beating-context-r-7" role="doc-noteref">7</a></sup></p>
+<p>In <code>ch04/triptally_context_manager.py</code> (lines 114–122 and 233–285), <code>extract_typed_receipt</code> checks every model reply against <code>LLMExtractionPayload</code>. That Pydantic v2 guard rejects zero totals, negative amounts, or made-up currencies like <code>ZZZ</code> before they taint the trip ledger. Bad model output fails fast on the current turn instead of sticking around.</p>
+<h3 id="prompt-caching-reusing-your-opening-prefix-across-turns">Prompt Caching: Reusing Your Opening Prefix Across Turns</h3>
+<p>Even under a 2,000-token cap, every step in your observe-think-act loop resends the same opening rules and MCP tool schemas. Re-reading those identical opening tokens from scratch on every turn wastes both time and money.</p>
+<p>Modern LLM APIs fix that with <strong>prompt caching</strong>. Prompt caching saves the model’s precomputed state for an unchanging opening prefix. Within a finite cache TTL, later turns reuse those tokens at a steep cache-read discount and lower latency.</p>
+<p>Prompt caching obeys two practical rules. First, matching starts at byte zero and breaks on the first changed character. Slip <code>TURN=3</code>, a live clock, or the user’s ID above your system prompt, and every token below misses the cache. Adding, removing, or non-deterministically sorting MCP tool schemas mid-loop busts the cache just as fast.</p>
+<p>Second, real APIs require a minimum cacheable prefix size (<code>1,024</code> to <code>4,096</code> tokens by model family, with <code>cache_control</code> breakpoints on Anthropic). Shorter prefixes silently run uncached with zero API error. Monitor <code>cache_read_input_tokens</code> or <code>cached_tokens</code> telemetry in production to verify hits. Our offline <code>STABLE_SYSTEM_PREFIX</code> (<code>72</code> tokens inside <code>prefix_cap=600</code>) is a teaching stand-in. Once you add full MCP schemas, size <code>prefix_cap</code> above your provider’s floor.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Cache-Busting Prefix</div><div class="codehilite"><pre><span></span><code>TURN=3 | TIME=2026-12-21T09:14Z
+USER=EMP-1042
+SYSTEM: You are TripTally...
+TOOLS: lookup_policy, convert_currency...
+POLICY_RAG: ...
+ACTIVE_RECEIPT: ...
+</code></pre></div>
+
+<p>Putting turn counters, clocks, or user IDs on line 1 alters byte zero every turn, yielding <code>0/10</code> cache hits across the loop.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Prefix-Stable Layout</div><div class="codehilite"><pre><span></span><code>SYSTEM: You are TripTally...
+TOOLS: lookup_policy, convert_currency...
+
+POLICY_RAG: ...
+ACTIVE_RECEIPT: ...
+TRIP_LEDGER(EMP-1042): ...
+</code></pre></div>
+
+<p>Keeping <code>STABLE_SYSTEM_PREFIX</code> byte-identical on line 1 keeps the prefix cache warm. Place RAG clauses, the active receipt, and the ledger <em>below</em> it.</p></div></div>
+
+<p>Here’s how <code>PrefixCacheTracker</code> and <code>build_turn_prompt</code> in <code>ch04/triptally_context_manager.py</code> lock prefix stability and check all four slices:</p>
+<p><strong>Listing 4.5 — <code>ch04/triptally_context_manager.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">PrefixCacheTracker</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Track byte-identical opening prefix reuse across turns."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_cached_hashes</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hits</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">misses</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cached_tokens_saved</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_prefix</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prefix_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span>
+            <span class="n">prefix_text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
+        <span class="n">toks</span> <span class="o">=</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">prefix_text</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">digest</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cached_hashes</span><span class="p">:</span>  <span class="err">④</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">hits</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cached_tokens_saved</span> <span class="o">+=</span> <span class="n">toks</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_cached_hashes</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">digest</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">misses</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_policy_query</span><span class="p">(</span><span class="n">rec</span><span class="p">:</span> <span class="n">ReceiptRecord</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Build jurisdiction-aware RAG query without meal bias."""</span>
+    <span class="n">terms</span> <span class="o">=</span> <span class="p">[</span><span class="n">rec</span><span class="o">.</span><span class="n">category</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">country</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">currency</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">rec</span><span class="o">.</span><span class="n">country</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"DE"</span><span class="p">,</span> <span class="s2">"GB"</span><span class="p">}:</span>
+        <span class="n">terms</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="s2">"vat"</span><span class="p">,</span> <span class="s2">"tax"</span><span class="p">,</span> <span class="s2">"itemized"</span><span class="p">])</span>
+    <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">terms</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_turn_prompt</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">rec</span><span class="p">:</span> <span class="n">ReceiptRecord</span><span class="p">,</span>
+    <span class="n">state</span><span class="p">:</span> <span class="n">CompactedTripState</span><span class="p">,</span>
+    <span class="n">budgeter</span><span class="p">:</span> <span class="n">TokenBudgeter</span><span class="p">,</span>
+    <span class="n">policy_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">"4.2"</span><span class="p">,</span>
+    <span class="n">bust_cache_turn</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Assemble a prefix-stable, budgeted prompt for one turn."""</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="n">STABLE_SYSTEM_PREFIX</span>
+    <span class="k">if</span> <span class="n">bust_cache_turn</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># Anti-pattern: putting mutable state at line 1 busts cache.</span>
+        <span class="n">prefix</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"TURN=</span><span class="si">{</span><span class="n">bust_cache_turn</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">prefix</span>
+
+    <span class="n">query</span> <span class="o">=</span> <span class="n">build_policy_query</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+    <span class="n">snippets</span> <span class="o">=</span> <span class="n">retrieve_policy_snippets</span><span class="p">(</span>
+        <span class="n">query</span><span class="p">,</span>
+        <span class="n">category</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">category</span><span class="p">,</span>
+        <span class="n">policy_version</span><span class="o">=</span><span class="n">policy_version</span><span class="p">,</span>
+        <span class="n">top_k</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">rag_block</span> <span class="o">=</span> <span class="s2">"POLICY_RAG:</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="n">s</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">snippets</span>
+    <span class="p">)</span>
+    <span class="n">receipt_block</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"[TASK:CH04_EXTRACT]</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"ACTIVE_RECEIPT(</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">): "</span>
+        <span class="o">+</span> <span class="n">clear_raw_ocr_appendix</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">history_block</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">render_compact_block</span><span class="p">()</span>
+
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">budgeter</span><span class="o">.</span><span class="n">check_slices</span><span class="p">(</span>
+        <span class="n">prefix_text</span><span class="o">=</span><span class="n">prefix</span><span class="p">,</span>
+        <span class="n">rag_text</span><span class="o">=</span><span class="n">rag_block</span><span class="p">,</span>
+        <span class="n">receipt_text</span><span class="o">=</span><span class="n">receipt_block</span><span class="p">,</span>
+        <span class="n">history_text</span><span class="o">=</span><span class="n">history_block</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">prompt</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">prefix</span><span class="p">,</span> <span class="n">rag_block</span><span class="p">,</span> <span class="n">receipt_block</span><span class="p">,</span> <span class="n">history_block</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">prompt</span><span class="p">,</span>
+        <span class="n">prefix</span><span class="p">,</span>
+        <span class="n">counts</span><span class="p">,</span>
+        <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">snippet_id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">snippets</span><span class="p">],</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">4</span> Hashes the opening prefix bytes (<code>sha256</code>). Matching an earlier digest records a cache hit. In live APIs, those opening tokens bill at a discounted cache-read rate within the provider’s TTL instead of full input price. (Some providers charge a small fee on the initial cache write.)</li>
+</ul>
+<p>Check the join order on lines 356–358: <code>[prefix, rag_block, receipt_block, history_block]</code>. Everything static sits at the top where the cache locks in. Everything that changes per slip sits at the tail, already trimmed and checked by <code>TokenBudgeter</code>.</p>
+<h3 id="measuring-the-managed-harness-across-ten-receipts">Measuring the Managed Harness Across Ten Receipts</h3>
+<p>Running <code>ch04/triptally_context_manager.py</code> sends the same ten receipts from <a class="xref" href="#sec-moving-van-trace" title="Watching Context Rot Happen: The Moving-Van Failure Trace">Section 4.2</a> through both loops. It logs token totals, prefix cache reuse, and RAG filtering offline:</p>
+<div class="codehilite"><pre><span></span><code>[budget] naive_t1=3371 naive_t10=8079 naive_cum=63554 | managed_min=196 managed_max=318@t5 managed_avg=250.4 managed_t10=199 managed_cum=2504 saved=96.1%
+[accuracy] naive_t1=94.9% naive_t10=18.0% | managed_t10=100.0%
+[cache] prefix_stable_hits=9/10 turn_prefix_hits=0/10 cached_tokens_reused=648
+[rag-filter] unfiltered=['POL-3.8-MEALS-2024', 'POL-4.2-MEALS'] | v4.2_filtered=['POL-4.2-MEALS', 'POL-4.2-VAT']
+[ledger] tenants=4 processed=10 filed_usd=944.70 esc_usd=32.34 gross_usd=977.04 filed=9 escalated=1 fig=context_rot_curves.svg
+</code></pre></div>
+
+<p>Alongside the 96.1% token drop plotted in Figure 4.1, the cache and ledger lines show what fixed harness code unlocks <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Keeping <code>STABLE_SYSTEM_PREFIX</code> fixed earns 9/10 cache hits, reusing 648 prefix tokens here. Once full MCP schemas clear real 1,024+ token floors, those savings grow fast. Putting <code>TURN=k</code> on line 1 drops hits straight to 0/10.</p>
+<p>All ten slips fold cleanly across 4 separate employee ledgers with zero cross-user bleed. They log 944.70 USD filed (9 claims) and 32.34 USD pending escalation (1 claim, totaling 977.04 USD gross). Yet look at line four of that output: <code>[rag-filter] unfiltered=['POL-3.8-MEALS-2024', 'POL-4.2-MEALS']</code>. Drop metadata gating from your RAG index, and a retired 2024 meal rule jumps straight to rank one.</p>
+<h2 id="sec-filtering-distractors">4.4 Filtering Coherent Distractors and Locking Memory Hygiene</h2>
+<p>Short prompts aren’t enough on their own. Even inside a tidy 200-token turn, one stale snippet can derail a claim. It won’t even trip a schema check or token cap.</p>
+<p>Why can an outdated 2024 policy snippet inside your RAG index hurt an agent far more than plain irrelevant text?</p>
+<h3 id="the-retired-policy-edge-case-when-coherent-distractors-win-rank-one">The Retired-Policy Edge Case: When Coherent Distractors Win Rank One</h3>
+<p>Check the <code>[rag-filter]</code> output from <a class="xref" href="#sec-rag-compaction-caching" title="RAG, Compaction, and Prompt Caching Without Stale Clutter">Section 4.3</a> again. When we simulate an un-gated index (<code>policy_version=None, include_retired=True</code>), <code>retrieve_policy_snippets</code> returns <code>['POL-3.8-MEALS-2024', 'POL-4.2-MEALS']</code>. The retired 2024 clause didn’t just tag along in second place. It beat Northline’s active 2026 rule for rank one.</p>
+<p>You can trace why right inside <code>ch04/policy_corpus.py</code>. Both snippets cover Section 4.1 solo meals, share the same currency, and use matching wording. The archived 2024 record happens to hold extra matching keywords (<code>solo</code> and <code>policy</code>). As a result, naive keyword or vector scoring ranks the dead rule above the live one.</p>
+<p>Irrelevant text rarely fools a frontier model. If a company picnic flyer lands inside a receipt prompt, the model ignores it fast.</p>
+<p>A retired policy clause is a classic coherent distractor. It is the exact look-alike trap that degraded all 18 models in Chroma Research’s July 2025 study. It looks official and cites Section 4.1. Yet it quietly swaps a 75.00 USD itemized-tax cap for a retired 120.00 USD rule that skips tax checks.</p>
+<p>The fix belongs in retrieval code. Never rely on a prompt line begging the model to “check effective dates.” TripTally puts two code gates ahead of scoring:</p>
+<ol>
+<li>Pre-retrieval metadata filtering: filter your index strictly on <code>policy_version == "4.2"</code> and <code>status == "active"</code> <em>before</em> scoring runs. Historical 2024 audits can still query archived rules by passing <code>policy_version="3.8"</code> and <code>include_retired=True</code>. That way, retired clauses never enter live prompts by accident.<sup class="fn-ref" id="fnref-ch04-memory-hygiene-and-beating-context-r-8"><a href="#fn-ch04-memory-hygiene-and-beating-context-r-8" role="doc-noteref">8</a></sup></li>
+<li>Jurisdiction-aware queries: look at <code>build_policy_query</code> in <code>ch04/triptally_context_manager.py</code>. It stops gluing static words like <code>"meal cap itemized tax"</code> onto every lookup. Instead, it builds terms from the receipt’s real <code>category</code>, <code>country</code>, and <code>currency</code>. It adds VAT keywords only for Germany (<code>DE</code>) and the UK (<code>GB</code>). That keeps a Canadian hotel slip (<code>RCP-007</code>) locked onto <code>POL-4.2-LODGING</code> alone.</li>
+</ol>
+<h3 id="rescans-upgraded-escalations-and-category-aliases">Rescans, Upgraded Escalations, and Category Aliases</h3>
+<p>Two subtle production edge cases also show up in <code>companion/tests/test_ch04_memory.py</code>. First, field engineers routinely scan the same slip twice. In Northline’s test set, <code>RCP-007</code> and <code>RCP-008</code> share the same invoice and <a class="glossary-term" href="glossary.html#term-idempotency-key" data-term="Idempotency key" data-def="A unique, deterministic identifier attached to a logical business operation (such as a receipt claim) so repeated retries return the original result instead of executing a duplicate side effect.">idempotency key</a>. Escalated slips can be rescanned too. Examples include <code>RCP-012</code> (faded Munich VAT) and <code>RCP-017</code> (a 246.40 USD client dinner with a 0.00 USD auto-approval cap).</p>
+<p>Tracking <code>key_status</code> and <code>escalated_by_key</code> per invoice turns same-state repeats into no-ops. Better still, a legible rescan of <code>RCP-012</code> under a new <code>receipt_id</code> upgrades cleanly from <code>escalated</code> to <code>filed</code>. That clears the old hold and shifts 32.34 USD into <code>filed_usd_total</code>.</p>
+<p>Second, real receipts use messy category labels. When a slip arrives tagged <code>"transport"</code> (<code>RCP-033</code>) instead of <code>"rideshare"</code>, <code>CATEGORY_ALIASES</code> maps it cleanly before scoring. Compact deterministic alias tables fix recall gaps without spinning up an embedding cluster.</p>
+<p>Treat your RAG index with the same version discipline you use for database migrations. Bump an explicit version tag on every policy release, and pin the active tag in code.</p>
+<h3 id="hands-on-lab-completing-triptallys-budgeter-and-batch-compactor">Hands-On Lab: Completing TripTally’s Budgeter and Batch Compactor</h3>
+<p>You’ve now seen every piece needed to wire memory hygiene into TripTally yourself. The starter file <code>companion/ch04/exercise_compaction_starter.py</code> breaks all four rules on purpose. It skips token-cap checks and leaves 4,400-character raw OCR dumps intact. It also appends full JSON history forever without Chapter 3 idempotency keys, and puts <code>TURN=N</code> on line 1.</p>
+<p>Here are the compaction and prompt-assembly stubs (<code>TODO 3</code> and <code>TODO 4</code>) inside the starter file:</p>
+<p><strong>Listing 4.6 — <code>ch04/exercise_compaction_starter.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ReceiptBatchCompactor</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Tenant-scoped batch state (complete TODO 3)."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
+
+    <span class="n">owner_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">processed_count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">running_usd_total</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.00"</span><span class="p">)</span>
+    <span class="n">preserved_idem_keys</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">recent_lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_receipt</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">:</span> <span class="n">ExtractedReceipt</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">processed_count</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">running_usd_total</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">running_usd_total</span> <span class="o">+</span> <span class="n">item</span><span class="o">.</span><span class="n">amount_usd</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">quantize</span><span class="p">(</span><span class="n">CENT</span><span class="p">,</span> <span class="n">rounding</span><span class="o">=</span><span class="n">ROUND_HALF_UP</span><span class="p">)</span>
+        <span class="c1"># TODO 3: Enforce owner_id if set, skip duplicate</span>
+        <span class="c1"># item.idempotency_key BEFORE mutating totals, save keys</span>
+        <span class="c1"># in self.preserved_idem_keys, append a compact one-line</span>
+        <span class="c1"># summary to self.recent_lines, and cap recent_lines to 4.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">recent_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"RAW_HISTORY_ENTRY: </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"COMPACT_STATE: done=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">processed_count</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"usd=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">running_usd_total</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"keys=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">preserved_idem_keys</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">recent_lines</span><span class="p">)</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_cacheable_prompt</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">turn</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">rec</span><span class="p">:</span> <span class="n">ReceiptRecord</span><span class="p">,</span>
+    <span class="n">compactor</span><span class="p">:</span> <span class="n">ReceiptBatchCompactor</span><span class="p">,</span>
+    <span class="n">budgeter</span><span class="p">:</span> <span class="n">ExerciseBudgeter</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Assemble prompt with stable opening prefix (TODO 4)."""</span>
+    <span class="c1"># TODO 4: Keep STABLE_SYSTEM_PREFIX byte-identical on line 1</span>
+    <span class="c1"># (move TURN down), build a dynamic category/country/currency</span>
+    <span class="c1"># RAG query filtered to policy_version="4.2", and strip raw</span>
+    <span class="c1"># OCR via strip_raw_ocr_appendix().</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"TURN=</span><span class="si">{</span><span class="n">turn</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">STABLE_SYSTEM_PREFIX</span>
+    <span class="n">snips</span> <span class="o">=</span> <span class="n">retrieve_policy_snippets</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">category</span><span class="si">}</span><span class="s2"> meal cap itemized tax"</span><span class="p">,</span>
+        <span class="n">category</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">category</span><span class="p">,</span>
+        <span class="n">policy_version</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">include_retired</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">top_k</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">rag_block</span> <span class="o">=</span> <span class="s2">"POLICY_RAG:</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">snips</span><span class="p">)</span>
+    <span class="n">receipt_block</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"RECEIPT(</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">): "</span>
+        <span class="o">+</span> <span class="n">strip_raw_ocr_appendix</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">history_block</span> <span class="o">=</span> <span class="n">compactor</span><span class="o">.</span><span class="n">render</span><span class="p">()</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">budgeter</span><span class="o">.</span><span class="n">check_slices</span><span class="p">(</span>
+        <span class="n">prefix_text</span><span class="o">=</span><span class="n">prefix</span><span class="p">,</span>
+        <span class="n">rag_text</span><span class="o">=</span><span class="n">rag_block</span><span class="p">,</span>
+        <span class="n">receipt_text</span><span class="o">=</span><span class="n">receipt_block</span><span class="p">,</span>
+        <span class="n">history_text</span><span class="o">=</span><span class="n">history_block</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">full</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">prefix</span><span class="p">,</span> <span class="n">rag_block</span><span class="p">,</span> <span class="n">receipt_block</span><span class="p">,</span> <span class="n">history_block</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">full</span><span class="p">,</span> <span class="n">prefix</span><span class="p">,</span> <span class="n">counts</span>
+</code></pre></div>
+
+<p>Running the unfinished starter exposes all four leaks right away:</p>
+<div class="codehilite"><pre><span></span><code>[starter] max_turn_toks=1409 cache_hits=0/10 preserved_keys=0 max_recent_lines=7
+</code></pre></div>
+
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Complete TripTally&#x27;s Budgeter and Batch Compactor</div><div class="callout-body"><p>Open <code>companion/ch04/exercise_compaction_starter.py</code> and finish <code>TODO 1</code> through <code>TODO 4</code>. Your goal is to stay under 2,000 tokens, keep the prefix cacheable, and preserve Chapter 3’s idempotency keys:</p>
+<ol>
+<li>Enforce slice and total caps in <code>ExerciseBudgeter.check_slices</code>. Raise <code>ValueError("Slice '&lt;name&gt;' exceeded cap: ...")</code> on any slice overrun. Raise <code>ValueError</code> containing <code>"Total"</code> if combined tokens top <code>total_cap</code>.</li>
+<li>Strip raw OCR dumps in <code>strip_raw_ocr_appendix</code>: split on <code>"--- RAW OCR"</code> and keep only the trimmed header up to <code>420</code> characters.</li>
+<li>Protect tenant walls and Chapter 3 keys in <code>ReceiptBatchCompactor.add_receipt</code>. Raise <code>ValueError</code> containing <code>"Tenant mismatch"</code> when <code>employee_id</code> disagrees with <code>owner_id</code>. Skip duplicate <code>idempotency_key</code> values <em>before</em> changing counts or <code>Decimal</code> totals. Save keys in <code>preserved_idem_keys</code>, append a one-line summary, and cap <code>recent_lines</code> at 4 entries.</li>
+<li>Lock prefix caching and filtered RAG in <code>build_cacheable_prompt</code>. Import <code>build_policy_query</code> from <code>ch04.triptally_context_manager</code>, and keep <code>STABLE_SYSTEM_PREFIX</code> identical on line 1 by placing <code>TURN {turn}</code> down inside <code>receipt_block</code>. Call <code>retrieve_policy_snippets</code> with <code>build_policy_query(rec)</code> and <code>policy_version="4.2"</code>, and drop <code>include_retired=True</code>.</li>
+</ol>
+<p>Run <code>TEST_STARTER=1 pytest tests/test_ch04_memory.py</code> from <code>companion/</code> to verify offline. Once fixed, <code>max_turn_toks</code> drops from <code>1409</code> to <code>301</code>, and <code>cache_hits</code> rises from <code>0/10</code> to <code>9/10</code>. Your compactor also preserves all <code>10</code> idempotency keys and caps <code>max_recent_lines</code> at <code>4</code>. Compare your code with <code>companion/solutions/ch04/exercise_compaction_solution.py</code>.</p></div></aside>
+
+<h3 id="transfer-challenge-designing-a-50-receipt-quarterly-audit">Transfer Challenge: Designing a 50-Receipt Quarterly Audit</h3>
+<p>Code hygiene handles a ten-receipt trip, but quarterly audits push memory design even harder. Test whether you can blend Chapter 2’s schemas, Chapter 3’s API contracts, and Chapter 4’s three memory tiers on a larger job.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Transfer Design: 50-Receipt Quarterly Audit</div><div class="callout-body"><p>Tariq asks Hannah to extend TripTally for quarterly audits of 50 receipts per employee across USD, CAD, EUR, and GBP. Sketch your three-tier layout—active prompt window, targeted RAG policy store, and structured long-term trip ledger—tying back to Chapters 2 and 3. What four items must <em>never</em> go into long-term memory?</p></div></aside>
+
+<details class="hint-box"><summary>Show Reference Architecture</summary><div class="hint-body"><p>Keep Tier 1 (active prompt window, <code>&lt;= 2,000</code> tokens) anchored on an immutable <code>STABLE_SYSTEM_PREFIX</code> and MCP tool schemas at byte zero. Put 1–2 version-filtered policy clauses and the trimmed <code>&lt;= 420</code>-character receipt header below it. Add a fixed ledger block with counts, <code>Decimal</code> totals, and the last 4 lines. Run the 50 slips in bounded batches instead of one 50-turn chat.</p>
+<p>Keep Tier 2 (targeted RAG policy store) read-only with explicit <code>policy_version</code>, <code>status</code>, <code>effective_from</code>/<code>effective_to</code> dates, and <code>country</code> tags. Filter those tags <em>before</em> scoring so each receipt matches only the rule active on its receipt date, never a retired 2024 clause.</p>
+<p>Keep Tier 3 (structured long-term trip ledger) in a per-employee (<code>owner_id</code>-scoped) Pydantic-checked database. Store separate filed and escalated <code>Decimal</code> totals, Chapter 2 validation status, and Chapter 3 <code>idempotency_key</code> status. That way, rescanned slips deduplicate cleanly while corrected escalations upgrade.</p>
+<p>Four things never belong in long-term memory. First, keep out multi-kilobyte raw OCR blobs (put those in object storage keyed by <code>receipt_id</code>). Second, keep out free-form LLM prose summaries that drop cents. Third, never cache expired Chapter 3 FX rate quotes past their TTL. Fourth, never mix unpartitioned cross-employee rows that risk Sensitive Information Disclosure (<code>LLM02:2026</code>) or Hidden Context Exposure (<code>LLM08:2026</code>) <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>.</p></div></details>
+
+<aside class="callout callout-recap" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h9a1 1 0 0 1 1 1v11.5L8 11.3l-5.5 3.2V3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>Memory Hygiene Rules and What Breaks Next</div><div class="callout-body"><ul>
+<li>Cap every turn in Python: context rot hits all frontier models long before token limits. Enforce slice caps with <code>TokenBudgeter</code>, clear raw OCR right after Pydantic parsing, and fold finished turns into typed, tenant-scoped state.</li>
+<li>Keep prefixes stable and RAG version-pinned: lock static system and tool text at byte zero for warm prompt caching. Filter RAG indices on active <code>policy_version</code> before scoring, and keep free-form LLM prose out of shared databases.</li>
+<li>Quick check from Chapter 3: why must <code>CompactedTripState</code> keep every processed <code>idempotency_key</code> even after clearing raw OCR and capping <code>recent_lines</code> at four? <em>(Clearing raw logs trims tokens. Keeping <code>key_status</code> still turns a duplicate rescan on turn 10 into a safe no-op, while letting a legible rescan of an escalated slip upgrade to <code>filed</code>.)</em></li>
+<li>Next in Chapter 5: TripTally now fetches targeted policy rules and compacts raw OCR cleanly. What happens when an attacker hides hostile instructions inside one of those hotel receipts?</li>
+</ul></div></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch04-memory-hygiene-and-beating-context-r-1" role="doc-footnote">Throughout Chapter 4, TripTally treats raw receipts and retired policy notes as benign, messy clutter. Hostile text hidden inside receipts to hijack tools is a separate security threat. Chapter 5 builds strict code walls between untrusted text and tool actions to stop it. <a class="fn-back" href="#fnref-ch04-memory-hygiene-and-beating-context-r-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-memory-hygiene-and-beating-context-r-2" role="doc-footnote">More precisely, turn 1’s prompt can’t include turn 1’s assistant reply yet. Splitting per-turn user/OCR additions ($d_{\text{in}}$) from prior assistant replies ($d_{\text{out}}$) gives $T_{\text{total}} = n B + \frac{n(n+1)}{2} d_{\text{in}} + \frac{n(n-1)}{2} d_{\text{out}}$. <a class="fn-back" href="#fnref-ch04-memory-hygiene-and-beating-context-r-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-memory-hygiene-and-beating-context-r-3" role="doc-footnote">Panel B of Figure 4.1 plots TripTally’s offline harness model (<code>_sim_rule_score</code>). It shows how prompt length and retired-policy distractors add up over turns. It’s an illustrative simulation matching Chroma’s qualitative findings, not a live vendor score. <a class="fn-back" href="#fnref-ch04-memory-hygiene-and-beating-context-r-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-memory-hygiene-and-beating-context-r-4" role="doc-footnote"><code>TokenBudgeter</code> uses <code>estimate_tokens()</code> (<code>(len(text) + 3) // 4</code>) so the companion repo runs offline with zero extra packages. In production, character heuristics can undercount JSON punctuation, invoice codes, and Chinese/Japanese/Korean (CJK) text, while missing chat-message framing tokens. Always swap in a real tokenizer (such as <code>tiktoken</code> or your provider’s <code>count_tokens</code> API) with a safety margin. Under <code>LLM06:2026</code>, also cap <code>max_tokens</code> / <code>max_completion_tokens</code>—reserving room for hidden reasoning tokens—so runaway outputs can’t blow spend or context ceilings. <a class="fn-back" href="#fnref-ch04-memory-hygiene-and-beating-context-r-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-memory-hygiene-and-beating-context-r-5" role="doc-footnote">Keyword overlap plus a manual alias map works well for a 7-clause structured handbook. Larger, unstructured policy stores with open-ended phrasing need more than keyword overlap. Pair metadata filters with keyword scoring (BM25), dense vector search, and a reranker. Also handle empty hits explicitly. If an unmapped category (such as US <code>airfare</code>) returns <code>[]</code>, inject a fallback clause or escalate instead of passing an empty <code>POLICY_RAG:</code> block. <a class="fn-back" href="#fnref-ch04-memory-hygiene-and-beating-context-r-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-memory-hygiene-and-beating-context-r-6" role="doc-footnote"><code>clear_raw_ocr_appendix</code> relies on Northline’s synthetic <code>--- RAW OCR</code> delimiter and prefix slicing (<code>[:420]</code>). Real multi-page hotel folios rarely include that marker. They often print subtotals, VAT lines, and grand totals at the <em>bottom</em> of the final page. Production harnesses use layout-aware OCR or keep both the head and tail so grand totals never clip. <a class="fn-back" href="#fnref-ch04-memory-hygiene-and-beating-context-r-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-memory-hygiene-and-beating-context-r-7" role="doc-footnote">If finance auditors ever need the original 4,400-character OCR scan or receipt PDF, save it in object storage keyed by <code>receipt_id</code>. Then store that ID on the ledger row. Keeping raw files out of the prompt protects both auditability and working memory. <a class="fn-back" href="#fnref-ch04-memory-hygiene-and-beating-context-r-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-memory-hygiene-and-beating-context-r-8" role="doc-footnote">Quarterly audits spanning a mid-quarter policy rollout need date filtering (<code>effective_from &lt;= receipt_date &lt;= effective_to</code>), not one global version pin. Judge each receipt by the rule active on its date. <a class="fn-back" href="#fnref-ch04-memory-hygiene-and-beating-context-r-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch03.html">&larr; Tool Design as API Engineering and MCP</a><a href="ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>The Bounded Agent Loop and Strict Schemas — Agents That Don&#x27;t Break</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Agents That Don&#x27;t Break</a></div>
+<div class="book-subtitle">Building Reliable AI Agents from First Principles</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Restraint, Bounded Loops, and Tool Contracts</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Climb the Autonomy Ladder Last</a></li>
+<li><a href="../chapters/ch02.html" class="active">The Bounded Agent Loop and Strict Schemas</a></li>
+<li><a href="../chapters/ch03.html">Tool Design as API Engineering and MCP</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Memory Hygiene and Beating Context Rot</a></li>
+<li><a href="../chapters/ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta</a></li>
+<li><a href="../chapters/ch06.html">Risk-Sized Guardrails, Budgets, and Model Routing</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Observability, OpenTelemetry Spans, and Deterministic Replay</a></li>
+<li><a href="../chapters/ch08.html">Multi-Agent Patterns and When They Hurt More Than Help</a></li>
+<li><a href="../chapters/ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~35 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/agents-that-don-t-break-building-reliable-ai-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch02"><div class="chapter-kicker">Part 1 · Chapter 2<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="the-bounded-agent-loop-and-strict-schemas">The Bounded Agent Loop and Strict Schemas</h1>
+<div class="chapter-meta">Estimated reading time: ~35 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Trace how tool calling works: structured JSON text from an LLM, checked and run by your Python harness, never code running inside the model.</li>
+<li>Build a bounded observe-think-act loop in Python with explicit stop states, Pydantic v2 schema validation, and bounded error retries.</li>
+<li>See why separating free-form reasoning from strict JSON formatting protects accuracy, how single-call <code>rationale</code> fields approximate it, and why regex JSON scraping breaks.</li>
+</ul></div></aside>
+
+<p>A German hotel receipt lands in TripTally’s queue. It’s <code>RCP-015</code> from Schwabing Conference Hotel in Munich, billed for EUR 198.00 with no exchange rate on the slip. Just 3 seconds later, TripTally files claim <code>CLM-0002</code> for USD 215.82 under Northline Travel Policy v4.2.</p>
+<p>Where did that math happen? Not inside the large language model. An LLM only takes text in and predicts text out. It doesn’t have a network socket for live currency quotes. It has no Python runtime wired to <code>LedgerCoreAPI</code>, and no direct access to Northline’s expense database.</p>
+<p>Yet Kenji Watanabe’s Munich receipts pushed TripTally past the fixed Rung 3 router from Chapter 1. Clean domestic slips still ride the commuter train on steel rails. Foreign packets mix currency quotes, German VAT rules, and faded tax lines. Handling them calls for a bounded loop that picks its next lookup from earlier results, never handing raw database access to a text generator.</p>
+<h2 id="sec-how-tool-calling-works">2.1 How a Text Generator Calls Your Python Functions</h2>
+<p>If a large language model can only output text, how does it convert currency or file a claim in your database? The short answer is simple: it doesn’t. Your Python harness does all the work. The model only writes a structured request asking your code to run one function with specific inputs.</p>
+<p>That text-based handoff is <strong><a class="glossary-term" href="glossary.html#term-tool-calling" data-term="Tool calling" data-def="A mechanism where an LLM outputs a structured JSON request naming a function and arguments, which your Python harness validates and executes before returning the result on the next API turn.">tool calling</a></strong>. The LLM requests an external function by name and arguments, while your host code validates those inputs and runs the real function. <strong><a class="glossary-term" href="glossary.html#term-structured-output" data-term="Structured output" data-def="An LLM response constrained to follow a predefined machine-readable format (such as a JSON object with required keys and types) instead of free-form prose.">Structured output</a></strong> is broader: it locks <em>any</em> model reply to strict JSON with exact field names and types instead of chatty prose.</p>
+<p>Real provider APIs handle tool calls through dedicated protocol fields instead of flat prompt text. TripTally uses a single JSON envelope offline so you can inspect every wire message without vendor SDKs.<sup class="fn-ref" id="fnref-ch02-the-bounded-agent-loop-and-strict-sc-1"><a href="#fn-ch02-the-bounded-agent-loop-and-strict-sc-1" role="doc-noteref">1</a></sup></p>
+<p>Think of a short-order diner kitchen during the breakfast rush. A server hands the line cook a scribbled napkin: <em>“something warm, maybe eggs, hold the toast unless they wanted rye.”</em> The cook guesses, and wrong plates hit the counter. A printed order ticket locks each item into fixed slots: dish code, quantity, and modifiers. It can’t check whether the fridge is out of eggs—business rules come next. Still, it ends all guesswork.</p>
+<p>In TripTally, raw chat prose is the napkin, validated JSON is the printed ticket, and Python plays the line cook:</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>The Printed Order Ticket Rule</div><div class="callout-body"><p>Keep three roles separate on every turn of an agent loop:</p>
+<ol>
+<li><strong>The LLM writes the ticket:</strong> It outputs JSON naming one allowed tool and proposed inputs. It never touches your database, disk, or network.</li>
+<li><strong>Your harness stamps the ticket:</strong> Python parses the JSON and checks every field name, type, and numeric bound before any function runs.</li>
+<li><strong>Your local tool cooks the order:</strong> Plain Python code runs <code>LedgerCoreAPI</code>, checks policy rules, and returns a JSON dictionary as the next observation.</li>
+</ol></div></aside>
+
+<h3 id="tracing-two-turns-across-the-air-gap">Tracing Two Turns Across the Air Gap</h3>
+<p>Seeing that handoff in motion clears up the hype around “AI agents.” <a class="xref" href="#fig-tool-call-sequence" title="Two turns of TripTally&#x27;s loop on receipt RCP-015 showing how the Python harness mediates every call between the LLM API, validator, and local LedgerCore tool.">Figure 2.1</a> traces two turns on Kenji’s <code>RCP-015</code> hotel folio (EUR 198.00). Notice how <strong>Pydantic</strong>—Python’s schema-checking library—sits between the model and our foreign-exchange (FX) and policy tools.</p>
+<figure class="diagram-figure" id="fig-tool-call-sequence"><img src="../assets/diagrams/fig-ch02-the-bounded-agent-loop-and-strict-sc-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch02-the-bounded-agent-loop-and-strict-sc-01.svg" data-dark-src="../assets/diagrams/fig-ch02-the-bounded-agent-loop-and-strict-sc-01-dark.svg" alt="Top-down flowchart of two turns of TripTally&#x27;s loop on receipt RCP-015. Python Harness sends receipt RCP-015 and state to LLM API, which proposes a JSON tool call. Pydantic Validator validates the payload before dispatch: Turn 1 runs convert_currency on EUR 198.00 to return USD 215.82 and FX-2026-EUR-USD, and Turn 2 runs lookup_policy for lodging in DE to return max_auto_usd 250.0 and vat_mandatory true. LedgerCore returns each result to Python Harness for the next turn." /><figcaption>Figure 2.1: Two turns of TripTally&#x27;s loop on receipt RCP-015 showing how the Python harness mediates every call between the LLM API, validator, and local LedgerCore tool.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Top-down flowchart of two turns of TripTally&#x27;s loop on receipt RCP-015. Python Harness sends receipt RCP-015 and state to LLM API, which proposes a JSON tool call. Pydantic Validator validates the payload before dispatch: Turn 1 runs convert_currency on EUR 198.00 to return USD 215.82 and FX-2026-EUR-USD, and Turn 2 runs lookup_policy for lodging in DE to return max_auto_usd 250.0 and vat_mandatory true. LedgerCore returns each result to Python Harness for the next turn.</p></details></figure>
+
+<p>Look closely at the arrows in <a class="xref" href="#fig-tool-call-sequence" title="Two turns of TripTally&#x27;s loop on receipt RCP-015 showing how the Python harness mediates every call between the LLM API, validator, and local LedgerCore tool.">Figure 2.1</a>. Three design facts jump off the page, and each one matters in production.</p>
+<p>First, no arrow ever connects <code>LLM API</code> straight to <code>Local Tool (LedgerCore)</code>. That gap is on purpose. The model can’t invoke <code>submit_claim</code> behind your back, invent a tool name, or skip checks. Chapter 1 argued that the harness matters more than the model. Here, <a class="xref" href="#fig-tool-call-sequence" title="Two turns of TripTally&#x27;s loop on receipt RCP-015 showing how the Python harness mediates every call between the LLM API, validator, and local LedgerCore tool.">Figure 2.1</a> turns that rule into a hard runtime wall.</p>
+<p>Second, every turn starts fresh from the harness’s prompt buffer. On Turn 2, the LLM doesn’t “remember” that EUR 198.00 converted to USD 215.82 at a 1.09 rate. Your Python harness must append Turn 1’s output (<code>FX-2026-EUR-USD</code>, <code>usd_amount: 215.82</code>) onto the prompt list and send it again.</p>
+<p>Third, dynamic loops carry a real cost. Anthropic’s engineering guide splits fixed workflows from true agents right at this line <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>. Workflows keep control flow in your code, while agents let the model steer its own tool turns. That extra freedom costs you higher latency, larger token bills, and harder debugging. Even frontier models stumble when they must track external state across multiple steps without harness checks.<sup class="fn-ref" id="fnref-ch02-the-bounded-agent-loop-and-strict-sc-2"><a href="#fn-ch02-the-bounded-agent-loop-and-strict-sc-2" role="doc-noteref">2</a></sup></p>
+<p>That’s why TripTally keeps the Rung 3 router in front. Only receipts that truly need conditional lookups—converting Euros, checking German VAT rules, or flagging faded slips—ever enter this loop.</p>
+<h3 id="turning-the-loop-into-a-boring-finite-state-machine">Turning the Loop Into a Boring Finite State Machine</h3>
+<p>Once a receipt earns a spot on Rung 5, how should you write the Python loop? Don’t use an open <code>while True:</code> loop that waits for the model to say it’s done. That pattern spun out for 12 turns on a single Chicago lunch slip in Chapter 1.</p>
+<p>Instead, Hannah builds TripTally as an <strong><a class="glossary-term" href="glossary.html#term-observe-think-act-loop" data-term="Observe-think-act loop" data-def="The core runtime cycle of a bounded agent: inspect current state and tool results (observe), choose the next action or final answer (think), and execute one validated tool call (act) until a stop condition fires.">observe-think-act loop</a></strong>. It’s a bounded cycle with clear stages. Your harness packs the latest state (<code>OBSERVE</code>), asks the LLM for one structured action (<code>THINK</code>), checks and runs that tool (<code>VALIDATE</code> and <code>ACT</code>), and stops once a terminal state fires.</p>
+<p>Writing that loop as a small state machine makes every step easy to log and test. Look at the state enum at the top of <code>companion/ch02/triptally_loop.py</code>:</p>
+<p><strong>Listing 2.1 — <code>ch02/triptally_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">LoopState</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Explicit finite states for TripTally's bounded loop."""</span>
+
+    <span class="n">OBSERVE</span> <span class="o">=</span> <span class="s2">"observe"</span>
+    <span class="n">THINK</span> <span class="o">=</span> <span class="s2">"think"</span>
+    <span class="n">VALIDATE</span> <span class="o">=</span> <span class="s2">"validate"</span>
+    <span class="n">ACT</span> <span class="o">=</span> <span class="s2">"act"</span>
+    <span class="n">DONE</span> <span class="o">=</span> <span class="s2">"done"</span>
+    <span class="n">ESCALATE</span> <span class="o">=</span> <span class="s2">"escalate"</span>
+</code></pre></div>
+
+<p>Check the class line: <code>class LoopState(str, Enum):</code>. Inheriting from <code>str</code> and <code>Enum</code> gives string equality (<code>state == "done"</code>) and clean lowercase <code>json.dumps()</code> output on Python 3.10 and 3.11+ without needing <code>StrEnum</code>. One Python 3.11+ quirk to watch: <code>print()</code>, <code>str()</code>, and f-strings still render <code>"LoopState.DONE"</code>. Read <code>.value</code> when logging (as <code>triptally_loop.py</code> does), override <code>__str__</code>, or add a <code>StrEnum</code> import fallback.</p>
+<p>Every turn moves through those six states with clear ownership rules.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">State</th>
+<th scope="col" style="text-align: left;">Owner</th>
+<th scope="col" style="text-align: left;">What Runs Before the Next Transition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>OBSERVE</code></td>
+<td style="text-align: left;">Python harness</td>
+<td style="text-align: left;">Packs receipt fields, OCR text, prior tool results, and any error hints into one prompt.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>THINK</code></td>
+<td style="text-align: left;">LLM API</td>
+<td style="text-align: left;">Returns one JSON envelope naming a single tool and its proposed arguments.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>VALIDATE</code></td>
+<td style="text-align: left;">Python harness</td>
+<td style="text-align: left;">Parses JSON and checks every key, type, and bound against a strict schema before dispatch.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ACT</code></td>
+<td style="text-align: left;">Python harness</td>
+<td style="text-align: left;">Runs the matched local Python function on <code>LedgerCoreAPI</code> and captures its return dict.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DONE</code></td>
+<td style="text-align: left;">Terminal (Python)</td>
+<td style="text-align: left;">Fires only after <code>submit_claim</code> succeeds, exiting the loop cleanly with a <code>claim_id</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ESCALATE</code></td>
+<td style="text-align: left;">Terminal (Python)</td>
+<td style="text-align: left;">Fires when policy needs human review, retries run out, or <code>step</code> hits <code>max_steps</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Separating <code>VALIDATE</code> from <code>ACT</code> isn’t busywork—it’s a hard safety gate. On a clean run like <code>RCP-015</code>, the loop steps through <code>OBSERVE -&gt; THINK -&gt; VALIDATE -&gt; ACT -&gt; OBSERVE</code> for two read-only calls (<code>convert_currency</code>, then <code>lookup_policy</code>). On Turn 3, <code>submit_claim</code> moves the machine straight into <code>DONE</code> with <code>CLM-0002</code>.</p>
+<p>When a model reply arrives broken, the machine never reaches <code>ACT</code>. <code>VALIDATE</code> catches the fault, adds a short error hint to the prompt buffer, and loops back to <code>OBSERVE</code>. That gives the model a bounded shot at fixing its request. If it keeps fumbling or hits <code>max_steps</code>, Python jumps to <code>ESCALATE</code> and files a review case for Northline’s finance reviewer, Tariq Haddad.</p>
+<p>Viewing tool calling as a six-state Python loop clears away the mystery—and exposes the next weak spot. If <code>VALIDATE</code> trusts raw dicts or scrapes JSON with regex, one noisy reply can write bad data straight into Northline’s ledger.</p>
+<h2 id="sec-unvalidated-dicts-and-regex">2.2 Why Unvalidated JSON Dicts and Regex Scrapers Break Silently</h2>
+<p>What happens when your model replies with <code>amount="forty-two euros"</code> or invents an extra JSON key right before a ledger write? If you scrape raw text with a regular expression and pass that Python dict straight into a tool, you rarely get a clean crash at the door. Worse, you often get silent corruption that hides until finance audits the books.</p>
+<p>Before native tool calling matured, teams often told models to <em>“reply in valid JSON”</em> and dug the block out of chat text with regex. Treat unstructured text parsing and regex JSON extraction as outdated practices to avoid. Models wrap JSON in polite chatter, drop extra curly braces into notes, spell numbers as words, or invent fields. Passing unchecked model text straight into downstream APIs causes improper output handling—a top production risk we’ll map formally in Chapter 5 <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>.</p>
+<h3 id="the-naive-prototype-regex-scraping-meets-raw-dictionaries">The Naive Prototype: Regex Scraping Meets Raw Dictionaries</h3>
+<p>Watch how fast that old pattern breaks inside TripTally. In <code>companion/ch02/wrong_way_unvalidated_args.py</code>, we start with a classic regex scraper that grabs everything from the first opening brace to the last closing brace:</p>
+<p><strong>Listing 2.2 — <code>ch02/wrong_way_unvalidated_args.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">naive_regex_scrape</span><span class="p">(</span><span class="n">raw_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""OUTDATED: scrape the first {...} block with regex."""</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{.*\}"</span><span class="p">,</span> <span class="n">raw_text</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">match</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"No JSON object found in model reply."</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+</code></pre></div>
+
+<p>That four-line helper hides two traps. First, <code>re.DOTALL</code> with greedy <code>\{.*\}</code> spans across two JSON blocks if the model adds a braced note. Second, even when <code>json.loads()</code> works, it returns an untyped <code>dict</code>. It guarantees nothing about key names, value types, numeric signs, or extra fields.</p>
+<p>Now watch <code>run_wrong_way_demo()</code> test that scraper under <code>FakeLLM</code> noisy mode on two Munich receipts: <code>RCP-011</code> (<code>Bavaria Rail DB</code>, EUR 68.50) and <code>RCP-012</code> (<code>Marienplatz Cafe</code>, EUR 29.40). Case 1 passes raw dict keys straight into <code>LedgerCoreAPI</code>. Case 2 puts a strict Pydantic v2 schema in front of the tool instead:</p>
+<p><strong>Listing 2.3 — <code>ch02/wrong_way_unvalidated_args.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">run_wrong_way_demo</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">receipt_rail</span> <span class="o">=</span> <span class="n">get_receipt</span><span class="p">(</span><span class="s2">"RCP-011"</span><span class="p">)</span>
+    <span class="n">receipt_cafe</span> <span class="o">=</span> <span class="n">get_receipt</span><span class="p">(</span><span class="s2">"RCP-012"</span><span class="p">)</span>
+    <span class="n">ledger</span> <span class="o">=</span> <span class="n">LedgerCoreAPI</span><span class="p">()</span>
+    <span class="n">llm</span> <span class="o">=</span> <span class="n">FakeLLM</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"triptally-mini"</span><span class="p">,</span> <span class="n">noisy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+    <span class="n">llm</span><span class="o">.</span><span class="n">register_handler</span><span class="p">(</span><span class="s2">"[NOISY_TOOL_CALL]"</span><span class="p">,</span> <span class="n">_noisy_tool_reply</span><span class="p">)</span>
+
+    <span class="c1"># 1. Naive regex + raw dict lets a negative amount slip into</span>
+    <span class="c1">#    LedgerCore silently with zero exception!</span>
+    <span class="n">raw_1</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"[NOISY_TOOL_CALL] CASE=negative_and_extra "</span>
+        <span class="sa">f</span><span class="s2">"OCR: </span><span class="si">{</span><span class="n">receipt_rail</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">text</span>
+    <span class="n">args_1</span> <span class="o">=</span> <span class="n">naive_regex_scrape</span><span class="p">(</span><span class="n">raw_1</span><span class="p">)</span>
+    <span class="n">fx</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">convert_currency</span><span class="p">(</span>
+        <span class="n">args_1</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">],</span> <span class="n">args_1</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">bad_claim</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">submit_claim</span><span class="p">(</span>
+        <span class="n">receipt_id</span><span class="o">=</span><span class="n">args_1</span><span class="p">[</span><span class="s2">"receipt_id"</span><span class="p">],</span>
+        <span class="n">employee_id</span><span class="o">=</span><span class="n">receipt_rail</span><span class="o">.</span><span class="n">employee_id</span><span class="p">,</span>
+        <span class="n">merchant</span><span class="o">=</span><span class="n">receipt_rail</span><span class="o">.</span><span class="n">merchant</span><span class="p">,</span>
+        <span class="n">amount_usd</span><span class="o">=</span><span class="n">fx</span><span class="p">[</span><span class="s2">"usd_amount"</span><span class="p">],</span>
+        <span class="n">category</span><span class="o">=</span><span class="n">receipt_rail</span><span class="o">.</span><span class="n">category</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"NAIVE SILENT BUG -&gt; claim=</span><span class="si">{</span><span class="n">bad_claim</span><span class="p">[</span><span class="s1">'claim_id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"usd=</span><span class="si">{</span><span class="n">bad_claim</span><span class="p">[</span><span class="s1">'amount_usd'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"extra_key=</span><span class="si">{</span><span class="n">args_1</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'skip_audit'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="c1"># 2. Same noisy stream checked by strict Pydantic v2 schema</span>
+    <span class="c1">#    halts immediately with ValidationError before execution.</span>
+    <span class="n">raw_2</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"[NOISY_TOOL_CALL] CASE=malformed_text "</span>
+        <span class="sa">f</span><span class="s2">"OCR: </span><span class="si">{</span><span class="n">receipt_cafe</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">text</span>
+    <span class="n">args_2</span> <span class="o">=</span> <span class="n">naive_regex_scrape</span><span class="p">(</span><span class="n">raw_2</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"NOISY PAYLOAD -&gt; </span><span class="si">{</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">args_2</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">ConvertCurrencyArgs</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">args_2</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="reading-the-failure-trace-silent-corruption-vs-loud-rejection">Reading the Failure Trace: Silent Corruption vs. Loud Rejection</h3>
+<p>Run <code>wrong_way_unvalidated_args.py</code> offline and read both halves of the trace below. We shorten the local <code>.venv/</code> library path in the traceback for readability:</p>
+<div class="codehilite"><pre><span></span><code>NAIVE SILENT BUG -&gt; claim=CLM-0001 usd=-74.67 extra_key=True
+NOISY PAYLOAD -&gt; {"receipt_id": "RCP-012", "amount": "forty-two euros", "currency": "EUROS", "override_cap": 999}
+Traceback (most recent call last):
+  File "companion/ch02/wrong_way_unvalidated_args.py", line 109, in &lt;module&gt;
+    run_wrong_way_demo()
+  File "companion/ch02/wrong_way_unvalidated_args.py", line 105, in run_wrong_way_demo
+    ConvertCurrencyArgs.model_validate(args_2)
+  File ".venv/lib/site-packages/pydantic/main.py", line 732, in model_validate
+    return cls.__pydantic_validator__.validate_python(
+pydantic_core._pydantic_core.ValidationError: 3 validation errors for ConvertCurrencyArgs
+amount
+  Input should be a valid number [type=float_type, input_value='forty-two euros', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.13/v/float_type
+currency
+  Input should be 'USD', 'CAD', 'EUR' or 'GBP' [type=literal_error, input_value='EUROS', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.13/v/literal_error
+override_cap
+  Extra inputs are not permitted [type=extra_forbidden, input_value=999, input_type=int]
+    For further information visit https://errors.pydantic.dev/2.13/v/extra_forbidden
+</code></pre></div>
+
+<p>Line 1 is the quiet failure every backend engineer fears. On <code>RCP-011</code>, <code>FakeLLM</code> wrapped a negative total (<code>-68.50</code>) and an invented flag (<code>"skip_audit": true</code>) inside friendly prose. <code>naive_regex_scrape()</code> stripped the chatter, <code>json.loads()</code> passed, and <code>LedgerCoreAPI.convert_currency(-68.50, "EUR")</code> happily multiplied <code>-68.50 * 1.09</code> to return <code>-74.67</code>.</p>
+<p>Next, <code>submit_claim()</code> wrote <code>CLM-0001</code> into Northline’s ledger for <code>usd=-74.67</code> with zero errors. No traceback fired. No alert paged Hannah. A negative claim—crediting the ledger backwards—landed in storage. It even carried a made-up <code>"skip_audit": True</code> key that a sloppy <code>**args_1</code> call could pass into an internal API.</p>
+<p>Case 2 (<code>RCP-012</code>) tells the opposite story. <code>FakeLLM</code> packed three bugs into one payload: a prose string (<code>"forty-two euros"</code>), a bad currency (<code>"EUROS"</code>), and an extra <code>"override_cap": 999</code> key. Because <code>ConvertCurrencyArgs.model_validate(args_2)</code> ran before dispatch, Python stopped cold with <code>ValidationError</code>. It listed all three bugs—<code>float_type</code>, <code>literal_error</code>, and <code>extra_forbidden</code>—without ever calling <code>LedgerCoreAPI</code>.</p>
+<h3 id="locking-the-contract-with-strict-schema-validation">Locking the Contract with Strict Schema Validation</h3>
+<p>That front-door check is <strong><a class="glossary-term" href="glossary.html#term-schema-validation" data-term="Schema validation" data-def="Runtime verification (using tools like Pydantic v2) that checks types, value bounds, and required fields on model-generated payloads before any downstream tool or database code runs.">schema validation</a></strong>: an automated runtime check that verifies data against declared fields, exact types, and value bounds before your code acts. Anthropic’s production guide flags clear, explicit tool schemas as core building blocks for reliable harnesses <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. In Python, Pydantic v2 compiles those rules into a fast Rust-backed validator that fails closed on the first bad payload.</p>
+<p>Look at the three lines that gave <code>ConvertCurrencyArgs</code> its teeth in <code>wrong_way_unvalidated_args.py</code>:</p>
+<p><strong>Listing 2.4 — <code>ch02/wrong_way_unvalidated_args.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ConvertCurrencyArgs</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Strict schema rejecting bad types, signs, and extra keys."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span>
+        <span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>  <span class="err">①</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mi">10000</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"USD"</span><span class="p">,</span> <span class="s2">"CAD"</span><span class="p">,</span> <span class="s2">"EUR"</span><span class="p">,</span> <span class="s2">"GBP"</span><span class="p">]</span>  <span class="err">③</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)</code> closes three default loopholes at once. By default, Pydantic ignores extra keys, coerces strings like <code>"68.50"</code> or booleans like <code>True</code> into floats, and accepts <code>NaN</code> or <code>Infinity</code> from <code>json.loads()</code>. Locking all three catches schema drift, invented flags, and broken math checks right away.<sup class="fn-ref" id="fnref-ch02-the-bounded-agent-loop-and-strict-sc-3"><a href="#fn-ch02-the-bounded-agent-loop-and-strict-sc-3" role="doc-noteref">3</a></sup></li>
+<li><span class="code-ann-badge">2</span> <code>Field(gt=0, le=10000)</code> enforces domain bounds in the schema itself. A negative fare (<code>-68.50</code>), zero-dollar phantom claim, or million-dollar typo fails before <code>convert_currency()</code> runs.</li>
+<li><span class="code-ann-badge">3</span> <code>Literal["USD", "CAD", "EUR", "GBP"]</code> locks currencies to the four ISO codes <code>LedgerCoreAPI</code> supports. It rejects <code>"EUROS"</code> or <code>"€"</code> loudly and lists the valid choices.</li>
+</ul>
+<p>Notice what just changed. We didn’t retrain the model or beg it in uppercase prompt rules to <em>“never output negative amounts.”</em> Prompt rules sit in the same text stream as noisy OCR data. Letting an LLM self-police its output is an outdated habit that fails under load. Moving the contract into Pydantic gives a flaky text generator a hard, testable wall.</p>
+<h3 id="where-schema-validation-ends-and-policy-guards-begin">Where Schema Validation Ends and Policy Guards Begin</h3>
+<p>One trap waits right after you adopt Pydantic: assuming a green check means the call is safe to run. Think back to the short-order kitchen ticket. A printed ticket proves the dish code is real and the quantity is positive, yet it can’t tell you whether the kitchen still has eggs.</p>
+<p>Schema validation checks <em>shape</em>, not <em>business truth</em>. Say the model emits a valid <code>submit_claim</code> payload for Kenji’s <code>RCP-012</code> cafe slip (<code>Marienplatz Cafe</code>, EUR 29.40, or USD 32.05). It has a valid <code>receipt_id</code>, valid <code>employee_id</code>, positive <code>amount_usd</code> below USD 250.00, <code>"meals"</code> category, and no extra keys. Pydantic stamps it green without blinking.</p>
+<p>Yet auto-filing <code>RCP-012</code> still breaks Northline Travel Policy v4.2. That German receipt faded across its tax footer (<code>TAX/VAT: [UNREADABLE - THERMAL FADE]</code>), and German claims require itemized VAT. Worse, a model could pass a wrong <code>amount_usd</code> or skip <code>convert_currency</code>. It could also file a USD 120.00 solo meal that clears USD 250.00 while breaking the USD 75.00 meals cap.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Treating Valid Schemas as Valid Business Logic</div><div class="callout-body"><p>Don’t stop at Pydantic types when a tool writes state. Layer two checks inside your harness:</p>
+<ol>
+<li><strong>Schema validation (<code>VALIDATE</code>):</strong> Rejects broken JSON, bad types, <code>NaN</code>/<code>Infinity</code>, negative numbers, invalid enums, and extra keys before dispatch.</li>
+<li><strong>Deterministic policy guards (<code>ACT</code>):</strong> Cross-checks arguments against the source receipt (<code>receipt_id</code>, <code>employee_id</code>, <code>category</code>), recomputes the official FX rate, enforces category caps (USD 75.00 meals, USD 150.00 rail, USD 250.00 lodging), and blocks EU/UK slips with missing VAT.</li>
+</ol></div></aside>
+
+<p>Strict schemas stop broken payloads at the door, and Python guards check policy rules before writing to the ledger. Next comes a subtler tension: how to keep JSON outputs machine-strict inside a live loop without hurting the model’s reasoning.</p>
+<h2 id="sec-wiring-pydantic-loop">2.3 Wiring Pydantic Schemas Into a Bounded Observe-Think-Act Loop</h2>
+<p>How do you enforce strict JSON schemas without hurting the model’s ability to reason through tricky multi-currency math? Clamp output formatting too tightly, and a smart model can get noticeably worse on the exact steps that matter most.</p>
+<h3 id="why-rationale-comes-before-arguments">Why Rationale Comes Before Arguments</h3>
+<p>Many modern LLM APIs offer <strong>constrained decoding</strong>. It’s a generation mode that forces the model’s token picker to emit only valid JSON syntax on every token. That stops missing braces and stray commas, yet it carries a hidden cost.</p>
+<p>In an EMNLP 2024 Industry Track study (<em>“Let Me Speak Freely?”</em>), Tam et al. tested strict JSON, YAML, and XML locks. Constrained decoding caused sharp drops on multi-step reasoning tasks, and tighter locks caused steeper drops.<sup class="fn-ref" id="fnref-ch02-the-bounded-agent-loop-and-strict-sc-4"><a href="#fn-ch02-the-bounded-agent-loop-and-strict-sc-4" role="doc-noteref">4</a></sup></p>
+<p>Language models emit text one token at a time, left to right. If a schema puts <code>"tool_name":</code> or <code>"amount_usd":</code> first, the model must pick an answer too soon. It can’t first weigh whether the slip is in Euros, whether VAT faded, or which cap applies.</p>
+<p>The cleanest fix truly separates free-form thinking from JSON formatting. You can run a two-step plain-text-to-JSON pass (Tam et al.’s NL-to-Format pattern). Or you can use 2025–2026 provider APIs with native reasoning channels that think <em>outside</em> the JSON payload.</p>
+<p>When latency or budget favors one call without a native reasoning channel, TripTally uses a lighter mitigation. Put a required <code>rationale</code> field <em>first</em> in <code>AgentAction</code>, right ahead of <code>tool_name</code> and <code>arguments</code>. It’s a practical middle ground, not full separation.</p>
+<p>Reasoning inside a JSON string still pays slight quote-and-newline escaping overhead. Also, RFC 8259 JSON objects are unordered, so <code>rationale</code> only prints first when your provider preserves JSON Schema <code>properties</code> order (as OpenAI <code>strict: true</code> and Gemini do). Look at <code>AgentAction</code> and <code>TOOL_SCHEMAS</code> in <code>companion/ch02/triptally_loop.py</code>:</p>
+<p><strong>Listing 2.5 — <code>ch02/triptally_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">AgentAction</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Decoupled rationale-first tool-call envelope."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">STRICT_CFG</span>
+
+    <span class="n">rationale</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">tool_name</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span>
+        <span class="s2">"convert_currency"</span><span class="p">,</span>
+        <span class="s2">"lookup_policy"</span><span class="p">,</span>
+        <span class="s2">"submit_claim"</span><span class="p">,</span>
+        <span class="s2">"escalate_to_finance"</span><span class="p">,</span>
+    <span class="p">]</span>  <span class="err">②</span>
+    <span class="n">arguments</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>  <span class="err">③</span>
+
+
+<span class="n">TOOL_SCHEMAS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">type</span><span class="p">[</span><span class="n">BaseModel</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"convert_currency"</span><span class="p">:</span> <span class="n">ConvertCurrencyArgs</span><span class="p">,</span>
+    <span class="s2">"lookup_policy"</span><span class="p">:</span> <span class="n">LookupPolicyArgs</span><span class="p">,</span>
+    <span class="s2">"submit_claim"</span><span class="p">:</span> <span class="n">SubmitClaimArgs</span><span class="p">,</span>
+    <span class="s2">"escalate_to_finance"</span><span class="p">:</span> <span class="n">EscalateFinanceArgs</span><span class="p">,</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>rationale: str = Field(min_length=1)</code> sits first in <code>properties</code>, giving the model room to reason before selecting a tool or numbers on schema-ordered decoders.</li>
+<li><span class="code-ann-badge">2</span> <code>tool_name: Literal[...]</code> pins choices to TripTally’s four local Python functions. Any invented tool name fails on sight.</li>
+<li><span class="code-ann-badge">3</span> <code>arguments: dict[str, Any]</code> enables two-stage checks. <code>AgentAction</code> verifies the outer envelope first, then <code>TOOL_SCHEMAS[action.tool_name]</code> checks the inner payload against <code>ConvertCurrencyArgs</code>, <code>LookupPolicyArgs</code>, <code>SubmitClaimArgs</code>, or <code>EscalateFinanceArgs</code>. Live closed-object APIs like OpenAI <code>strict: true</code> disallow open <code>dict[str, Any]</code> fields, so production single-envelope calls should use a Pydantic discriminated union of concrete action models (or native per-tool schemas).</li>
+</ul>
+<p>Every tool schema shares <code>STRICT_CFG</code> (<code>extra="forbid"</code>, <code>strict=True</code>, <code>allow_inf_nan=False</code>) so bad fields and <code>NaN</code> values fail before dispatch.<sup class="fn-ref" id="fnref-ch02-the-bounded-agent-loop-and-strict-sc-5"><a href="#fn-ch02-the-bounded-agent-loop-and-strict-sc-5" role="doc-noteref">5</a></sup></p>
+<h3 id="the-bounded-state-machine-in-code">The Bounded State Machine in Code</h3>
+<p>With the envelope locked down, we can wire all six states of <code>LoopState</code> into one inspectable control loop. <a class="xref" href="#fig-bounded-loop-fsm" title="Finite state machine for TripTally&#x27;s bounded loop showing validation-retry feedback, max-step cutoffs, and terminal exits.">Figure 2.2</a> maps every transition, including the two walls that keep loops bounded: the validation-retry limit and the hard <code>max_steps</code> cap <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>.</p>
+<figure class="diagram-figure" id="fig-bounded-loop-fsm"><img src="../assets/diagrams/fig-ch02-the-bounded-agent-loop-and-strict-sc-02.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch02-the-bounded-agent-loop-and-strict-sc-02.svg" data-dark-src="../assets/diagrams/fig-ch02-the-bounded-agent-loop-and-strict-sc-02-dark.svg" alt="Flowchart of six states: OBSERVE leads to THINK, which leads to VALIDATE. From VALIDATE, valid payloads go to ACT; invalid payloads loop back to OBSERVE with an error hint while retries remain, or jump to ESCALATE once retries run out. From ACT, intermediate tool results loop back to OBSERVE while step is below max_steps, hit ESCALATE if step reaches max_steps or escalate_to_finance runs, and reach DONE only when submit_claim succeeds." /><figcaption>Figure 2.2: Finite state machine for TripTally&#x27;s bounded loop showing validation-retry feedback, max-step cutoffs, and terminal exits.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart of six states: OBSERVE leads to THINK, which leads to VALIDATE. From VALIDATE, valid payloads go to ACT; invalid payloads loop back to OBSERVE with an error hint while retries remain, or jump to ESCALATE once retries run out. From ACT, intermediate tool results loop back to OBSERVE while step is below max_steps, hit ESCALATE if step reaches max_steps or escalate_to_finance runs, and reach DONE only when submit_claim succeeds.</p></details></figure>
+
+<p>Turn <a class="xref" href="#fig-bounded-loop-fsm" title="Finite state machine for TripTally&#x27;s bounded loop showing validation-retry feedback, max-step cutoffs, and terminal exits.">Figure 2.2</a> into Python and you get <code>run_bounded_loop(receipt, llm, ledger, *, max_steps=6, max_validation_retries=2)</code>. Before the loop starts, it sets <code>state = LoopState.OBSERVE</code>, <code>step = 0</code>, and <code>consec_errors = 0</code>, and seeds <code>observations</code> with receipt fields and OCR text. There’s zero framework magic—just a plain <code>while</code> loop checking terminal states and <code>step &lt; max_steps</code> on every pass:</p>
+<p><strong>Listing 2.6 — <code>ch02/triptally_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">while</span> <span class="p">(</span>
+        <span class="n">state</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">LoopState</span><span class="o">.</span><span class="n">DONE</span><span class="p">,</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">ESCALATE</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">step</span> <span class="o">&lt;</span> <span class="n">max_steps</span>
+    <span class="p">):</span>
+        <span class="n">step</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">THINK</span>
+        <span class="n">prompt</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"[CH02_BOUNDED_LOOP]</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">observations</span><span class="p">)</span>
+            <span class="o">+</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">STEP=</span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">raw_reply</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span><span class="o">.</span><span class="n">text</span>
+
+        <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">VALIDATE</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">payload</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">raw_reply</span><span class="p">)</span>
+            <span class="n">action</span> <span class="o">=</span> <span class="n">AgentAction</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+            <span class="n">schema</span> <span class="o">=</span> <span class="n">TOOL_SCHEMAS</span><span class="p">[</span><span class="n">action</span><span class="o">.</span><span class="n">tool_name</span><span class="p">]</span>
+            <span class="n">typed_args</span> <span class="o">=</span> <span class="n">schema</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">action</span><span class="o">.</span><span class="n">arguments</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">,</span> <span class="n">ValidationError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">total_val_errors</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">consec_errors</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">hint</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">format_validation_error</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">ValidationError</span><span class="p">)</span>
+                <span class="k">else</span> <span class="sa">f</span><span class="s2">"Invalid JSON syntax: </span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">msg</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+            <span class="n">trace</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"step=</span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2"> VALIDATE_ERR -&gt; </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">consec_errors</span> <span class="o">&gt;</span> <span class="n">max_validation_retries</span><span class="p">:</span>  <span class="err">①</span>
+                <span class="n">tkt</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">escalate_to_finance</span><span class="p">(</span>
+                    <span class="n">receipt_id</span><span class="o">=</span><span class="n">receipt</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+                    <span class="n">reason</span><span class="o">=</span><span class="s2">"validation_retry_budget_exhausted"</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">ticket_id</span> <span class="o">=</span> <span class="n">tkt</span><span class="p">[</span><span class="s2">"ticket_id"</span><span class="p">]</span>
+                <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">ESCALATE</span>
+                <span class="n">trace</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"step=</span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2"> ESCALATE -&gt; </span><span class="si">{</span><span class="n">ticket_id</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+                <span class="k">break</span>
+            <span class="n">observations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"VALIDATION_ERROR: </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">"</span>  <span class="err">②</span>
+            <span class="p">)</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">OBSERVE</span>
+            <span class="k">continue</span>
+
+        <span class="n">consec_errors</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">ACT</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">dispatch_tool</span><span class="p">(</span>
+                <span class="n">action</span><span class="o">.</span><span class="n">tool_name</span><span class="p">,</span>
+                <span class="n">typed_args</span><span class="p">,</span>
+                <span class="n">ledger</span><span class="p">,</span>
+                <span class="n">receipt</span><span class="p">,</span>
+                <span class="n">converted_usd</span><span class="o">=</span><span class="n">usd_amount</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">trace</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"step=</span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2"> TOOL_ERR -&gt; </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">observations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TOOL_ERROR: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">OBSERVE</span>
+            <span class="k">continue</span>
+
+        <span class="n">trace</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"step=</span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2"> ACT </span><span class="si">{</span><span class="n">action</span><span class="o">.</span><span class="n">tool_name</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">result</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">observations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"TOOL_RESULT[</span><span class="si">{</span><span class="n">action</span><span class="o">.</span><span class="n">tool_name</span><span class="si">}</span><span class="s2">]: "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">result</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">action</span><span class="o">.</span><span class="n">tool_name</span> <span class="o">==</span> <span class="s2">"convert_currency"</span><span class="p">:</span>
+            <span class="n">usd_amount</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"usd_amount"</span><span class="p">])</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">OBSERVE</span>
+        <span class="k">elif</span> <span class="n">action</span><span class="o">.</span><span class="n">tool_name</span> <span class="o">==</span> <span class="s2">"submit_claim"</span><span class="p">:</span>
+            <span class="n">claim_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"claim_id"</span><span class="p">])</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">DONE</span>
+        <span class="k">elif</span> <span class="n">action</span><span class="o">.</span><span class="n">tool_name</span> <span class="o">==</span> <span class="s2">"escalate_to_finance"</span><span class="p">:</span>
+            <span class="n">ticket_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"ticket_id"</span><span class="p">])</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">ESCALATE</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">OBSERVE</span>
+
+    <span class="k">if</span> <span class="n">state</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">LoopState</span><span class="o">.</span><span class="n">DONE</span><span class="p">,</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">ESCALATE</span><span class="p">):</span>  <span class="err">③</span>
+        <span class="n">tkt</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">escalate_to_finance</span><span class="p">(</span>
+            <span class="n">receipt_id</span><span class="o">=</span><span class="n">receipt</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="s2">"max_steps_exceeded"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">ticket_id</span> <span class="o">=</span> <span class="n">tkt</span><span class="p">[</span><span class="s2">"ticket_id"</span><span class="p">]</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">LoopState</span><span class="o">.</span><span class="n">ESCALATE</span>
+        <span class="n">trace</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"step=</span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2"> MAX_STEPS -&gt; </span><span class="si">{</span><span class="n">ticket_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>consec_errors &gt; max_validation_retries</code> (default <code>2</code>) stops a stuck model from burning steps on broken payloads. TripTally counts <em>consecutive</em> errors and resets <code>consec_errors = 0</code> once a turn passes. One fixed typo on Turn 1 shouldn’t penalize Turn 3, while three failures in a row cut off the loop and open a finance review case.</li>
+<li><span class="code-ann-badge">2</span> <code>observations.append(f"VALIDATION_ERROR: {hint}")</code> turns a schema error into a short, actionable hint instead of a 30-line traceback. <code>format_validation_error()</code> drops Pydantic’s web links and joins field errors into one clean line: <code>amount: Input should be greater than 0; currency: Input should be 'USD', 'CAD', 'EUR' or 'GBP'</code>.<sup class="fn-ref" id="fnref-ch02-the-bounded-agent-loop-and-strict-sc-6"><a href="#fn-ch02-the-bounded-agent-loop-and-strict-sc-6" role="doc-noteref">6</a></sup></li>
+<li><span class="code-ann-badge">3</span> The post-loop fallback catches any run that burns through <code>max_steps</code> (default <code>6</code>) without hitting <code>DONE</code> or <code>ESCALATE</code>. It files <code>reason="max_steps_exceeded"</code> with finance so no claim disappears quietly. Remember that <code>max_steps</code> caps turn count only—not growing input tokens, dollar spend, or slow provider timeouts—so production harnesses pair step caps with token/dollar budgets and timeouts (Chapter 6).</li>
+</ul>
+<p>Behind <code>VALIDATE</code> sits our second wall in <code>dispatch_tool()</code>. Before <code>submit_claim</code> touches <code>LedgerCoreAPI</code>, Python checks <code>receipt_id</code>, <code>employee_id</code>, <code>merchant</code>, and <code>category</code> against the source receipt. It passes harness-owned values into the ledger. It also checks the FX quote within one cent, enforces caps against authoritative <code>expected_usd</code> (not the model’s number), and blocks EU/UK slips missing VAT. Domestic faded-tax slips stay on Chapter 1’s <code>missing_tax_queue</code> lane.</p>
+<p>Likewise, <code>escalate_to_finance</code> checks that <code>receipt_id</code> matches the active receipt, so a spoofed ID can’t escalate the wrong claim. Watch two production limits here. First, <code>consec_errors</code> resets right after <code>VALIDATE</code> passes, so repeated <code>TOOL_ERROR</code> rejections aren’t capped by <code>max_validation_retries</code>—they run until <code>max_steps</code> fires unless you count them separately. Second, wrap <code>llm.complete()</code> and ledger calls separately so provider <code>429</code>/<code>5xx</code> errors or model refusals trigger backoff or escalation instead of validation retries.</p>
+<h3 id="worked-example-kenjis-munich-packet-under-noisy-mode">Worked Example: Kenji’s Munich Packet Under Noisy Mode</h3>
+<p>Let’s run <code>companion/ch02/triptally_loop.py</code> offline under <code>FakeLLM</code> (<code>noisy=True</code>, <code>seed=42</code>) on three receipts from Kenji’s Munich trip. We’ll test a rail pass (<code>RCP-011</code>, with one injected step-1 fault), a hotel stay (<code>RCP-015</code>), and a faded cafe slip (<code>RCP-012</code>). Here’s the exact output:</p>
+<div class="codehilite"><pre><span></span><code>=== TripTally Munich Packet Run (Bounded Loop) ===
+RCP-011 | state=done | steps=4 | val_errs=1 | usd=74.67 | claim=CLM-0001 | case=-
+  step=1 VALIDATE_ERR -&gt; amount: Input should be greater than 0; currency: Input should be 'USD', 'CAD', 'EUR' or 'GBP'
+  step=2 ACT convert_currency -&gt; {'source_currency': 'EUR', 'source_amount': 68.5, 'rate_to_usd': 1.09, 'usd_amount': 74.67, 'quote_id': 'FX-2026-EUR-USD'}
+  step=3 ACT lookup_policy -&gt; {'policy_version': 'v4.2', 'category': 'rail', 'country': 'DE', 'auto_approval_cap_usd': 250.0, 'eu_uk_vat_mandatory': True, 'max_auto_usd': 150.0, 'requires_itemized_tax': True, 'notes': 'Standard economy rail tickets auto-approve.'}
+  step=4 ACT submit_claim -&gt; {'claim_id': 'CLM-0001', 'receipt_id': 'RCP-011', 'employee_id': 'EMP-1042', 'merchant': 'Bavaria Rail DB', 'amount_usd': 74.67, 'category': 'rail', 'status': 'submitted', 'deduplicated': False}
+RCP-015 | state=done | steps=3 | val_errs=0 | usd=215.82 | claim=CLM-0002 | case=-
+  step=1 ACT convert_currency -&gt; {'source_currency': 'EUR', 'source_amount': 198.0, 'rate_to_usd': 1.09, 'usd_amount': 215.82, 'quote_id': 'FX-2026-EUR-USD'}
+  step=2 ACT lookup_policy -&gt; {'policy_version': 'v4.2', 'category': 'lodging', 'country': 'DE', 'auto_approval_cap_usd': 250.0, 'eu_uk_vat_mandatory': True, 'max_auto_usd': 250.0, 'requires_itemized_tax': True, 'notes': 'Corporate lodging &lt;= $250 USD/claim.'}
+  step=3 ACT submit_claim -&gt; {'claim_id': 'CLM-0002', 'receipt_id': 'RCP-015', 'employee_id': 'EMP-1042', 'merchant': 'Schwabing Conference Hotel', 'amount_usd': 215.82, 'category': 'lodging', 'status': 'submitted', 'deduplicated': False}
+RCP-012 | state=escalate | steps=3 | val_errs=0 | usd=32.05 | claim=- | case=FIN-0001
+  step=1 ACT convert_currency -&gt; {'source_currency': 'EUR', 'source_amount': 29.4, 'rate_to_usd': 1.09, 'usd_amount': 32.05, 'quote_id': 'FX-2026-EUR-USD'}
+  step=2 ACT lookup_policy -&gt; {'policy_version': 'v4.2', 'category': 'meals', 'country': 'DE', 'auto_approval_cap_usd': 250.0, 'eu_uk_vat_mandatory': True, 'max_auto_usd': 75.0, 'requires_itemized_tax': True, 'notes': 'Solo meals &lt;= $75 USD auto-approve if itemized.'}
+  step=3 ACT escalate_to_finance -&gt; {'ticket_id': 'FIN-0001', 'receipt_id': 'RCP-012', 'reason': 'missing_itemized_eu_vat', 'assigned_to': 'Tariq Haddad', 'status': 'pending_human_review'}
+
+=== Synthetic i.i.d. Sweep (200 trials, max_steps=6) ===
+noise | r=0          | r=1          | r=2          | r=3
+15%   |  58.5% (2.58t) |  91.5% (3.41t) |  99.5% (3.59t) |  99.5% (3.59t)
+30%   |  33.0% (2.09t) |  77.0% (3.56t) |  88.0% (3.99t) |  92.0% (4.15t)
+45%   |  19.5% (1.83t) |  48.5% (3.52t) |  69.0% (4.47t) |  73.0% (4.78t)
+</code></pre></div>
+
+<p>Trace each receipt to see how every branch of <a class="xref" href="#fig-bounded-loop-fsm" title="Finite state machine for TripTally&#x27;s bounded loop showing validation-retry feedback, max-step cutoffs, and terminal exits.">Figure 2.2</a> works in practice.</p>
+<p>Start with <code>RCP-011</code> (<code>Bavaria Rail DB</code>, EUR 68.50). On Step 1, our noisy handler emits <code>amount: -68.50</code> and <code>currency: "EUROS"</code> on purpose. <code>VALIDATE</code> blocks that payload before <code>LedgerCoreAPI</code> sees it, logs <code>VALIDATE_ERR</code>, and returns the two-field hint.</p>
+<p>On Step 2, the model fixes both fields and gets <code>usd_amount: 74.67</code> (<code>FX-2026-EUR-USD</code>).<sup class="fn-ref" id="fnref-ch02-the-bounded-agent-loop-and-strict-sc-7"><a href="#fn-ch02-the-bounded-agent-loop-and-strict-sc-7" role="doc-noteref">7</a></sup> Step 3 checks German rail policy (<code>max_auto_usd: 150.0</code>), and Step 4 files <code>CLM-0001</code>. That’s 4 steps total, 1 recovered error, and zero corrupt writes.</p>
+<p>Next comes <code>RCP-015</code> (<code>Schwabing Conference Hotel</code>, EUR 198.00). Every payload validates on the first try. Step 1 converts EUR 198.00 to USD 215.82, Step 2 checks German lodging rules (<code>max_auto_usd: 250.0</code>, VAT present), and Step 3 files <code>CLM-0002</code> cleanly in 3 steps.</p>
+<p>Finally, look at <code>RCP-012</code> (<code>Marienplatz Cafe</code>, EUR 29.40). Step 1 converts the bill to USD 32.05, and Step 2 checks the USD 75.00 solo-meal cap plus <code>eu_uk_vat_mandatory: True</code>. Because thermal fade wiped out the VAT line, Step 3 calls <code>escalate_to_finance</code> instead of <code>submit_claim</code>. That opens case <code>FIN-0001</code> for Tariq Haddad (<code>missing_itemized_eu_vat</code>) with zero ledger writes.</p>
+<h3 id="production-edge-case-why-more-retries-hit-a-wall">Production Edge Case: Why More Retries Hit a Wall</h3>
+<p>Two retries saved <code>RCP-011</code>, which sparks an obvious question: why cap <code>max_validation_retries</code> at <code>2</code> instead of <code>5</code> or <code>10</code>? The bottom sweep in our output—and the two-panel plot from <code>triptally_loop.py</code>—give a clear answer.</p>
+<p>To test retry budgets under <code>max_steps=6</code>, <code>run_retry_sweep()</code> runs a synthetic independent coin-flip sweep (200 seeded trials per point). On each turn, the mock model independently emits a broken payload at <code>15%</code>, <code>30%</code>, or <code>45%</code> noise:</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch02-validation_retry_recovery.svg" alt="Two-panel line chart from ch02/triptally_loop.py comparing completion rate and mean turns across 0 to 3 max validation retries under 15%, 30%, and 45% independent coin-flip schema noise. Completion jumps sharply from 0 to 2 retries (58.5% to 99.5% at 15% noise, 33.0% to 88.0% at 30%, 19.5% to 69.0% at 45%) while flattening by retry 3 as mean turns rise toward the 6-step cap." /><figcaption>Figure 2.3: Synthetic independent coin-flip fault sweep (200 trials, max_steps=6) showing completion rate and mean turns across retry budgets 0 to 3.</figcaption></figure>
+
+<p>Look at the knee of the left-hand curve. Two retries (<code>r=2</code>) deliver nearly the whole gain: completion jumps from <code>58.5%</code> to <code>99.5%</code> at <code>15%</code> noise, from <code>33.0%</code> to <code>88.0%</code> at <code>30%</code> noise, and from <code>19.5%</code> to <code>69.0%</code> at <code>45%</code> noise. By <code>r=3</code>, gains flatten out—staying flat at <code>99.5%</code> under <code>15%</code> noise and adding only 4 points at <code>30%</code> and <code>45%</code>—while mean turns climb toward the 6-step cap.</p>
+<p>Two facts explain that ceiling. First, a three-tool job inside six steps can survive at most three failed turns. Four errors in a row (<code>consec_errors &gt; 3</code>) cut off a doomed run early on step 4 or 5, saving wasted turns. Yet <code>r=3</code> never aborts a <em>still-completable</em> run (three wins in six tries), so <code>r=3</code> already hits the completion ceiling for six steps. Raising retries further won’t lift completion without raising <code>max_steps</code> too.</p>
+<p>Second, live errors aren’t clean coin flips. If an unclear field name confuses the model, retry 4 repeats the same mistake and burns tokens. Capping retries at <code>2</code> fixes transient typos and hands systemic bugs to humans fast.</p>
+<p>Your bounded loop now passes on Munich receipts when you run it once—so how do you write automated unit tests that verify your harness reliably when live LLMs rarely give the same answer twice?</p>
+<h2 id="sec-testing-the-harness">2.4 Testing the Harness Deterministically Without Live API Variance</h2>
+<p>Stop testing your Python harness through a live cloud endpoint. Split verification into two layers: fast unit tests for the harness, and slower live evals for the model.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Test Layer</th>
+<th scope="col" style="text-align: left;">What It Verifies</th>
+<th scope="col" style="text-align: left;">Model Used</th>
+<th scope="col" style="text-align: left;">When It Runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Deterministic harness tests</td>
+<td style="text-align: left;">State transitions, schema checks, retry cutoffs, <code>max_steps</code> halts, and policy guards</td>
+<td style="text-align: left;">Scripted <code>FakeLLM</code> with fixed seeds</td>
+<td style="text-align: left;">Every commit in CI (milliseconds, zero cost)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Probabilistic model evals</td>
+<td style="text-align: left;">End-to-end tool accuracy and multi-trial stability across noisy real inputs</td>
+<td style="text-align: left;">Live hosted LLM API</td>
+<td style="text-align: left;">Pre-release or scheduled sweeps</td>
+</tr>
+</tbody>
+</table></div>
+<p>That split matters because a live model can hide harness bugs through luck. In Chapter 1, Sierra’s <code>tau-bench</code> saw frontier models pass <code>50%</code> to <code>60%</code> of single trials (<code>pass^1</code>) yet fall under <code>25%</code> across eight straight trials (<code>pass^8</code>). When unit tests call a live API, you chase random wording drift instead of proving your retry cap actually blocks bad writes.</p>
+<h3 id="proving-every-failure-path-offline-with-fakellm-and-pytest">Proving Every Failure Path Offline with <code>FakeLLM</code> and <code>pytest</code></h3>
+<p>With <code>FakeLLM</code> wired to <code>[CH02_BOUNDED_LOOP]</code>, <code>companion/tests/test_ch02_harness.py</code> tests every state transition in <code>run_bounded_loop()</code> deterministically under <code>pytest</code>. You don’t wait for a live model to misbehave. You inject the exact fault you fear and assert your harness stops it.</p>
+<p>Four failure tests catch bugs that live demos almost never show. First, <code>test_exhausted_retries_escalate_without_ledger_write</code> returns a bad payload (<code>amount: -5.0</code>, <code>currency: "EUROS"</code>) on every turn. It asserts TripTally logs <code>3</code> validation errors, ends in <code>LoopState.ESCALATE</code> (<code>validation_retry_budget_exhausted</code>), and leaves <code>len(ledger.claims) == 0</code>.</p>
+<p>Second, <code>test_max_steps_halts_non_converging_valid_loop</code> tests a sneakier failure. Every turn passes Pydantic cleanly (<code>lookup_policy</code> for German rail), yet the model never submits a claim. Schemas alone can’t stop a valid infinite loop, so the test proves <code>max_steps=4</code> halts the run (<code>max_steps_exceeded</code>) at step <code>4</code> with zero claims written <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p>Third, <code>test_submit_claim_blocks_category_spoofing</code> tests our policy wall on <code>RCP-016</code> (<code>Brauhaus am Viktualienmarkt</code>, EUR 228.00). That slip is a <code>client_dinner</code> (USD 0.00 auto cap), yet the mock model submits it as <code>lodging</code> (USD 250.00 cap). Pydantic approves the shape, and <code>dispatch_tool()</code> blocks the mismatch so zero claims write.</p>
+<p>Fourth, <code>test_strict_mode_rejects_boolean_amount_coercion</code> guards a Python quirk. Because <code>bool</code> subclasses <code>int</code>, loose checks quietly turn <code>amount: True</code> into <code>1.0</code>. Under <code>strict=True</code>, Pydantic rejects <code>True</code> with <code>ValidationError</code> while still widening clean JSON integers like <code>68</code> to <code>68.0</code>.</p>
+<h3 id="inside-the-starter-lab-spotting-two-silent-holes">Inside the Starter Lab: Spotting Two Silent Holes</h3>
+<p>To build strict validators and bounded repair loops yourself, open <code>companion/ch02/exercise_schema_starter.py</code>. Right now, <code>ReceiptClaimRequest</code> and <code>validate_with_retries()</code> leave two holes wide open:</p>
+<p><strong>Listing 2.7 — <code>ch02/exercise_schema_starter.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ReceiptClaimRequest</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Baseline starter schema (tighten currency, strict, date)."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+    <span class="n">merchant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="c1"># Source-currency sanity bound; $250 cap applies post-FX in USD.</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mf">10000.0</span><span class="p">)</span>
+    <span class="c1"># WORKED EXTENSION 1: restrict to USD, CAD, EUR, GBP.</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="c1"># WORKED EXTENSION 2: validate YYYY-MM-DD in 2026.</span>
+    <span class="n">receipt_date</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">validate_with_retries</span><span class="p">(</span>
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="n">FakeLLM</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">max_retries</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Baseline starter: runs one attempt without error repair."""</span>
+    <span class="n">prompt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[CH02_EXERCISE] RECEIPT_ID=</span><span class="si">{</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span><span class="o">.</span><span class="n">text</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">req</span> <span class="o">=</span> <span class="n">ReceiptClaimRequest</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">raw</span><span class="p">))</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"validated"</span><span class="p">,</span>
+            <span class="s2">"attempts"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+            <span class="s2">"data"</span><span class="p">:</span> <span class="n">req</span><span class="o">.</span><span class="n">model_dump</span><span class="p">(),</span>
+        <span class="p">}</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">,</span> <span class="n">ValidationError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
+            <span class="s2">"attempts"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+            <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="p">}</span>
+</code></pre></div>
+
+<p>Run that baseline script offline and watch what slips past it:</p>
+<div class="codehilite"><pre><span></span><code>Starter output (notice bad currency &amp; 2022 date):
+  status=validated attempts=1
+  data={'receipt_id': 'RCP-011', 'merchant': 'Bavaria Rail DB', 'amount': 68.5, 'currency': 'EUROS', 'receipt_date': '2022-05-01'}
+</code></pre></div>
+
+<p><code>FakeLLM</code> returned <code>"currency": "EUROS"</code> and a four-year-old date (<code>"2022-05-01"</code>), yet the starter reported <code>status=validated</code> on attempt <code>1</code>. And because <code>max_retries</code> defaults to <code>0</code>, any validator error stops immediately without letting the model repair its payload.</p>
+<p>One portability catch waits when you tighten <code>receipt_date</code>. Python 3.11+ accepts compact eight-digit dates like <code>"20260903"</code> in <code>date.fromisoformat()</code>, while Python 3.10 rejects them. Checking <code>^\d{4}-\d{2}-\d{2}$</code> <em>before</em> <code>date.fromisoformat()</code> keeps both versions identical. In Pydantic v2, custom field checks pair <code>@field_validator("receipt_date")</code> with <code>@classmethod</code> on <code>(cls, value: str) -&gt; str</code>, raising <code>ValueError</code> on bad input.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Trace the Loop and Lock Down ReceiptClaimRequest</div><div class="callout-body"><p>Complete both exercises using only the loop states, Pydantic v2 validators, and offline <code>FakeLLM</code> harness from this chapter.</p>
+<p>Exercise 1 (Recall — Worked Paper Trace): Trace one three-turn observe-think-act loop on paper for Kenji’s faded Munich slip <code>RCP-012</code> (<code>Marienplatz Cafe</code>, EUR 29.40, <code>TAX/VAT: [UNREADABLE - THERMAL FADE]</code>). On each turn, label what runs inside the <strong>LLM API</strong> versus your <strong>Python harness</strong>.</p>
+<p>Exercise 2 (Apply — Worked Schema &amp; Retry Lab): Edit <code>companion/ch02/exercise_schema_starter.py</code> (a clean copy also lives in <code>companion/exercises/ch02/</code>):</p>
+<ol>
+<li>Set <code>ReceiptClaimRequest.model_config</code> to <code>ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)</code> and narrow <code>currency</code> to <code>Literal["USD", "CAD", "EUR", "GBP"]</code>.</li>
+<li>Add a <code>@field_validator("receipt_date")</code> classmethod (<code>check_fiscal_2026</code>) that enforces <code>YYYY-MM-DD</code> (rejecting <code>"20260903"</code>), checks valid calendar dates, and enforces the 2026 fiscal window (<code>2026-01-01</code> to <code>2026-12-31</code>).</li>
+<li>Update <code>validate_with_retries()</code> to default to <code>max_retries: int = 2</code>. Compact each <code>ValidationError</code> into a <code>VALIDATION_ERROR: ...</code> hint, retry up to <code>max_retries</code> times (<code>max_retries + 1</code> attempts), and return <code>{"status": "escalated", "attempts": max_retries + 1, "errors": errors, "data": None}</code> if all attempts fail.</li>
+</ol>
+<p>Run <code>python ch02/exercise_schema_starter.py</code> from <code>companion/</code>. Next, run the eleven-test suite with <code>TEST_STARTER=1 pytest tests/test_ch02_harness.py</code> (PowerShell: <code>$env:TEST_STARTER="1"; pytest tests/test_ch02_harness.py</code>). Compare your code against <code>companion/solutions/ch02/exercise_schema_solution.py</code>.</p></div></aside>
+
+<details class="hint-box"><summary>Show Worked Answers &amp; Verification</summary><div class="hint-body"><p>Exercise 1 Worked Trace (<code>RCP-012</code>, Marienplatz Cafe, EUR 29.40):</p>
+<ul>
+<li>Turn 1: <strong>Python harness</strong> (<code>OBSERVE</code>) packs <code>RCP-012</code> and its OCR text into the prompt. <strong>LLM API</strong> (<code>THINK</code>) emits JSON asking for <code>convert_currency(amount=29.4, currency="EUR")</code>. <strong>Python harness</strong> (<code>VALIDATE</code>, then <code>ACT</code>) checks <code>ConvertCurrencyArgs</code>, runs <code>LedgerCoreAPI.convert_currency()</code>, and appends <code>usd_amount: 32.05</code> (<code>FX-2026-EUR-USD</code>).</li>
+<li>Turn 2: <strong>Python harness</strong> (<code>OBSERVE</code>) sends the receipt plus the USD quote. <strong>LLM API</strong> (<code>THINK</code>) asks for <code>lookup_policy(category="meals", country="DE")</code>. <strong>Python harness</strong> (<code>VALIDATE</code>, then <code>ACT</code>) checks <code>LookupPolicyArgs</code>, calls <code>LedgerCoreAPI.lookup_policy()</code>, and appends <code>max_auto_usd: 75.0</code> and <code>eu_uk_vat_mandatory: True</code>.</li>
+<li>Turn 3: <strong>Python harness</strong> (<code>OBSERVE</code>) sends the updated history showing faded VAT plus mandatory German VAT. <strong>LLM API</strong> (<code>THINK</code>) asks for <code>escalate_to_finance(receipt_id="RCP-012", reason="missing_itemized_eu_vat")</code>. <strong>Python harness</strong> (<code>VALIDATE</code>, then <code>ACT</code>) checks <code>EscalateFinanceArgs</code>, opens finance case <code>FIN-0001</code> for Tariq Haddad, and exits on <code>LoopState.ESCALATE</code>.</li>
+</ul>
+<p>Exercise 2 Verification: Run <code>python ch02/exercise_schema_solution.py</code> (or your updated starter with both calls) to confirm it prints:</p>
+<ul>
+<li><code>RCP-011 -&gt; status=validated attempts=2 currency=EUR date=2026-09-03</code> (fixing <code>"EUROS"</code> and <code>"2022-05-01"</code> on attempt 2)</li>
+<li><code>PERMANENT_BAD -&gt; status=escalated attempts=3 errors_logged=3</code></li>
+</ul>
+<p>Running <code>TEST_STARTER=1 pytest tests/test_ch02_harness.py</code> should pass all 11 deterministic tests. They verify noisy recovery, faded-VAT escalation, exhausted retries, <code>max_steps</code> cutoffs, strict booleans, missing FX, spoofing and cap guards, compact ISO dates (<code>"20260903"</code>), and your retry loop.</p></div></details>
+
+<p>TripTally now runs a bounded, schema-checked observe-think-act loop you can test offline in milliseconds. Every tool call passes strict Pydantic v2 validation and local policy guards before touching <code>LedgerCoreAPI</code>. Yet valid arguments still fail when a flaky network times out mid-request and a retry fires <code>submit_claim</code> twice. Chapter 3 eliminates that duplicate side-effect hazard by designing tools like real backend APIs.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch02-the-bounded-agent-loop-and-strict-sc-1" role="doc-footnote">Real 2026 provider APIs keep tool calling out of flat prompts. Anthropic Messages matches <code>tool_result</code> by <code>tool_use_id</code>; OpenAI uses <code>tool_call_id</code> (Chat Completions) or <code>call_id</code> (Responses); Gemini matches <code>functionResponse</code> by <code>name</code> (with optional <code>id</code>). All three accept schemas derived from <code>model_json_schema()</code> and support parallel calls. Because strict modes like OpenAI <code>strict: true</code> reject bounds (<code>gt</code>, <code>le</code>, <code>min_length</code>) and open <code>dict[str, Any]</code>, strip those wire keywords and enforce full bounds locally in Pydantic. <a class="fn-back" href="#fnref-ch02-the-bounded-agent-loop-and-strict-sc-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-the-bounded-agent-loop-and-strict-sc-2" role="doc-footnote">Sierra’s mid-2025 <code>tau2-Bench</code> (<code>arXiv:2506.07982</code>) tested agents in dual-control settings where user and agent both change shared state. Frontier models still degraded when verifying external state changes across steps, confirming that missing state checks break reliability even in newer models. <a class="fn-back" href="#fnref-ch02-the-bounded-agent-loop-and-strict-sc-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-the-bounded-agent-loop-and-strict-sc-3" role="doc-footnote">Python’s <code>json.loads()</code> accepts <code>NaN</code>, <code>Infinity</code>, and <code>-Infinity</code> by default, even though strict RFC 8259 JSON forbids them. In Python, both <code>float("nan") &lt;= 250.0</code> and <code>float("nan") &gt; 250.0</code> return <code>False</code>, so naive range checks can miss <code>NaN</code> unless you set <code>allow_inf_nan=False</code>. <a class="fn-back" href="#fnref-ch02-the-bounded-agent-loop-and-strict-sc-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-the-bounded-agent-loop-and-strict-sc-4" role="doc-footnote">Tam et al. (EMNLP 2024 Industry Track, <em>“Let Me Speak Freely?”</em>) tested strict JSON, YAML, and XML under constrained decoding on benchmarks like GSM8K. Part of the drop came from forcing answer tokens without scratchpad space, and reasoning inside JSON strings still paid a format tax. The 2024 authors advised two-step NL-to-Format separation; newer 2025–2026 provider APIs also address this with native thinking channels outside the JSON payload. <a class="fn-back" href="#fnref-ch02-the-bounded-agent-loop-and-strict-sc-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-the-bounded-agent-loop-and-strict-sc-5" role="doc-footnote"><code>triptally_loop.py</code> uses Python 3.10+ type hints (<code>float | None</code>, <code>dict[str, type[BaseModel]]</code>) alongside <code>from __future__ import annotations</code> for forward references; if you define Pydantic v2 models inside a local function, call <code>model_rebuild()</code> so those hints resolve. <a class="fn-back" href="#fnref-ch02-the-bounded-agent-loop-and-strict-sc-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-the-bounded-agent-loop-and-strict-sc-6" role="doc-footnote">Anthropic’s 2025 agent-computer interface (ACI) guidance notes that opaque errors like raw HTTP 400 codes trap models in retry loops. Concise recovery hints naming the exact field, bound, or lookup cut wasted turns and context bloat. <a class="fn-back" href="#fnref-ch02-the-bounded-agent-loop-and-strict-sc-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-the-bounded-agent-loop-and-strict-sc-7" role="doc-footnote">TripTally uses binary <code>float</code> for offline simplicity. Real financial ledgers should store exact <code>Decimal</code> amounts (as JSON strings) or integer minor units (cents). On <code>RCP-011</code>, exact <code>68.50 * 1.09</code> is <code>74.665</code> (banker’s-rounded to <code>74.66</code> in <code>Decimal</code>), yet <code>round(68.50 * 1.09, 2)</code> yields <code>74.67</code> because float64 stores <code>1.09</code> as <code>1.09000000000000008...</code>. <a class="fn-back" href="#fnref-ch02-the-bounded-agent-loop-and-strict-sc-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch01.html">&larr; Climb the Autonomy Ladder Last</a><a href="ch03.html">Tool Design as API Engineering and MCP &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

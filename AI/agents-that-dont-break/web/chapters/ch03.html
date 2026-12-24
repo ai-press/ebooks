@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Tool Design as API Engineering and MCP — Agents That Don&#x27;t Break</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Agents That Don&#x27;t Break</a></div>
+<div class="book-subtitle">Building Reliable AI Agents from First Principles</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Restraint, Bounded Loops, and Tool Contracts</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Climb the Autonomy Ladder Last</a></li>
+<li><a href="../chapters/ch02.html">The Bounded Agent Loop and Strict Schemas</a></li>
+<li><a href="../chapters/ch03.html" class="active">Tool Design as API Engineering and MCP</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Memory Hygiene and Beating Context Rot</a></li>
+<li><a href="../chapters/ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta</a></li>
+<li><a href="../chapters/ch06.html">Risk-Sized Guardrails, Budgets, and Model Routing</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Observability, OpenTelemetry Spans, and Deterministic Replay</a></li>
+<li><a href="../chapters/ch08.html">Multi-Agent Patterns and When They Hurt More Than Help</a></li>
+<li><a href="../chapters/ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~39 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/agents-that-don-t-break-building-reliable-ai-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch03"><div class="chapter-kicker">Part 1 · Chapter 3<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="tool-design-as-api-engineering-and-mcp">Tool Design as API Engineering and MCP</h1>
+<div class="chapter-meta">Estimated reading time: ~39 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Trace how a 3-second network timeout turns a valid retry into a double payout, and stop it with idempotency keys.</li>
+<li>Swap sprawling database CRUD wrappers for 4 narrow, task-centric tools with least privilege, dry-run checks, and clear recovery hints.</li>
+<li>Compare stateless Model Context Protocol (MCP) registries and server-scoped tokens against deprecated custom glue and stateful servers.</li>
+<li>Catch stale exchange-rate quotes and audit every new tool with a 7-point contract checklist.</li>
+</ul></div></aside>
+
+<p>On Tuesday afternoon at Northline Field Services, Tariq Haddad opens the LedgerCore payout queue and spots 2 identical hotel bills on Kenji Watanabe’s Toronto trip (<code>TRP-2026-TOR-02</code>). Harbourfront Suites Toronto (<code>RCP-007</code>) shows up twice for the same night. Claim <code>CLM-0001</code> bills 189.50 CAD, and 3 seconds later <code>CLM-0002</code> bills another 189.50 CAD. That queues 379.00 CAD for one hotel stay.</p>
+<p>Hannah Kowalski pulls the logs. Nothing broke Chapter 2’s Pydantic schema. Every field on both requests passed validation cleanly: receipt ID, employee ID, merchant, currency, and amount. The model didn’t hallucinate or drift.</p>
+<p>A plain 3.0-second socket timeout caused the double payout. Remember Chapter 2’s diner kitchen: strict schema checks turn a scribbled napkin into a printed order ticket, so the line cook reads each slot cleanly. Still, a crisp ticket can’t stop the grill from cooking 4 steaks if the printer jams and the server sends the same ticket twice.</p>
+<p>Once TripTally’s tools change real financial rows, argument shapes are only half the job. Your tools also need defensive API rules so retries don’t double-file claims and broad keys can’t turn one slip into a company-wide mess.</p>
+<h2 id="sec-idempotency">3.1 Elevator Buttons vs. Coin Slots: Stopping Duplicate Side Effects</h2>
+<p>Walk up to an office elevator and press the “Up” button. A light clicks on and calls 1 car. Press it 4 more times while checking your watch. The building still sends 1 elevator, not 5 stacked in the shaft.</p>
+<p>Now walk up to an arcade coin slot and drop in 4 quarters. The machine gladly takes every coin and credits 4 plays. Both controls take repeat inputs, yet only one handles repeats safely.</p>
+<p>Write tools that save rows, send emails, or move money act like coin slots by default. Unless you build them like elevator buttons, every network retry bills twice.</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>Elevator Buttons and Painter&#x27;s-Tape Previews</div><div class="callout-body"><p>Send a fixed key with every write request so retries return the first receipt instead of adding a second row. (For money tools, add one strict twist: if a repeat carries the same key with a new total, reject it loudly.)</p>
+<p>To check a write before committing, pair that rule with painter’s tape on a room floor before hauling in a sofa. A dry-run flag runs every policy check and reports the change without touching the live ledger.</p></div></aside>
+
+<p>Those two habits anchor three core terms you’ll use on every production tool:</p>
+<ul>
+<li>An <strong>idempotency key</strong> is the fixed identifier that lets a server recognize retries of the same job and return the saved result.</li>
+<li><strong>Dry-run mode</strong> (<code>dry_run=True</code>) runs full validation and business rules in read-only mode without mutating state.</li>
+<li><strong>Blast radius</strong> is the worst real-world harm a single bad, retried, or misrouted tool call can cause—such as double payouts, broken rows, or leaked records.</li>
+</ul>
+<p>In Chapter 1, you drew hard loop bounds so an agent couldn’t spin forever. In Chapter 2, you added schema checks so bad JSON couldn’t reach your functions. Now you stretch those same bounds to live writes and safe dry runs.</p>
+<p>Waiting for a smarter model won’t fix a lost network reply. When a socket times out after 3 seconds, no model can tell if LedgerCore crashed <em>before</em> saving <code>CLM-0001</code> or <em>after</em> saving <code>CLM-0001</code>. Both look the same from TripTally’s side of the wire.</p>
+<p>That’s why the OWASP Top 10 for LLM Applications (2026 Edition) lists Excessive Agency (<code>LLM03:2026</code>) as a top risk when live tools lack strict limits <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>. Anthropic’s guide makes the same point from the builder’s side. Keep live writes behind clear tool contracts, crisp checks, and hard guards outside the model <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<h3 id="watching-a-validated-retry-double-pay-a-hotel-stay">Watching a Validated Retry Double-Pay a Hotel Stay</h3>
+<p>Before you build the fix, watch the bug run offline. The Wrong-Way script in <code>companion/ch03/wrong_way_duplicate_claim.py</code> looks neat at first glance. It uses Chapter 2’s <code>ClaimPayload</code> schema, caps the loop at 3 turns, and catches <code>TimeoutError</code> so <code>FakeLLM</code> can retry.</p>
+<p>Read <code>ClaimPayload</code> and <code>NaiveLedgerCore</code> first:</p>
+<p><strong>Listing 3.1 — <code>ch03/wrong_way_duplicate_claim.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ClaimPayload</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Ch 2 strict schema: valid args, zero retry safety."""</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^RCP-\d</span><span class="si">{3}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">employee_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^EMP-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">merchant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^(USD|CAD|EUR|GBP)$"</span><span class="p">)</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mf">5000.0</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">NaiveLedgerCore</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Writes on every call; drops the first ACK on timeout."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">claims</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_attempts</span> <span class="o">=</span> <span class="mi">0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">submit_claim</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="n">ClaimPayload</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_attempts</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">claim_id</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"CLM-</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">claims</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"claim_id"</span><span class="p">:</span> <span class="n">claim_id</span><span class="p">,</span>
+            <span class="s2">"receipt_id"</span><span class="p">:</span> <span class="n">payload</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+            <span class="s2">"merchant"</span><span class="p">:</span> <span class="n">payload</span><span class="o">.</span><span class="n">merchant</span><span class="p">,</span>
+            <span class="s2">"currency"</span><span class="p">:</span> <span class="n">payload</span><span class="o">.</span><span class="n">currency</span><span class="p">,</span>
+            <span class="s2">"amount"</span><span class="p">:</span> <span class="n">payload</span><span class="o">.</span><span class="n">amount</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">claims</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>  <span class="err">①</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_attempts</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span>  <span class="err">②</span>
+                <span class="s2">"LedgerCore socket timed out after 3.0s"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"status"</span><span class="p">:</span> <span class="s2">"committed"</span><span class="p">,</span> <span class="s2">"claim_id"</span><span class="p">:</span> <span class="n">claim_id</span><span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>NaiveLedgerCore.submit_claim</code> writes the new row (<code>CLM-0001</code>) into <code>self.claims</code> right away, before any reply leaves the server.</li>
+<li><span class="code-ann-badge">2</span> On attempt 1, the server raises <code>TimeoutError</code> <em>after</em> saving the row. That mimics a lost network reply (ACK) when a socket drops mid-flight.</li>
+</ul>
+<p>Now look at <code>run_wrong_way_loop</code>, which runs TripTally’s retry loop on Kenji’s Toronto hotel slip (<code>RCP-007</code>):</p>
+<p><strong>Listing 3.2 — <code>ch03/wrong_way_duplicate_claim.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">run_wrong_way_loop</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">load_receipt</span><span class="p">(</span><span class="s2">"RCP-007"</span><span class="p">)</span>
+    <span class="n">ledger</span> <span class="o">=</span> <span class="n">NaiveLedgerCore</span><span class="p">()</span>
+    <span class="n">llm</span> <span class="o">=</span> <span class="n">FakeLLM</span><span class="p">()</span>
+    <span class="n">prompt</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"File claim for </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'receipt_id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'merchant'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">turn</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">):</span>
+        <span class="n">call</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">decide_tool</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">row</span><span class="p">)</span>
+        <span class="n">payload</span> <span class="o">=</span> <span class="n">ClaimPayload</span><span class="p">(</span><span class="o">**</span><span class="n">call</span><span class="p">[</span><span class="s2">"args"</span><span class="p">])</span>  <span class="err">③</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"[turn </span><span class="si">{</span><span class="n">turn</span><span class="si">}</span><span class="s2">] hash=</span><span class="si">{</span><span class="n">call</span><span class="p">[</span><span class="s1">'prompt_hash'</span><span class="p">]</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"call=</span><span class="si">{</span><span class="n">call</span><span class="p">[</span><span class="s1">'tool'</span><span class="p">]</span><span class="si">}</span><span class="s2">(</span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">currency</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">amount</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+            <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">submit_claim</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"[turn </span><span class="si">{</span><span class="n">turn</span><span class="si">}</span><span class="s2">] OK -&gt; </span><span class="si">{</span><span class="n">res</span><span class="p">[</span><span class="s1">'claim_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">break</span>
+        <span class="k">except</span> <span class="ne">TimeoutError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"[turn </span><span class="si">{</span><span class="n">turn</span><span class="si">}</span><span class="s2">] TIMEOUT -&gt; </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">; retrying..."</span><span class="p">,</span>
+                <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">prompt</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Previous call timed out (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">). Retry claim."</span>
+            <span class="p">)</span>
+
+    <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">ledger</span><span class="o">.</span><span class="n">claims</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"[audit] ledger_rows=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">claims</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"total=</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'currency'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">total</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">claims</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"claim_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">ledger</span><span class="o">.</span><span class="n">claims</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>  <span class="err">④</span>
+            <span class="sa">f</span><span class="s2">"Duplicate payout detected for </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'receipt_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">: "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">claims</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows (</span><span class="si">{</span><span class="n">ids</span><span class="si">}</span><span class="s2">) totaling "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'currency'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">total</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> instead of "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'currency'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'amount'</span><span class="p">])</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">3</span> Every turn checks <code>call["args"]</code> with <code>ClaimPayload</code>, so bad types can’t slip in—yet valid args still cause a double write.</li>
+<li><span class="code-ann-badge">4</span> After Turn 2 returns <code>OK</code>, the audit spots 2 ledger rows for <code>RCP-007</code> totaling <code>CAD 379.00</code> and raises <code>RuntimeError</code>.</li>
+</ul>
+<p>Run <code>companion/ch03/wrong_way_duplicate_claim.py</code> offline and trace the real failure output:</p>
+<div class="codehilite"><pre><span></span><code>[turn 1] hash=c1229e90 call=submit_claim(RCP-007, CAD 189.50)
+[turn 1] TIMEOUT -&gt; LedgerCore socket timed out after 3.0s; retrying...
+[turn 2] hash=acded5a7 call=submit_claim(RCP-007, CAD 189.50)
+[turn 2] OK -&gt; CLM-0002
+[audit] ledger_rows=2 total=CAD 379.00
+Traceback (most recent call last):
+  File "ch03\wrong_way_duplicate_claim.py", line 139, in &lt;module&gt;
+    run_wrong_way_loop()
+  File "ch03\wrong_way_duplicate_claim.py", line 130, in run_wrong_way_loop
+    raise RuntimeError(  ④
+RuntimeError: Duplicate payout detected for RCP-007: 2 rows (CLM-0001, CLM-0002) totaling CAD 379.00 instead of CAD 189.50
+</code></pre></div>
+
+<p>Read those 5 log lines as if you’re on call. On <code>[turn 1]</code>, <code>FakeLLM</code> (<code>hash=c1229e90</code>) sends a clean <code>submit_claim(RCP-007, CAD 189.50)</code> call. Inside <code>NaiveLedgerCore</code>, row <code>CLM-0001</code> saves to <code>self.claims</code>, and then the 3.0-second timeout snaps the socket shut.</p>
+<p>TripTally doesn’t see <code>CLM-0001</code>. It catches <code>TimeoutError</code>, adds that error to the prompt, and asks <code>FakeLLM</code> what to do. On <code>[turn 2]</code>, <code>FakeLLM</code> (<code>hash=acded5a7</code>) does the normal thing after a timeout: it sends the exact same valid claim again.</p>
+<p><code>NaiveLedgerCore</code> doesn’t remember the first write. It mints <code>CLM-0002</code>, appends a second <code>CAD 189.50</code> row, and replies <code>OK -&gt; CLM-0002</code>.</p>
+<p>Here’s the scary part. To the agent, the run worked! Turn 2 returned <code>OK</code>, the loop hit <code>break</code>, and no tool failed. Without the <code>[audit]</code> check catching <code>ledger_rows=2 total=CAD 379.00</code>, TripTally would close the job while Northline pays the hotel twice.</p>
+<p>Now picture the <a class="glossary-term" href="glossary.html#term-blast-radius" data-term="Blast radius" data-def="The maximum real-world damage—financial loss, data exposure, or corrupted state—an agent or faulty tool call can cause in a single malfunctioning or compromised run.">blast radius</a> on a busy Friday. When a slow database triggers 3-second timeouts across 40 incoming slips, a polite retry loop doubles payouts across the whole batch. Swapping in a bigger model or writing <em>“Never double-file”</em> in the prompt won’t help, because the model never knew Turn 1 landed.</p>
+<h3 id="binding-idempotency-keys-to-the-business-job">Binding Idempotency Keys to the Business Job</h3>
+<p>Turning <code>submit_claim</code> from a coin slot into an elevator button takes two rules on the key and one rule on the payload.</p>
+<p>First, build the <a class="glossary-term" href="glossary.html#term-idempotency-key" data-term="Idempotency key" data-def="A unique, deterministic identifier attached to a logical business operation (such as a receipt claim) so repeated retries return the original result instead of executing a duplicate side effect.">idempotency key</a> in fixed code from the <strong>logical business job</strong>—never from a random UUID created inside the retry loop. If your harness calls <code>uuid.uuid4()</code> on each <code>for turn</code> pass, Turn 1 and Turn 2 send different keys. The server treats them as two new claims and double-pays again.</p>
+<p>A strong key pairs the action, the actor, and the stable document ID. For a single-upload retry on <code>RCP-007</code>, combining <code>submit_claim</code>, <code>EMP-1042</code>, and <code>RCP-007</code> already makes Turn 2 safe.</p>
+<p>Look closer at Northline’s dataset (<code>companion/data/northline_trip_packets.csv</code>), though, and you’ll spot a trickier real case. Right after <code>RCP-007</code> sits <code>RCP-008</code>. Kenji stood in the Toronto lobby on shaky Wi-Fi, thought his upload failed, and snapped a second phone photo of the same bill.</p>
+<p>That second photo got a new upload ID (<code>RCP-008</code>), yet both photos print the exact same merchant invoice code: <code>INV-CA-2026-007-2679</code>. Binding TripTally’s key to that invoice (<code>submit_claim:EMP-1042:INV-CA-2026-007-2679</code>) defeats <em>both</em> bugs at once. A 3-second timeout retry on <code>RCP-007</code> replays cleanly, and Kenji’s rescan <code>RCP-008</code> resolves to the same <code>CLM-0001</code> row.</p>
+<p>Second, never let a repeat key hide <strong>payload drift</strong>. Suppose a second OCR scan on a blurry slip sends the same key <code>submit_claim:EMP-1042:INV-CA-2026-007-2679</code>, but reads <code>CAD 198.50</code> instead of <code>CAD 189.50</code>. If LedgerCore only runs <code>if idem_key in store: return saved</code>, it’ll return <code>OK</code> while hiding a 9-dollar mismatch.</p>
+<p>Instead, the server—never the caller—computes a SHA-256 digest (a unique digital fingerprint) over every key field: employee, invoice, normalized merchant name, category, date, currency, decimal amount, and VAT flag. Normalizing merchant whitespace and casing ensures noisy camera scans like <code>RCP-008</code> (<code>Harbourfront  Suites  Toronto</code>) replay cleanly instead of causing false conflicts. The server saves that digest beside the first reply.<sup class="fn-ref" id="fnref-ch03-tool-design-as-api-engineering-and-m-1"><a href="#fn-ch03-tool-design-as-api-engineering-and-m-1" role="doc-noteref">1</a></sup> Trace all three paths in <a class="xref" href="#fig-idempotent-retry" title="Deterministic server-side idempotency handles a 3-second timeout retry safely while rejecting mismatched payloads under the same key.">Figure 3.1</a>.</p>
+<figure class="diagram-figure" id="fig-idempotent-retry"><img src="../assets/diagrams/fig-ch03-tool-design-as-api-engineering-and-m-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch03-tool-design-as-api-engineering-and-m-01.svg" data-dark-src="../assets/diagrams/fig-ch03-tool-design-as-api-engineering-and-m-01-dark.svg" alt="Top-down flowchart of deterministic server-side idempotency across two turns. Turn 1 calls submit_claim for RCP-007. LedgerCore derives the business key and SHA-256 payload digest, misses in the Idempotency Store, and commits CLM-0001 with its digest. The network reply is lost after a 3.0-second TimeoutError, triggering a Turn 2 retry. LedgerCore checks the Idempotency Store and compares the digest: an exact match returns cached CLM-0001 with replayed=True and zero new rows, while a mismatched digest returns IDEMPOTENCY_CONFLICT and escalates to finance." /><figcaption>Figure 3.1: Deterministic server-side idempotency handles a 3-second timeout retry safely while rejecting mismatched payloads under the same key.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Top-down flowchart of deterministic server-side idempotency across two turns. Turn 1 calls submit_claim for RCP-007. LedgerCore derives the business key and SHA-256 payload digest, misses in the Idempotency Store, and commits CLM-0001 with its digest. The network reply is lost after a 3.0-second TimeoutError, triggering a Turn 2 retry. LedgerCore checks the Idempotency Store and compares the digest: an exact match returns cached CLM-0001 with replayed=True and zero new rows, while a mismatched digest returns IDEMPOTENCY_CONFLICT and escalates to finance.</p></details></figure>
+
+<p>Notice how <a class="xref" href="#fig-idempotent-retry" title="Deterministic server-side idempotency handles a 3-second timeout retry safely while rejecting mismatched payloads under the same key.">Figure 3.1</a> guards both safety and honesty. Retrying after a dropped reply hands back <code>CLM-0001</code> (<code>replayed=True</code>) and keeps <code>ledger_rows=1</code>. Changing even one cent under that key halts with <code>IDEMPOTENCY_CONFLICT</code> so Tariq Haddad can check the mismatch.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Wrong Way: Coin-Slot Retries</div><ul>
+<li>Sends no key, or mints a fresh <code>uuid4()</code> on each retry turn.</li>
+<li>Writes a new row every time a timeout triggers a retry.</li>
+<li>Ignores changed totals that arrive under an older key.</li>
+<li>Leaves blast radius wide open during timeout spikes and rescans.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Right Way: Idempotent Writes</div><ul>
+<li>Builds one fixed key from the business job (<code>submit_claim:{employee_id}:{invoice_id}</code>).</li>
+<li>Saves a SHA-256 digest of all core fields beside the first reply.</li>
+<li>Replays <code>CLM-0001</code> (<code>replayed=True</code>) on exact matches with zero new rows.</li>
+<li>Rejects payload drift with <code>IDEMPOTENCY_CONFLICT</code> and routes gaps to finance.</li>
+</ul></div></div>
+
+<p>Idempotent writes shut the double-payout hole. Yet retry safety is only the first wall of a sound tool contract. Once your tools block double writes, what stops a clumsy 20-endpoint tool list—or an over-broad API key—from turning one wrong turn into a costly mess?</p>
+<h2 id="sec-tool-api-design">3.2 Tool Design Is API Design for a Forgetful Caller</h2>
+<p>On a tight sprint, Hannah hits a temptation every backend team knows well. LedgerCore already has 6 database tables: <code>claims</code>, <code>receipts</code>, <code>employees</code>, <code>fx_rates</code>, <code>policies</code>, and <code>escalations</code>. Generating <code>list</code>, <code>get</code>, and <code>upsert</code> (insert-or-update) wrappers for all 6 tables creates 18 raw CRUD (create, read, update, delete) tools in ten minutes.</p>
+<p>Handing 18 raw CRUD wrappers to an agent backfires fast. On every turn, your harness has to send all 18 JSON schemas in the prompt. You pay that token tax before the model even sees Kenji’s slip. Worse, an LLM acts like a forgetful API caller that starts cold on every stateless turn with zero memory of your database quirks.</p>
+<p>Faced with <code>db_list_policies</code>, <code>db_get_employees</code>, <code>db_upsert_receipts</code>, and <code>db_upsert_claims</code>, the model burns turns doing manual joins. Generic bags like <code>filter_json</code> and <code>payload</code> invite bad guesses, and broad write access widens your blast radius across tables it shouldn’t touch.</p>
+<p>Anthropic’s engineering guide recommends the opposite path <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Ship a small set of task-centric tools with clear schemas, 3–4 sentence descriptions, paged returns, and hard code checks before any write lands.</p>
+<h3 id="actionable-recovery-errors-vs-opaque-http-400s">Actionable Recovery Errors vs. Opaque HTTP 400s</h3>
+<p>Watch what happens when an agent hits a policy edge case on a raw CRUD tool. Kenji’s Munich trip includes a split client dinner at Brauhaus am Viktualienmarkt (<code>RCP-016</code> and <code>RCP-017</code>, totaling 452.00 EUR) plus an invoice missing Northline’s EU VAT ID (<code>RCP-018</code>).</p>
+<p>When a raw <code>db_upsert_claims</code> tool rejects either row, it acts like a plain REST server. It returns <code>{"http_status": 400, "error": "Bad Request"}</code>. If you’re a human coder, you open the server repo or read API docs. A stateless LLM doesn’t get any hints.</p>
+<p>Did a date fail, or did the combined dinner cross Northline’s 250.00 USD cap? Left guessing, the model retries <code>db_upsert_claims</code> with tweaked args, hits <code>HTTP 400</code> again, and burns its step budget until the run aborts.</p>
+<p>That’s plain API empathy in reverse—so fix it by returning structured errors that name the rule and state the next step. Look at <code>ToolError</code> and the four strict Pydantic schemas in <code>companion/ch03/triptally_mcp_tools.py</code>:</p>
+<p><strong>Listing 3.3 — <code>ch03/triptally_mcp_tools.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ToolError</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Actionable recovery payload instead of opaque HTTP 400."""</span>
+
+    <span class="n">ok</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="kc">False</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">error_code</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">message</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">next_action</span><span class="p">:</span> <span class="nb">str</span>  <span class="err">①</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">PolicyLookupArgs</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Paginated policy search (read-only)."""</span>
+
+    <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">40</span><span class="p">)</span>
+    <span class="n">page</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+    <span class="n">page_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ConvertCurrencyArgs</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Mint an immutable, TTL-bound FX quote before filing."""</span>
+
+    <span class="n">amount</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">gt</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"0"</span><span class="p">),</span> <span class="n">le</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"5000"</span><span class="p">),</span> <span class="n">decimal_places</span><span class="o">=</span><span class="mi">2</span>
+    <span class="p">)</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"USD"</span><span class="p">,</span> <span class="s2">"CAD"</span><span class="p">,</span> <span class="s2">"EUR"</span><span class="p">,</span> <span class="s2">"GBP"</span><span class="p">]</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ClaimToolArgs</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Idempotent claim tool with invoice key &amp; dry-run flag."""</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^RCP-\d</span><span class="si">{3}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">invoice_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^INV-[A-Z]</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{3}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">$"</span>
+    <span class="p">)</span>
+    <span class="n">employee_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^EMP-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">merchant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">80</span><span class="p">)</span>
+    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span>
+    <span class="n">receipt_date</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"USD"</span><span class="p">,</span> <span class="s2">"CAD"</span><span class="p">,</span> <span class="s2">"EUR"</span><span class="p">,</span> <span class="s2">"GBP"</span><span class="p">]</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">gt</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"0"</span><span class="p">),</span> <span class="n">le</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"5000"</span><span class="p">),</span> <span class="n">decimal_places</span><span class="o">=</span><span class="mi">2</span>
+    <span class="p">)</span>
+    <span class="n">rate_quote_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^FXQ-\d</span><span class="si">{4}</span><span class="s2">-[A-Z]</span><span class="si">{3}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">has_itemized_vat</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>  <span class="err">②</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"receipt_date"</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_calendar_date</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">DATE_RE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"use strict YYYY-MM-DD format"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">date</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+
+    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_fx_quote_required</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ClaimToolArgs</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">currency</span> <span class="o">!=</span> <span class="s2">"USD"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">rate_quote_id</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"non-USD claims require a live rate_quote_id"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">EscalateArgs</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Idempotent escalation to Finance Ops (Tariq Haddad)."""</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^RCP-\d</span><span class="si">{3}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">invoice_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^INV-[A-Z]</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{3}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">$"</span>
+    <span class="p">)</span>
+    <span class="n">employee_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^EMP-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">usd_equivalent</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">gt</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"0"</span><span class="p">),</span> <span class="n">le</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"5000"</span><span class="p">),</span> <span class="n">decimal_places</span><span class="o">=</span><span class="mi">2</span>
+    <span class="p">)</span>
+    <span class="n">reason_code</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span>
+        <span class="s2">"CAP_EXCEEDED"</span><span class="p">,</span>
+        <span class="s2">"VAT_REVIEW_REQUIRED"</span><span class="p">,</span>
+        <span class="s2">"IDEMPOTENCY_CONFLICT"</span><span class="p">,</span>
+        <span class="s2">"OTHER"</span><span class="p">,</span>
+    <span class="p">]</span> <span class="o">=</span> <span class="s2">"OTHER"</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
+    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span>
+    <span class="n">receipt_date</span><span class="p">:</span> <span class="nb">str</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"receipt_date"</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_calendar_date</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">DATE_RE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"use strict YYYY-MM-DD format"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">date</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Every error returns <code>ToolError</code> with a stable <code>error_code</code>, a plain <code>message</code>, and a <code>next_action</code> naming the exact lookup, format fix, or escalation fields to send next.</li>
+<li><span class="code-ann-badge">2</span> <code>ClaimToolArgs</code> fails closed on both risk flags: <code>dry_run</code> defaults to <code>True</code> (safe dry run), and <code>has_itemized_vat</code> defaults to <code>False</code> so an omitted field on an EU/UK invoice over <code>USD 50.00</code> can’t sneak past VAT review.</li>
+</ul>
+<p>Check three more quiet guards inside those Pydantic models. Every money field uses <code>Decimal</code> with <code>decimal_places=2</code> instead of binary floats.<sup class="fn-ref" id="fnref-ch03-tool-design-as-api-engineering-and-m-2"><a href="#fn-ch03-tool-design-as-api-engineering-and-m-2" role="doc-noteref">2</a></sup> Both <code>ClaimToolArgs</code> and <code>EscalateArgs</code> validate <code>receipt_date</code> via <code>date.fromisoformat()</code> behind a strict regex, rejecting bogus dates like <code>2026-99-99</code>. And <code>rate_quote_id</code> is optional for domestic <code>USD</code> claims—so US slips skip a needless foreign-exchange (FX) call while foreign slips require a live quote.</p>
+<h3 id="four-scoped-tools-and-least-privilege">Four Scoped Tools and Least Privilege</h3>
+<p>Once errors guide recovery, trim the tool menu to real expense tasks and enforce <strong><a class="glossary-term" href="glossary.html#term-least-privilege" data-term="Least privilege" data-def="A security rule granting every tool and credential only the narrowest permissions, data scope, and environment access strictly required to perform its job.">least privilege</a></strong>. Least privilege grants each tool and caller only the narrow rights needed for its job. You’d never hand a read-only lookup worker keys that can disburse payouts or edit staff rows.</p>
+<p>The OWASP Top 10 for LLM Applications (2026 Edition) ranks Excessive Agency (<code>LLM03:2026</code>) near the top because teams still attach agents to broad backend keys <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>. Splitting read scopes from write scopes cuts your blast radius the instant a call goes wrong.</p>
+<p>See how <code>ScopedLedgerCore</code> swaps 18 raw CRUD endpoints for 4 task-centric tools and 5 tight permission scopes:</p>
+<p><strong>Listing 3.4 — <code>ch03/triptally_mcp_tools.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="n">TOOL_SPECS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">{</span>
+            <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"lookup_policy"</span><span class="p">,</span>
+            <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="s2">"Search Northline Travel Policy v4.2 rules by "</span>
+                <span class="s2">"topic keyword and return paged matches. "</span>
+                <span class="s2">"Use this read-only tool before filing or "</span>
+                <span class="s2">"escalating claims. Keep page_size &lt;= 5."</span>
+            <span class="p">),</span>
+            <span class="s2">"inputSchema"</span><span class="p">:</span> <span class="n">PolicyLookupArgs</span><span class="o">.</span><span class="n">model_json_schema</span><span class="p">(),</span>
+        <span class="p">},</span>
+        <span class="p">{</span>
+            <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"convert_currency"</span><span class="p">,</span>
+            <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="s2">"Convert a non-USD total to USD using Decimal "</span>
+                <span class="s2">"math and mint an immutable TTL rate_quote_id. "</span>
+                <span class="s2">"Call this before preview_or_submit_claim on "</span>
+                <span class="s2">"foreign slips. Never invent a rate_quote_id."</span>
+            <span class="p">),</span>
+            <span class="s2">"inputSchema"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="n">ConvertCurrencyArgs</span><span class="o">.</span><span class="n">model_json_schema</span><span class="p">()</span>
+            <span class="p">),</span>
+        <span class="p">},</span>
+        <span class="p">{</span>
+            <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"preview_or_submit_claim"</span><span class="p">,</span>
+            <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="s2">"Validate and dry-run (dry_run=true) or commit "</span>
+                <span class="s2">"(dry_run=false) one claim using an invoice "</span>
+                <span class="s2">"idempotency key. Enforces USD 250.00 caps, "</span>
+                <span class="s2">"split-dinner totals, and EU/UK VAT rules. "</span>
+                <span class="s2">"Pass has_itemized_vat=true only when verified."</span>
+            <span class="p">),</span>
+            <span class="s2">"inputSchema"</span><span class="p">:</span> <span class="n">ClaimToolArgs</span><span class="o">.</span><span class="n">model_json_schema</span><span class="p">(),</span>
+        <span class="p">},</span>
+        <span class="p">{</span>
+            <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"escalate_to_finance"</span><span class="p">,</span>
+            <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="s2">"Idempotently queue an out-of-policy claim "</span>
+                <span class="s2">"(over USD 250.00, split dinner, or EU/UK VAT) "</span>
+                <span class="s2">"for Tariq Haddad without disbursing funds. "</span>
+                <span class="s2">"Pass employee_id, receipt_id, invoice_id, "</span>
+                <span class="s2">"usd_equivalent, reason_code, reason, category, "</span>
+                <span class="s2">"and receipt_date."</span>
+            <span class="p">),</span>
+            <span class="s2">"inputSchema"</span><span class="p">:</span> <span class="n">EscalateArgs</span><span class="o">.</span><span class="n">model_json_schema</span><span class="p">(),</span>
+        <span class="p">},</span>
+    <span class="p">]</span>
+
+    <span class="n">TOOL_SCOPES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"lookup_policy"</span><span class="p">:</span> <span class="s2">"policy:read"</span><span class="p">,</span>
+        <span class="s2">"convert_currency"</span><span class="p">:</span> <span class="s2">"fx:read"</span><span class="p">,</span>
+        <span class="s2">"preview_or_submit_claim"</span><span class="p">:</span> <span class="s2">"claims:write"</span><span class="p">,</span>
+        <span class="s2">"escalate_to_finance"</span><span class="p">:</span> <span class="s2">"finance:escalate"</span><span class="p">,</span>
+    <span class="p">}</span>
+
+    <span class="n">TOOL_LIST_SCOPES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"lookup_policy"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"policy:read"</span><span class="p">},</span>
+        <span class="s2">"convert_currency"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"fx:read"</span><span class="p">},</span>
+        <span class="s2">"preview_or_submit_claim"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"claims:preview"</span><span class="p">,</span>
+            <span class="s2">"claims:write"</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"escalate_to_finance"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"finance:escalate"</span><span class="p">},</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<p>Each tool owns one clear job, a crisp 3–4 sentence docstring stating when to call it and what not to guess, and a tight scope:</p>
+<ol>
+<li><code>lookup_policy</code> (<code>policy:read</code>) searches Northline Travel Policy v4.2 by keyword and returns small paged slices (<code>page_size &lt;= 5</code>). Paged returns keep a 42-page manual from flooding the prompt—a memory bug you’ll fix in Chapter 4.</li>
+<li><code>convert_currency</code> (<code>fx:read</code>) converts foreign totals to USD with <code>Decimal</code> math and mints a <code>rate_quote_id</code> carrying a <strong>time-to-live (TTL)</strong>—a 600-second window after which the rate expires. Notice this models a short-lived FX rate quote (reusable across slips within its 600-second TTL) rather than a single-use payment intent.</li>
+<li><code>preview_or_submit_claim</code> splits rights by mode: <code>dry_run=True</code> needs only <code>claims:preview</code>, while <code>dry_run=False</code> requires <code>claims:write</code>. Both paths check the 250.00 USD cap, split-dinner totals, Policy 4.4’s EU/UK VAT threshold (<code>&gt; USD 50.00</code>), and the idempotency key from <a class="xref" href="#sec-idempotency" title="Elevator Buttons vs. Coin Slots: Stopping Duplicate Side Effects">Section 3.1</a>.</li>
+<li><code>escalate_to_finance</code> (<code>finance:escalate</code>) queues over-cap, split-dinner, or missing-VAT slips for Tariq Haddad without moving a cent. Requiring <code>category</code> and <code>receipt_date</code> alongside <code>reason_code</code> guarantees that escalated split-dinner legs always count toward the same evening’s cap.</li>
+</ol>
+<p>Three subtle production guards live inside <code>ScopedLedgerCore</code>. First, <code>escalate_to_finance</code> builds its idempotency digest from stable fields only—employee, invoice, USD total, <code>reason_code</code>, <code>category</code>, and <code>receipt_date</code>—leaving out <code>receipt_id</code> and free-form prose. A rescan or reworded retry replays cleanly instead of tripping a false conflict.</p>
+<p>Second, rejected <code>CAP_EXCEEDED</code> calls never alter saved or escalated dinner totals. If Kenji’s first Brauhaus leg (<code>RCP-016</code>, <code>USD 250.80</code>) retries after hitting the cap, the server recomputes <code>USD 250.80</code> every time. It records that evening’s total only when <code>escalate_to_finance</code> runs.</p>
+<p>Third, keep one real limit of stateless dry runs in mind. A <code>dry_run=True</code> check reads live state without reserving funds. Previewing both legs of a split dinner before committing either reports <code>would_write=True</code> for both, yet the second fails after the first commits. In a single-receipt stream, split-dinner checks also depend on arrival order unless you batch same-day <code>client_dinner</code> slips at trip close.</p>
+<h3 id="comparing-raw-crud-against-task-centric-tools">Comparing Raw CRUD Against Task-Centric Tools</h3>
+<p>Across all 5 dimensions of agent API design, shrinking raw table wrappers into task-centric contracts removes whole bug classes at once:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Design Dimension</th>
+<th scope="col" style="text-align: left;">Raw CRUD Wrappers (18 Tools)</th>
+<th scope="col" style="text-align: left;">Task-Centric Scoped Tools (4 Tools)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Naming &amp; Docs</strong></td>
+<td style="text-align: left;">Table verbs (<code>db_upsert_claims</code>) with thin one-line docs and loose <code>filter_json</code> bags.</td>
+<td style="text-align: left;">Domain tasks (<code>preview_or_submit_claim</code>) with 3–4 sentence rules on call order and bad guesses.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Error Messages</strong></td>
+<td style="text-align: left;">Opaque <code>HTTP 400 Bad Request</code> strings that trap callers in blind retries.</td>
+<td style="text-align: left;">Structured <code>ToolError</code> JSON with <code>error_code</code> and explicit <code>next_action</code> hints.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Retry Safety</strong></td>
+<td style="text-align: left;">Coin-slot writes with no keys, no drift checks, and no dry-run mode.</td>
+<td style="text-align: left;">Fixed invoice keys, SHA-256 drift guards, and default <code>dry_run=True</code> checks.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Permissions &amp; Blast Radius</strong></td>
+<td style="text-align: left;">One broad DB key reads or writes all 6 tables on any call.</td>
+<td style="text-align: left;">Split scopes (<code>policy:read</code>, <code>fx:read</code>, <code>claims:preview</code>, <code>claims:write</code>, <code>finance:escalate</code>).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Return Size</strong></td>
+<td style="text-align: left;">Dumps full table rows and unpaged policy lists, bloating later turns.</td>
+<td style="text-align: left;">Compact paged slices (<code>page_size &lt;= 5</code>) returning only fields needed next.</td>
+</tr>
+</tbody>
+</table></div>
+<p>To measure that gap concretely, <code>companion/ch03/triptally_mcp_tools.py</code> runs an offline simulation (<code>run_surface_benchmark</code>) across all 48 slips in <code>northline_trip_packets.csv</code>. It compares a naive 18-tool <code>RawCRUDServer</code> caller (no idempotency or escalation logic) against our 4-tool <code>ScopedLedgerCore</code> flow. The scoped run executes <code>dry_run=True</code> before every commit and calls <code>lookup_policy</code> on faded slips. Both face the same policy oracle (<code>_eval_oracle</code>).</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch03-tool_surface_tradeoff.svg" alt="Two-panel bar chart comparing a naive 18-tool CRUD caller against 4 scoped MCP tools with dry-run previews. Panel A shows wire schema size dropping from 1590 to 1093 estimated tokens per turn. Panel B shows simulated tool calls across 48 receipts dropping from 254 to 125 with dry-run previews (88 direct without previews), with oracle failure runs dropping from 11 to 0." /><figcaption>Figure 3.3: Offline simulation across 48 receipts comparing a naive 18-tool CRUD caller against 4 scoped MCP tools with dry-run previews.</figcaption></figure>
+
+<p>Here’s what changed across all 48 receipts:</p>
+<ul>
+<li>Wire schema size drops from <code>1,590</code> estimated tokens per turn down to <code>1,093</code> tokens—nearly a third leaner on every turn before a receipt enters the prompt.</li>
+<li>Simulated tool calls drop from <code>254</code> down to <code>125</code> even when running <code>dry_run=True</code> before every live write and checking Policy 4.4 on faded slips (<code>88</code> calls in direct-commit mode without dry runs). Because <code>dry_run=True</code> catches over-cap, VAT, and already-committed slips early, those receipts never waste a live write call.</li>
+<li>Under the policy oracle, the naive CRUD caller fails <code>11</code> of 48 runs—aborting on opaque 400s and double-filing rescans. <code>ScopedLedgerCore</code> logs <code>0</code> failures: <code>37</code> filed (including small faded EU/UK transit and cafe slips <code>&lt;= USD 50.00</code> cleared via Policy 4.4), <code>8</code> escalated to Tariq, and <code>3</code> rescans deduped cleanly.</li>
+</ul>
+<p>Keep that comparison honest. <code>run_surface_benchmark</code> compares a whole naive CRUD pattern—no keys, no escalation tool, and opaque 400 retries—against a scoped harness. It’s not a pure tool-count test or a live LLM run. Still, the structural savings in schema weight and round-trips appear before you sample a single model token.</p>
+<p>Refactoring LedgerCore into 4 clean, scoped tools fixes the contract inside TripTally’s own Python codebase. Sharing those same tools across other company apps—without fragile one-off glue or broad master keys—calls for a standard protocol.</p>
+<h2 id="sec-stateless-mcp">3.3 Stateless MCP in Practice: Interoperability Without Master Keys</h2>
+<p>Watch what happens as Northline grows past one Python repo. Hannah’s team builds TripTally’s 4 scoped LedgerCore tools. Next quarter, operations wants those same tools inside a Slack bot, and auditors want read-only <code>lookup_policy</code> inside a desktop app.</p>
+<p>Without a shared wire contract, every new client needs custom glue code. Wire 4 internal apps to 6 backend services and you’re maintaining 24 brittle wrappers. Each one parses errors, schemas, and auth headers slightly differently.</p>
+<p>That N-by-M glue sprawl is what the <strong>Model Context Protocol (MCP)</strong> removes. MCP is an open, vendor-neutral JSON request-response standard. It lets any AI app discover, validate, and call external tools through one shared format.</p>
+<p>MCP splits the work across three clean roles:</p>
+<ul>
+<li>Your <strong>Host</strong> app or runner (like TripTally) holds the conversation and decides when it needs an external tool.</li>
+<li>An <strong>MCP Client</strong> sits inside the Host, sends standard JSON-RPC (a lightweight JSON remote-call format) requests to one server, and attaches tokens scoped only to that server.</li>
+<li>Each <strong>MCP Server</strong> exposes its own tools, lists schemas, checks token rights, and runs the backend code (like <code>ledgercore-mcp</code>).</li>
+</ul>
+<p>Early MCP servers still carried a nasty operational flaw: they pinned every agent conversation to one live server process. Behind a cloud load balancer, a routine deploy or pod restart snapped that sticky session right in the middle of Kenji’s trip packet.</p>
+<p>That pain drove two big shifts. In December 2025, Anthropic donated MCP to the Linux Foundation’s new Agentic AI Foundation (AAIF), launched alongside separate founding contributions from Block (<code>goose</code>) and OpenAI (<code>AGENTS.md</code>). Then, in July 2026, MCP spec <code>2026-07-28</code> dropped persistent session handshakes altogether in favor of stateless HTTP requests.</p>
+<p>Every stateless MCP call now stands on its own. A client calls <code>server/discover</code> to inspect versions, pulls schemas via cacheable <code>tools/list</code>, and runs actions with <code>tools/call</code>. OpenTelemetry GenAI conventions also define standard spans for MCP discovery and tool runs so traces stay portable across servers <a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">[21]</a>.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Legacy Stateful MCP and Custom N-by-M Glue</div><div class="callout-body"><p>Avoid two <strong>deprecated practices</strong> that still appear in older guides:</p>
+<ol>
+<li><strong>Ad-hoc custom tool glue</strong> written per model vendor or app, which turns every schema change into an N-by-M chore.</li>
+<li><strong>Legacy stateful HTTP+SSE (Server-Sent Events) MCP servers</strong>, which leaned on sticky server memory and multi-step session handshakes. Behind cloud load balancers, one pod restart snapped live sessions and dropped tool calls mid-run.</li>
+</ol>
+<p>Build new servers on stateless MCP (<code>2026-07-28</code>) over Streamable HTTP so any replica behind your load balancer serves any turn cleanly.</p></div></aside>
+
+<h3 id="server-scoped-tokens-hotel-keycards-instead-of-master-keys">Server-Scoped Tokens: Hotel Keycards Instead of Master Keys</h3>
+<p>Shared wiring solves integration, yet it opens a security trap if you reuse one broad API key across every tool server. No hotel hands a guest a master key that opens every suite, the front office, and the lobby safe just because they booked Suite 412.</p>
+<p>Stateless MCP blocks that risk with <strong>server-scoped tokens</strong>. Treat each token like a hotel keycard built for one door and one narrow role. A token issued for Northline’s HR payroll server (<code>https://hr-payroll.northline.internal/mcp</code>) must fail at once (<code>HTTP 401</code>) if sent to LedgerCore (<code>https://ledgercore.northline.internal/mcp</code>). That holds true even if the HR token claims a <code>"claims:write"</code> scope.<sup class="fn-ref" id="fnref-ch03-tool-design-as-api-engineering-and-m-3"><a href="#fn-ch03-tool-design-as-api-engineering-and-m-3" role="doc-noteref">3</a></sup></p>
+<p>Inside LedgerCore, scopes also split reading from spending. A read-only token (<code>tok_read_only_88a</code>) can call <code>server/discover</code>, <code>tools/list</code>, <code>convert_currency</code>, and <code>preview_or_submit_claim</code> with <code>dry_run=True</code> (<code>claims:preview</code>). The instant it tries <code>dry_run=False</code>, the server returns <code>HTTP 403</code> (<code>INSUFFICIENT_SCOPE</code>) before any handler runs.</p>
+<p>Trace that stateless flow—audience gate, scope check, read-only check, and idempotent commit—in <a class="xref" href="#fig-stateless-mcp-flow" title="Stateless MCP Host-Client-Server flow enforcing per-server token checks and dry-run checkpoints before live writes.">Figure 3.3</a>. (We’ll keep credentials plain here; in Chapter 5, you’ll tackle hostile MCP supply-chain attacks, confused deputies, and manifest pinning.)</p>
+<figure class="diagram-figure" id="fig-stateless-mcp-flow"><img src="../assets/diagrams/fig-ch03-tool-design-as-api-engineering-and-m-02.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch03-tool-design-as-api-engineering-and-m-02.svg" data-dark-src="../assets/diagrams/fig-ch03-tool-design-as-api-engineering-and-m-02-dark.svg" alt="Flowchart with seven nodes showing stateless MCP execution. TripTally Host sends a request through the MCP Client carrying a server-scoped token to the Token Audience and Scope Gate. Wrong server audience or missing scope branches to Reject with HTTP 401 or 403 and a recovery hint. Valid tokens branch at Method and Mode: discover, list, and dry-run calls route to Read-Only Dry Run with zero writes, while live commit calls holding claims write scope route to Idempotent LedgerCore Commit." /><figcaption>Figure 3.2: Stateless MCP Host-Client-Server flow enforcing per-server token checks and dry-run checkpoints before live writes.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart with seven nodes showing stateless MCP execution. TripTally Host sends a request through the MCP Client carrying a server-scoped token to the Token Audience and Scope Gate. Wrong server audience or missing scope branches to Reject with HTTP 401 or 403 and a recovery hint. Valid tokens branch at Method and Mode: discover, list, and dry-run calls route to Read-Only Dry Run with zero writes, while live commit calls holding claims write scope route to Idempotent LedgerCore Commit.</p></details></figure>
+
+<p>Notice how <a class="xref" href="#fig-stateless-mcp-flow" title="Stateless MCP Host-Client-Server flow enforcing per-server token checks and dry-run checkpoints before live writes.">Figure 3.3</a> doesn’t rely on model willpower. Even if a noisy turn asks to commit live under a read-only token, the gate halts it in fixed code and returns a clear hint.</p>
+<h3 id="walking-through-triptallys-stateless-mcp-server">Walking Through TripTally’s Stateless MCP Server</h3>
+<p>Open <code>StatelessMCPServer.handle_request</code> in <code>companion/ch03/triptally_mcp_tools.py</code>. All four guards—audience checks, stateless discovery, least-privilege scopes, and structured <code>ValidationError</code> recovery—live in one readable method:</p>
+<p><strong>Listing 3.5 — <code>ch03/triptally_mcp_tools.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">def</span><span class="w"> </span><span class="nf">handle_request</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">req</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Single stateless MCP 2026-07-28 HTTP turn."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">call_count</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">req_id</span> <span class="o">=</span> <span class="n">req</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"req-0"</span><span class="p">)</span>
+        <span class="n">method</span> <span class="o">=</span> <span class="n">req</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"method"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">grant</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tokens</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+
+        <span class="n">bad_aud</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">grant</span> <span class="ow">or</span> <span class="n">grant</span><span class="p">[</span><span class="s2">"aud"</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">RESOURCE_URL</span>
+        <span class="k">if</span> <span class="n">bad_aud</span><span class="p">:</span>  <span class="err">③</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"http_status"</span><span class="p">:</span> <span class="mi">401</span><span class="p">,</span>
+                <span class="s2">"www_authenticate"</span><span class="p">:</span> <span class="p">(</span>
+                    <span class="sa">f</span><span class="s1">'Bearer resource_metadata="</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">META_URL</span><span class="si">}</span><span class="s1">"'</span>
+                    <span class="s1">', error="invalid_token"'</span>
+                <span class="p">),</span>
+                <span class="s2">"error_code"</span><span class="p">:</span> <span class="s2">"AUDIENCE_MISMATCH"</span><span class="p">,</span>
+                <span class="s2">"next_action"</span><span class="p">:</span> <span class="p">(</span>
+                    <span class="s2">"Request a token scoped to "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">RESOURCE_URL</span><span class="si">}</span><span class="s2"> before retrying."</span>
+                <span class="p">),</span>
+            <span class="p">}</span>
+
+        <span class="n">params</span> <span class="o">=</span> <span class="n">req</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rpc_err</span><span class="p">(</span><span class="n">req_id</span><span class="p">,</span> <span class="o">-</span><span class="mi">32602</span><span class="p">,</span> <span class="s2">"Invalid params"</span><span class="p">)</span>
+
+        <span class="n">meta</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"_meta"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">ver</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">VER_KEY</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">meta</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="n">ver_required</span> <span class="o">=</span> <span class="n">method</span> <span class="o">!=</span> <span class="s2">"server/discover"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">ver_required</span> <span class="ow">and</span> <span class="n">ver</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">SPEC_VERSION</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="n">ver</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ver</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">SPEC_VERSION</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rpc_err</span><span class="p">(</span>
+                <span class="n">req_id</span><span class="p">,</span>
+                <span class="o">-</span><span class="mi">32022</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"Unsupported protocol version: </span><span class="si">{</span><span class="n">ver</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">data</span><span class="o">=</span><span class="p">{</span>
+                    <span class="s2">"supported"</span><span class="p">:</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">SPEC_VERSION</span><span class="p">],</span>
+                    <span class="s2">"requested"</span><span class="p">:</span> <span class="n">ver</span><span class="p">,</span>
+                <span class="p">},</span>
+            <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"server/discover"</span><span class="p">:</span>  <span class="err">④</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"jsonrpc"</span><span class="p">:</span> <span class="s2">"2.0"</span><span class="p">,</span>
+                <span class="s2">"id"</span><span class="p">:</span> <span class="n">req_id</span><span class="p">,</span>
+                <span class="s2">"result"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"resultType"</span><span class="p">:</span> <span class="s2">"complete"</span><span class="p">,</span>
+                    <span class="s2">"supportedVersions"</span><span class="p">:</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">SPEC_VERSION</span><span class="p">],</span>
+                    <span class="s2">"capabilities"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"tools"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"listChanged"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
+                    <span class="p">},</span>
+                    <span class="s2">"ttlMs"</span><span class="p">:</span> <span class="mi">300000</span><span class="p">,</span>
+                    <span class="s2">"cacheScope"</span><span class="p">:</span> <span class="s2">"private"</span><span class="p">,</span>
+                    <span class="s2">"_meta"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">INFO_KEY</span><span class="p">:</span> <span class="p">{</span>
+                            <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"ledgercore-mcp"</span><span class="p">,</span>
+                            <span class="s2">"version"</span><span class="p">:</span> <span class="s2">"1.0.0"</span><span class="p">,</span>
+                        <span class="p">}</span>
+                    <span class="p">},</span>
+                <span class="p">},</span>
+            <span class="p">}</span>
+
+        <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"tools/list"</span><span class="p">:</span>  <span class="err">⑤</span>
+            <span class="n">visible</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">spec</span>
+                <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">ledger</span><span class="o">.</span><span class="n">TOOL_SPECS</span>
+                <span class="k">if</span> <span class="n">grant</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]</span>
+                <span class="o">&amp;</span> <span class="bp">self</span><span class="o">.</span><span class="n">ledger</span><span class="o">.</span><span class="n">TOOL_LIST_SCOPES</span><span class="p">[</span><span class="n">spec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]]</span>
+            <span class="p">]</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"jsonrpc"</span><span class="p">:</span> <span class="s2">"2.0"</span><span class="p">,</span>
+                <span class="s2">"id"</span><span class="p">:</span> <span class="n">req_id</span><span class="p">,</span>
+                <span class="s2">"result"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"resultType"</span><span class="p">:</span> <span class="s2">"complete"</span><span class="p">,</span>
+                    <span class="s2">"tools"</span><span class="p">:</span> <span class="n">visible</span><span class="p">,</span>
+                    <span class="s2">"ttlMs"</span><span class="p">:</span> <span class="mi">300000</span><span class="p">,</span>
+                    <span class="s2">"cacheScope"</span><span class="p">:</span> <span class="s2">"private"</span><span class="p">,</span>
+                <span class="p">},</span>
+            <span class="p">}</span>
+
+        <span class="k">if</span> <span class="n">method</span> <span class="o">!=</span> <span class="s2">"tools/call"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rpc_err</span><span class="p">(</span>
+                <span class="n">req_id</span><span class="p">,</span> <span class="o">-</span><span class="mi">32601</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Method not found: </span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+        <span class="n">tool_name</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">tool_args</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"arguments"</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tool_args</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rpc_err</span><span class="p">(</span>
+                <span class="n">req_id</span><span class="p">,</span> <span class="o">-</span><span class="mi">32602</span><span class="p">,</span> <span class="s2">"arguments must be an object"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">tool_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_handlers</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rpc_err</span><span class="p">(</span>
+                <span class="n">req_id</span><span class="p">,</span> <span class="o">-</span><span class="mi">32602</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Unknown tool: </span><span class="si">{</span><span class="n">tool_name</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+        <span class="n">needed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ledger</span><span class="o">.</span><span class="n">TOOL_SCOPES</span><span class="p">[</span><span class="n">tool_name</span><span class="p">]</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">tool_name</span> <span class="o">==</span> <span class="s2">"preview_or_submit_claim"</span>
+            <span class="ow">and</span> <span class="n">tool_args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dry_run"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+        <span class="p">):</span>
+            <span class="n">needed</span> <span class="o">=</span> <span class="s2">"claims:preview"</span>
+
+        <span class="k">if</span> <span class="n">needed</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">grant</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]:</span>  <span class="err">⑥</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"http_status"</span><span class="p">:</span> <span class="mi">403</span><span class="p">,</span>
+                <span class="s2">"www_authenticate"</span><span class="p">:</span> <span class="p">(</span>
+                    <span class="sa">f</span><span class="s1">'Bearer resource_metadata="</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">META_URL</span><span class="si">}</span><span class="s1">"'</span>
+                    <span class="sa">f</span><span class="s1">', scope="</span><span class="si">{</span><span class="n">needed</span><span class="si">}</span><span class="s1">"'</span>
+                    <span class="s1">', error="insufficient_scope"'</span>
+                <span class="p">),</span>
+                <span class="s2">"error_code"</span><span class="p">:</span> <span class="s2">"INSUFFICIENT_SCOPE"</span><span class="p">,</span>
+                <span class="s2">"next_action"</span><span class="p">:</span> <span class="p">(</span>
+                    <span class="s2">"Use dry_run=true with a preview token or "</span>
+                    <span class="s2">"escalate to a write-scoped flow."</span>
+                <span class="p">),</span>
+            <span class="p">}</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_handlers</span><span class="p">[</span><span class="n">tool_name</span><span class="p">](</span><span class="n">tool_args</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">ValidationError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">first</span> <span class="o">=</span> <span class="n">exc</span><span class="o">.</span><span class="n">errors</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">loc</span> <span class="o">=</span> <span class="s2">"."</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">first</span><span class="p">[</span><span class="s2">"loc"</span><span class="p">])</span> <span class="ow">or</span> <span class="s2">"args"</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="n">ToolError</span><span class="p">(</span>
+                <span class="n">error_code</span><span class="o">=</span><span class="s2">"INVALID_ARGUMENTS"</span><span class="p">,</span>
+                <span class="n">message</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Field '</span><span class="si">{</span><span class="n">loc</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="n">first</span><span class="p">[</span><span class="s1">'msg'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">next_action</span><span class="o">=</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Fix '</span><span class="si">{</span><span class="n">loc</span><span class="si">}</span><span class="s2">' to match </span><span class="si">{</span><span class="n">tool_name</span><span class="si">}</span><span class="s2"> schema "</span>
+                    <span class="s2">"from tools/list and retry."</span>
+                <span class="p">),</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">model_dump</span><span class="p">()</span>
+
+        <span class="n">is_err</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">outcome</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tool_result</span><span class="p">(</span><span class="n">req_id</span><span class="p">,</span> <span class="n">outcome</span><span class="p">,</span> <span class="n">is_err</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">3</span> Before parsing tool args, <code>bad_aud</code> checks that the token’s audience matches <code>https://ledgercore.northline.internal/mcp</code>. An HR payroll token stops here with <code>HTTP 401</code> (<code>AUDIENCE_MISMATCH</code>).</li>
+<li><span class="code-ann-badge">4</span> <code>server/discover</code> finishes in one stateless hop (<code>resultType: "complete"</code>), returning <code>supportedVersions: ["2026-07-28"]</code> and private cache hints (<code>ttlMs: 300000</code>) with zero sticky session state. Non-discover calls must also carry <code>_meta["io.modelcontextprotocol/protocolVersion"]</code>, or they fail with <code>-32022</code> and a structured <code>data</code> payload listing supported versions.</li>
+<li><span class="code-ann-badge">5</span> <code>tools/list</code> filters <code>TOOL_SPECS</code> against <code>grant["scopes"]</code> and returns <code>resultType: "complete"</code> with <code>cacheScope: "private"</code>. A read-only token never even sees <code>escalate_to_finance</code> in its tool menu.</li>
+<li><span class="code-ann-badge">6</span> For <code>preview_or_submit_claim</code>, the server asks only for <code>claims:preview</code> when <code>dry_run</code> is <code>True</code> (or omitted), and enforces <code>claims:write</code> when <code>dry_run</code> is <code>False</code>. Missing scopes return <code>HTTP 403</code> with a <code>next_action</code> hint.</li>
+</ul>
+<p>Check the <code>except ValidationError</code> block right below <code>&lt;6&gt;</code>. If a model sends a bogus date (<code>2026-99-99</code>) or negative amount inside <code>tools/call</code>, the server catches Pydantic’s error and emits a structured <code>ToolError</code> (<code>INVALID_ARGUMENTS</code>) naming the exact bad field.</p>
+<p>Run <code>companion/ch03/triptally_mcp_tools.py</code> offline and inspect every line of its output:</p>
+<div class="codehilite"><pre><span></span><code>[discover] type=complete versions=['2026-07-28'] server=ledgercore-mcp@1.0.0 visible_tools=3 cache=private:300000ms
+[audience] http=401 code=AUDIENCE_MISMATCH
+[fx] CAD 189.50 -&gt; USD 140.23 quote=FXQ-2026-CAD-0001 ttl=600s
+[preview] mode=dry_run_preview would_write=True mutated=False key=submit_claim:EMP-1042:INV-CA-2026-007-2679
+[least-priv] http=403 code=INSUFFICIENT_SCOPE
+[commit] first=CLM-0001 replayed=False | post-ttl-retry=CLM-0001 replayed=True | RCP-008-rescan=CLM-0001 replayed=True rows=1
+[stale-fx] isError=True code=STALE_OR_INVALID_QUOTE -&gt; Call convert_currency(amount='58.90', currency='CAD') for a fresh rate_quote_id, then dry_run.
+[bench] receipts=48 schema_toks=1590-&gt;1093 calls=254-&gt;125(direct=88) failures=11-&gt;0 filed=37 escalated=8 deduped=3 fig=tool_surface_tradeoff.svg
+</code></pre></div>
+
+<p>Walk through lines 1 through 6 of that trace:</p>
+<ol>
+<li>Line 1 (<code>[discover]</code>) confirms a stateless reply from <code>ledgercore-mcp@1.0.0</code> on spec <code>2026-07-28</code>. Notice <code>visible_tools=3</code> under <code>tok_read_only_88a</code> (<code>escalate_to_finance</code> is hidden) with private 5-minute (<code>300000ms</code>) list caching.</li>
+<li>Next, <code>[audience]</code> proves cross-server isolation: <code>tok_other_hr_server_99z</code> fails right away with <code>http=401 code=AUDIENCE_MISMATCH</code>.</li>
+<li>Currency conversion (<code>[fx]</code>) turns Kenji’s Toronto hotel bill (<code>CAD 189.50</code>) into <code>USD 140.23</code> with <code>Decimal</code> math and mints <code>FXQ-2026-CAD-0001</code> (<code>ttl=600s</code>).</li>
+<li>Dry-run testing (<code>[preview]</code>) runs <code>dry_run=True</code> under <code>tok_read_only_88a</code>, showing <code>would_write=True</code>, <code>mutated=False</code>, and <code>key=submit_claim:EMP-1042:INV-CA-2026-007-2679</code>.</li>
+<li>Scope enforcement (<code>[least-priv]</code>) tests that same read-only token on <code>dry_run=False</code>, and the gate blocks it cleanly (<code>http=403 code=INSUFFICIENT_SCOPE</code>).</li>
+<li>Live filing (<code>[commit]</code>) uses <code>tok_triptally_agent_42f</code> to save <code>CLM-0001</code> once (<code>replayed=False</code>). Even after <code>ledger.clock_sec</code> jumps to <code>700</code> seconds—past the 600-second TTL—retrying that committed call replays <code>CLM-0001</code> (<code>replayed=True</code>). Kenji’s duplicate scan (<code>RCP-008</code>, same invoice <code>INV-CA-2026-007-2679</code>) also replays <code>CLM-0001</code>, leaving <code>rows=1</code>.</li>
+</ol>
+<p>Look closely at line 7 (<code>[stale-fx]</code>), though. A new receipt (<code>RCP-010</code>, King Street Bistro for 58.90 CAD) arrives carrying that expired <code>FXQ-2026-CAD-0001</code> quote ID. The server won’t commit it—it replies <code>STALE_OR_INVALID_QUOTE</code> with exact recovery steps. Handling stale quotes cleanly—and auditing every tool against a 7-point checklist—wraps up Part I next.</p>
+<h2 id="sec-tool-checklist">3.4 Stale Quotes and a Seven-Point Checklist for Tool Contracts</h2>
+<p>Even an idempotent, least-privilege MCP tool hides one last real-world trap: external prices keep moving between your dry run and your live commit.</p>
+<p>Trace Kenji’s Toronto dinner slip (<code>RCP-010</code>, King Street Bistro for 58.90 CAD). TripTally runs <code>convert_currency</code>, gets quote <code>FXQ-2026-CAD-0001</code> (600-second TTL), and checks the USD total with <code>dry_run=True</code>. Now suppose a slow network or human review pauses the job for 12 minutes. By <code>clock_sec=700</code>, exchange rates may have moved and newer quotes exist.</p>
+<p>A naive backend hides that delay by grabbing the latest live rate at commit time. That shortcut breaks the whole point of <code>dry_run=True</code>: the dollar figure you checked before approval doesn’t match the figure saved to the ledger. Worse, a bill sitting near Northline’s 250.00 USD cap can clear dry run and silently breach the cap at commit time.</p>
+<p>Look at how <code>ScopedLedgerCore.preview_or_submit_claim</code> in <code>companion/ch03/triptally_mcp_tools.py</code> closes both the retry hazard and the stale-quote hazard in strict order:</p>
+<p><strong>Listing 3.6 — <code>ch03/triptally_mcp_tools.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">def</span><span class="w"> </span><span class="nf">preview_or_submit_claim</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">raw</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">args</span> <span class="o">=</span> <span class="n">ClaimToolArgs</span><span class="p">(</span><span class="o">**</span><span class="n">raw</span><span class="p">)</span>
+        <span class="n">idem_key</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"submit_claim:</span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">employee_id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">invoice_id</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">esc_key</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"escalate:</span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">employee_id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">invoice_id</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">digest</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_payload_hash</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
+
+        <span class="n">saved</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">idempotency_store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">idem_key</span><span class="p">)</span>  <span class="err">⑦</span>
+        <span class="k">if</span> <span class="n">saved</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">saved</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">digest</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">ToolError</span><span class="p">(</span>
+                    <span class="n">error_code</span><span class="o">=</span><span class="s2">"IDEMPOTENCY_CONFLICT"</span><span class="p">,</span>
+                    <span class="n">message</span><span class="o">=</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Key </span><span class="si">{</span><span class="n">idem_key</span><span class="si">}</span><span class="s2"> already committed with "</span>
+                        <span class="s2">"different payload fields."</span>
+                    <span class="p">),</span>
+                    <span class="n">next_action</span><span class="o">=</span><span class="p">(</span>
+                        <span class="s2">"Do not overwrite; call "</span>
+                        <span class="s2">"escalate_to_finance to resolve drift."</span>
+                    <span class="p">),</span>
+                <span class="p">)</span><span class="o">.</span><span class="n">model_dump</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">dry_run</span><span class="p">:</span>
+                <span class="k">return</span> <span class="p">{</span>
+                    <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                    <span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"dry_run_preview"</span><span class="p">,</span>
+                    <span class="s2">"idempotency_key"</span><span class="p">:</span> <span class="n">idem_key</span><span class="p">,</span>
+                    <span class="s2">"already_committed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                    <span class="s2">"claim_id"</span><span class="p">:</span> <span class="n">saved</span><span class="p">[</span><span class="s2">"response"</span><span class="p">][</span><span class="s2">"claim_id"</span><span class="p">],</span>
+                    <span class="s2">"would_write"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                    <span class="s2">"ledger_mutated"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                <span class="p">}</span>
+            <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">saved</span><span class="p">[</span><span class="s2">"response"</span><span class="p">],</span> <span class="s2">"replayed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+
+        <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">currency</span> <span class="o">==</span> <span class="s2">"USD"</span> <span class="ow">and</span> <span class="n">args</span><span class="o">.</span><span class="n">rate_quote_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">rate</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"1.00"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">quote</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_quotes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                <span class="n">args</span><span class="o">.</span><span class="n">rate_quote_id</span> <span class="ow">or</span> <span class="s2">""</span>
+            <span class="p">)</span>
+            <span class="n">stale</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">quote</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="ow">or</span> <span class="n">quote</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">args</span><span class="o">.</span><span class="n">currency</span>
+                <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock_sec</span> <span class="o">&gt;=</span> <span class="n">quote</span><span class="p">[</span><span class="s2">"exp"</span><span class="p">]</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">stale</span><span class="p">:</span>  <span class="err">⑧</span>
+                <span class="k">return</span> <span class="n">ToolError</span><span class="p">(</span>
+                    <span class="n">error_code</span><span class="o">=</span><span class="s2">"STALE_OR_INVALID_QUOTE"</span><span class="p">,</span>
+                    <span class="n">message</span><span class="o">=</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Quote </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">rate_quote_id</span><span class="si">}</span><span class="s2"> is expired "</span>
+                        <span class="sa">f</span><span class="s2">"or does not match </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">currency</span><span class="si">}</span><span class="s2">."</span>
+                    <span class="p">),</span>
+                    <span class="n">next_action</span><span class="o">=</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Call convert_currency(amount="</span>
+                        <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">amount</span><span class="si">}</span><span class="s2">', currency="</span>
+                        <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">currency</span><span class="si">}</span><span class="s2">') for a fresh "</span>
+                        <span class="s2">"rate_quote_id, then dry_run."</span>
+                    <span class="p">),</span>
+                <span class="p">)</span><span class="o">.</span><span class="n">model_dump</span><span class="p">()</span>
+            <span class="n">rate</span> <span class="o">=</span> <span class="n">quote</span><span class="p">[</span><span class="s2">"rate"</span><span class="p">]</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">7</span> Checking <code>self.idempotency_store</code> <em>first</em>—before quote expiration—means a late retry of an already-saved claim (<code>CLM-0001</code> at <code>700s</code>) still replays cleanly instead of hitting a false stale-quote error.</li>
+<li><span class="code-ann-badge">8</span> For any new foreign claim, the server checks that <code>rate_quote_id</code> exists, matches <code>args.currency</code>, and hasn’t reached <code>quote["exp"]</code> (<code>clock_sec &gt;= quote["exp"]</code> marks it expired). An expired quote stops with <code>STALE_OR_INVALID_QUOTE</code> and tells the client to fetch a fresh quote and dry-run again.</li>
+</ul>
+<p>That check order is easy to miss on a whiteboard and priceless when you’re on duty. Saved claims replay cleanly across your retention window, backed by a permanent ledger unique constraint. Meanwhile, new claims never drift quietly away from their dry-run rate.<sup class="fn-ref" id="fnref-ch03-tool-design-as-api-engineering-and-m-4"><a href="#fn-ch03-tool-design-as-api-engineering-and-m-4" role="doc-noteref">4</a></sup></p>
+<h3 id="hands-on-refactor-combine-chapter-2-schemas-with-chapter-3-safety">Hands-On Refactor: Combine Chapter 2 Schemas with Chapter 3 Safety</h3>
+<p>Before you lock your checklist, wire both chapters together in code. Open <code>companion/exercises/ch03/exercise_idempotent_tool_starter.py</code>. <code>ClaimRequest</code> already runs Chapter 2’s strict Pydantic v2 checks, while <code>SafeClaimTool.submit_claim</code> raises <code>NotImplementedError</code>.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Wire Idempotency, Drift Checks, and Honest Dry Runs</div><div class="callout-body"><p>Edit <code>companion/exercises/ch03/exercise_idempotent_tool_starter.py</code> and finish <code>TODO 1</code> through <code>TODO 4</code> in <code>SafeClaimTool.submit_claim</code>:</p>
+<ol>
+<li>Build a fixed key (<code>submit_claim:{req.employee_id}:{req.invoice_id}</code>) and compute the full 64-hex SHA-256 digest with <code>self._payload_hash(req)</code>.</li>
+<li>Check <code>self.idem_store</code> first—even when <code>req.dry_run</code> is <code>True</code>. Return <code>IDEMPOTENCY_CONFLICT</code> on a digest mismatch, <code>would_write=False</code> on a post-commit dry run, or <code>{**saved["response"], "replayed": True}</code> on an exact retry or <code>RCP-008</code> rescan.</li>
+<li>Convert <code>req.amount</code> to USD using <code>Decimal</code> math (<code>ROUND_HALF_UP</code>) and block totals over <code>USD 250.00</code> with <code>CAP_EXCEEDED</code>. That confirms <code>GBP 220.00</code> (<code>USD 279.40</code>) is blocked post-FX, reinforcing Chapter 2’s currency lesson.</li>
+<li>Return a read-only result (<code>would_write=True, ledger_mutated=False</code>) when <code>req.dry_run</code> is <code>True</code>, or save 1 claim row and store both digest and response in <code>self.idem_store</code>.</li>
+</ol>
+<p>Run <code>python companion/exercises/ch03/exercise_idempotent_tool_starter.py</code> until all 6 checks pass, then compare with <code>companion/solutions/ch03/exercise_idempotent_tool_solution.py</code>.</p></div></aside>
+
+<p>Run the verified solution and you’ll confirm every branch—pre-commit dry run, single commit, <code>RCP-008</code> replay, post-commit dry run (<code>would_write=False</code>), drift conflict, and post-FX <code>GBP 220.00</code> cap rejection:</p>
+<div class="codehilite"><pre><span></span><code>[preview] before=True after=False
+[commit] first=CLM-0001 rescan_replayed=True rows=1
+[guards] drift=IDEMPOTENCY_CONFLICT gbp_over=CAP_EXCEEDED
+All Ch 3 idempotent tool checks passed!
+</code></pre></div>
+
+<p>Now apply those rules to a design audit that mixes Chapter 1’s ladder, Chapter 2’s schemas, and Chapter 3’s least-privilege walls.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Audit Challenge: Shrinking a 14-Tool CRUD Expense Server</div><div class="callout-body"><p>A teammate proposes a 14-tool MCP server wrapping 7 tables (<code>claims</code>, <code>receipts</code>, <code>employees</code>, <code>fx_rates</code>, <code>policies</code>, <code>approvals</code>, <code>bank_payouts</code>). It exposes <code>get_&lt;table&gt;</code> and <code>upsert_&lt;table&gt;</code> for each table under one shared token, and errors return raw HTTP 400 or 500 text.</p>
+<p>Before opening the worked answer, sketch your fix. Which tools vanish, which 4 task-centric tools stay, how should scopes and dry runs split, and which receipts skip the loop completely?</p></div></aside>
+
+<details class="hint-box"><summary>Show Worked Audit &amp; Redesign</summary><div class="hint-body"><ol>
+<li><strong>Keep simple domestic flows off the loop (Chapter 1):</strong> Clean USD slips under 250.00 USD stay on a fixed workflow. Never give an agent loop live bank-payout tools when a fixed script works.</li>
+<li><strong>Delete raw table mirrors and <code>bank_payouts</code> writes:</strong> Drop <code>upsert_employees</code>, <code>upsert_policies</code>, and <code>upsert_bank_payouts</code>. Cutting 10 unneeded tools trims schema bloat and shrinks blast radius right away.</li>
+<li><strong>Replace the 14 endpoints with 4 scoped, Pydantic-checked tools (Chapters 2 &amp; 3):</strong></li>
+<li>Read policy rules via <code>lookup_policy</code> (<code>policy:read</code>, paged <code>page_size &lt;= 5</code>).</li>
+<li>Convert foreign totals with <code>convert_currency</code> (<code>fx:read</code>, <code>Decimal</code> math returning a TTL-bound <code>rate_quote_id</code>).</li>
+<li>File or dry-run claims through <code>preview_or_submit_claim</code> (<code>claims:preview</code> for default <code>dry_run=True</code>, <code>claims:write</code> for <code>dry_run=False</code>, invoice idempotency key, SHA-256 drift guard, and <code>next_action</code> hints).</li>
+<li>Queue exceptions with <code>escalate_to_finance</code> (<code>finance:escalate</code>, idempotent ticket queue with zero payouts).</li>
+<li><strong>Pin tokens per MCP server:</strong> Swap the master token for server-scoped tokens so read-only clients can’t flip <code>dry_run=False</code> and other services can’t reuse LedgerCore keys.</li>
+</ol></div></details>
+
+<h3 id="the-seven-point-tool-contract-readiness-checklist">The Seven-Point Tool-Contract Readiness Checklist</h3>
+<p>Before you register any new tool with your harness or MCP server, check all 7 gates:</p>
+<ol>
+<li><strong>Shrink to task-centric jobs:</strong> Replace raw CRUD mirrors with a few domain tools and crisp 3–4 sentence descriptions <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+<li><strong>Validate inputs strictly:</strong> Enforce Pydantic v2 schemas (<code>Decimal</code> money, <code>Literal</code> enums, strict dates) before any logic runs.</li>
+<li><strong>Make writes and escalations idempotent:</strong> Use fixed business keys, save a full SHA-256 digest, replay exact matches, and reject drift loudly.</li>
+<li><strong>Default writes to <code>dry_run=True</code>:</strong> Let your agent test every policy rule and cap without editing live rows or running totals.</li>
+<li><strong>Enforce least privilege per server:</strong> Pin tokens to one MCP server audience and split read/dry-run scopes from live write scopes <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>.</li>
+<li><strong>Return actionable errors:</strong> Swap opaque HTTP 400s for <code>error_code</code> and <code>next_action</code> hints so models stop blind retry storms.</li>
+<li><strong>Expire quotes and page results:</strong> Bind live rates to TTL-checked quote IDs and cap list sizes so stale prices and giant payloads can’t sneak in.</li>
+</ol>
+<aside class="callout callout-recap" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h9a1 1 0 0 1 1 1v11.5L8 11.3l-5.5 3.2V3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>Part I Milestones and What Breaks Next</div><div class="callout-body"><ul>
+<li><strong>Loops, schemas, and tool contracts form one harness:</strong> Chapter 1 fenced autonomy behind fixed workflows and step caps, Chapter 2 locked arguments behind Pydantic v2 schemas, and Chapter 3 turned live writes into idempotent, least-privilege, stateless MCP tools.</li>
+<li><strong>Quick check (from Chapter 1):</strong> When a clean domestic USD receipt arrives under 250.00 USD, why keep it on Chapter 1’s fixed workflow even now that your MCP tools are idempotent and dry-run safe? <em>(Climbing the ladder adds latency, token spend, and compounding step failure without solving any problem fixed code can’t handle directly.)</em></li>
+<li><strong>Ahead in Part II:</strong> With your bounded loop and MCP contracts ready, Part II tests TripTally against bloated prompts, untrusted inputs, and tight spending limits.</li>
+</ul></div></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch03-tool-design-as-api-engineering-and-m-1" role="doc-footnote">Three real-world wrinkles matter outside this offline demo. Northline’s synthetic IDs (<code>INV-CA-2026-007-2679</code>) are globally unique, whereas real merchants issue colliding numbers like <code>#1042</code>. Include a normalized merchant ID in live keys (<code>submit_claim:{employee_id}:{merchant_id}:{invoice_id}</code>). Multi-pod servers also pair a DB <code>UNIQUE</code> constraint with an <code>IN_PROGRESS</code> lock (<code>409 Conflict</code> on racing retries). For external payment rails outside your local DB transaction, add a transactional outbox. <a class="fn-back" href="#fnref-ch03-tool-design-as-api-engineering-and-m-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-tool-design-as-api-engineering-and-m-2" role="doc-footnote">Binary floats emit subtle tails in Python: <code>json.dumps(68.50 * 1.10)</code> (Kenji’s <code>RCP-011</code>) prints <code>75.35000000000001</code>, and <code>224.00 * 1.10</code> prints <code>246.40000000000003</code>. <code>Decimal</code> with <code>ROUND_HALF_UP</code> keeps cents exact. One caveat: Pydantic v2 emits <code>anyOf: [number, string]</code> for <code>Decimal</code> in <code>model_json_schema()</code>. Strict LLM tool compilers sometimes reject that union, so expose money as a regex string (<code>"189.50"</code>) or integer cents there. <a class="fn-back" href="#fnref-ch03-tool-design-as-api-engineering-and-m-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-tool-design-as-api-engineering-and-m-3" role="doc-footnote"><code>self._tokens</code> mimics verified token claims offline with zero setup. Live MCP servers check OAuth 2.1 tokens at the HTTP layer via JSON Web Key Sets (JWKS) or introspection, keeping <code>401</code>/<code>403</code> challenges out of JSON-RPC bodies. Under Streamable HTTP (<code>2026-07-28</code>), POST calls must send both <code>MCP-Protocol-Version</code> and <code>_meta["io.modelcontextprotocol/protocolVersion"]</code>, rejecting mismatches with <code>HTTP 400</code>. Gateways also read <code>Mcp-Method</code> and <code>Mcp-Name</code> headers. Public <code>server/discover</code> uses <code>cacheScope: "public"</code>; ours uses <code>"private"</code> behind a bearer token. <a class="fn-back" href="#fnref-ch03-tool-design-as-api-engineering-and-m-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-tool-design-as-api-engineering-and-m-4" role="doc-footnote">Production idempotency response caches typically expire after a fixed retention window (such as 24 hours to 30 days) to bound storage. Permanent deduplication lives in a database <code>UNIQUE</code> constraint on the ledger’s business key. <a class="fn-back" href="#fnref-ch03-tool-design-as-api-engineering-and-m-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch02.html">&larr; The Bounded Agent Loop and Strict Schemas</a><a href="ch04.html">Memory Hygiene and Beating Context Rot &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

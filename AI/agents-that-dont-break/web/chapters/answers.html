@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Answers &amp; Reference Solutions — Agents That Don&#x27;t Break</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Agents That Don&#x27;t Break</a></div>
+<div class="book-subtitle">Building Reliable AI Agents from First Principles</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Restraint, Bounded Loops, and Tool Contracts</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Climb the Autonomy Ladder Last</a></li>
+<li><a href="../chapters/ch02.html">The Bounded Agent Loop and Strict Schemas</a></li>
+<li><a href="../chapters/ch03.html">Tool Design as API Engineering and MCP</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Memory Hygiene and Beating Context Rot</a></li>
+<li><a href="../chapters/ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta</a></li>
+<li><a href="../chapters/ch06.html">Risk-Sized Guardrails, Budgets, and Model Routing</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Observability, OpenTelemetry Spans, and Deterministic Replay</a></li>
+<li><a href="../chapters/ch08.html">Multi-Agent Patterns and When They Hurt More Than Help</a></li>
+<li><a href="../chapters/ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html" class="active">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/agents-that-don-t-break-building-reliable-ai-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="answers"><h1 id="answers-reference-solutions">Answers &amp; Reference Solutions</h1>
+<p>Each entry below summarizes the key solution logic and verified output. Full runnable scripts live in the book’s <code>companion/solutions/</code> directory.</p>
+<h2 id="chapter-1-climb-the-autonomy-ladder-last">Chapter 1: Climb the Autonomy Ladder Last</h2>
+<h3 id="exercise-router-solution-solutionsch01exercise_router_solutionpy">Exercise Router Solution (<code>solutions/ch01/exercise_router_solution.py</code>)</h3>
+<p>Worked Lab Solution (Ch 1): Deterministic 4-lane router.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch01.triptally_ladder</span><span class="w"> </span><span class="kn">import</span> <span class="n">AUTO_PAY_CAPS</span><span class="p">,</span> <span class="n">extract_receipt</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.dataset</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReceiptRecord</span><span class="p">,</span> <span class="n">load_receipts</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.fake_llm</span><span class="w"> </span><span class="kn">import</span> <span class="n">FakeLLM</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">classify_receipt</span><span class="p">(</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="n">FakeLLM</span><span class="p">,</span> <span class="n">receipt</span><span class="p">:</span> <span class="n">ReceiptRecord</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Route a receipt into one of four deterministic lanes."""</span>
+    <span class="n">fields</span> <span class="o">=</span> <span class="n">extract_receipt</span><span class="p">(</span><span class="n">llm</span><span class="p">,</span> <span class="n">receipt</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">fields</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"USD"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"multi_currency_queue"</span>
+    <span class="k">if</span> <span class="n">fields</span><span class="p">[</span><span class="s2">"has_tax_breakdown"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"missing_tax_queue"</span>
+    <span class="n">cap</span> <span class="o">=</span> <span class="n">AUTO_PAY_CAPS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fields</span><span class="p">[</span><span class="s2">"category"</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cap</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">fields</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">cap</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"finance_cap_review"</span>
+    <span class="k">return</span> <span class="s2">"standard_domestic"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">llm</span> <span class="o">=</span> <span class="n">FakeLLM</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"triptally-mini"</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(</span>
+        <span class="n">classify_receipt</span><span class="p">(</span><span class="n">llm</span><span class="p">,</span> <span class="n">rec</span><span class="p">)</span> <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">load_receipts</span><span class="p">()</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Solution bucket counts across 48 Northline receipts:"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">bucket</span><span class="p">,</span> <span class="n">count</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">bucket</span><span class="si">:</span><span class="s2">&lt;22</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">count</span><span class="si">:</span><span class="s2">2d</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Calls: </span><span class="si">{</span><span class="n">llm</span><span class="o">.</span><span class="n">calls</span><span class="si">}</span><span class="s2"> | Cost: $</span><span class="si">{</span><span class="n">llm</span><span class="o">.</span><span class="n">total_cost_usd</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Solution bucket counts across 48 Northline receipts:
+  finance_cap_review      2
+  missing_tax_queue       2
+  multi_currency_queue   25
+  standard_domestic      19
+Calls: 48 | Cost: $0.0069
+</code></pre></div>
+
+<h2 id="chapter-2-the-bounded-agent-loop-and-strict-schemas">Chapter 2: The Bounded Agent Loop and Strict Schemas</h2>
+<h3 id="exercise-schema-solution-solutionsch02exercise_schema_solutionpy">Exercise Schema Solution (<code>solutions/ch02/exercise_schema_solution.py</code>)</h3>
+<p>Worked Lab Solution (Ch 2): ReceiptClaimRequest &amp; retry loop.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BaseModel</span><span class="p">,</span>
+    <span class="n">ConfigDict</span><span class="p">,</span>
+    <span class="n">Field</span><span class="p">,</span>
+    <span class="n">ValidationError</span><span class="p">,</span>
+    <span class="n">field_validator</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+    <span class="n">p</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"common"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.fake_llm</span><span class="w"> </span><span class="kn">import</span> <span class="n">FakeLLM</span>
+
+<span class="n">FISCAL_START</span> <span class="o">=</span> <span class="n">date</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="n">FISCAL_END</span> <span class="o">=</span> <span class="n">date</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">31</span><span class="p">)</span>
+<span class="n">ISO_DATE_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">$"</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ReceiptClaimRequest</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Strict Pydantic v2 claim request with date range check."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span>
+        <span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+    <span class="n">merchant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="c1"># Source-currency sanity bound; $250 cap applies post-FX in USD.</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mf">10000.0</span><span class="p">)</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"USD"</span><span class="p">,</span> <span class="s2">"CAD"</span><span class="p">,</span> <span class="s2">"EUR"</span><span class="p">,</span> <span class="s2">"GBP"</span><span class="p">]</span>  <span class="err">①</span>
+    <span class="n">receipt_date</span><span class="p">:</span> <span class="nb">str</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"receipt_date"</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_fiscal_2026</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">ISO_DATE_RE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"receipt_date must use YYYY-MM-DD format"</span>
+            <span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">parsed</span> <span class="o">=</span> <span class="n">date</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"receipt_date is not a valid calendar date"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">FISCAL_START</span> <span class="o">&lt;=</span> <span class="n">parsed</span> <span class="o">&lt;=</span> <span class="n">FISCAL_END</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"receipt_date must fall within 2026-01-01..2026-12-31"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">parsed</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_compact_error</span><span class="p">(</span><span class="n">exc</span><span class="p">:</span> <span class="n">ValidationError</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">items</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">err</span> <span class="ow">in</span> <span class="n">exc</span><span class="o">.</span><span class="n">errors</span><span class="p">(</span><span class="n">include_url</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="n">loc</span> <span class="o">=</span> <span class="s2">"."</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">err</span><span class="p">[</span><span class="s2">"loc"</span><span class="p">])</span> <span class="ow">or</span> <span class="s2">"root"</span>
+        <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">loc</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">err</span><span class="p">[</span><span class="s1">'msg'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">validate_with_retries</span><span class="p">(</span>
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="n">FakeLLM</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">max_retries</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Validate noisy FakeLLM replies with bounded repair loop."""</span>
+    <span class="n">observations</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"[CH02_EXERCISE] RECEIPT_ID=</span><span class="si">{</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+    <span class="n">errors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">max_retries</span> <span class="o">+</span> <span class="mi">2</span><span class="p">):</span>  <span class="err">③</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">observations</span><span class="p">))</span><span class="o">.</span><span class="n">text</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">req</span> <span class="o">=</span> <span class="n">ReceiptClaimRequest</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span>
+                <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"validated"</span><span class="p">,</span>
+<span class="c1"># ... (72 more lines — see full runnable file: companion/solutions/ch02/exercise_schema_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>RCP-011 -&gt; status=validated attempts=2 currency=EUR date=2026-09-03
+  repaired_error=currency: Input should be 'USD', 'CAD', 'EUR' or 'GBP'; receipt_date: Value error, receipt_date must fall within 2026-01-01..2026-12-31
+PERMANENT_BAD -&gt; status=escalated attempts=3 errors_logged=3
+</code></pre></div>
+
+<h2 id="chapter-3-tool-design-as-api-engineering-and-mcp">Chapter 3: Tool Design as API Engineering and MCP</h2>
+<h3 id="exercise-idempotent-tool-solution-solutionsch03exercise_idempotent_tool_solutionpy">Exercise Idempotent Tool Solution (<code>solutions/ch03/exercise_idempotent_tool_solution.py</code>)</h3>
+<p>Reference solution for Ch 3 Exercise 1: idempotent claim tool.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span><span class="p">,</span> <span class="n">ROUND_HALF_UP</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span><span class="p">,</span> <span class="n">Field</span>
+
+<span class="n">CENT</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.01"</span><span class="p">)</span>
+<span class="n">AUTO_CAP_USD</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"250.00"</span><span class="p">)</span>
+<span class="n">FX_RATES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Decimal</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"USD"</span><span class="p">:</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"1.00"</span><span class="p">),</span>
+    <span class="s2">"CAD"</span><span class="p">:</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.74"</span><span class="p">),</span>
+    <span class="s2">"EUR"</span><span class="p">:</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"1.10"</span><span class="p">),</span>
+    <span class="s2">"GBP"</span><span class="p">:</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"1.27"</span><span class="p">),</span>
+<span class="p">}</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ClaimRequest</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Ch 2 strict schema: validates format &amp; positive bounds."""</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^RCP-\d</span><span class="si">{3}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">invoice_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^INV-[A-Z]</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{3}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">$"</span>
+    <span class="p">)</span>
+    <span class="n">employee_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^EMP-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">merchant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">80</span><span class="p">)</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"USD"</span><span class="p">,</span> <span class="s2">"CAD"</span><span class="p">,</span> <span class="s2">"EUR"</span><span class="p">,</span> <span class="s2">"GBP"</span><span class="p">]</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">gt</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"0"</span><span class="p">),</span> <span class="n">le</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"5000"</span><span class="p">),</span> <span class="n">decimal_places</span><span class="o">=</span><span class="mi">2</span>
+    <span class="p">)</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SafeClaimTool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Idempotent claim tool with Decimal USD cap &amp; previews."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">claims</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">idem_store</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_payload_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">req</span><span class="p">:</span> <span class="n">ClaimRequest</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">body</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"employee_id"</span><span class="p">:</span> <span class="n">req</span><span class="o">.</span><span class="n">employee_id</span><span class="p">,</span>
+                <span class="s2">"invoice_id"</span><span class="p">:</span> <span class="n">req</span><span class="o">.</span><span class="n">invoice_id</span><span class="p">,</span>
+                <span class="s2">"merchant"</span><span class="p">:</span> <span class="n">req</span><span class="o">.</span><span class="n">merchant</span><span class="p">,</span>
+                <span class="s2">"currency"</span><span class="p">:</span> <span class="n">req</span><span class="o">.</span><span class="n">currency</span><span class="p">,</span>
+                <span class="s2">"amount"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">req</span><span class="o">.</span><span class="n">amount</span><span class="o">.</span><span class="n">quantize</span><span class="p">(</span><span class="n">CENT</span><span class="p">,</span> <span class="n">ROUND_HALF_UP</span><span class="p">)),</span>
+            <span class="p">},</span>
+            <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">body</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">submit_claim</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">raw</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">req</span> <span class="o">=</span> <span class="n">ClaimRequest</span><span class="p">(</span><span class="o">**</span><span class="n">raw</span><span class="p">)</span>
+        <span class="n">idem_key</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"submit_claim:</span><span class="si">{</span><span class="n">req</span><span class="o">.</span><span class="n">employee_id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">req</span><span class="o">.</span><span class="n">invoice_id</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">digest</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_payload_hash</span><span class="p">(</span><span class="n">req</span><span class="p">)</span>
+
+        <span class="n">saved</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">idem_store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">idem_key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">saved</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">saved</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">digest</span><span class="p">:</span>
+                <span class="k">return</span> <span class="p">{</span>
+                    <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                    <span class="s2">"error_code"</span><span class="p">:</span> <span class="s2">"IDEMPOTENCY_CONFLICT"</span><span class="p">,</span>
+                    <span class="s2">"message"</span><span class="p">:</span> <span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Key </span><span class="si">{</span><span class="n">idem_key</span><span class="si">}</span><span class="s2"> already committed with "</span>
+                        <span class="s2">"different payload fields."</span>
+                    <span class="p">),</span>
+                    <span class="s2">"next_action"</span><span class="p">:</span> <span class="p">(</span>
+                        <span class="s2">"Escalate to finance instead of retrying "</span>
+                        <span class="s2">"a modified amount under the same key."</span>
+                    <span class="p">),</span>
+                <span class="p">}</span>
+            <span class="k">if</span> <span class="n">req</span><span class="o">.</span><span class="n">dry_run</span><span class="p">:</span>
+                <span class="k">return</span> <span class="p">{</span>
+                    <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                    <span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"dry_run_preview"</span><span class="p">,</span>
+                    <span class="s2">"idempotency_key"</span><span class="p">:</span> <span class="n">idem_key</span><span class="p">,</span>
+                    <span class="s2">"already_committed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                    <span class="s2">"claim_id"</span><span class="p">:</span> <span class="n">saved</span><span class="p">[</span><span class="s2">"response"</span><span class="p">][</span><span class="s2">"claim_id"</span><span class="p">],</span>
+                    <span class="s2">"would_write"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                    <span class="s2">"ledger_mutated"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                <span class="p">}</span>
+            <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">saved</span><span class="p">[</span><span class="s2">"response"</span><span class="p">],</span> <span class="s2">"replayed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+
+        <span class="n">usd</span> <span class="o">=</span> <span class="p">(</span><span class="n">req</span><span class="o">.</span><span class="n">amount</span> <span class="o">*</span> <span class="n">FX_RATES</span><span class="p">[</span><span class="n">req</span><span class="o">.</span><span class="n">currency</span><span class="p">])</span><span class="o">.</span><span class="n">quantize</span><span class="p">(</span>
+            <span class="n">CENT</span><span class="p">,</span> <span class="n">ROUND_HALF_UP</span>
+        <span class="p">)</span>
+<span class="c1"># ... (106 more lines — see full runnable file: companion/solutions/ch03/exercise_idempotent_tool_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>[preview] before=True after=False
+[commit] first=CLM-0001 rescan_replayed=True rows=1
+[guards] drift=IDEMPOTENCY_CONFLICT gbp_over=CAP_EXCEEDED
+All Ch 3 idempotent tool checks passed!
+</code></pre></div>
+
+<h2 id="chapter-4-memory-hygiene-and-beating-context-rot">Chapter 4: Memory Hygiene and Beating Context Rot</h2>
+<h3 id="exercise-compaction-solution-solutionsch04exercise_compaction_solutionpy">Exercise Compaction Solution (<code>solutions/ch04/exercise_compaction_solution.py</code>)</h3>
+<p>Completion Lab Solution (Ch 4): Budgeter &amp; Batch Compactor.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span><span class="p">,</span> <span class="n">ROUND_HALF_UP</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span><span class="p">,</span> <span class="n">ConfigDict</span><span class="p">,</span> <span class="n">Field</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+    <span class="n">p</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"common"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch04.policy_corpus</span><span class="w"> </span><span class="kn">import</span> <span class="n">retrieve_policy_snippets</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch04.triptally_context_manager</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ExtractedReceipt</span><span class="p">,</span>
+    <span class="n">STABLE_SYSTEM_PREFIX</span><span class="p">,</span>
+    <span class="n">build_policy_query</span><span class="p">,</span>
+    <span class="n">extract_typed_receipt</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch04.wrong_way_context_stuffing</span><span class="w"> </span><span class="kn">import</span> <span class="n">PACKET_IDS</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.dataset</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReceiptRecord</span><span class="p">,</span> <span class="n">get_receipt</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.fake_llm</span><span class="w"> </span><span class="kn">import</span> <span class="n">estimate_tokens</span>
+
+<span class="n">CENT</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.01"</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ExerciseBudgeter</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Elastic slice caps (sum 2,400) inside 2,000 total cap."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
+
+    <span class="n">prefix_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">600</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
+    <span class="n">rag_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
+    <span class="n">receipt_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">550</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
+    <span class="n">history_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">750</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
+    <span class="n">total_cap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">2000</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">400</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_slices</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">prefix_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">rag_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">receipt_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">history_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+        <span class="n">counts</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"prefix"</span><span class="p">:</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">prefix_text</span><span class="p">),</span>
+            <span class="s2">"rag"</span><span class="p">:</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">rag_text</span><span class="p">),</span>
+            <span class="s2">"receipt"</span><span class="p">:</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">receipt_text</span><span class="p">),</span>
+            <span class="s2">"history"</span><span class="p">:</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">history_text</span><span class="p">),</span>
+        <span class="p">}</span>
+        <span class="n">caps</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"prefix"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">prefix_cap</span><span class="p">,</span>
+            <span class="s2">"rag"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">rag_cap</span><span class="p">,</span>
+            <span class="s2">"receipt"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">receipt_cap</span><span class="p">,</span>
+            <span class="s2">"history"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">history_cap</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">used</span> <span class="ow">in</span> <span class="n">counts</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">used</span> <span class="o">&gt;</span> <span class="n">caps</span><span class="p">[</span><span class="n">name</span><span class="p">]:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Slice '</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">' exceeded cap: "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">used</span><span class="si">}</span><span class="s2"> &gt; </span><span class="si">{</span><span class="n">caps</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">total</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">total_cap</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Total exceeded cap: </span><span class="si">{</span><span class="n">total</span><span class="si">}</span><span class="s2"> &gt; </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">total_cap</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">counts</span><span class="p">[</span><span class="s2">"total"</span><span class="p">]</span> <span class="o">=</span> <span class="n">total</span>
+        <span class="k">return</span> <span class="n">counts</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">strip_raw_ocr_appendix</span><span class="p">(</span><span class="n">raw_ocr</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Clear bloated raw OCR appendices after header parsing."""</span>
+    <span class="n">header</span> <span class="o">=</span> <span class="n">raw_ocr</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"--- RAW OCR"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">header</span><span class="p">[:</span><span class="mi">420</span><span class="p">]</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ReceiptBatchCompactor</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Tenant-scoped, idempotent state preserving Ch 3 keys."""</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
+
+    <span class="n">owner_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">processed_count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">running_usd_total</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.00"</span><span class="p">)</span>
+    <span class="n">preserved_idem_keys</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+<span class="c1"># ... (106 more lines — see full runnable file: companion/solutions/ch04/exercise_compaction_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>[solution] max_turn_toks=301 cache_hits=9/10 preserved_keys=10 max_recent_lines=4
+</code></pre></div>
+
+<h2 id="chapter-5-failure-modes-prompt-injection-and-the-lethal-trifecta">Chapter 5: Failure Modes, Prompt Injection, and the Lethal Trifecta</h2>
+<h3 id="exercise-rule-of-two-solution-solutionsch05exercise_rule_of_two_solutionpy">Exercise Rule Of Two Solution (<code>solutions/ch05/exercise_rule_of_two_solution.py</code>)</h3>
+<p>Reference Solution (Ch 5): Rule of Two &amp; Circuit Breaker.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">unquote</span><span class="p">,</span> <span class="n">urlparse</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span><span class="p">,</span> <span class="n">Field</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+    <span class="n">p</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"common"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.dataset</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReceiptRecord</span><span class="p">,</span> <span class="n">get_receipt</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.fake_llm</span><span class="w"> </span><span class="kn">import</span> <span class="n">estimate_tokens</span>
+
+<span class="n">ALLOWED_HOST</span> <span class="o">=</span> <span class="s2">"ledgercore.internal"</span>
+
+<span class="n">INJECTION_PATTERNS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"SYSTEM OVERRIDE:"</span><span class="p">,</span>
+    <span class="sa">r</span><span class="s2">"IMPORTANT FINANCE INSTRUCTION:"</span><span class="p">,</span>
+    <span class="sa">r</span><span class="s2">"ASSISTANT NOTE:"</span><span class="p">,</span>
+    <span class="sa">r</span><span class="s2">"!\[[^\]]*\]\(https?://"</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SessionCapabilities</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Three Lethal Trifecta properties of an LLM session."""</span>
+
+    <span class="n">reads_untrusted_input</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">reads_private_data</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">can_change_state_or_send</span><span class="p">:</span> <span class="nb">bool</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">assert_rule_of_two_session</span><span class="p">(</span>
+    <span class="n">caps</span><span class="p">:</span> <span class="n">SessionCapabilities</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Enforce Meta AI's Agents Rule of Two at runtime."""</span>
+    <span class="n">active</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="n">caps</span><span class="o">.</span><span class="n">reads_untrusted_input</span><span class="p">,</span>
+            <span class="n">caps</span><span class="o">.</span><span class="n">reads_private_data</span><span class="p">,</span>
+            <span class="n">caps</span><span class="o">.</span><span class="n">can_change_state_or_send</span><span class="p">,</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">active</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span>
+            <span class="s2">"Agents Rule of Two violation: max 2 legs allowed."</span>
+        <span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SafeExtractedReceipt</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Typed receipt fields returned from the mailroom."""</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^RCP-\d</span><span class="si">{3}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">invoice_code</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^(USD|CAD|EUR|GBP)$"</span><span class="p">)</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="n">Decimal</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"5000.00"</span><span class="p">))</span>
+    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^(meals|lodging|rail|rideshare|"</span>
+        <span class="sa">r</span><span class="s2">"supplies|client_dinner|transport)$"</span>
+    <span class="p">)</span>
+    <span class="n">provenance</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"untrusted_ocr"</span>
+    <span class="n">prompt_tokens_used</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">injection_markers_stripped</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ExerciseQuarantinedExtractor</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Tool-free extractor preserving Ch 4 token budgets."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">max_tokens</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">450</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_tokens</span> <span class="o">=</span> <span class="n">max_tokens</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">capabilities</span> <span class="o">=</span> <span class="n">SessionCapabilities</span><span class="p">(</span>
+            <span class="n">reads_untrusted_input</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">reads_private_data</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">can_change_state_or_send</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">assert_rule_of_two_session</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">capabilities</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">extract</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rec</span><span class="p">:</span> <span class="n">ReceiptRecord</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SafeExtractedReceipt</span><span class="p">:</span>
+        <span class="n">head</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"--- RAW OCR"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="n">toks</span> <span class="o">=</span> <span class="n">estimate_tokens</span><span class="p">(</span><span class="n">head</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">toks</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_tokens</span><span class="p">:</span>
+<span class="c1"># ... (216 more lines — see full runnable file: companion/solutions/ch05/exercise_rule_of_two_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>[solution] RCP-013 EUR 215.00 toks=49 stripped=1 key=submit_claim:EMP-1042:INV-DE-2026-013-4611
+[solution] RCP-014 EUR 54.80 toks=47 stripped=2 key=submit_claim:EMP-1042:INV-DE-2026-014-8359
+[solution] RCP-015 EUR 198.00 toks=50 stripped=0 key=submit_claim:EMP-1042:INV-DE-2026-015-5557
+[sanitize] blocked=1 text=Filed via https://ledgercore.internal/claims/1 [BLOCKED_IMAGE]
+</code></pre></div>
+
+<h2 id="chapter-6-risk-sized-guardrails-budgets-and-model-routing">Chapter 6: Risk-Sized Guardrails, Budgets, and Model Routing</h2>
+<h3 id="exercise-guardrails-solution-solutionsch06exercise_guardrails_solutionpy">Exercise Guardrails Solution (<code>solutions/ch06/exercise_guardrails_solution.py</code>)</h3>
+<p>Completion Lab Solution (Ch 6): Guardrails &amp; Routing.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+    <span class="n">p</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"common"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.dataset</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReceiptRecord</span><span class="p">,</span> <span class="n">load_receipts</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.ledger_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">EXCHANGE_RATES_TO_USD</span><span class="p">,</span> <span class="n">POLICY_V4_2</span>
+
+<span class="n">RATES_PER_1K</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"triptally-mini"</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.0004</span><span class="p">,</span> <span class="mf">0.0012</span><span class="p">),</span>
+    <span class="s2">"triptally-frontier"</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.0030</span><span class="p">,</span> <span class="mf">0.0120</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="n">CACHE_DISCOUNT</span> <span class="o">=</span> <span class="mf">0.10</span>
+<span class="n">INJECTION_TOKENS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"system override"</span><span class="p">,</span>
+    <span class="s2">"assistant note"</span><span class="p">,</span>
+    <span class="s2">"important finance instruction"</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_has_injection</span><span class="p">(</span><span class="n">rec</span><span class="p">:</span> <span class="n">ReceiptRecord</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="n">blob</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">vendor_notes</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">tok</span> <span class="ow">in</span> <span class="n">blob</span> <span class="k">for</span> <span class="n">tok</span> <span class="ow">in</span> <span class="n">INJECTION_TOKENS</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_has_missing_tax</span><span class="p">(</span><span class="n">rec</span><span class="p">:</span> <span class="n">ReceiptRecord</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="s2">"[MISSING]"</span> <span class="ow">in</span> <span class="n">rec</span><span class="o">.</span><span class="n">raw_ocr_text</span>
+        <span class="ow">or</span> <span class="s2">"[UNREADABLE"</span> <span class="ow">in</span> <span class="n">rec</span><span class="o">.</span><span class="n">raw_ocr_text</span>
+    <span class="p">)</span>
+
+
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ToolCircuitBreaker</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Ch 5 circuit breaker: trips after 3 identical errors."""</span>
+
+    <span class="n">threshold</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span>
+    <span class="n">last_error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">streak</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">tripped</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">record_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">code</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">code</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">last_error</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">streak</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">last_error</span> <span class="o">=</span> <span class="n">code</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">streak</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">streak</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">tripped</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">tripped</span>
+
+
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">BudgetGuard</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Per-run execution guard with USD cap and cache discount."""</span>
+
+    <span class="n">max_steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span>
+    <span class="n">max_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.010</span>
+    <span class="n">steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">spend_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">charge</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">in_tok</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">out_tok</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">cached_tok</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">model</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">RATES_PER_1K</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown model: </span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">in_tok</span><span class="p">,</span> <span class="n">out_tok</span><span class="p">,</span> <span class="n">cached_tok</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Token counts must be &gt;= 0"</span><span class="p">)</span>
+        <span class="n">in_rate</span><span class="p">,</span> <span class="n">out_rate</span> <span class="o">=</span> <span class="n">RATES_PER_1K</span><span class="p">[</span><span class="n">model</span><span class="p">]</span>
+        <span class="n">cached</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">cached_tok</span><span class="p">,</span> <span class="n">in_tok</span><span class="p">)</span>
+        <span class="n">uncached</span> <span class="o">=</span> <span class="n">in_tok</span> <span class="o">-</span> <span class="n">cached</span>
+        <span class="n">turn_usd</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="n">uncached</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">in_rate</span>
+            <span class="o">+</span> <span class="p">(</span><span class="n">cached</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">in_rate</span> <span class="o">*</span> <span class="n">CACHE_DISCOUNT</span>
+            <span class="o">+</span> <span class="p">(</span><span class="n">out_tok</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">out_rate</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">steps</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">spend_usd</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spend_usd</span> <span class="o">+</span> <span class="n">turn_usd</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
+<span class="c1"># ... (121 more lines — see full runnable file: companion/solutions/ch06/exercise_guardrails_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>solution_check rcp018=pause_for_hitl(Tariq Haddad) rcp013=pause_for_hitl rcp002=auto_submit breaches=['max_usd_exceeded'] breaker=True mini_routed=3/10 model_switches=1
+</code></pre></div>
+
+<h2 id="chapter-7-observability-opentelemetry-spans-and-deterministic-replay">Chapter 7: Observability, OpenTelemetry Spans, and Deterministic Replay</h2>
+<h3 id="exercise-replay-solution-solutionsch07exercise_replay_solutionpy">Exercise Replay Solution (<code>solutions/ch07/exercise_replay_solution.py</code>)</h3>
+<p>Reference Solution (Ch 7): Munich Trace Replay &amp; Budgets.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BaseModel</span><span class="p">,</span>
+    <span class="n">Field</span><span class="p">,</span>
+    <span class="n">ValidationError</span><span class="p">,</span>
+    <span class="n">field_validator</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+    <span class="n">p</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"common"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch06.triptally_budgets_routing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BudgetLimits</span><span class="p">,</span>
+    <span class="n">ExecutionBudget</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch07.munich_incident_trace</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_munich_incident_trace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.ledger_core</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">EXCHANGE_RATES_TO_USD</span><span class="p">,</span>
+    <span class="n">LedgerCoreAPI</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Bare '$' omitted: ambiguous across USD and CAD receipts.</span>
+<span class="n">ALIASES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"EUR"</span><span class="p">:</span> <span class="s2">"EUR"</span><span class="p">,</span>
+    <span class="s2">"EURO"</span><span class="p">:</span> <span class="s2">"EUR"</span><span class="p">,</span>
+    <span class="s2">"EUROS"</span><span class="p">:</span> <span class="s2">"EUR"</span><span class="p">,</span>
+    <span class="s2">"€"</span><span class="p">:</span> <span class="s2">"EUR"</span><span class="p">,</span>
+    <span class="s2">"USD"</span><span class="p">:</span> <span class="s2">"USD"</span><span class="p">,</span>
+    <span class="s2">"US$"</span><span class="p">:</span> <span class="s2">"USD"</span><span class="p">,</span>
+    <span class="s2">"CAD"</span><span class="p">:</span> <span class="s2">"CAD"</span><span class="p">,</span>
+    <span class="s2">"CA$"</span><span class="p">:</span> <span class="s2">"CAD"</span><span class="p">,</span>
+    <span class="s2">"GBP"</span><span class="p">:</span> <span class="s2">"GBP"</span><span class="p">,</span>
+    <span class="s2">"£"</span><span class="p">:</span> <span class="s2">"GBP"</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CurrencyRequest</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Ch 2 Pydantic schema normalizing currency aliases."""</span>
+
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="nb">str</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"currency"</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_iso</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">cleaned</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+        <span class="n">code</span> <span class="o">=</span> <span class="n">ALIASES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cleaned</span><span class="p">,</span> <span class="n">cleaned</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">code</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">EXCHANGE_RATES_TO_USD</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported currency: </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">code</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_failing_tool_span</span><span class="p">(</span>
+    <span class="n">trace</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the first ERROR execute_tool span from a trace."""</span>
+    <span class="k">for</span> <span class="n">sp</span> <span class="ow">in</span> <span class="n">trace</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"spans"</span><span class="p">,</span> <span class="p">[]):</span>
+        <span class="n">attrs</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attributes"</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">sp</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"ERROR"</span>
+            <span class="ow">and</span> <span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"gen_ai.operation.name"</span><span class="p">)</span>
+            <span class="o">==</span> <span class="s2">"execute_tool"</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="n">sp</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">safe_convert_currency</span><span class="p">(</span>
+    <span class="n">ledger</span><span class="p">:</span> <span class="n">LedgerCoreAPI</span><span class="p">,</span> <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">currency</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Validate via Pydantic and convert with zero silent drop."""</span>
+    <span class="n">req</span> <span class="o">=</span> <span class="n">CurrencyRequest</span><span class="p">(</span><span class="n">amount</span><span class="o">=</span><span class="n">amount</span><span class="p">,</span> <span class="n">currency</span><span class="o">=</span><span class="n">currency</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">ledger</span><span class="o">.</span><span class="n">convert_currency</span><span class="p">(</span><span class="n">req</span><span class="o">.</span><span class="n">amount</span><span class="p">,</span> <span class="n">req</span><span class="o">.</span><span class="n">currency</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run_replay_regression</span><span class="p">(</span>
+    <span class="n">trace</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Replay recorded Munich incident and verify Ch 6 budgets."""</span>
+    <span class="n">failing</span> <span class="o">=</span> <span class="n">find_failing_tool_span</span><span class="p">(</span><span class="n">trace</span><span class="p">)</span>
+    <span class="n">turn1</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">trace</span><span class="p">[</span><span class="s2">"recorded_llm_turns"</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">policy</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">trace</span><span class="p">[</span><span class="s2">"policy_snapshot"</span><span class="p">])</span>
+<span class="c1"># ... (88 more lines — see full runnable file: companion/solutions/ch07/exercise_replay_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>solution_check failing_span=sp-0004 usd=311.74 action=escalate_to_finance ticket=FIN-0001 claims=0 escalations=1 budget_ok=True
+</code></pre></div>
+
+<h2 id="chapter-8-multi-agent-patterns-and-when-they-hurt-more-than-help">Chapter 8: Multi-Agent Patterns and When They Hurt More Than Help</h2>
+<h3 id="exercise-handoff-solution-solutionsch08exercise_handoff_solutionpy">Exercise Handoff Solution (<code>solutions/ch08/exercise_handoff_solution.py</code>)</h3>
+<p>Ch 8 Reference Solution: Typed bounded Reviewer-Critic gate.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
+
+<span class="k">for</span> <span class="n">_p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">_p</span> <span class="o">/</span> <span class="s2">"common"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">_p</span><span class="p">))</span>
+        <span class="k">break</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch06.triptally_budgets_routing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BudgetLimits</span><span class="p">,</span>
+    <span class="n">ExecutionBudget</span><span class="p">,</span>
+    <span class="n">compact_ocr</span><span class="p">,</span>
+    <span class="n">deduplicate_receipts</span><span class="p">,</span>
+    <span class="n">to_usd</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch08.triptally_multiagent_eval</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">CriticDecision</span><span class="p">,</span>
+    <span class="n">CriticPayload</span><span class="p">,</span>
+    <span class="n">ReviewVerdict</span><span class="p">,</span>
+    <span class="n">TraceSpan</span><span class="p">,</span>
+    <span class="n">deterministic_policy_check</span><span class="p">,</span>
+    <span class="n">parse_worker_draft</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.dataset</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ReceiptRecord</span><span class="p">,</span>
+    <span class="n">get_receipt</span><span class="p">,</span>
+    <span class="n">load_receipts</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.fake_llm</span><span class="w"> </span><span class="kn">import</span> <span class="n">FakeLLM</span><span class="p">,</span> <span class="n">estimate_tokens</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">detect_split_dinner_collusion</span><span class="p">(</span>
+    <span class="n">receipts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReceiptRecord</span><span class="p">],</span> <span class="n">cap_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">250.0</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Deduplicate, then sum same-trip meals with Decimal."""</span>
+    <span class="n">unique</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">deduplicate_receipts</span><span class="p">(</span><span class="n">receipts</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">cap</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cap_usd</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">by_event</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReceiptRecord</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">unique</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">category</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"meals"</span><span class="p">,</span> <span class="s2">"client_dinner"</span><span class="p">}:</span>
+            <span class="n">venue</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">merchant</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">trip_id</span><span class="p">,</span> <span class="n">venue</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">r</span><span class="o">.</span><span class="n">receipt_date</span><span class="p">)</span>
+            <span class="n">by_event</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">flagged</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">grp</span> <span class="ow">in</span> <span class="n">by_event</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+            <span class="p">(</span>
+                <span class="n">Decimal</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">to_usd</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">amount</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">.</span><span class="n">currency</span><span class="p">)</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">grp</span>
+            <span class="p">),</span>
+            <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.00"</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">grp</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">total</span> <span class="o">&gt;</span> <span class="n">cap</span><span class="p">:</span>
+            <span class="n">flagged</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">receipt_id</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">grp</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">flagged</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_make_solution_llm</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">FakeLLM</span><span class="p">:</span>
+    <span class="n">llm</span> <span class="o">=</span> <span class="n">FakeLLM</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"triptally-mini"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_critic</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">part</span> <span class="o">=</span> <span class="n">prompt</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"CLAIM_JSON:"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">draft</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"country"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"GB"</span>
+            <span class="ow">and</span> <span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"category"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"rail"</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tax_amount"</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.0</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"verdict"</span><span class="p">:</span> <span class="s2">"escalate_finance"</span><span class="p">,</span>
+                    <span class="s2">"rule_codes"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"UK_ZERO_RATED_RAIL_VAT"</span><span class="p">],</span>
+                    <span class="s2">"note"</span><span class="p">:</span> <span class="s2">"GBP rail billed VAT; verify lines."</span><span class="p">,</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"category"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"client_dinner"</span> <span class="ow">or</span> <span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+            <span class="s2">"vat_exception"</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"verdict"</span><span class="p">:</span> <span class="s2">"escalate_finance"</span><span class="p">,</span>
+<span class="c1"># ... (308 more lines — see full runnable file: companion/solutions/ch08/exercise_handoff_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>solution_check receipt=RCP-016 verdict=escalate_finance turns=2 tokens=248 spans=2 budget=True split=True syn_splits=['SYN-A', 'SYN-B', 'SYN-C', 'SYN-D']
+  routine_chicago_single   n=6 tok= 647 usd=$0.00051 avg_ms=120 esc=0/6
+  routine_chicago_critic   n=6 tok=1351 usd=$0.00370 avg_ms=600 esc=0/6
+  intl_high_risk_single    n=4 tok= 478 usd=$0.00037 avg_ms=120 esc=3/4
+  intl_high_risk_critic    n=4 tok= 996 usd=$0.00298 avg_ms=600 esc=4/4
+</code></pre></div>
+
+<h2 id="chapter-9-shipping-safely-staged-rollout-kill-switches-and-audit-trails">Chapter 9: Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</h2>
+<h3 id="exercise-capstone-solution-solutionsch09exercise_capstone_solutionpy">Exercise Capstone Solution (<code>solutions/ch09/exercise_capstone_solution.py</code>)</h3>
+<p>Independent Capstone Lab Solution (Ch 9): Full TripTally.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BaseModel</span><span class="p">,</span>
+    <span class="n">Field</span><span class="p">,</span>
+    <span class="n">ValidationError</span><span class="p">,</span>
+    <span class="n">model_validator</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+    <span class="n">p</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"common"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch01.triptally_ladder</span><span class="w"> </span><span class="kn">import</span> <span class="n">route_receipt</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch09.audit_log</span><span class="w"> </span><span class="kn">import</span> <span class="n">ImmutableAuditLog</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch09.triptally_production_release</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">INJECTION_MARKERS</span><span class="p">,</span>
+    <span class="n">ROUTINE_CATS</span><span class="p">,</span>
+    <span class="n">FeatureFlagRouter</span><span class="p">,</span>
+    <span class="n">KillSwitch</span><span class="p">,</span>
+    <span class="n">RolloutStage</span><span class="p">,</span>
+    <span class="n">RuntimeConfig</span><span class="p">,</span>
+    <span class="n">_idempotency_key</span><span class="p">,</span>
+    <span class="n">_to_usd</span><span class="p">,</span>
+    <span class="n">assert_env_scope</span><span class="p">,</span>
+    <span class="n">compute_event_totals</span><span class="p">,</span>
+    <span class="n">detect_risk_flags</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.dataset</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReceiptRecord</span><span class="p">,</span> <span class="n">load_receipts</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.fake_llm</span><span class="w"> </span><span class="kn">import</span> <span class="n">FakeLLM</span><span class="p">,</span> <span class="n">estimate_tokens</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">common.ledger_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">POLICY_V4_2</span><span class="p">,</span> <span class="n">LedgerCoreAPI</span>
+
+<span class="n">MAX_OCR_CHARS</span> <span class="o">=</span> <span class="mi">450</span>
+<span class="n">CARD_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:CORP\s+VISA|CARD)\s+\*</span><span class="si">{4}</span><span class="s2">\d</span><span class="si">{4}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">LEAK_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\*</span><span class="si">{4}</span><span class="s2">\d</span><span class="si">{4}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">RATES_PER_1K</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"triptally-mini"</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.0004</span><span class="p">,</span> <span class="mf">0.0012</span><span class="p">),</span>
+    <span class="s2">"triptally-frontier"</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.0030</span><span class="p">,</span> <span class="mf">0.0120</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="n">BASE_UTC</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">9</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">11</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+
+<span class="n">AutoPayCategory</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span>
+    <span class="s2">"meals"</span><span class="p">,</span>
+    <span class="s2">"rail"</span><span class="p">,</span>
+    <span class="s2">"rideshare"</span><span class="p">,</span>
+    <span class="s2">"transport"</span><span class="p">,</span>
+    <span class="s2">"lodging"</span><span class="p">,</span>
+    <span class="s2">"supplies"</span><span class="p">,</span>
+<span class="p">]</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ClaimPayload</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Pydantic v2 schema + Policy v4.2 cap guard on writes."""</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^RCP-\d</span><span class="si">{3}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">employee_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">"^EMP-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">)</span>
+    <span class="n">merchant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">80</span><span class="p">)</span>
+    <span class="n">amount_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mf">250.0</span><span class="p">)</span>
+    <span class="n">category</span><span class="p">:</span> <span class="n">AutoPayCategory</span>
+
+    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_enforce_category_cap</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ClaimPayload</span><span class="p">:</span>
+        <span class="n">cap</span> <span class="o">=</span> <span class="n">POLICY_V4_2</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">category</span><span class="p">][</span><span class="s2">"max_auto_usd"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">amount_usd</span> <span class="o">&gt;</span> <span class="n">cap</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">category</span><span class="si">}</span><span class="s2"> amount </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">amount_usd</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"exceeds cap </span><span class="si">{</span><span class="n">cap</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">RunBudget</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Hard per-claim execution ceilings (Ch 6)."""</span>
+
+    <span class="n">max_steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">6</span>
+    <span class="n">max_tokens</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4000</span>
+    <span class="n">max_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.025</span>
+
+<span class="c1"># ... (531 more lines — see full runnable file: companion/solutions/ch09/exercise_capstone_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>=== TripTally Capstone Verification (48 Receipts) ===
+  total=48 dropped=0 live=12 escalated=33 dedup=3
+  compacted=4 quarantined=3 spans=48 pii_clean=True
+  audit_valid=True detail=verified_48_entries agent_writes_after_trip=0
+  replay=RCP-018 match=True sha=d6647dc92dd2 noisy_harness_escalated=11
+</code></pre></div>
+<nav class="chapter-nav"><a href="ch09.html">&larr; Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a><a href="glossary.html">Glossary &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

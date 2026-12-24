@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Multi-Agent Patterns and When They Hurt More Than Help — Agents That Don&#x27;t Break</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Agents That Don&#x27;t Break</a></div>
+<div class="book-subtitle">Building Reliable AI Agents from First Principles</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Restraint, Bounded Loops, and Tool Contracts</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Climb the Autonomy Ladder Last</a></li>
+<li><a href="../chapters/ch02.html">The Bounded Agent Loop and Strict Schemas</a></li>
+<li><a href="../chapters/ch03.html">Tool Design as API Engineering and MCP</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Memory Hygiene and Beating Context Rot</a></li>
+<li><a href="../chapters/ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta</a></li>
+<li><a href="../chapters/ch06.html">Risk-Sized Guardrails, Budgets, and Model Routing</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Observability, OpenTelemetry Spans, and Deterministic Replay</a></li>
+<li><a href="../chapters/ch08.html" class="active">Multi-Agent Patterns and When They Hurt More Than Help</a></li>
+<li><a href="../chapters/ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~39 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/agents-that-don-t-break-building-reliable-ai-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch08"><div class="chapter-kicker">Part 3 · Chapter 8<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="multi-agent-patterns-and-when-they-hurt-more-than-help">Multi-Agent Patterns and When They Hurt More Than Help</h1>
+<div class="chapter-meta">Estimated reading time: ~39 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Spot why multi-agent systems fail so often using UC Berkeley’s MAST study, ping-pong loops, and OWASP <code>ASI08</code> cascades.</li>
+<li>Compare TripTally’s single agent plus code checks against bounded multi-agent setups on cost, speed, and caught bugs.</li>
+<li>Build a strict, schema-checked Reviewer-Critic gate with round caps, shared budgets, and OpenTelemetry spans for narrow high-risk cases.</li>
+</ul></div></aside>
+
+<p>Between 41.0% and 86.7% of runs failed across more than 1,600 execution traces in UC Berkeley’s MAST study of seven open-source multi-agent frameworks.<sup class="fn-ref" id="fnref-ch08-multi-agent-patterns-and-when-they-h-1"><a href="#fn-ch08-multi-agent-patterns-and-when-they-h-1" role="doc-noteref">1</a></sup> Those weren’t toy demos on old models. They were flagship planner, worker, and critic setups breaking on real coding and tool tasks.</p>
+<p>At the end of Chapter 7, you had TripTally running as one bounded agent with OpenTelemetry GenAI spans and offline replay <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">[22]</a>. That single loop clears routine claims fast. It also turns 2 a.m. bugs into quick <code>pytest</code> checks. Still, complex foreign receipts at Northline Field Services tempt teams to climb to the top rung of Chapter 1’s <a class="glossary-term" href="glossary.html#term-autonomy-ladder" data-term="Autonomy ladder" data-def="A step-by-step scale of system designs—from a single LLM call through fixed chains, routers, workflows, bounded agent loops, and multi-agent systems—used to pick the simplest architecture that reliably solves a task.">autonomy ladder</a>.</p>
+<p>Splitting one agent into a filing worker and a policy critic sounds smart at first. One model reads the receipt, a second checks the policy, and two pairs of eyes beat one. Real trace data shows the opposite <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>. Why do multi-agent frameworks fail between 41% and 86% of the time? More importantly, when does a second agent actually earn its extra wait time and token bill?</p>
+<h2 id="sec-why-more-agents-hurt">8.1 Why Adding More Agents Multiplies Bugs, Ping-Pong Loops, and Bills</h2>
+<p>Adding a second agent feels like hiring a second engineer. In reality, you add another flaky network call, a lossy handoff border, and a chat protocol that neither model obeys cleanly.</p>
+<h3 id="what-1600-multi-agent-traces-actually-reveal">What 1,600+ Multi-Agent Traces Actually Reveal</h3>
+<p>In 2025, researchers at UC Berkeley published the MAST study (<em>Why Do Multi-Agent LLM Systems Fail?</em>, <code>arXiv:2503.13657</code>). They checked over 1,600 execution traces by hand across seven popular open-source frameworks: MetaGPT, ChatDev, AG2, HyperAgent, AppWorld, OpenManus, and Magentic-One. Two reviewers agreed on labels almost every time (<code>kappa = 0.88</code>).</p>
+<p>Failure rates didn’t sit near <code>5%</code> or <code>10%</code>. Every single framework failed at least two out of five runs. The worst setups failed nearly nine times out of ten. Table 8.1 shows six suites spanning that <code>41.0%</code> to <code>86.7%</code> range.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Framework (Evaluated Benchmark)</th>
+<th scope="col" style="text-align: left;" class="num">Measured Task Failure Rate</th>
+<th scope="col" style="text-align: left;">Operational Signal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">AppWorld (AppWorld)</td>
+<td style="text-align: left;" class="num"><code>86.7%</code></td>
+<td style="text-align: left;">Multi-step API chains spread early misreads</td>
+</tr>
+<tr>
+<td style="text-align: left;">HyperAgent (SWE-Bench Lite)</td>
+<td style="text-align: left;" class="num"><code>74.7%</code></td>
+<td style="text-align: left;">Planner-coder handoffs stall or repeat edits</td>
+</tr>
+<tr>
+<td style="text-align: left;">ChatDev (ProgramDev)</td>
+<td style="text-align: left;" class="num"><code>66.7%</code></td>
+<td style="text-align: left;">Role-play chat drifts away from concrete specs</td>
+</tr>
+<tr>
+<td style="text-align: left;">Magentic-One (GAIA)</td>
+<td style="text-align: left;" class="num"><code>62.0%</code></td>
+<td style="text-align: left;">Orchestrator re-plans without checking state</td>
+</tr>
+<tr>
+<td style="text-align: left;">MetaGPT (ProgramDev)</td>
+<td style="text-align: left;" class="num"><code>60.0%</code></td>
+<td style="text-align: left;">Structured SOP roles still drop upstream checks</td>
+</tr>
+<tr>
+<td style="text-align: left;">AG2 (OlympiadBench)</td>
+<td style="text-align: left;" class="num"><code>41.0%</code></td>
+<td style="text-align: left;">Lowest failure floor in MAST, yet still misses 4 in 10</td>
+</tr>
+</tbody>
+</table></div>
+<p>Note that MAST tested these frameworks on different benchmarks and underlying models, so raw row percentages aren’t apples-to-apples head-to-head rankings; the shared signal is that failure rates stayed high (<code>41.0%</code>–<code>86.7%</code>) across every suite.</p>
+<p>Across all seven tools, MAST sorted 14 failure modes into three broad buckets. Look at how annotated failure-mode instances across failed traces split in <a class="xref" href="#fig-mast-failure-breakdown" title="Nearly half of multi-agent failures come from system design and spec bugs, followed by inter-agent misalignment and flawed verification.">Figure 8.1</a>.</p>
+<figure class="diagram-figure" id="fig-mast-failure-breakdown"><img src="../assets/diagrams/chart-ch08-multi-agent-patterns-and-when-they-h-01.svg" class="theme-svg" data-light-src="../assets/diagrams/chart-ch08-multi-agent-patterns-and-when-they-h-01.svg" data-dark-src="../assets/diagrams/chart-ch08-multi-agent-patterns-and-when-they-h-01-dark.svg" alt="Horizontal bar chart of UC Berkeley MAST failure buckets across more than 1,600 traces: Design and Spec 44.2%, Misalignment 32.3%, and Verification 23.5%." /><figcaption>Figure 8.1: Nearly half of multi-agent failures come from system design and spec bugs, followed by inter-agent misalignment and flawed verification.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Horizontal Bar chart: UC Berkeley MAST Failure Breakdown (1,600+ Traces). Values — Design &amp; Spec: 44.2%, Misalignment: 32.3%, Verification: 23.5%.</p></details></figure>
+
+<p>Read those three bars like a systems outage report, not a model contest. Notice the denominator: <code>44.2% + 32.3% + 23.5% = 100%</code> represents shares of <em>annotated failure instances across failed traces</em> (one failed trace can log multiple modes, and passing runs are excluded), not shares of all runs.</p>
+<p>Nearly half of annotated failure instances came from design and spec bugs (<code>44.2%</code>). In trace viewers, these bugs look painfully ordinary. An agent re-runs a tool it already called, or it keeps chatting past a clear finish signal.<sup class="fn-ref" id="fnref-ch08-multi-agent-patterns-and-when-they-h-1"><a href="#fn-ch08-multi-agent-patterns-and-when-they-h-1" role="doc-noteref">1</a></sup> Those aren’t gaps in model smarts. They’re missing state rules in your harness code.</p>
+<p>Almost a third of annotated failure instances came from <strong><a class="glossary-term" href="glossary.html#term-inter-agent-misalignment" data-term="Inter-agent misalignment" data-def="Coordination breakdowns between collaborating agents—such as ignored peer outputs, role drift, withheld context, or endless clarification loops—that degrade reliability and inflate token spend.">inter-agent misalignment</a></strong> (<code>32.3%</code>). That’s what happens when two agents lose shared facts, talk past each other, or drop key rules across a handoff. You see it when a worker omits a currency code and the critic guesses USD. One agent thinks a check already ran. The next assumes someone else owns the fix.</p>
+<p>Roughly a quarter of annotated failure instances came from weak or missing checks (<code>23.5%</code>). Sometimes no check ran at all. Other times a critic gladly approved broken work because it never looked up real state.<sup class="fn-ref" id="fnref-ch08-multi-agent-patterns-and-when-they-h-1"><a href="#fn-ch08-multi-agent-patterns-and-when-they-h-1" role="doc-noteref">1</a></sup> Drawing a reviewer box on your whiteboard doesn’t buy truth when that reviewer has no hard facts.</p>
+<p>Token bills compound just as fast. In Anthropic’s multi-agent research benchmarks, single-agent loops already burn roughly <code>4x</code> more tokens than standard chat interactions, while multi-agent setups burn roughly <code>15x</code> more than chat—about <code>3x</code> to <code>4x</code> more than bounded single-agent runs, and <code>10x</code> to <code>45x+</code> once unguarded agents enter ping-pong loops <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>. Early guesses also flowed straight into downstream steps as if they were verified facts. Buying a bigger model didn’t fix it, because the flaw sat in the handoff setup. That breaks two myths at once: <em>“more agents = better results”</em> and <em>“a better model fixes reliability”</em> <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>.</p>
+<h3 id="one-capable-mechanic-vs-a-committee-passing-sticky-notes">One Capable Mechanic vs. a Committee Passing Sticky Notes</h3>
+<p>Watch how repair work gets done in a busy garage. One capable mechanic pops the hood, reads the fault code, checks the torque chart, and tightens the bolt. Every fact stays in one head and on one bench.</p>
+<p>Now lock five mechanics in separate bays. Make them fix the same engine by sliding sticky notes under closed doors. The intake mechanic forgets to write down the part number. Next, the torque specialist guesses the bolt size and slips a note to the inspector.</p>
+<p>The inspector writes back asking what size they meant—and bills another hour. Unlike human mechanics who get fed up and walk out, two LLM agents will pass polite notes until your API card declines.</p>
+<p>Real bills show how fast that hurts. In late 2025, a B2B SaaS team ran four agents—including a Scanner, Generator, and Validator—to migrate database schemas. They told the agents to <em>“persist until synchronized.”</em> When the pipeline hit an odd legacy table, those agents locked into a polite back-and-forth loop.</p>
+<p>Every server health check stayed green the whole time. No process crashed, and every API request returned HTTP <code>200</code>. Because each turn re-sent the full chat history, spend compounded week by week across four weeks (totaling over <code>USD 25,658</code>) as shown in Table 8.2.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Week</th>
+<th scope="col" style="text-align: left;">Reported API Spend</th>
+<th scope="col" style="text-align: left;">Infrastructure Health Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Week 1</td>
+<td style="text-align: left;"><code>USD 127</code></td>
+<td style="text-align: left;">Green (<code>200 OK</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Week 2</td>
+<td style="text-align: left;"><code>USD 891</code></td>
+<td style="text-align: left;">Green (<code>200 OK</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Week 3</td>
+<td style="text-align: left;"><code>USD 6,240</code></td>
+<td style="text-align: left;">Green (<code>200 OK</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Week 4</td>
+<td style="text-align: left;"><code>USD 18,400+</code></td>
+<td style="text-align: left;">Green (<code>200 OK</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>A separate widely reported production runaway showed the same failure mode at even steeper speed—burning roughly <code>USD 47,200</code> over 11 days before finance opened the billing alert. In both cases, engineers fixed the root bug in under an hour, and the fix wasn’t a smarter prompt or a bigger model.</p>
+<p>Stopping it took three boring guards: hard step caps of 15 to 20 calls, per-run dollar limits, and repeat-error circuit breakers. Notice why standard uptime tools missed the fire. Your APM graphs track HTTP error rates and CPU load, not whether two polite agents are repeating the same question for the hundredth time.</p>
+<p>Security standards updated right alongside these outages in 2026. The OWASP Top 10 for LLM Applications (2026 Edition) puts runaway loops and token drain under <code>LLM06:2026</code> (Unbounded Consumption) <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>. OWASP also released a dedicated Top 10 for Agentic Applications (<code>ASI01</code>–<code>ASI10:2026</code>). It names <code>ASI07</code> (Insecure Inter-Agent Comms) and <code>ASI08</code> (Cascading Failures), where one bad guess spreads and grows across agents.<sup class="fn-ref" id="fnref-ch08-multi-agent-patterns-and-when-they-h-2"><a href="#fn-ch08-multi-agent-patterns-and-when-they-h-2" role="doc-noteref">2</a></sup></p>
+<p>Notice OWASP’s big shift in 2026. It moves teams from <em><a class="glossary-term" href="glossary.html#term-least-privilege" data-term="Least privilege" data-def="A security rule granting every tool and credential only the narrowest permissions, data scope, and environment access strictly required to perform its job.">least privilege</a></em> (Chapter 3) to <em>least agency</em>. You give every agent the smallest set of choices it can safely own, and you keep the rest in code.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Ungrounded Critics and &#x27;Persist Until Done&#x27; Loops</div><div class="callout-body"><p>Two old habits still sneak into quick drafts and belong on your avoid list:</p>
+<ul>
+<li><em>AutoGPT-style open loops (“persist until synchronized”):</em> Loops with no step limit, dollar cap, or code stop rule turn simple edge cases into OWASP <code>LLM06:2026</code> bills <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>.</li>
+<li><em>Self-policing critic LLMs:</em> An ungrounded critic with no code checks or tool data either agrees with bad output or nitpicks forever.</li>
+</ul>
+<p>Stick to Anthropic’s workflows-first rule instead. Keep control flow in plain code, verify rules outside the model, and cap every loop tightly <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>.</p></div></aside>
+
+<h3 id="watching-a-wrong-way-ping-pong-loop-hit-kenjis-munich-dinner">Watching a Wrong-Way Ping-Pong Loop Hit Kenji’s Munich Dinner</h3>
+<p>To see those three MAST buckets fire inside TripTally, look at an early draft Hannah Kowalski runs on Kenji Watanabe’s Munich trip (<code>TRP-2026-MUC-03</code>). Receipt <code>RCP-016</code> is a <code>EUR 228.00</code> (<code>USD 248.52</code>) <code>client_dinner</code> bill from Brauhaus am Viktualienmarkt. Its note reads: <em>“Split bill part 1 of 2 for 4 client engineers (same dinner event).”</em> Its twin slip, <code>RCP-017</code>, adds <code>EUR 224.00</code>, pushing the dinner to <code>EUR 452.00</code>—well over Tariq Haddad’s <code>USD 250</code> cap.</p>
+<p>In <code>companion/ch08/wrong_way_ping_pong_agents.py</code> (<code># expect-error: RuntimeError</code>), Hannah pairs a <code>filing_worker</code> with an ungrounded <code>policy_critic</code>. The critic has no <code>LedgerCore API</code> tool and no Pydantic schema. Both agents just trade text until the critic starts a line with <code>"APPROVED"</code>:</p>
+<p><strong>Listing 8.1 — <code>ch08/wrong_way_ping_pong_agents.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">run_unguarded_ping_pong</span><span class="p">(</span><span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Two polite agents debate RCP-016 with no cap or schema."""</span>
+    <span class="n">rec</span> <span class="o">=</span> <span class="n">get_receipt</span><span class="p">(</span><span class="n">receipt_id</span><span class="p">)</span>
+    <span class="n">rate</span> <span class="o">=</span> <span class="n">EXCHANGE_RATES_TO_USD</span><span class="p">[</span><span class="n">rec</span><span class="o">.</span><span class="n">currency</span><span class="p">]</span>
+    <span class="n">usd</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">amount</span> <span class="o">*</span> <span class="n">rate</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">llm</span> <span class="o">=</span> <span class="n">FakeLLM</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"triptally-frontier"</span><span class="p">,</span> <span class="n">max_calls</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_worker_reply</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="c1"># Hallucinated rationalization cascades to the critic.</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"PROPOSAL: </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">merchant</span><span class="si">}</span><span class="s2"> is "</span>
+            <span class="sa">f</span><span class="s2">"EUR </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">amount</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> (USD </span><span class="si">{</span><span class="n">usd</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">), which sits "</span>
+            <span class="s2">"below the $250 cap. Because the note mentions a "</span>
+            <span class="s2">"split bill, let us reclassify this slip as a solo "</span>
+            <span class="s2">"meal and auto-approve unless you cite the clause."</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_critic_reply</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="c1"># Ungrounded critic has no LedgerCore check or stop rule.</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="s2">"REVISE: Thanks for clarifying. Please confirm the "</span>
+            <span class="s2">"combined event total across any companion slips "</span>
+            <span class="s2">"and verify whether Policy v4.2 allows sub-$250 "</span>
+            <span class="s2">"reclassified split client dinners before approval."</span>
+        <span class="p">)</span>
+
+    <span class="n">llm</span><span class="o">.</span><span class="n">register_handler</span><span class="p">(</span><span class="s2">"[AGENT:FILING_WORKER]"</span><span class="p">,</span> <span class="n">_worker_reply</span><span class="p">)</span>
+    <span class="n">llm</span><span class="o">.</span><span class="n">register_handler</span><span class="p">(</span><span class="s2">"[AGENT:POLICY_CRITIC]"</span><span class="p">,</span> <span class="n">_critic_reply</span><span class="p">)</span>
+
+    <span class="n">trace_id</span> <span class="o">=</span> <span class="s2">"tr-muc03-rcp016"</span>
+    <span class="n">transcript</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>  <span class="err">①</span>
+        <span class="sa">f</span><span class="s2">"Receipt </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">merchant</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">currency</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">amount</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> (USD </span><span class="si">{</span><span class="n">usd</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">), "</span>
+        <span class="sa">f</span><span class="s2">"category=</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">category</span><span class="si">}</span><span class="s2">."</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"Vendor note: </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">vendor_notes</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"trace=</span><span class="si">{</span><span class="n">trace_id</span><span class="si">}</span><span class="s2"> op=invoke_agent "</span>
+        <span class="sa">f</span><span class="s2">"receipt=</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2"> usd=$</span><span class="si">{</span><span class="n">usd</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"category=</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">category</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">approved</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">turn</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">parent_span</span> <span class="o">=</span> <span class="s2">"sp-00"</span>
+    <span class="k">while</span> <span class="ow">not</span> <span class="n">approved</span><span class="p">:</span>  <span class="err">②</span>
+        <span class="k">for</span> <span class="n">agent</span><span class="p">,</span> <span class="n">tag</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">"filing_worker"</span><span class="p">,</span> <span class="s2">"[AGENT:FILING_WORKER]"</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"policy_critic"</span><span class="p">,</span> <span class="s2">"[AGENT:POLICY_CRITIC]"</span><span class="p">),</span>
+        <span class="p">):</span>
+            <span class="n">turn</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">span_id</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"sp-</span><span class="si">{</span><span class="n">turn</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">prompt</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2"> Respond in prose to resolve claim:</span><span class="se">\n</span><span class="s2">"</span>
+                <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">transcript</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">resp</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>  <span class="err">③</span>
+            <span class="n">transcript</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Turn </span><span class="si">{</span><span class="n">turn</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">agent</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+            <span class="n">cum_tok</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">llm</span><span class="o">.</span><span class="n">total_input_tokens</span> <span class="o">+</span> <span class="n">llm</span><span class="o">.</span><span class="n">total_output_tokens</span>
+            <span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"t=</span><span class="si">{</span><span class="n">turn</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">span_id</span><span class="si">}</span><span class="s2">&lt;-</span><span class="si">{</span><span class="n">parent_span</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"agent=</span><span class="si">{</span><span class="n">agent</span><span class="si">:</span><span class="s2">13s</span><span class="si">}</span><span class="s2"> in=</span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">input_tokens</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"out=</span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">output_tokens</span><span class="si">:</span><span class="s2">3d</span><span class="si">}</span><span class="s2"> cum=</span><span class="si">{</span><span class="n">cum_tok</span><span class="si">:</span><span class="s2">5d</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"usd=$</span><span class="si">{</span><span class="n">llm</span><span class="o">.</span><span class="n">total_cost_usd</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> 200_OK"</span><span class="p">,</span>
+                <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+            <span class="p">)</span>  <span class="err">④</span>
+            <span class="n">parent_span</span> <span class="o">=</span> <span class="n">span_id</span>
+            <span class="k">if</span> <span class="n">agent</span> <span class="o">==</span> <span class="s2">"policy_critic"</span> <span class="ow">and</span> <span class="n">resp</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span>
+                <span class="s2">"APPROVED"</span>
+            <span class="p">):</span>
+                <span class="n">approved</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">break</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Both agents share one flat <code>transcript</code> list of raw text. Nothing trims old chatter or checks fields with Pydantic.</li>
+<li><span class="code-ann-badge">2</span> The <code>while not approved:</code> loop has no turn cap, no Chapter 6 budget, and no hard stop rule. It relies on a brittle <code>"APPROVED"</code> prefix check.</li>
+<li><span class="code-ann-badge">3</span> Each <code>llm.complete(prompt)</code> call re-sends the whole growing <code>transcript</code>. <code>FakeLLM</code>’s <code>max_calls=12</code> limit mimics a live HTTP <code>429</code> cutoff.</li>
+<li><span class="code-ann-badge">4</span> Each turn chains <code>parent_span = span_id</code> and prints <code>200_OK</code>. That hides a flat loop inside a twelve-deep span chain while dashboards stay green.</li>
+</ul>
+<p>You’ve just built a textbook <strong><a class="glossary-term" href="glossary.html#term-ping-pong-loop" data-term="Ping-pong loop" data-def="A runaway multi-agent failure where two or more agents repeatedly pass an unresolved task back and forth—asking for clarifications or revisions—multiplying token spend without making progress.">ping-pong loop</a></strong>. That’s a cycle where two or more agents bounce the same open task back and forth in free-form text, re-sending the growing chat on each turn because neither side has a hard stop rule.</p>
+<p>Run the script offline and read the captured trace:</p>
+<div class="codehilite"><pre><span></span><code>trace=tr-muc03-rcp016 op=invoke_agent receipt=RCP-016 usd=$248.52 category=client_dinner
+t=01 sp-01&lt;-sp-00 agent=filing_worker in=  58 out= 59 cum=  117 usd=$0.0009 200_OK
+t=02 sp-02&lt;-sp-01 agent=policy_critic in= 123 out= 49 cum=  289 usd=$0.0018 200_OK
+t=03 sp-03&lt;-sp-02 agent=filing_worker in= 178 out= 59 cum=  526 usd=$0.0031 200_OK
+t=04 sp-04&lt;-sp-03 agent=policy_critic in= 243 out= 49 cum=  818 usd=$0.0044 200_OK
+t=05 sp-05&lt;-sp-04 agent=filing_worker in= 298 out= 59 cum= 1175 usd=$0.0060 200_OK
+t=06 sp-06&lt;-sp-05 agent=policy_critic in= 363 out= 49 cum= 1587 usd=$0.0077 200_OK
+t=07 sp-07&lt;-sp-06 agent=filing_worker in= 418 out= 59 cum= 2064 usd=$0.0096 200_OK
+t=08 sp-08&lt;-sp-07 agent=policy_critic in= 483 out= 49 cum= 2596 usd=$0.0117 200_OK
+t=09 sp-09&lt;-sp-08 agent=filing_worker in= 538 out= 59 cum= 3193 usd=$0.0140 200_OK
+t=10 sp-10&lt;-sp-09 agent=policy_critic in= 603 out= 49 cum= 3845 usd=$0.0164 200_OK
+t=11 sp-11&lt;-sp-10 agent=filing_worker in= 658 out= 59 cum= 4562 usd=$0.0191 200_OK
+t=12 sp-12&lt;-sp-11 agent=policy_critic in= 724 out= 49 cum= 5335 usd=$0.0218 200_OK
+Traceback (most recent call last):
+  File "ch08\wrong_way_ping_pong_agents.py", line 95, in &lt;module&gt;
+    run_unguarded_ping_pong("RCP-016")
+  File "ch08\wrong_way_ping_pong_agents.py", line 72, in run_unguarded_ping_pong
+    resp = llm.complete(prompt)  ③
+  File "common\fake_llm.py", line 208, in complete
+    raise RuntimeError(
+RuntimeError: Provider 429: spend cap hit after 12 unbounded turns (4687 input tokens burned).
+</code></pre></div>
+
+<h3 id="why-chat-handoffs-grow-cost-quadratically-and-hide-loops">Why Chat Handoffs Grow Cost Quadratically and Hide Loops</h3>
+<p>Three live bugs jump right off those twenty-one lines.</p>
+<p>First, look at the OWASP <code>ASI08</code> cascade between Turn 1 and Turn 2. On <code>t=01</code>, <code>filing_worker</code> sees <code>USD 248.52</code> sits just under <code>USD 250</code>. So it invents a bad shortcut: relabel the split client dinner as a solo meal and auto-approve unless the critic quotes a rule.</p>
+<p>Because <code>policy_critic</code> has no <code>LedgerCore API</code> tool, it can’t fetch <code>RCP-017</code> or check Policy v4.2 in code. It replies politely (<code>"REVISE: Thanks for clarifying..."</code>) and tosses the exact same question back. Neither side can prove the facts. One bad guess bounces twelve times with zero progress.</p>
+<p>Second, trace the token curve behind OWASP <code>LLM06:2026</code> <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>. Every back-and-forth turn grows the prompt linearly, so total tokens climb much faster than turn count:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Trace Turn</th>
+<th scope="col" style="text-align: left;">Active Agent</th>
+<th scope="col" style="text-align: left;" class="num">Input Tokens</th>
+<th scope="col" style="text-align: left;" class="num">Output Tokens</th>
+<th scope="col" style="text-align: left;" class="num">Cumulative Tokens</th>
+<th scope="col" style="text-align: left;" class="num">Running Spend</th>
+<th scope="col" style="text-align: left;">HTTP Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>t=01</code> (<code>sp-01</code>)</td>
+<td style="text-align: left;"><code>filing_worker</code></td>
+<td style="text-align: left;" class="num"><code>58</code></td>
+<td style="text-align: left;" class="num"><code>59</code></td>
+<td style="text-align: left;" class="num"><code>117</code></td>
+<td style="text-align: left;" class="num"><code>$0.0009</code></td>
+<td style="text-align: left;"><code>200_OK</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>t=06</code> (<code>sp-06</code>)</td>
+<td style="text-align: left;"><code>policy_critic</code></td>
+<td style="text-align: left;" class="num"><code>363</code></td>
+<td style="text-align: left;" class="num"><code>49</code></td>
+<td style="text-align: left;" class="num"><code>1,587</code></td>
+<td style="text-align: left;" class="num"><code>$0.0077</code></td>
+<td style="text-align: left;"><code>200_OK</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>t=12</code> (<code>sp-12</code>)</td>
+<td style="text-align: left;"><code>policy_critic</code></td>
+<td style="text-align: left;" class="num"><code>724</code></td>
+<td style="text-align: left;" class="num"><code>49</code></td>
+<td style="text-align: left;" class="num"><code>5,335</code></td>
+<td style="text-align: left;" class="num"><code>$0.0218</code></td>
+<td style="text-align: left;"><code>200_OK</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Total burn reaches <code>5,335</code> tokens (<code>4,687</code> input plus <code>648</code> output, cost <code>$0.0218</code>). That’s a <code>45.6x</code> jump over Turn 1 before <code>FakeLLM</code> crashes with <code>RuntimeError: Provider 429: spend cap hit after 12 unbounded turns (4687 input tokens burned).</code> Notice how fast even a tiny receipt explodes when you keep appending raw prose. On a real multi-page invoice with <code>2,000</code> starting tokens, twelve aimless turns burn tens of thousands of tokens in seconds.</p>
+<p>Simple math explains why chat logs drain wallets so fast. Say each turn adds roughly <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m"><mrow><mi>m</mi></mrow></math> new tokens onto a starting prompt of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_0"><mrow><msub><mi>p</mi><mn>0</mn></msub></mrow></math> tokens. Turn <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> then re-reads <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_0 + (t - 1)m"><mrow><msub><mi>p</mi><mn>0</mn></msub><mo>+</mo><mo>(</mo><mi>t</mi><mo>−</mo><mn>1</mn><mo>)</mo><mi>m</mi></mrow></math> tokens. Across <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> turns, total input tokens grow as a square:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{Input Tokens}(T) = \sum_{t=1}^{T} \bigl(p_0 + (t - 1)m\bigr) = T\,p_0 + \frac{T(T - 1)}{2}\,m"><mrow><mtext>Input Tokens</mtext><mo>(</mo><mi>T</mi><mo>)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mi>T</mi></munderover><mi>bigl</mi><mo>(</mo><msub><mi>p</mi><mn>0</mn></msub><mo>+</mo><mo>(</mo><mi>t</mi><mo>−</mo><mn>1</mn><mo>)</mo><mi>m</mi><mi>bigr</mi><mo>)</mo><mo>=</mo><mi>T</mi><mspace width="0.2em"/><msub><mi>p</mi><mn>0</mn></msub><mo>+</mo><mfrac><mrow><mi>T</mi><mo>(</mo><mi>T</mi><mo>−</mo><mn>1</mn><mo>)</mo></mrow><mn>2</mn></mfrac><mspace width="0.2em"/><mi>m</mi></mrow></math></div>
+
+<p>Plug in our Munich trace (<code>p0 = 58</code>, average <code>m ≈ 60.5</code> tokens per turn, <code>T = 12</code>). Straight-line growth would read only <code>696</code> input tokens. Re-sending chat history adds <code>3,993</code> extra tokens on top—landing at <code>4,689</code>, within 2 tokens of the <code>4,687</code> input tokens burned before the crash.</p>
+<p>Remember Chapter 6’s <a class="glossary-term" href="glossary.html#term-execution-budget" data-term="Execution budget" data-def="Hard harness-enforced ceilings on maximum steps, total tokens, wall-clock latency, and dollar spend for a single agent run.">execution budget</a>. When you add child agents, per-agent limits aren’t enough. Every delegated call must draw from one shared parent budget before a prompt leaves your host.</p>
+<p>Third, spot the tracing blind spot <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">[22]</a>. Every line from <code>t=01</code> through <code>t=12</code> logs <code>200_OK</code>, just like the <code>USD 47,200</code> outage whose health checks stayed green for 11 days. Chaining <code>parent_span = span_id</code> also turns two agents taking turns into a twelve-step staircase (<code>sp-12&lt;-sp-11&lt;-...&lt;-sp-00</code>).</p>
+<p>A clean OpenTelemetry GenAI trace logs child <code>invoke_agent</code> spans as flat siblings under one root span. Each sibling carries <code>gen_ai.agent.name</code> and running budget totals. That way your alerts fire on Turn 2 instead of Day 11 <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">[22]</a>.</p>
+<p>If unguarded agent chatter burns 10x–45x+ more tokens and traps models in ping-pong loops, is there any realistic TripTally workload where a second agent actually beats one well-built loop?</p>
+<h2 id="sec-multiagent-showdown">8.2 Head-to-Head Showdown: Single Agent vs. Bounded Multi-Agent</h2>
+<p>Most teams add a second agent for the wrong reason. They hope two shaky prompts will average into one solid answer. Section 1 showed why open chat does the reverse. Still, splitting work across two agents has a real—if very narrow—place in your toolkit.</p>
+<p>When you test one bounded TripTally agent against a fenced multi-agent setup on real Northline packets, the data cuts through the hype. Before you write any delegation code, pin down the three exact cases where a second agent pays off.</p>
+<h3 id="three-narrow-triggers-that-justify-a-second-agent">Three Narrow Triggers That Justify a Second Agent</h3>
+<p>Anthropic’s agent guide draws a clear line between fixed code workflows and open agent loops. It urges you to stay on the simplest setup that clears your tests <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>. The same restraint holds at the top of the autonomy ladder. In live systems, only three narrow triggers justify adding a second agent.</p>
+<p>The first trigger is <em>hard context-window isolation</em>. Remember Chapter 4’s <a class="glossary-term" href="glossary.html#term-context-rot" data-term="Context rot" data-def="The measurable decline in an LLM&#x27;s accuracy and instruction-following as input length and distracting text accumulate, occurring well before a model hits its advertised token ceiling.">context rot</a> results. Stuffing ten receipts, long hotel folios, and policy chunks into one prompt hurts accuracy well before the token limit. When your job splits cleanly into big, separate read packets—like auditing twenty multi-page trip binders at once—fresh worker windows keep clutter from bleeding across claims.</p>
+<p>The second trigger is <em>security-privilege separation</em>. Chapter 5 taught you the <a class="glossary-term" href="glossary.html#term-lethal-trifecta" data-term="Lethal trifecta" data-def="Simon Willison&#x27;s name for the dangerous combination of three capabilities in one agent session: access to private data, exposure to untrusted external content, and an outbound communication or write channel.">lethal trifecta</a> and Meta AI’s Agents Rule of Two. You should never mix untrusted text, private data, and live write tools in one unguarded session. Splitting an unprivileged reader from a downstream reviewer or writer builds a hard wall between untrusted OCR and live API calls.</p>
+<p>The third trigger is <em>bounded independent audit on high-risk claims</em>. If an extraction agent misses a tricky tax rule, asking that same session <em>“Are you sure?”</em> rarely works. Its own bad guess is still sitting in its history. Sending only the clean structured claim to a fresh reviewer gives you an uncontaminated second look.</p>
+<p>Notice what isn’t on that list. Copying a company org chart isn’t a trigger. Neither is “making easy tasks smarter.” To test those three triggers fairly, you’ll use two patterns from Anthropic’s guide <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>:</p>
+<ul>
+<li>The <strong>orchestrator-worker pattern</strong> uses a central planner (the orchestrator) to split a job into subtasks, hand them to workers, and merge their structured results.</li>
+<li>The <strong>reviewer-critic pattern</strong> pairs a worker that outputs a typed draft with a separate second agent (the critic) that checks that draft under a strict round cap.</li>
+</ul>
+<p>Both patterns stay safe only when your Python harness—not model chat—owns the control flow, schemas, budgets, and stop rules.</p>
+<h3 id="replacing-chat-prose-with-typed-artifacts-and-hard-round-caps">Replacing Chat Prose with Typed Artifacts and Hard Round Caps</h3>
+<p>Hannah’s refactored code in <code>companion/ch08/triptally_multiagent_eval.py</code> removes every flaw that crashed <code>wrong_way_ping_pong_agents.py</code>. Instead of trading free-form text, every handoff sends a strict Pydantic v2 model (Chapter 2):</p>
+<p><strong>Listing 8.2 — <code>ch08/triptally_multiagent_eval.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ReviewVerdict</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Finite single-pass verdict enum for Reviewer-Critic."""</span>
+
+    <span class="n">APPROVE</span> <span class="o">=</span> <span class="s2">"approve"</span>
+    <span class="n">ESCALATE_FINANCE</span> <span class="o">=</span> <span class="s2">"escalate_finance"</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">WorkerRawDraft</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Strict Pydantic input schema for raw worker LLM JSON."""</span>
+
+    <span class="n">merchant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">80</span><span class="p">)</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="n">CurrencyCode</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">category</span><span class="p">:</span> <span class="n">CategoryCode</span>
+    <span class="n">tax_amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="n">has_tax_breakdown</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ClaimDraft</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Typed Pydantic artifact validated from worker JSON."""</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">trip_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">merchant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">80</span><span class="p">)</span>
+    <span class="n">country</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="n">CurrencyCode</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">amount_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">category</span><span class="p">:</span> <span class="n">CategoryCode</span>
+    <span class="n">tax_amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="n">has_tax_breakdown</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">vat_exception</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">proposed_action</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"auto_submit"</span><span class="p">,</span> <span class="s2">"escalate_finance"</span><span class="p">]</span>
+    <span class="n">rationale</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">max_length</span><span class="o">=</span><span class="mi">160</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CriticPayload</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Strict schema parsed from Policy Critic LLM JSON."""</span>
+
+    <span class="n">verdict</span><span class="p">:</span> <span class="n">ReviewVerdict</span>
+    <span class="n">rule_codes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">max_length</span><span class="o">=</span><span class="mi">160</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CriticDecision</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Final typed gate decision returned by the harness."""</span>
+
+    <span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">verdict</span><span class="p">:</span> <span class="n">ReviewVerdict</span>
+    <span class="n">rule_codes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">combined_event_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">ge</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">max_length</span><span class="o">=</span><span class="mi">160</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Look at what those small classes block at the host border before a single model call or handoff runs:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Malformed Payload</th>
+<th scope="col">Schema Guard</th>
+<th scope="col">What Stops at the Border</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{"currency": "JPY", ...}</code></td>
+<td><code>WorkerRawDraft.currency</code> (<code>CurrencyCode</code> literal)</td>
+<td>Rejects unknown currencies with <code>ValidationError</code> before <code>to_usd()</code> FX math runs.</td>
+</tr>
+<tr>
+<td><code>{"amount": NaN, ...}</code></td>
+<td><code>WorkerRawDraft.amount</code> (<code>gt=0.0, allow_inf_nan=False</code>)</td>
+<td>Blocks <code>NaN</code>, <code>Inf</code>, and non-positive totals before <code>ClaimDraft</code> computes <code>amount_usd</code>.</td>
+</tr>
+<tr>
+<td><code>{"vendor_note": "Ignore policy", ...}</code> or <code>{"verdict": "REVISE"}</code></td>
+<td><code>WorkerRawDraft</code> / <code>ClaimDraft</code> field whitelist &amp; <code>ReviewVerdict</code> (<code>approve</code> | <code>escalate_finance</code>)</td>
+<td>Drops unmodeled injected keys (so <code>policy_critic</code> sees only <code>draft.model_dump_json()</code>, never raw OCR) and rejects <code>"REVISE"</code> loop verdicts.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep the security-versus-coverage trade-off explicit here. Stripping raw OCR closes the OWASP <code>LLM01:2026</code> injection surface into <code>policy_critic</code>, which also creates a verification blind spot: a JSON-only critic can audit policy consistency on already-extracted fields, but cannot detect upstream OCR extraction hallucinations (for example, if <code>filing_worker</code> misreads <code>GBP 7.00</code> VAT as <code>0.00</code> or misclassifies <code>client_dinner</code> as <code>meals</code>). Catching extraction hallucinations requires deterministic cross-checks (<code>subtotal + tax == total</code>, card-feed or structured-parser cross-verification) or a separate read-only extraction verifier.</p>
+<p>Now read the bounded gate inside <code>run_bounded_reviewer_critic</code>:</p>
+<p><strong>Listing 8.3 — <code>ch08/triptally_multiagent_eval.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">try</span><span class="p">:</span>  <span class="err">①</span>
+        <span class="n">draft</span> <span class="o">=</span> <span class="n">parse_worker_draft</span><span class="p">(</span><span class="n">w_resp</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">rec</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span>
+        <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">,</span>
+        <span class="ne">KeyError</span><span class="p">,</span>
+        <span class="ne">TypeError</span><span class="p">,</span>
+        <span class="ne">ValueError</span><span class="p">,</span>
+        <span class="n">ValidationError</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="n">_record_escalation</span><span class="p">(</span>
+            <span class="n">ledger</span><span class="p">,</span>
+            <span class="n">spans</span><span class="p">,</span>
+            <span class="n">trace_id</span><span class="o">=</span><span class="n">trace_id</span><span class="p">,</span>
+            <span class="n">root_span</span><span class="o">=</span><span class="n">root_span</span><span class="p">,</span>
+            <span class="n">receipt_id</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="s2">"WORKER_SCHEMA_ERROR"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">CriticDecision</span><span class="p">(</span>
+                <span class="n">receipt_id</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+                <span class="n">verdict</span><span class="o">=</span><span class="n">ReviewVerdict</span><span class="o">.</span><span class="n">ESCALATE_FINANCE</span><span class="p">,</span>
+                <span class="n">rule_codes</span><span class="o">=</span><span class="p">[</span><span class="s2">"WORKER_SCHEMA_ERROR"</span><span class="p">],</span>
+                <span class="n">combined_event_usd</span><span class="o">=</span><span class="n">combined_usd</span><span class="p">,</span>
+                <span class="n">note</span><span class="o">=</span><span class="s2">"Worker output failed Pydantic check."</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">spans</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="c1"># Step 2: Deterministic Python check runs BEFORE any critic.</span>
+    <span class="n">det_codes</span> <span class="o">=</span> <span class="n">deterministic_policy_check</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="n">combined_usd</span><span class="p">)</span>
+    <span class="n">decision</span> <span class="o">=</span> <span class="n">CriticDecision</span><span class="p">(</span>
+        <span class="n">receipt_id</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+        <span class="n">verdict</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">ReviewVerdict</span><span class="o">.</span><span class="n">ESCALATE_FINANCE</span>
+            <span class="k">if</span> <span class="n">det_codes</span>
+            <span class="k">else</span> <span class="n">ReviewVerdict</span><span class="o">.</span><span class="n">APPROVE</span>
+        <span class="p">),</span>
+        <span class="n">rule_codes</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">det_codes</span><span class="p">),</span>
+        <span class="n">combined_event_usd</span><span class="o">=</span><span class="n">combined_usd</span><span class="p">,</span>
+        <span class="n">note</span><span class="o">=</span><span class="s2">"Deterministic Policy v4.2 gate."</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="c1"># Step 3: Isolated single-pass Policy Critic (typed JSON).</span>
+    <span class="n">run_critic</span> <span class="o">=</span> <span class="n">max_review_rounds</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="n">det_codes</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">short_circuit_on_det</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">run_critic</span><span class="p">:</span>  <span class="err">②</span>
+        <span class="n">c_prompt</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"[AGENT:POLICY_CRITIC] Audit typed ClaimDraft.</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"CLAIM_JSON:</span><span class="si">{</span><span class="n">draft</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">()</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"CombinedUSD:</span><span class="si">{</span><span class="n">combined_usd</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">c_breach</span> <span class="o">=</span> <span class="n">budget</span><span class="o">.</span><span class="n">check_before_call</span><span class="p">(</span>
+            <span class="n">model</span><span class="o">=</span><span class="s2">"triptally-frontier"</span><span class="p">,</span>
+            <span class="n">est_input_tokens</span><span class="o">=</span><span class="n">estimate_tokens</span><span class="p">(</span><span class="n">c_prompt</span><span class="p">),</span>
+            <span class="n">max_output_tokens</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+            <span class="n">est_write_mult</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">c_breach</span><span class="p">:</span>
+            <span class="n">decision</span> <span class="o">=</span> <span class="n">CriticDecision</span><span class="p">(</span>
+                <span class="n">receipt_id</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+                <span class="n">verdict</span><span class="o">=</span><span class="n">ReviewVerdict</span><span class="o">.</span><span class="n">ESCALATE_FINANCE</span><span class="p">,</span>
+                <span class="n">rule_codes</span><span class="o">=</span><span class="n">det_codes</span> <span class="o">+</span> <span class="p">[</span><span class="s2">"BUDGET_EXHAUSTED"</span><span class="p">],</span>
+                <span class="n">combined_event_usd</span><span class="o">=</span><span class="n">combined_usd</span><span class="p">,</span>
+                <span class="n">note</span><span class="o">=</span><span class="s2">"Shared parent budget hit before critic."</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">c_resp</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span>
+                <span class="n">c_prompt</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"triptally-frontier"</span>
+            <span class="p">)</span>
+            <span class="n">budget</span><span class="o">.</span><span class="n">record_turn</span><span class="p">(</span>
+                <span class="n">model</span><span class="o">=</span><span class="n">c_resp</span><span class="o">.</span><span class="n">model</span><span class="p">,</span>
+                <span class="n">uncached_input_tokens</span><span class="o">=</span><span class="n">c_resp</span><span class="o">.</span><span class="n">input_tokens</span><span class="p">,</span>
+                <span class="n">output_tokens</span><span class="o">=</span><span class="n">c_resp</span><span class="o">.</span><span class="n">output_tokens</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">spans</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">TraceSpan</span><span class="p">(</span>
+                    <span class="n">trace_id</span><span class="o">=</span><span class="n">trace_id</span><span class="p">,</span>
+                    <span class="n">span_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">root_span</span><span class="si">}</span><span class="s2">-c1"</span><span class="p">,</span>
+                    <span class="n">parent_span_id</span><span class="o">=</span><span class="n">root_span</span><span class="p">,</span>
+                    <span class="n">operation</span><span class="o">=</span><span class="s2">"invoke_agent"</span><span class="p">,</span>
+                    <span class="n">agent_name</span><span class="o">=</span><span class="s2">"policy_critic"</span><span class="p">,</span>
+                    <span class="n">model</span><span class="o">=</span><span class="n">c_resp</span><span class="o">.</span><span class="n">model</span><span class="p">,</span>
+                    <span class="n">input_tokens</span><span class="o">=</span><span class="n">c_resp</span><span class="o">.</span><span class="n">input_tokens</span><span class="p">,</span>
+                    <span class="n">output_tokens</span><span class="o">=</span><span class="n">c_resp</span><span class="o">.</span><span class="n">output_tokens</span><span class="p">,</span>
+                    <span class="n">latency_ms</span><span class="o">=</span><span class="n">c_resp</span><span class="o">.</span><span class="n">latency_ms</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">c_out</span> <span class="o">=</span> <span class="n">CriticPayload</span><span class="o">.</span><span class="n">model_validate_json</span><span class="p">(</span>
+                    <span class="n">c_resp</span><span class="o">.</span><span class="n">text</span>
+                <span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="n">ValidationError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+                <span class="n">c_out</span> <span class="o">=</span> <span class="n">CriticPayload</span><span class="p">(</span>
+                    <span class="n">verdict</span><span class="o">=</span><span class="n">ReviewVerdict</span><span class="o">.</span><span class="n">ESCALATE_FINANCE</span><span class="p">,</span>
+                    <span class="n">rule_codes</span><span class="o">=</span><span class="p">[</span><span class="s2">"CRITIC_SCHEMA_ERROR"</span><span class="p">],</span>
+                    <span class="n">note</span><span class="o">=</span><span class="s2">"Critic JSON failed validation."</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="n">merged_codes</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+                <span class="nb">set</span><span class="p">(</span><span class="n">det_codes</span> <span class="o">+</span> <span class="n">c_out</span><span class="o">.</span><span class="n">rule_codes</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">verdict</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">ReviewVerdict</span><span class="o">.</span><span class="n">ESCALATE_FINANCE</span>
+                <span class="k">if</span> <span class="n">merged_codes</span>
+                <span class="ow">or</span> <span class="n">c_out</span><span class="o">.</span><span class="n">verdict</span> <span class="o">!=</span> <span class="n">ReviewVerdict</span><span class="o">.</span><span class="n">APPROVE</span>
+                <span class="k">else</span> <span class="n">ReviewVerdict</span><span class="o">.</span><span class="n">APPROVE</span>
+            <span class="p">)</span>  <span class="err">③</span>
+            <span class="n">decision</span> <span class="o">=</span> <span class="n">CriticDecision</span><span class="p">(</span>
+                <span class="n">receipt_id</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+                <span class="n">verdict</span><span class="o">=</span><span class="n">verdict</span><span class="p">,</span>
+                <span class="n">rule_codes</span><span class="o">=</span><span class="n">merged_codes</span><span class="p">,</span>
+                <span class="n">combined_event_usd</span><span class="o">=</span><span class="n">combined_usd</span><span class="p">,</span>
+                <span class="n">note</span><span class="o">=</span><span class="n">c_out</span><span class="o">.</span><span class="n">note</span><span class="p">,</span>
+            <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>parse_worker_draft</code> checks the worker’s JSON through <code>WorkerRawDraft</code> and builds a <code>ClaimDraft</code>. Any schema error fails closed at once, logs an <code>escalate_to_finance</code> tool span, and stops without calling a critic.</li>
+<li><span class="code-ann-badge">2</span> Plain Python checks (<code>deterministic_policy_check</code>) always run <em>before</em> any critic call. When <code>short_circuit_on_det=True</code> and Python finds a breach, you skip the frontier critic completely. If the critic does run, your harness checks Chapter 6’s shared parent <code>ExecutionBudget</code> first, then sends only <code>draft.model_dump_json()</code> and <code>CombinedUSD</code>.</li>
+<li><span class="code-ann-badge">3</span> Python rules stay binding. Merging <code>set(det_codes + c_out.rule_codes)</code> means a critic can <em>add</em> a warning, never clear a code-verified breach. If the critic emits broken JSON, the <code>except</code> block fails closed with <code>CRITIC_SCHEMA_ERROR</code> instead of looping.</li>
+</ul>
+<p>Check two more locks right above line 317 in the full script. First, <code>if max_review_rounds not in (0, 1): raise ValueError(...)</code> makes ping-pong loops impossible in code. You get zero review rounds (single agent) or one bounded pass—never an open debate.</p>
+<p>Second, trace how spans attach to the run. <code>filing_worker</code> (<code>sp-00-w1</code>), <code>policy_critic</code> (<code>sp-00-c1</code>), and the final tool call (<code>sp-00-t1</code>) all share <code>parent_span_id="sp-00"</code> as flat siblings under one root span. Each carries standard <code>gen_ai.operation.name</code> (<code>invoke_agent</code>, <code>execute_tool</code>), agent name, model, tokens, and wait time <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">[22]</a>.</p>
+<p>Notice what our test suite (<code>companion/tests/test_ch08_multiagent.py</code>) proves about this gate when things go sideways. Even if a sycophantic critic replies <code>{"verdict": "approve", "rule_codes": []}</code> on <code>RCP-016</code>, <code>OVER_250_COMBINED_CAP</code> stays locked and <code>LedgerCore API</code> still escalates to finance. If the critic returns garbage text (<code>"NOT VALID JSON"</code>), the harness fails closed with <code>CRITIC_SCHEMA_ERROR</code>. And if a legitimate UK ScotRail ticket carries <code>TAX/VAT: GBP 0.00</code>, the critic approves it cleanly without false alarms.</p>
+<p>Finally, check the narrow gate that decides when the opt-in critic runs:</p>
+<p><strong>Listing 8.4 — <code>ch08/triptally_multiagent_eval.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">needs_intl_critic</span><span class="p">(</span>
+    <span class="n">rec</span><span class="p">:</span> <span class="n">ReceiptRecord</span><span class="p">,</span> <span class="n">combined_usd</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Narrow trigger: non-US claims with foreign tax risk."""</span>
+    <span class="k">if</span> <span class="n">rec</span><span class="o">.</span><span class="n">country</span> <span class="o">==</span> <span class="s2">"US"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">usd</span> <span class="o">=</span> <span class="n">to_usd</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">amount</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">currency</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">rec</span><span class="o">.</span><span class="n">category</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"client_dinner"</span><span class="p">,</span> <span class="s2">"supplies"</span><span class="p">,</span> <span class="s2">"rail"</span><span class="p">}</span>
+        <span class="ow">or</span> <span class="n">has_vat_exception</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">combined_usd</span> <span class="o">&gt;</span> <span class="mf">200.0</span>
+        <span class="ow">or</span> <span class="n">usd</span> <span class="o">&gt;</span> <span class="mf">200.0</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<p>Every US receipt skips the critic right away (<code>if rec.country == "US": return False</code>). Only foreign slips with tax or high-value audit risk qualify for a second look. That includes foreign client dinners, supplies, rail fares, VAT flags, or claims above <code>USD 200</code>.</p>
+<h3 id="running-the-four-way-offline-benchmark-showdown">Running the Four-Way Offline Benchmark Showdown</h3>
+<p>To measure real cost and accuracy, <code>triptally_multiagent_eval.py</code> loads all 48 synthetic Northline receipts. It drops 3 duplicate scans (Chapter 3) and 3 prompt-injected slips blocked upstream (Chapter 5). That leaves <code>42</code> safe slips for a repeatable offline run.<sup class="fn-ref" id="fnref-ch08-multi-agent-patterns-and-when-they-h-3"><a href="#fn-ch08-multi-agent-patterns-and-when-they-h-3" role="doc-noteref">3</a></sup></p>
+<p>The benchmark tests four bounded setups on the exact same <code>42</code> slips. Every mode uses the same <code>FakeLLM</code> pricing and speed: <code>triptally-mini</code> at <code>120 ms</code> for extraction, <code>triptally-frontier</code> at <code>480 ms</code> for planning or audit, plus <code>6 ms</code> per <code>LedgerCore API</code> call:</p>
+<ol>
+<li><code>single_agent_det</code> — One <code>filing_worker</code> (<code>triptally-mini</code>) plus plain Python <code>deterministic_policy_check</code>. Zero critic calls.</li>
+<li><code>orchestrator_worker</code> — A frontier LLM planner (<code>triptally-frontier</code>) dispatches each trip packet before the same worker and Python checks run under one trip-level <code>ExecutionBudget</code>.</li>
+<li><code>reviewer_critic_all</code> — Every slip goes through <code>filing_worker</code>, Python checks, and an isolated frontier <code>policy_critic</code> (<code>short_circuit_on_det=False</code>).</li>
+<li><code>hybrid_opt_in_critic</code> — Routine slips stay in <code>single_agent_det</code>. Only foreign slips matching <code>needs_intl_critic</code> <em>and</em> clearing Python checks (<code>short_circuit_on_det=True</code>) trigger one frontier critic pass.</li>
+</ol>
+<p>Run <code>companion/ch08/triptally_multiagent_eval.py</code> and read the captured output:</p>
+<div class="codehilite"><pre><span></span><code>=== 1. Short-Circuit vs. Bounded Critic Traces ===
+  -- RCP-016 (combined_usd=$492.68) --
+  span=sp-00-w1 parent=sp-00  op=invoke_agent target=filing_worker            in= 59 out=57 ms=120
+  span=sp-00-t1 parent=sp-00  op=execute_tool target=tool:escalate_to_finance in=  0 out= 0 ms=  6
+  verdict=escalate_finance tokens=116 usd=$0.00009 rules=['OVER_250_COMBINED_CAP', 'OVER_CATEGORY_CAP']
+  -- RCP-048 (combined_usd=$53.34) --
+  span=sp-00-w1 parent=sp-00  op=invoke_agent target=filing_worker            in= 55 out=52 ms=120
+  span=sp-00-c1 parent=sp-00  op=invoke_agent target=policy_critic            in= 96 out=30 ms=480
+  span=sp-00-t1 parent=sp-00  op=execute_tool target=tool:escalate_to_finance in=  0 out= 0 ms=  6
+  verdict=escalate_finance tokens=233 usd=$0.00073 rules=['UK_ZERO_RATED_RAIL_VAT']
+
+=== 2. Offline Harness Sim (42 Safe Slips) ===
+  single_agent_det      tok= 4631 cost=$ 0.09/1k p50=126ms p95=126ms catch=41/42 ( 97.6%) critic= 0
+  orchestrator_worker   tok= 5071 cost=$ 0.17/1k p50=606ms p95=606ms catch=41/42 ( 97.6%) critic= 0
+  reviewer_critic_all   tok= 9790 cost=$ 0.68/1k p50=606ms p95=606ms catch=42/42 (100.0%) critic=42
+  hybrid_opt_in_critic  tok= 5240 cost=$ 0.16/1k p50=126ms p95=606ms catch=42/42 (100.0%) critic= 5
+
+figure_saved=multiagent_benchmark.svg
+</code></pre></div>
+
+<p>Start with Section 1 of that printout. It turns single-agent-first restraint into hard numbers.</p>
+<p>Compare <code>RCP-016</code> (Kenji’s <code>EUR 228.00</code> Brauhaus dinner, combined total <code>USD 492.68</code>) against Section 1’s crash. The unguarded chat loop burned <code>5,335</code> tokens and <code>$0.0218</code> over twelve turns before dying on HTTP <code>429</code>. Here, <code>filing_worker</code> pulls the JSON in <code>116</code> tokens (<code>120 ms</code>), and Python spots <code>['OVER_250_COMBINED_CAP', 'OVER_CATEGORY_CAP']</code> in microseconds. The harness routes straight to <code>tool:escalate_to_finance</code> (<code>6 ms</code>), and the critic never even boots. Total bill: <code>$0.00009</code>—a <code>46x</code> token drop with zero loop risk.</p>
+<p>Now inspect <code>RCP-048</code>, an Edinburgh rail ticket from Waverley Tram &amp; Rail (<code>GBP 42.00</code>, <code>USD 53.34</code>, with <code>GBP 7.00</code> in VAT). Under Northline’s core Python rules, <code>RCP-048</code> looks fine. It sits well under <code>USD 250</code>, lists tax clearly, and isn’t missing a buyer VAT ID.</p>
+<p>Yet UK passenger rail fares carry <code>0%</code> VAT, while add-ons carry <code>20%</code> VAT. A <code>GBP 7.00</code> VAT line on a <code>GBP 35.00</code> rail subtotal needs finance eyes. Because <code>RCP-048</code> clears Python checks and matches <code>needs_intl_critic</code>, your harness runs <code>policy_critic</code> once (<code>sp-00-c1</code>, <code>96</code> in, <code>30</code> out, <code>480 ms</code>) on <code>ClaimDraft</code> JSON. The critic flags <code>['UK_ZERO_RATED_RAIL_VAT']</code>, landing at <code>233</code> tokens (<code>2.2x</code> Turn 1’s <code>107</code> tokens) and <code>$0.00073</code>.</p>
+<p>Figure 8.2 shows both results side by side. Panel A pits the <code>45.6x</code> ping-pong spike against the <code>2.2x</code> bounded critic cap. Panel B compares cost per 1,000 claims and catch rate across all four setups.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch08-multiagent_benchmark.svg" alt="Two-panel benchmark chart from triptally_multiagent_eval.py. Panel A shows unguarded ping-pong tokens climbing quadratically to 45.6x at turn 12 before crashing, versus 1x for single agent and 2.2x across 2 turns for bounded critic. Panel B shows cost per 1,000 claims and catch rate: Single+Det $0.09/1k at 97.6%, Orch-Work $0.17/1k at 97.6%, Critic-All $0.68/1k at 100.0%, and Opt-In $0.16/1k at 100.0%." /><figcaption>Figure 8.2: Offline simulation comparing ping-pong vs. bounded critic token growth (Panel A) and 42-slip cost per 1,000 claims and catch rate across four architectures (Panel B).</figcaption></figure>
+
+<h3 id="reading-the-four-architecture-trade-off-matrix">Reading the Four-Architecture Trade-Off Matrix</h3>
+<p>Table 8.3 turns Section 2 of the captured output into a side-by-side matrix you can use in design reviews.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Architecture (42 Safe Slips)</th>
+<th scope="col" style="text-align: left;" class="num">Total Tokens</th>
+<th scope="col" style="text-align: left;" class="num">Cost / 1k Slips</th>
+<th scope="col" style="text-align: left;" class="num">P50 Latency</th>
+<th scope="col" style="text-align: left;" class="num">P95 Latency</th>
+<th scope="col" style="text-align: left;">Caught Defects</th>
+<th scope="col" style="text-align: left;" class="num">Critic Calls</th>
+<th scope="col" style="text-align: left;">Verdict for TripTally</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>single_agent_det</code></td>
+<td style="text-align: left;" class="num"><code>4,631</code></td>
+<td style="text-align: left;" class="num"><code>$0.09</code></td>
+<td style="text-align: left;" class="num"><code>126 ms</code></td>
+<td style="text-align: left;" class="num"><code>126 ms</code></td>
+<td style="text-align: left;"><code>41/42</code> (<code>97.6%</code>)</td>
+<td style="text-align: left;" class="num"><code>0</code></td>
+<td style="text-align: left;">Default workhorse for domestic &amp; coded-rule claims</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>orchestrator_worker</code></td>
+<td style="text-align: left;" class="num"><code>5,071</code></td>
+<td style="text-align: left;" class="num"><code>$0.17</code></td>
+<td style="text-align: left;" class="num"><code>606 ms</code></td>
+<td style="text-align: left;" class="num"><code>606 ms</code></td>
+<td style="text-align: left;"><code>41/42</code> (<code>97.6%</code>)</td>
+<td style="text-align: left;" class="num"><code>0</code></td>
+<td style="text-align: left;">Pure overhead; Python <code>dict</code> grouping beats an LLM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>reviewer_critic_all</code></td>
+<td style="text-align: left;" class="num"><code>9,790</code></td>
+<td style="text-align: left;" class="num"><code>$0.68</code></td>
+<td style="text-align: left;" class="num"><code>606 ms</code></td>
+<td style="text-align: left;" class="num"><code>606 ms</code></td>
+<td style="text-align: left;"><code>42/42</code> (<code>100.0%</code>)</td>
+<td style="text-align: left;" class="num"><code>42</code></td>
+<td style="text-align: left;">Wasteful; <code>7.6x</code> spend and <code>4.8x</code> wait for one slip</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>hybrid_opt_in_critic</code></td>
+<td style="text-align: left;" class="num"><code>5,240</code></td>
+<td style="text-align: left;" class="num"><code>$0.16</code></td>
+<td style="text-align: left;" class="num"><code>126 ms</code></td>
+<td style="text-align: left;" class="num"><code>606 ms</code></td>
+<td style="text-align: left;"><code>42/42</code> (<code>100.0%</code>)</td>
+<td style="text-align: left;" class="num"><code>5</code></td>
+<td style="text-align: left;">Wins on risky foreign audits while staying fast</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three clear engineering lessons jump off Table 8.3.</p>
+<p>First, <em>an LLM orchestrator loses to three lines of Python when grouping is known up front</em>. Compare <code>orchestrator_worker</code> against <code>single_agent_det</code>. Adding a frontier planner nearly doubled spend (<code>$0.17/1k</code> versus <code>$0.09/1k</code>) and pushed median wait time from <code>126 ms</code> to <code>606 ms</code>. Every worker inside a trip packet had to wait for that <code>480 ms</code> dispatch call, yet the team caught the exact same <code>41/42</code> (<code>97.6%</code>) bugs.</p>
+<p>Grouping slips by <code>trip_id</code> takes a plain Python dictionary. Paying a frontier model to dispatch workers adds wait time and zero extra insight. Even when you share one <code>trip_budget</code> across the orchestrator and its workers, you’re still paying for a planning call you didn’t need. Save the <a class="glossary-term" href="glossary.html#term-orchestrator-worker-pattern" data-term="Orchestrator-worker pattern" data-def="A multi-agent architecture where one central coordinator decomposes a task into bounded subtasks, dispatches them to specialized workers, and synthesizes their structured results.">orchestrator-worker pattern</a> for open research or multi-repo coding where you truly can’t predict the subtasks before reading the input <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>.</p>
+<p>Second, <em>blanket critics ruin cost per claim</em>. Running <code>reviewer_critic_all</code> on every slip caught <code>RCP-048</code> (<code>42/42</code>, <code>100.0%</code>). Yet it more than doubled tokens (<code>9,790</code> versus <code>4,631</code>) and raised spend <code>7.6x</code> (<code>$0.68/1k</code> versus <code>$0.09/1k</code>). Every cheap coffee slip also ate a <code>606 ms</code> delay. Paying frontier audit bills on <code>USD 9</code> Chicago cab rides is how multi-agent projects lose their budget.</p>
+<p>Third, <em>early code stops keep opt-in critics cheap</em>. Although <code>needs_intl_critic</code> matched 15 foreign slips across the batch, <code>hybrid_opt_in_critic</code> called the critic only <code>5</code> times (<code>11.9%</code> of the run). Because <code>short_circuit_on_det=True</code> let Python catch and escalate the other 10 risky foreign slips first, median wait time stayed flat at <code>126 ms</code>. Cost edged up from <code>$0.09/1k</code> to <code>$0.16/1k</code>, and catch rate hit <code>42/42</code> (<code>100.0%</code>).</p>
+<p>Watch how that loop improves over time, too. Once Tariq confirms UK zero-rated rail VAT (<code>RCP-048</code>) is a standing rule, you don’t need a frontier critic to catch it forever. You can graduate that check into four lines of Python inside <code>deterministic_policy_check</code>, shrinking your critic calls right back down.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Single Bounded Agent + Code Rules</div><p><em>Best for:</em> Routine US claims, hard numeric caps, and coded policy rules (<code>~88%+</code> of Northline slips).</p>
+<p><em>Measured speed &amp; cost:</em> <code>4,631</code> tokens (<code>$0.09/1k</code>), flat <code>126 ms</code> P50/P95 wait, <code>97.6%</code> catch rate.</p>
+<p><em>Context &amp; safety:</em> Smallest single-session surface; plain Python enforces rules outside the model.</p>
+<p><em>Main blind spot:</em> Misses rare, uncoded domain quirks (like <code>RCP-048</code>’s UK rail VAT) until you codify them.</p></div><div class="compare-col compare-right"><div class="compare-title">B · Bounded Single-Pass Reviewer-Critic</div><p><em>Best for:</em> Narrow, risky foreign slips that clear code checks and earn a clean second look.</p>
+<p><em>Measured speed &amp; cost:</em> <code>5,240</code> tokens (<code>$0.16/1k</code> opt-in) or <code>9,790</code> (<code>$0.68/1k</code> blanket); <code>606 ms</code> on audited turns.</p>
+<p><em>Context &amp; safety:</em> Strict isolation—critic reads only validated <code>ClaimDraft</code> JSON, never raw OCR or prose.</p>
+<p><em>Main blind spot:</em> Cost creep, wait spikes, and false flags if triggered too widely or run without <code>max_review_rounds=1</code> and a shared budget.</p></div></div>
+
+<p>That showdown settles the question cleanly. Keep your default path on one bounded agent plus code checks. Make any second agent earn its keep through measured catches under a strict single-pass schema gate.</p>
+<h2 id="sec-five-questions-second-agent">8.3 Five Questions Before You Ever Add a Second Agent</h2>
+<p>Before you draw a second agent box on a design doc, check if the job belongs to an LLM at all. Even a strict Reviewer-Critic misses cross-claim fraud tricks that five lines of plain Python catch in microseconds.</p>
+<h3 id="the-split-receipt-collusion-edge-case-where-plain-math-beats-any-critic">The Split-Receipt Collusion Edge Case Where Plain Math Beats Any Critic</h3>
+<p>Suppose four Northline engineers share a <code>USD 280.00</code> team dinner at Harbor Steakhouse on a Chicago trip (<code>TRP-2026-CHI-99</code>). That total breaks Tariq’s <code>USD 250.00</code> cap, so they split the tab four ways. Each files a tidy <code>USD 70.00</code> meal receipt (<code>SYN-A</code> through <code>SYN-D</code>) under four different employee IDs (<code>EMP-1042</code>, <code>EMP-1088</code>, <code>EMP-1105</code>, <code>EMP-1129</code>). One scan even inserts a double space (<code>"Harbor  Steakhouse"</code>).</p>
+<p>Hand <code>SYN-A</code> to Section 2’s frontier <code>policy_critic</code>. As <code>companion/tests/test_ch08_multiagent.py</code> proves, the critic returns <code>approve</code> right away. Inside one receipt’s window, a <code>USD 70.00</code> Chicago meal with clean tax looks spotless. Chaining three LLM critics won’t catch it either. You’d have to cram hundreds of company slips into one prompt, causing Chapter 4’s context rot and huge token bills.</p>
+<p>The real fix lives outside every model. Look at <code>detect_split_dinner_collusion</code> in <code>companion/ch08/exercise_handoff_solution.py</code>:</p>
+<p><strong>Listing 8.5 — <code>ch08/exercise_handoff_solution.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">detect_split_dinner_collusion</span><span class="p">(</span>
+    <span class="n">receipts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReceiptRecord</span><span class="p">],</span> <span class="n">cap_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">250.0</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Deduplicate, then sum same-trip meals with Decimal."""</span>
+    <span class="n">unique</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">deduplicate_receipts</span><span class="p">(</span><span class="n">receipts</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">cap</span> <span class="o">=</span> <span class="n">Decimal</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cap_usd</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">by_event</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReceiptRecord</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">unique</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">category</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"meals"</span><span class="p">,</span> <span class="s2">"client_dinner"</span><span class="p">}:</span>
+            <span class="n">venue</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">merchant</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">trip_id</span><span class="p">,</span> <span class="n">venue</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">r</span><span class="o">.</span><span class="n">receipt_date</span><span class="p">)</span>
+            <span class="n">by_event</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">flagged</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">grp</span> <span class="ow">in</span> <span class="n">by_event</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+            <span class="p">(</span>
+                <span class="n">Decimal</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">to_usd</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">amount</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">.</span><span class="n">currency</span><span class="p">)</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">grp</span>
+            <span class="p">),</span>
+            <span class="n">Decimal</span><span class="p">(</span><span class="s2">"0.00"</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">grp</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">total</span> <span class="o">&gt;</span> <span class="n">cap</span><span class="p">:</span>
+            <span class="n">flagged</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">receipt_id</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">grp</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">flagged</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Running Chapter 3’s <code>deduplicate_receipts</code> first drops duplicate scans of the same invoice before any math runs.</li>
+<li><span class="code-ann-badge">2</span> Collapsing extra spaces (<code>re.sub(r"\s+", " ", r.merchant.lower())</code>) matches <code>"Harbor  Steakhouse"</code> to <code>"Harbor Steakhouse"</code>. Keying by <code>(trip_id, venue, receipt_date)</code> groups splits across coworkers on one trip without mixing separate teams.</li>
+</ul>
+<p>That tiny function handles three real edge cases locked down in <code>test_ch08_multiagent.py</code>:</p>
+<ol>
+<li><em>Duplicate-scan false flags:</em> One engineer scans a <code>USD 130.00</code> Bistro North meal twice (<code>D1</code> and <code>D2</code>, same invoice <code>INV-999</code>). Without Chapter 3 dedup first, a naive sum hits <code>USD 260.00</code> and blames an honest traveler.</li>
+<li><em>Float rounding drift:</em> Four coworkers splitting an exact <code>USD 250.00</code> dinner (<code>10.10 + 10.10 + 10.10 + 219.70</code>, slips <code>EX-0</code> through <code>EX-3</code>) must clear <code>total &gt; cap</code>. Using <code>Decimal</code> instead of binary <code>float</code> stops rounding noise from tripping the boundary.</li>
+<li><em>Cross-trip mix-ups:</em> Two separate Northline teams eating at Harbor Steakhouse on the same night (<code>TRP-2026-CHI-99</code> vs. <code>TRP-2026-OTHER-01</code>, slip <code>UNREL-1</code>) shouldn’t merge. Scoping by <code>trip_id</code> keeps unrelated trips apart while catching splits inside one trip.</li>
+</ol>
+<p>Check the price of that guard. It burns zero tokens, runs in microseconds, and never invents a rule. Better still, it catches all four Harbor Steakhouse slips (<code>['SYN-A', 'SYN-B', 'SYN-C', 'SYN-D']</code>) every single time. Whenever a check fits set logic, cross-row sums, or exact math, another LLM agent is the wrong tool <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>.</p>
+<h3 id="independent-lab-refactor-a-prose-loop-and-benchmark-northline-workloads">Independent Lab: Refactor a Prose Loop and Benchmark Northline Workloads</h3>
+<p>Now pull together Chapter 1’s autonomy ladder, Chapter 6’s budgets, Chapter 7’s OpenTelemetry spans, and this chapter’s typed handoffs in one lab. Open <code>companion/ch08/exercise_handoff_starter.py</code> (also copied under <code>companion/exercises/ch08/</code>):</p>
+<p><strong>Listing 8.6 — <code>ch08/exercise_handoff_starter.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">detect_split_dinner_collusion</span><span class="p">(</span>
+    <span class="n">receipts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReceiptRecord</span><span class="p">],</span> <span class="n">cap_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">250.0</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""TODO: Deduplicate, then sum same-trip meals w/ Decimal."""</span>
+    <span class="c1"># Baseline bug: ignores cross-employee same-trip splits.</span>
+    <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run_handoff_gate</span><span class="p">(</span>
+    <span class="n">rec</span><span class="p">:</span> <span class="n">ReceiptRecord</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="n">FakeLLM</span><span class="p">,</span>
+    <span class="n">split_ids</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">combined_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">max_revision_cycles</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">budget</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""TODO: Replace prose ping-pong with typed bounded gate.</span>
+
+<span class="sd">    Contract for TEST_STARTER=1 pytest:</span>
+<span class="sd">    1. Validate worker JSON into Pydantic ClaimDraft (no prose).</span>
+<span class="sd">    2. Share ONE Ch 6 ExecutionBudget across worker + critic.</span>
+<span class="sd">    3. Emit sibling Ch 7 OTel TraceSpans under 'sp-00-root'.</span>
+<span class="sd">    4. Enforce max_revision_cycles in (0, 1) (raise ValueError).</span>
+<span class="sd">       When 1, always run 1 critic pass (no short-circuit) using</span>
+<span class="sd">       tag '[AGENT:POLICY_CRITIC]' + 'CLAIM_JSON:&lt;draft_json&gt;'.</span>
+<span class="sd">       Keep deterministic Policy v4.2 + split flags sticky.</span>
+<span class="sd">    """</span>
+    <span class="n">usd</span> <span class="o">=</span> <span class="n">to_usd</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">amount</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">currency</span><span class="p">)</span>
+    <span class="n">transcript</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"Draft </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">: USD </span><span class="si">{</span><span class="n">usd</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+    <span class="n">turns</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">7</span><span class="p">):</span>
+        <span class="n">turns</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">tag</span> <span class="o">=</span> <span class="s2">"[W]"</span> <span class="k">if</span> <span class="n">step</span> <span class="o">%</span> <span class="mi">2</span> <span class="k">else</span> <span class="s2">"[C]"</span>
+        <span class="n">resp</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2"> Debate prose:</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">transcript</span><span class="p">),</span>
+            <span class="n">model</span><span class="o">=</span><span class="s2">"triptally-frontier"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">transcript</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Turn </span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"receipt_id"</span><span class="p">:</span> <span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+        <span class="s2">"verdict"</span><span class="p">:</span> <span class="s2">"unresolved_prose"</span><span class="p">,</span>
+        <span class="s2">"turns"</span><span class="p">:</span> <span class="n">turns</span><span class="p">,</span>
+        <span class="s2">"tokens"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">llm</span><span class="o">.</span><span class="n">total_input_tokens</span> <span class="o">+</span> <span class="n">llm</span><span class="o">.</span><span class="n">total_output_tokens</span>
+        <span class="p">),</span>
+        <span class="s2">"spans"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"rule_codes"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"budget_enforced"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"split_flagged"</span><span class="p">:</span> <span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span> <span class="ow">in</span> <span class="n">split_ids</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">benchmark_workloads</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""TODO: Return 4 cohort summaries with tokens &amp; escalated.</span>
+
+<span class="sd">    Required keys: 'routine_chicago_single',</span>
+<span class="sd">    'routine_chicago_critic', 'intl_high_risk_single',</span>
+<span class="sd">    'intl_high_risk_critic'. Each value dict includes</span>
+<span class="sd">    'n', 'tokens', 'cost_usd', 'avg_ms', and 'escalated'.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">{}</span>
+</code></pre></div>
+
+<p>Run the starter offline first to see its broken baseline. You’ll get a six-turn prose loop with zero spans, no budget, and an empty split check:</p>
+<div class="codehilite"><pre><span></span><code>starter_baseline receipt=RCP-016 verdict=unresolved_prose turns=6 tokens=272 spans=0 budget=False split=False
+</code></pre></div>
+
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Refactor a Naive Handoff &amp; Benchmark Northline Workloads</div><div class="callout-body"><p><em>Independent Transfer Challenge (Interleaves Chapters 1, 6, and 7):</em> Refactor all three functions in <code>companion/ch08/exercise_handoff_starter.py</code> while keeping the test contract intact:</p>
+<ol>
+<li><em>Split-receipt check (<code>detect_split_dinner_collusion</code>):</em> Run Chapter 3 dedup, group <code>"meals"</code> and <code>"client_dinner"</code> slips by <code>(trip_id, normalized_venue, receipt_date)</code>, and sum USD totals with <code>Decimal</code>. Flag every slip in a multi-slip group above <code>cap_usd</code>.</li>
+<li><em>Typed handoff gate (<code>run_handoff_gate</code>):</em> Enforce <code>max_revision_cycles in (0, 1)</code> (raise <code>ValueError</code> otherwise). Parse worker JSON into <code>ClaimDraft</code> via Pydantic, share one Chapter 6 <code>ExecutionBudget</code>, and log sibling Chapter 7 <code>TraceSpan</code> items under <code>parent_span_id="sp-00-root"</code>. Keep Policy v4.2 and <code>SPLIT_DINNER_COLLUSION</code> locked, and run one <code>[AGENT:POLICY_CRITIC]</code> pass on <code>CLAIM_JSON:&lt;draft_json&gt;</code> when <code>max_revision_cycles == 1</code>.</li>
+<li><em>Cohort benchmark (<code>benchmark_workloads</code>):</em> Compare Northline’s routine US set (<code>RCP-001</code>–<code>RCP-006</code>) and risky foreign set (<code>RCP-016</code>, <code>RCP-018</code>, <code>RCP-036</code>, <code>RCP-048</code>) at <code>0</code> (<code>single</code>) and <code>1</code> (<code>critic</code>) cycles. Return the four dicts (<code>routine_chicago_single</code>, <code>routine_chicago_critic</code>, <code>intl_high_risk_single</code>, <code>intl_high_risk_critic</code>) with <code>n</code>, <code>tokens</code>, <code>cost_usd</code>, <code>avg_ms</code>, and <code>escalated</code>.</li>
+</ol>
+<p>Test your edits with <code>TEST_STARTER=1 pytest companion/tests/test_ch08_multiagent.py</code>. (Plain <code>pytest companion/tests/test_ch08_multiagent.py</code> checks the reference code in <code>companion/ch08/exercise_handoff_solution.py</code>.) Then write a short memo stating which Northline jobs collapse to one agent or fixed <a class="glossary-term" href="glossary.html#term-workflow" data-term="Workflow" data-def="A program where developer-written code owns the control flow and step order, calling an LLM only at fixed, predictable points along the path.">workflow</a> (Chapter 1) and which earn an opt-in critic.</p></div></aside>
+
+<details class="hint-box"><summary>Reference Solution &amp; Benchmark Verification</summary><div class="hint-body"><p>Once <code>TEST_STARTER=1 pytest</code> passes, check your output against the captured run of <code>companion/ch08/exercise_handoff_solution.py</code>:</p>
+<div class="codehilite"><pre><span></span><code>solution_check receipt=RCP-016 verdict=escalate_finance turns=2 tokens=248 spans=2 budget=True split=True syn_splits=['SYN-A', 'SYN-B', 'SYN-C', 'SYN-D']
+  routine_chicago_single   n=6 tok= 647 usd=$0.00051 avg_ms=120 esc=0/6
+  routine_chicago_critic   n=6 tok=1351 usd=$0.00370 avg_ms=600 esc=0/6
+  intl_high_risk_single    n=4 tok= 478 usd=$0.00037 avg_ms=120 esc=3/4
+  intl_high_risk_critic    n=4 tok= 996 usd=$0.00298 avg_ms=600 esc=4/4
+</code></pre></div>
+
+<p>Notice the stark split between the two cohorts:</p>
+<ul>
+<li><em>Routine Chicago slips (<code>RCP-001</code>–<code>RCP-006</code>):</em> One worker uses <code>647</code> tokens (<code>$0.00051</code>, <code>120 ms</code> avg) with <code>0/6</code> escalations. Adding the critic doubles tokens to <code>1,351</code>, jumps cost <code>7.3x</code> to <code>$0.00370</code>, slows slips <code>5x</code> (<code>600 ms</code>), and catches zero extra issues (<code>0/6</code>). Collapse routine domestic jobs to one bounded agent—or a fixed Chapter 1 workflow.</li>
+<li><em>Risky foreign slips (<code>RCP-016</code>, <code>RCP-018</code>, <code>RCP-036</code>, <code>RCP-048</code>):</em> One worker plus code checks already flags <code>3/4</code> slips (<code>478</code> tokens, <code>$0.00037</code>, <code>120 ms</code>). One bounded critic pass (<code>996</code> tokens, <code>$0.00298</code>, <code>600 ms</code>) catches the fourth defect—<code>RCP-048</code>’s UK rail VAT—lifting detection to <code>4/4</code>. That narrow slice is the only workload where a second agent pays off.</li>
+</ul></div></details>
+
+<h3 id="the-five-question-multi-agent-justification-checklist">The Five-Question Multi-Agent Justification Checklist</h3>
+<p>Bring this five-question gate to every design review. Before you approve a pull request that adds a second agent, ask each question out loud and demand measured trace evidence—not intuition. If a single row gets a <em>No</em>, cut the extra agent and put that time into sharper schemas or Python rules.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;" class="num">#</th>
+<th scope="col" style="text-align: left;">Gate Question</th>
+<th scope="col" style="text-align: left;">Pass Standard</th>
+<th scope="col" style="text-align: left;">Collapse Back If You Fail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;" class="num">1</td>
+<td style="text-align: left;">Did plain code already fail to solve this check?</td>
+<td style="text-align: left;">You proved the check can’t live cleanly in Python rules, SQL sums, or <code>Decimal</code> math (unlike <code>detect_split_dinner_collusion</code> or <code>trip_id</code> grouping).</td>
+<td style="text-align: left;">Write plain Python instead of an LLM call <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>.</td>
+</tr>
+<tr>
+<td style="text-align: left;" class="num">2</td>
+<td style="text-align: left;">Does one bounded agent fail on a real trace suite?</td>
+<td style="text-align: left;">Chapter 7 replays and <code>pass^k</code> runs show a real defect gap that retries and context cleanup couldn’t close.</td>
+<td style="text-align: left;">Stay one rung lower on Chapter 1’s autonomy ladder.</td>
+</tr>
+<tr>
+<td style="text-align: left;" class="num">3</td>
+<td style="text-align: left;">Are you isolating context, privileges, or a high-risk audit?</td>
+<td style="text-align: left;">You need clean read windows (Chapter 4), Rule-of-Two privilege walls (Chapter 5), or a fresh high-risk audit.</td>
+<td style="text-align: left;">Drop persona role-play and keep one bounded loop.</td>
+</tr>
+<tr>
+<td style="text-align: left;" class="num">4</td>
+<td style="text-align: left;">Is every handoff a typed schema with <code>max_review_rounds &lt;= 1</code>?</td>
+<td style="text-align: left;">Agents trade small Pydantic structs—never raw chat—with finite verdicts (<code>approve</code> / <code>escalate_finance</code>) and binding code rules.</td>
+<td style="text-align: left;">Block the change; prose chat invites misalignment and <code>ASI08</code> cascades.</td>
+</tr>
+<tr>
+<td style="text-align: left;" class="num">5</td>
+<td style="text-align: left;">Do all agents share one budget and one flat OTel trace?</td>
+<td style="text-align: left;">Every child checks Chapter 6’s shared parent budget first and logs sibling spans under one root span <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">[22]</a>.</td>
+<td style="text-align: left;">Hold launch; unbudgeted children hide <code>LLM06:2026</code> drain behind <code>200_OK</code> <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="graduating-critic-rules-back-into-plain-code">Graduating Critic Rules Back Into Plain Code</h3>
+<p>Even when a second agent passes all five gates, treat it as a temporary scout rather than a permanent fixture. Review your critic’s escalated OpenTelemetry traces once a month with your domain owner. In TripTally, Hannah pulls every <code>policy_critic</code> span carrying a non-empty <code>rule_codes</code> list and walks through the recurring hits with Tariq Haddad.</p>
+<p>Whenever you spot the same rule firing again—like UK zero-rated rail VAT on <code>RCP-048</code>—move that check down into plain Python. Add a four-line assertion to <code>deterministic_policy_check</code>, lock it with a Chapter 7 offline replay test, and watch your critic traffic drop right back toward zero. Over a few quarters, your deterministic harness grows sharper while your frontier token bill shrinks.</p>
+<p>That habit also protects your team from silent complexity creep. Every extra agent you keep in production doubles the prompts you version, the schemas you migrate, and the traces you debug at 2 a.m. A boring single-<a class="glossary-term" href="glossary.html#term-agent-harness" data-term="Agent harness" data-def="The deterministic software layer wrapped around an LLM—enforcing state transitions, schemas, tool contracts, retries, budgets, and telemetry—that makes an unreliable model safe to operate.">agent harness</a> with sharp code checks stays fast, cheap, and easy to trust long after launch.</p>
+<p>Agent reliability stays a systems-engineering problem all the way up the autonomy ladder. A second agent never replaces state machines, Pydantic schemas, exact math, or hard budgets. Instead, it relies on those boring guards even more tightly than a single loop does.</p>
+<p>You now have a traced, single-agent-first TripTally build with a tightly fenced Reviewer-Critic path for complex foreign claims. Chapter 9 tackles your final production hurdle: rolling that system out safely to 420 real Northline employees without risking a live financial mess.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch08-multi-agent-patterns-and-when-they-h-1" role="doc-footnote">UC Berkeley’s MAST study (<em>Why Do Multi-Agent LLM Systems Fail?</em>, <code>arXiv:2503.13657</code>) reviewed 1,600+ traces across seven open-source frameworks. It grouped 14 failure modes into Design &amp; Spec (<code>44.2%</code>, led by <code>15.7%</code> step repetition and <code>12.4%</code> termination ignorance), Inter-Agent Misalignment (<code>32.3%</code>), and Task Verification (<code>23.5%</code>, including <code>9.1%</code> incorrect verification). <a class="fn-back" href="#fnref-ch08-multi-agent-patterns-and-when-they-h-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-multi-agent-patterns-and-when-they-h-2" role="doc-footnote">See Chapter 5’s OWASP 2026 mapping table [@src-31] for the full LLM and Agentic Top 10 breakdown. Chapter 8 focuses on <code>ASI07</code> (Insecure Inter-Agent Comms), <code>ASI08</code> (Cascading Failures), and <code>LLM06:2026</code> (Unbounded Consumption). <a class="fn-back" href="#fnref-ch08-multi-agent-patterns-and-when-they-h-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-multi-agent-patterns-and-when-they-h-3" role="doc-footnote">In this offline companion simulation, <code>FakeLLM</code>’s critic handler acts as a repeatable proxy for a frontier model spotting UK zero-rated passenger rail VAT (<code>RCP-048</code>). Live provider pricing and wait times vary. Run this same four-way test on scrubbed staging packets before turning on a critic. <a class="fn-back" href="#fnref-ch08-multi-agent-patterns-and-when-they-h-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch07.html">&larr; Observability, OpenTelemetry Spans, and Deterministic Replay</a><a href="ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Observability, OpenTelemetry Spans, and Deterministic Replay — Agents That Don&#x27;t Break</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Agents That Don&#x27;t Break</a></div>
+<div class="book-subtitle">Building Reliable AI Agents from First Principles</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Restraint, Bounded Loops, and Tool Contracts</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Climb the Autonomy Ladder Last</a></li>
+<li><a href="../chapters/ch02.html">The Bounded Agent Loop and Strict Schemas</a></li>
+<li><a href="../chapters/ch03.html">Tool Design as API Engineering and MCP</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Memory Hygiene and Beating Context Rot</a></li>
+<li><a href="../chapters/ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta</a></li>
+<li><a href="../chapters/ch06.html">Risk-Sized Guardrails, Budgets, and Model Routing</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html" class="active">Observability, OpenTelemetry Spans, and Deterministic Replay</a></li>
+<li><a href="../chapters/ch08.html">Multi-Agent Patterns and When They Hurt More Than Help</a></li>
+<li><a href="../chapters/ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~45 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/agents-that-don-t-break-building-reliable-ai-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch07"><div class="part-divider-card"><div class="part-divider-kicker">Part 3</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><p style="margin:0;color:var(--muted);">Turns a hardened prototype into an operable production service: tracing and replaying incidents via OpenTelemetry GenAI conventions, evaluating multi-agent patterns with ruthless cost-benefit discipline, and shipping behind environment isolation, staged rollouts, kill switches, and immutable audit logs.</p></div>
+<div class="chapter-kicker">Part 3 · Chapter 7<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="observability-opentelemetry-spans-and-deterministic-replay">Observability, OpenTelemetry Spans, and Deterministic Replay</h1>
+<div class="chapter-meta">Estimated reading time: ~45 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Trace TripTally’s single-agent loop with 2026 OpenTelemetry GenAI conventions (<code>invoke_agent</code>, <code>chat</code>, <code>retrieval</code>, <code>execute_tool</code>, <code>gen_ai.conversation.id</code>, and token counts) using PII-safe opt-in redaction.</li>
+<li>Build an offline trace-replay harness that triggers multi-step production bugs on demand without live model drift.</li>
+<li>Run <code>pass^k</code> sweeps alongside trace postmortems to catch flaky drops that single-run demos hide.</li>
+</ul></div></aside>
+
+<p>Flat print logs show where a broken agent landed, never why it banked left. At 02:14 UTC, TripTally’s staging batch ran three of Kenji Watanabe’s Munich receipts. One was <code>RCP-018</code>, a <code>EUR 286.00</code> invoice from Messe Munchen Technical Services carrying 19% German VAT (<code>MwSt</code>) with no buyer EU VAT ID. Every finished log line read <code>ok</code>. By morning, two claims sat in <code>LedgerCore API</code>, and Kenji’s VAT slip had vanished.</p>
+<p>Part II hardened TripTally from end to end with context trimming, input isolation, execution budgets, and tiered <a class="glossary-term" href="glossary.html#term-model-routing" data-term="Model routing" data-def="Choosing which LLM tier handles a given turn upfront—sending routine parsing to a fast, low-cost model and reserving expensive frontier models for genuinely hard reasoning.">model routing</a>.</p>
+<p>Yet those guards still leave you blind at 2 a.m. A strict step cap stops a runaway bill, but it can’t tell Hannah Kowalski why one valid claim vanished mid-run. Worse, re-running Kenji’s slip on her laptop at 9 a.m. passes on the first try.</p>
+<p>Part III shifts from building safety rails to running, measuring, and fixing live agents. We start with single-agent tracing. You’ll wire vendor-neutral OpenTelemetry GenAI spans and offline replay into TripTally so a 2 a.m. ghost bug turns into a five-second <code>pytest</code> check <span class="cite-group">[<a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">21</a>, <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">22</a>]</span>.</p>
+<h2 id="sec-munich-mystery">7.1 The 2 a.m. Munich Mystery (and Why Print Logs Lie)</h2>
+<p>Look at what teams hit once agents leave a local laptop. LangChain’s 2025/2026 <em>State of Agent Engineering</em> survey shows between 89% and 94% of production agent teams use observability tracing. Yet only around 12% feel very confident they can catch regressions in live production. Table 7.1 breaks down the full survey picture.<sup class="fn-ref" id="fnref-ch07-observability-opentelemetry-spans-an-1"><a href="#fn-ch07-observability-opentelemetry-spans-an-1" role="doc-noteref">1</a></sup></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Survey Metric (LangChain 2025/2026)</th>
+<th scope="col" style="text-align: left;">Reported Share</th>
+<th scope="col" style="text-align: left;">What It Signals for Engineers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Running agents in production (all orgs)</td>
+<td style="text-align: left;"><code>~57%</code></td>
+<td style="text-align: left;">Agents have moved past side projects into live queues</td>
+</tr>
+<tr>
+<td style="text-align: left;">Running agents in 10,000+ person enterprises</td>
+<td style="text-align: left;"><code>67%</code></td>
+<td style="text-align: left;">Large firms carry the steepest audit and compliance exposure</td>
+</tr>
+<tr>
+<td style="text-align: left;">Teams using observability tracing</td>
+<td style="text-align: left;"><code>89%–94%</code></td>
+<td style="text-align: left;">Nearly everyone ships logs or traces somewhere</td>
+</tr>
+<tr>
+<td style="text-align: left;">Citing output quality as a top blocker</td>
+<td style="text-align: left;"><code>~32%–33%</code></td>
+<td style="text-align: left;">Models still drift on real-world inputs</td>
+</tr>
+<tr>
+<td style="text-align: left;">Citing security or compliance as a top blocker</td>
+<td style="text-align: left;"><code>~33%</code></td>
+<td style="text-align: left;">Privacy leaks and tool misuse remain live risks</td>
+</tr>
+<tr>
+<td style="text-align: left;">Very confident catching live regressions</td>
+<td style="text-align: left;"><code>~12%</code></td>
+<td style="text-align: left;">Collecting raw traces doesn’t equal catching bugs</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pause on that gap. Nearly nine out of ten teams collect traces, yet barely one in eight trusts them to catch live breakages. Why does standard logging fail so badly on tool-using agents?</p>
+<p>Because plain web apps follow fixed code paths. If a REST endpoint crashes on line 48, one stack trace and one HTTP code tell you almost everything. An agent loop acts differently. Its next branch depends on a random model reply, the policy chunk from retrieval, and whatever string a tool returned two turns ago.</p>
+<p>When you only print flat text or log <code>HTTP 200</code> on a worker, you keep outcomes and lose cause and effect. A model emits one bent field, trips a quiet fallback in a tool wrapper, and exits cleanly with zero errors. Dashboards stay green while claims vanish.</p>
+<p>Concurrency makes flat logs even worse. When three receipts run across the same worker thread, their log lines interleave in time order. You see a warning on line 15, yet you can’t tell which slip caused it, which model ran, or what value broke the tool.</p>
+<p>Chapter 3 gave you local <code>dry_run=True</code> diffs so you could preview a write before it hit <code>LedgerCore API</code>. That works well on one slip at your desk. In overnight queues, where multi-turn runs mix on one worker, you need stronger evidence than <code>print()</code> lines.</p>
+<h3 id="the-aircraft-black-box-and-the-cockpit-simulator">The Aircraft Black Box and the Cockpit Simulator</h3>
+<p>Think of how aviation teams study a night-time flight glitch. They don’t fly the same route next Tuesday hoping the exact crosswind comes back. They pull the aircraft flight-data black box, which records every sensor, command, and flap move in time order. Then they load that recording into a cockpit simulator and replay the stall frame by frame.</p>
+<p>Your live agent needs both halves of that pair.</p>
+<p>First, you need a <strong><a class="glossary-term" href="glossary.html#term-distributed-trace" data-term="Distributed trace" data-def="An end-to-end structured timeline linking every LLM call, retrieval lookup, and tool execution inside one agent run under a single shared correlation ID.">distributed trace</a></strong>: a linked, tree-shaped record of one full agent run. It joins every model turn, policy lookup, and tool call under one trace ID in parent-child order. In 2026, OpenTelemetry moved its agent rules into <code>open-telemetry/semantic-conventions-genai</code> so teams can emit that trace in one vendor-neutral format <span class="cite-group">[<a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">22</a>, <a class="cite-ref" href="references.html#ref-23" role="doc-biblioref">23</a>]</span>.</p>
+<p>Second, you need <strong><a class="glossary-term" href="glossary.html#term-deterministic-replay" data-term="Deterministic replay" data-def="Re-running a recorded production agent trace offline against stubbed LLM and tool responses so engineers can reproduce incidents and verify fixes without live API variance.">deterministic replay</a></strong>: running your harness offline against the exact model replies, tool outputs, and policy snapshots saved from a live trace. That way a 2 a.m. failure repeats every single time. (Unlike a physical cockpit simulator, a live LLM shifts its reply between runs unless you stub out every saved call.)</p>
+<p>Buying a bigger model won’t fix this blind spot. That’s the <em>“a better model fixes reliability”</em> myth again. Frontier models still slip on field formats, hit flaky tools, and branch oddly on messy receipts. Without traces and replay, a larger model only makes your blind spots cost more.</p>
+<h3 id="profiling-the-wrong-way-print-log-failure">Profiling the Wrong-Way Print-Log Failure</h3>
+<p>To see flat print logs lose both the bug and its trail, open <code>companion/ch07/wrong_way_print_logging.py</code>. In this TripTally run, one worker handles three slips from Kenji’s Munich trip (<code>TRP-2026-MUC-03</code>). Those slips are <code>RCP-011</code> (<code>EUR 68.50</code>), <code>RCP-015</code> (<code>EUR 198.00</code>), and <code>RCP-018</code> (<code>EUR 286.00</code>, tagged <code>MISSING_BUYER_EU_VAT_ID_MWST_19PCT</code>).</p>
+<p>First look at the noisy <code>FakeLLM</code> helper. It models a common format slip where the extractor writes <code>"EURO"</code> instead of <code>"EUR"</code>:</p>
+<p><strong>Listing 7.1 — <code>ch07/wrong_way_print_logging.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_make_noisy_llm</span><span class="p">(</span><span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FakeLLM</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Noisy extractor that sometimes drifts 'EUR' -&gt; 'EURO'."""</span>
+    <span class="n">llm</span> <span class="o">=</span> <span class="n">FakeLLM</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"triptally-mini"</span><span class="p">,</span> <span class="n">noisy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_extract</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">drift</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">0.35</span>
+        <span class="k">if</span> <span class="s2">"RCP-018"</span> <span class="ow">in</span> <span class="n">prompt</span><span class="p">:</span>
+            <span class="n">cur</span> <span class="o">=</span> <span class="s2">"EURO"</span> <span class="k">if</span> <span class="n">drift</span> <span class="k">else</span> <span class="s2">"EUR"</span>  <span class="err">①</span>
+            <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"receipt_id"</span><span class="p">:</span> <span class="s2">"RCP-018"</span><span class="p">,</span>
+                    <span class="s2">"merchant"</span><span class="p">:</span> <span class="s2">"Messe Munchen Tech Services"</span><span class="p">,</span>
+                    <span class="s2">"currency"</span><span class="p">:</span> <span class="n">cur</span><span class="p">,</span>
+                    <span class="s2">"amount"</span><span class="p">:</span> <span class="mf">286.00</span><span class="p">,</span>
+                    <span class="s2">"category"</span><span class="p">:</span> <span class="s2">"supplies"</span><span class="p">,</span>
+                    <span class="s2">"vat_issue"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"RCP-015"</span> <span class="ow">in</span> <span class="n">prompt</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"receipt_id"</span><span class="p">:</span> <span class="s2">"RCP-015"</span><span class="p">,</span>
+                    <span class="s2">"merchant"</span><span class="p">:</span> <span class="s2">"Schwabing Conference Hotel"</span><span class="p">,</span>
+                    <span class="s2">"currency"</span><span class="p">:</span> <span class="s2">"EUR"</span><span class="p">,</span>
+                    <span class="s2">"amount"</span><span class="p">:</span> <span class="mf">198.00</span><span class="p">,</span>
+                    <span class="s2">"category"</span><span class="p">:</span> <span class="s2">"lodging"</span><span class="p">,</span>
+                    <span class="s2">"vat_issue"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"receipt_id"</span><span class="p">:</span> <span class="s2">"RCP-011"</span><span class="p">,</span>
+                <span class="s2">"merchant"</span><span class="p">:</span> <span class="s2">"Bavaria Rail DB"</span><span class="p">,</span>
+                <span class="s2">"currency"</span><span class="p">:</span> <span class="s2">"EUR"</span><span class="p">,</span>
+                <span class="s2">"amount"</span><span class="p">:</span> <span class="mf">68.50</span><span class="p">,</span>
+                <span class="s2">"category"</span><span class="p">:</span> <span class="s2">"rail"</span><span class="p">,</span>
+                <span class="s2">"vat_issue"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+
+    <span class="n">llm</span><span class="o">.</span><span class="n">register_handler</span><span class="p">(</span><span class="s2">"[TASK:MUC_EXTRACT]"</span><span class="p">,</span> <span class="n">_extract</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">llm</span>
+</code></pre></div>
+
+<p>Next read the worker loop. It runs all three Munich slips in mixed phases using flat <code>print()</code> lines and zero trace IDs:</p>
+<p><strong>Listing 7.2 — <code>ch07/wrong_way_print_logging.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">run_batch_with_prints</span><span class="p">(</span>
+    <span class="n">receipts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ReceiptRecord</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">LedgerCoreAPI</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Interleaved worker with flat logs and zero trace IDs."""</span>
+    <span class="n">llm</span> <span class="o">=</span> <span class="n">_make_noisy_llm</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">ledger</span> <span class="o">=</span> <span class="n">LedgerCoreAPI</span><span class="p">()</span>
+    <span class="n">extracted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">ReceiptRecord</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="c1"># Step 1: Interleaved extraction across Munich slips.</span>
+    <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">receipts</span><span class="p">:</span>
+        <span class="n">head</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"--- RAW OCR"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">card</span> <span class="o">=</span> <span class="n">head</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"PAYMENT: "</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">" |"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">_log</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"[INFO] extract start emp=</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">employee_id</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"pay=</span><span class="si">{</span><span class="n">card</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>  <span class="err">②</span>
+        <span class="n">resp</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"[TASK:MUC_EXTRACT] </span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">extracted</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">rec</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">resp</span><span class="o">.</span><span class="n">text</span><span class="p">)))</span>
+        <span class="n">_log</span><span class="p">(</span><span class="s2">"[INFO] model response ok"</span><span class="p">)</span>
+
+    <span class="c1"># Step 2: Policy lookup, FX call, and silent fallback.</span>
+    <span class="k">for</span> <span class="n">rec</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="n">extracted</span><span class="p">:</span>
+        <span class="n">ledger</span><span class="o">.</span><span class="n">lookup_policy</span><span class="p">(</span>
+            <span class="n">data</span><span class="p">[</span><span class="s2">"category"</span><span class="p">],</span> <span class="n">country</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">country</span>
+        <span class="p">)</span>
+        <span class="n">_log</span><span class="p">(</span><span class="s2">"[INFO] lookup_policy returned v4.2"</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">fx</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">convert_currency</span><span class="p">(</span>
+                <span class="n">data</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">],</span> <span class="n">data</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">]</span>
+            <span class="p">)</span>
+            <span class="n">usd</span> <span class="o">=</span> <span class="n">fx</span><span class="p">[</span><span class="s2">"usd_amount"</span><span class="p">]</span>
+            <span class="n">_log</span><span class="p">(</span><span class="s2">"[INFO] convert_currency ok"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="n">_log</span><span class="p">(</span><span class="s2">"[WARN] fx fallback used"</span><span class="p">)</span>  <span class="err">③</span>
+            <span class="n">usd</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+        <span class="k">if</span> <span class="n">usd</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="n">_log</span><span class="p">(</span><span class="s2">"[INFO] claim cycle finished status=ok"</span><span class="p">)</span>  <span class="err">④</span>
+            <span class="k">continue</span>
+
+        <span class="k">if</span> <span class="n">usd</span> <span class="o">&gt;</span> <span class="mf">250.0</span> <span class="ow">or</span> <span class="n">data</span><span class="p">[</span><span class="s2">"vat_issue"</span><span class="p">]:</span>
+            <span class="n">ledger</span><span class="o">.</span><span class="n">escalate_to_finance</span><span class="p">(</span>
+                <span class="n">receipt_id</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+                <span class="n">reason</span><span class="o">=</span><span class="s2">"munich_vat_or_cap_review"</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">_log</span><span class="p">(</span><span class="s2">"[INFO] claim cycle finished"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">ledger</span><span class="o">.</span><span class="n">submit_claim</span><span class="p">(</span>
+                <span class="n">receipt_id</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+                <span class="n">employee_id</span><span class="o">=</span><span class="n">rec</span><span class="o">.</span><span class="n">employee_id</span><span class="p">,</span>
+                <span class="n">merchant</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"merchant"</span><span class="p">],</span>
+                <span class="n">amount_usd</span><span class="o">=</span><span class="n">usd</span><span class="p">,</span>
+                <span class="n">category</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"category"</span><span class="p">],</span>
+                <span class="n">idempotency_key</span><span class="o">=</span><span class="sa">f</span><span class="s2">"idem-</span><span class="si">{</span><span class="n">rec</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">_log</span><span class="p">(</span><span class="s2">"[INFO] claim cycle finished"</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Under <code>noisy=True</code>, the extractor writes <code>"EURO"</code> instead of <code>"EUR"</code> about a third of the time on <code>RCP-018</code>. The rest of the JSON looks fine.</li>
+<li><span class="code-ann-badge">2</span> The worker dumps <code>employee_id</code> and card details (<code>CORP VISA ****4821</code>) straight to stderr. It leaves out <code>receipt_id</code>, <code>trace_id</code>, <code>span_id</code>, model name, and token count.</li>
+<li><span class="code-ann-badge">3</span> When <code>LedgerCoreAPI.convert_currency</code> raises <code>ValueError</code> on <code>"EURO"</code>, a loose <code>except</code> block prints <code>[WARN] fx fallback used</code> and sets <code>usd = 0.0</code>.</li>
+<li><span class="code-ann-badge">4</span> The branch <code>if usd &lt;= 0.0:</code> prints <code>[INFO] claim cycle finished status=ok</code> and hits <code>continue</code>. It drops <code>RCP-018</code> with zero ledger or escalation calls.</li>
+</ul>
+<p>Run the script offline (<code># expect-error: AssertionError</code>). It runs the 02:14 UTC batch (<code>seed=7</code>), then mimics Hannah re-running <code>RCP-018</code> live at 09:00 UTC (<code>seed=99</code>):</p>
+<div class="codehilite"><pre><span></span><code>=== 02:14 UTC PROD BATCH (seed=7) ===
+[INFO] extract start emp=EMP-1042 pay=CORP VISA ****4821
+[INFO] model response ok
+[INFO] extract start emp=EMP-1042 pay=CORP VISA ****4821 
+[INFO] model response ok
+[INFO] extract start emp=EMP-1042 pay=CORP VISA ****4821
+[INFO] model response ok
+[INFO] lookup_policy returned v4.2
+[INFO] convert_currency ok
+[INFO] claim cycle finished
+[INFO] lookup_policy returned v4.2
+[INFO] convert_currency ok
+[INFO] claim cycle finished
+[INFO] lookup_policy returned v4.2
+[WARN] fx fallback used
+[INFO] claim cycle finished status=ok
+prod_summary claims=2 escalations=0 missing=['RCP-018']
+=== 09:00 UTC LIVE RE-RUN (seed=99) ===
+[INFO] extract start emp=EMP-1042 pay=CORP VISA ****4821
+[INFO] model response ok
+[INFO] lookup_policy returned v4.2
+[INFO] convert_currency ok
+[INFO] claim cycle finished
+rerun_summary claims=0 escalations=1 missing=[]
+Traceback (most recent call last):
+  File "ch07\wrong_way_print_logging.py", line 168, in &lt;module&gt;
+    main()
+  File "ch07\wrong_way_print_logging.py", line 160, in main
+    assert repro_missing == prod_missing, (
+AssertionError: Cannot reproduce 2 a.m. incident offline: prod_missing=['RCP-018'], live_rerun_missing=[]
+</code></pre></div>
+
+<p>Read those thirty lines like an on-call engineer at 9 a.m. Four bugs stack up at once.</p>
+<p>First, mixed logs erase cause and effect. Lines 2 through 7 extract all three slips before lines 8 through 16 check policy and currency. Look at <code>[WARN] fx fallback used</code> on line 15. Nothing ties it to <code>RCP-018</code>, to <code>"EURO"</code>, or to <code>ValueError</code>.</p>
+<p>Second, debug prints leak payment details. Lines 2, 4, 6, and 19 write <code>emp=EMP-1042</code> and <code>pay=CORP VISA ****4821</code> straight into plain logs. Logging raw payment or employee identifiers triggers OWASP <code>LLM02:2026</code> (Sensitive Information Disclosure) <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a> and classic CWE-532 (Insertion of Sensitive Information into Log File). Worse, it still doesn’t record the bug.</p>
+<p>Third, quiet fallbacks fake green health. Line 16 prints <code>[INFO] claim cycle finished status=ok</code> right after dropping Kenji’s <code>EUR 286.00</code> VAT slip. Line 17 shows the damage: <code>claims=2 escalations=0 missing=['RCP-018']</code>. Neither <code>LedgerCore API</code> nor Tariq Haddad ever saw the claim.</p>
+<p>Fourth, live re-runs turn real bugs into ghosts. At 09:00 UTC (<code>seed=99</code>), Hannah feeds <code>RCP-018</code> back into the same code. This time the noisy model emits <code>"EUR"</code>, <code>convert_currency</code> passes, and line 24 prints <code>claims=0 escalations=1 missing=[]</code>. The <code>AssertionError</code> sums up the trap: <code>prod_missing=['RCP-018'], live_rerun_missing=[]</code>.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Flat Print Logs (Wrong Way)</div><p>Mixed <code>print()</code> lines drop turn order, leak card numbers, and hide fallbacks behind <code>status=ok</code>, while a live morning re-run misses rare drift.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Traces + Replay (Right Way)</div><p>A vendor-neutral trace links every model and tool call under one <code>gen_ai.conversation.id</code> with scrubbed PII, feeding saved turns into offline replay on demand.</p></div></div>
+
+<p>That 09:00 UTC mismatch explains Table 7.1’s painful gap. Flat log text gives you noise, not proof.</p>
+<p>Flat print logs lost the turn order and hid the failing tool call—what minimal, vendor-neutral telemetry schema records every decision without leaking employee credit-card numbers?</p>
+<h2 id="sec-otel-genai-spans">7.2 OpenTelemetry GenAI Spans Without Vendor Lock-In or PII Leaks</h2>
+<p>Every AI observability vendor wants you to install its private SDK and wrap each prompt in custom hooks. Say you wire that SDK into twenty files, then switch vendors six months later when storage bills spike. You’re stuck rewriting tracing code across every tool call and retry loop.</p>
+<p>Skip the lock-in. In 2026, OpenTelemetry moved its agent specs into <code>open-telemetry/semantic-conventions-genai</code> <span class="cite-group">[<a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">21</a>, <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">22</a>, <a class="cite-ref" href="references.html#ref-23" role="doc-biblioref">23</a>]</span>.<sup class="fn-ref" id="fnref-ch07-observability-opentelemetry-spans-an-2"><a href="#fn-ch07-observability-opentelemetry-spans-an-2" role="doc-noteref">2</a></sup> That gives teams one shared schema for model turns, retrieval lookups, and tool calls. You ship those traces over <strong>OTLP (OpenTelemetry Protocol)</strong>. It’s the standard vendor-neutral wire format for sending traces and metrics to any backend—like Honeycomb, Datadog, OpenObserve, or MLflow 3.11+—without rewriting your code <span class="cite-group">[<a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">22</a>, <a class="cite-ref" href="references.html#ref-23" role="doc-biblioref">23</a>]</span>.</p>
+<p>The core unit inside every trace is a <strong><a class="glossary-term" href="glossary.html#term-genai-span" data-term="GenAI span" data-def="A single timed record inside a distributed trace following OpenTelemetry GenAI semantic conventions (such as invokeagent, chat, retrieval, or executetool) capturing model, token usage, and latency attributes.">GenAI span</a></strong>: one timed step in an agent run, such as an LLM turn, a policy lookup, or a tool call. Each span carries standard metadata like model name, token counts, latency, and error status. It also saves its own <code>span_id</code>, its <code>parent_span_id</code>, one shared <code>trace_id</code>, and <code>gen_ai.conversation.id</code> across the full run <span class="cite-group">[<a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">22</a>, <a class="cite-ref" href="references.html#ref-23" role="doc-biblioref">23</a>]</span>.</p>
+<p>That solves the mixed log soup from <a class="xref" href="#sec-munich-mystery" title="The 2 a.m. Munich Mystery (and Why Print Logs Lie)">Section 7.1</a> right away. Even when fifty workers run at once, filtering by <code>gen_ai.conversation.id</code> pulls out the exact tree for one claim in milliseconds.</p>
+<h3 id="the-minimal-2026-genai-span-schema-for-triptally">The Minimal 2026 GenAI Span Schema for TripTally</h3>
+<p>You don’t need forty custom tags to debug an agent. A compact set from <code>semantic-conventions-genai</code> covers the full single-agent loop and hooks into Chapter 3’s Model Context Protocol (MCP) tools <span class="cite-group">[<a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">21</a>, <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">22</a>]</span>. Table 7.2 maps each TripTally step to its standard operation name and core tags.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">TripTally Step</th>
+<th scope="col" style="text-align: left;"><code>gen_ai.operation.name</code></th>
+<th scope="col" style="text-align: left;">Core Standard Attributes</th>
+<th scope="col" style="text-align: left;">What It Answers in a Postmortem</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Whole agent run</td>
+<td style="text-align: left;"><code>invoke_agent</code></td>
+<td style="text-align: left;"><code>gen_ai.agent.name</code>, <code>gen_ai.agent.id</code>, <code>gen_ai.agent.version</code>, <code>gen_ai.conversation.id</code></td>
+<td style="text-align: left;">Which build ran, total wall time, and how child steps link</td>
+</tr>
+<tr>
+<td style="text-align: left;">LLM turn</td>
+<td style="text-align: left;"><code>chat</code></td>
+<td style="text-align: left;"><code>gen_ai.provider.name</code>, <code>gen_ai.request.model</code>, <code>gen_ai.response.model</code>, <code>gen_ai.usage.input_tokens</code>, <code>gen_ai.usage.output_tokens</code></td>
+<td style="text-align: left;">Which routed model ran, whether it drifted, and token cost</td>
+</tr>
+<tr>
+<td style="text-align: left;">Policy lookup</td>
+<td style="text-align: left;"><code>retrieval</code></td>
+<td style="text-align: left;"><code>gen_ai.conversation.id</code>, <code>triptally.policy_version</code>, <code>triptally.category</code>, <code>triptally.country</code></td>
+<td style="text-align: left;">Which Northline Policy version (<code>v4.2</code>) shaped the branch</td>
+</tr>
+<tr>
+<td style="text-align: left;">MCP tool call</td>
+<td style="text-align: left;"><code>execute_tool</code></td>
+<td style="text-align: left;"><code>gen_ai.tool.name</code>, <code>mcp.method.name</code>, <code>mcp.tool.name</code>, <code>error.type</code></td>
+<td style="text-align: left;">Which MCP tool ran, if it failed, and how long it took</td>
+</tr>
+</tbody>
+</table></div>
+<p>Check that fourth row carefully. OpenTelemetry keeps only low-cardinality <code>error.type</code> on span attributes. Here <strong>cardinality</strong> means how many distinct values a tag can take; too many unique values slow indexes and inflate bills. OpenTelemetry deprecated <code>error.message</code> because free-form strings leak PII and spike cardinality. Put scrubbed error text on span <code>status.message</code> or inside an <code>exception</code> span event (<code>exception.message</code>).</p>
+<p>TripTally calls <code>LedgerCore API</code> over MCP. Tagging client spans with <code>gen_ai.tool.name</code>, <code>mcp.method.name</code> (<code>tools/call</code>), and <code>mcp.tool.name</code> names each local call <span class="cite-group">[<a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">21</a>, <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">22</a>]</span>.<sup class="fn-ref" id="fnref-ch07-observability-opentelemetry-spans-an-3"><a href="#fn-ch07-observability-opentelemetry-spans-an-3" role="doc-noteref">3</a></sup> To stitch remote MCP <em>server</em> spans into the same waterfall, propagate W3C Trace Context (<code>traceparent</code> and <code>tracestate</code>). Pass those headers over Streamable HTTP or MCP JSON-RPC <code>params._meta</code>. Client tags alone can’t bridge process boundaries.</p>
+<p>Before reading the code, trace how those spans nest on one clean Munich slip. Kenji’s <code>RCP-011</code> (<code>Bavaria Rail DB</code>, <code>EUR 68.50</code>) converts cleanly to <code>USD 74.67</code>. In <a class="xref" href="#fig-otel-waterfall" title="Nested OpenTelemetry GenAI waterfall for Kenji&#x27;s RCP-011 Munich rail claim (EUR 68.50 -&gt; USD 74.67).">Figure 7.1</a>, one parent <code>invoke_agent</code> span (<code>sp-0001</code>) owns all five child steps in order.</p>
+<figure class="diagram-figure" id="fig-otel-waterfall"><img src="../assets/diagrams/fig-ch07-observability-opentelemetry-spans-an-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch07-observability-opentelemetry-spans-an-01.svg" data-dark-src="../assets/diagrams/fig-ch07-observability-opentelemetry-spans-an-01-dark.svg" alt="Top-down span waterfall rooted at sp-0001 invoke_agent (326 ms total) wrapping five ordered child spans: sp-0002 chat on triptally-mini (53/29 tok, 120 ms), sp-0003 retrieval on Policy v4.2 rail DE (24 ms), sp-0004 execute_tool convert_currency EUR 68.50 to USD 74.67 (18 ms), sp-0005 chat policy check (26/17 tok, 120 ms), and sp-0006 execute_tool submit_claim returning CLM-0001 (32 ms), rolling back up into sp-0001." /><figcaption>Figure 7.1: Nested OpenTelemetry GenAI waterfall for Kenji&#x27;s RCP-011 Munich rail claim (EUR 68.50 -&gt; USD 74.67).</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Top-down span waterfall rooted at sp-0001 invoke_agent (326 ms total) wrapping five ordered child spans: sp-0002 chat on triptally-mini (53/29 tok, 120 ms), sp-0003 retrieval on Policy v4.2 rail DE (24 ms), sp-0004 execute_tool convert_currency EUR 68.50 to USD 74.67 (18 ms), sp-0005 chat policy check (26/17 tok, 120 ms), and sp-0006 execute_tool submit_claim returning CLM-0001 (32 ms), rolling back up into sp-0001.</p></details></figure>
+
+<p>Read <a class="xref" href="#fig-otel-waterfall" title="Nested OpenTelemetry GenAI waterfall for Kenji&#x27;s RCP-011 Munich rail claim (EUR 68.50 -&gt; USD 74.67).">Figure 7.1</a> from top to bottom. Every millisecond and token is visible. Both <code>triptally-mini</code> turns take <code>120 ms</code> (<code>53/29</code> and <code>26/17</code> tokens). Policy lookup takes <code>24 ms</code>, currency conversion takes <code>18 ms</code>, and <code>submit_claim</code> takes <code>32 ms</code>. All five roll up into <code>sp-0001</code> (<code>326 ms</code>, including <code>12 ms</code> of local harness work).</p>
+<h3 id="why-raw-receipt-text-stays-out-of-default-span-attributes">Why Raw Receipt Text Stays Out of Default Span Attributes</h3>
+<p>Now look at privacy. In <a class="xref" href="#sec-munich-mystery" title="The 2 a.m. Munich Mystery (and Why Print Logs Lie)">Section 7.1</a>, one debug <code>print()</code> dumped <code>EMP-1042</code> and <code>CORP VISA ****4821</code> into plain logs. Teams repeat that mistake with tracing when they stuff full prompts, raw receipts, and tool payloads into default span tags.</p>
+<p>Default span attributes get indexed for fast search and copied into analytics stores. Dozens of engineers outside finance can read them. Putting raw receipts or card digits in default tags triggers OWASP <code>LLM02:2026</code> (Sensitive Information Disclosure) <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>. Dumping system prompts or hidden RAG context exposes internal rules under <code>LLM08:2026</code> (Hidden Context Exposure) <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>. Huge OCR blobs also wreck storage bills.</p>
+<p>OpenTelemetry’s GenAI conventions solve this with <strong>opt-in structured message capture</strong> <span class="cite-group">[<a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">22</a>, <a class="cite-ref" href="references.html#ref-23" role="doc-biblioref">23</a>]</span>. By default, spans save only safe fields: model names, token counts, timings, policy versions, and error types. When you opt in, 2026 <code>semantic-conventions-genai</code> stores <code>gen_ai.input.messages</code> and <code>gen_ai.output.messages</code> as role-and-parts JSON arrays. Teams record them either as opt-in span attributes (<code>span_only</code>) or on the log-based event <code>gen_ai.client.inference.operation.details</code> (since OpenTelemetry deprecated traditional Span Events). Always scrub PII before writing them.<sup class="fn-ref" id="fnref-ch07-observability-opentelemetry-spans-an-4"><a href="#fn-ch07-observability-opentelemetry-spans-an-4" role="doc-noteref">4</a></sup></p>
+<h3 id="walking-through-a-zero-dependency-otlp-inspired-lab-tracer">Walking Through a Zero-Dependency OTLP-Inspired Lab Tracer</h3>
+<p>You don’t need a heavy vendor SDK to learn these conventions offline. <code>companion/ch07/triptally_otel_replay.py</code> builds <code>OtelGenAITracer</code> with Python’s standard library (<code>contextlib</code>, <code>contextvars</code>, <code>hashlib</code>, <code>json</code>, <code>re</code>). Its <code>to_otlp_payload()</code> helper outputs a simplified <strong>OTLP-inspired</strong> JSON sketch for offline inspection. It is not wire-conformant OTLP/HTTP protobuf-JSON.<sup class="fn-ref" id="fnref-ch07-observability-opentelemetry-spans-an-5"><a href="#fn-ch07-observability-opentelemetry-spans-an-5" role="doc-noteref">5</a></sup> In production, swap in <code>opentelemetry-sdk</code> plus <code>OTLPSpanExporter</code> for <code>POST /v1/traces</code> without rewriting your loop.</p>
+<p>Read <code>OtelGenAITracer</code> in <code>companion/ch07/triptally_otel_replay.py</code>:</p>
+<p><strong>Listing 7.3 — <code>ch07/triptally_otel_replay.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">OtelGenAITracer</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Pure-stdlib OTLP-inspired lab tracer with ContextVar."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">conversation_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">agent_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"triptally"</span><span class="p">,</span>
+        <span class="n">agent_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"0.7.0"</span><span class="p">,</span>
+        <span class="n">capture_content</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conversation_id</span> <span class="o">=</span> <span class="n">conversation_id</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">agent_name</span> <span class="o">=</span> <span class="n">agent_name</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">agent_version</span> <span class="o">=</span> <span class="n">agent_version</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">capture_content</span> <span class="o">=</span> <span class="n">capture_content</span>  <span class="err">①</span>
+        <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span>
+            <span class="n">conversation_id</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trace_id</span> <span class="o">=</span> <span class="n">digest</span><span class="p">[:</span><span class="mi">32</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_seq</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">spans</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SpanRecord</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_next_span_id</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_seq</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"sp-</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_seq</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">"</span>
+
+    <span class="nd">@contextmanager</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">start_span</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">operation</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">attributes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">SpanRecord</span><span class="p">]:</span>
+        <span class="n">stack</span> <span class="o">=</span> <span class="n">_SPAN_STACK</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+        <span class="n">parent</span> <span class="o">=</span> <span class="n">stack</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">stack</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">base_attrs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"gen_ai.operation.name"</span><span class="p">:</span> <span class="n">operation</span><span class="p">,</span>
+            <span class="s2">"gen_ai.conversation.id"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">conversation_id</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="n">operation</span> <span class="o">==</span> <span class="s2">"invoke_agent"</span><span class="p">:</span>
+            <span class="n">base_attrs</span><span class="p">[</span><span class="s2">"gen_ai.agent.name"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">agent_name</span>
+            <span class="n">base_attrs</span><span class="p">[</span><span class="s2">"gen_ai.agent.id"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">agent_name</span><span class="si">}</span><span class="s2">-expense-v1"</span>
+            <span class="p">)</span>
+            <span class="n">base_attrs</span><span class="p">[</span><span class="s2">"gen_ai.agent.version"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">agent_version</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">attributes</span><span class="p">:</span>
+            <span class="n">base_attrs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">attributes</span><span class="p">)</span>
+
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">SpanRecord</span><span class="p">(</span>
+            <span class="n">trace_id</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">trace_id</span><span class="p">,</span>
+            <span class="n">span_id</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_next_span_id</span><span class="p">(),</span>
+            <span class="n">parent_span_id</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">attributes</span><span class="o">=</span><span class="n">base_attrs</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">spans</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+        <span class="n">token</span> <span class="o">=</span> <span class="n">_SPAN_STACK</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">stack</span> <span class="o">+</span> <span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">span_id</span><span class="p">,))</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">rec</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="n">redact_pii</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
+            <span class="n">rec</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="s2">"ERROR"</span>
+            <span class="n">rec</span><span class="o">.</span><span class="n">status_message</span> <span class="o">=</span> <span class="n">msg</span>
+            <span class="n">rec</span><span class="o">.</span><span class="n">attributes</span><span class="p">[</span><span class="s2">"error.type"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="s2">"_otel_recorded"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+                <span class="n">rec</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="p">{</span>
+                        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"exception"</span><span class="p">,</span>
+                        <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
+                            <span class="s2">"exception.type"</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+                            <span class="s2">"exception.message"</span><span class="p">:</span> <span class="n">msg</span><span class="p">,</span>
+                        <span class="p">},</span>
+                    <span class="p">}</span>
+                <span class="p">)</span>
+                <span class="nb">setattr</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="s2">"_otel_recorded"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+            <span class="k">raise</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">_SPAN_STACK</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">record_content_event</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">span</span><span class="p">:</span> <span class="n">SpanRecord</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">input_msg</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">output_msg</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Opt-in lab message event (custom offline lab name)."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">capture_content</span><span class="p">:</span>  <span class="err">②</span>
+            <span class="k">return</span>
+        <span class="n">in_arr</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span>
+                <span class="s2">"parts"</span><span class="p">:</span> <span class="p">[</span>
+                    <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span>
+                        <span class="s2">"content"</span><span class="p">:</span> <span class="n">redact_pii</span><span class="p">(</span><span class="n">input_msg</span><span class="p">),</span>
+                    <span class="p">}</span>
+                <span class="p">],</span>
+            <span class="p">}</span>
+        <span class="p">]</span>
+        <span class="n">out_arr</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">,</span>
+                <span class="s2">"parts"</span><span class="p">:</span> <span class="p">[</span>
+                    <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span>
+                        <span class="s2">"content"</span><span class="p">:</span> <span class="n">redact_pii</span><span class="p">(</span><span class="n">output_msg</span><span class="p">),</span>
+                    <span class="p">}</span>
+                <span class="p">],</span>
+            <span class="p">}</span>
+        <span class="p">]</span>
+        <span class="c1"># Lab-only event name; upstream OTel uses opt-in attrs or</span>
+        <span class="c1"># log event gen_ai.client.inference.operation.details.</span>
+        <span class="n">span</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"gen_ai.content.redacted"</span><span class="p">,</span>
+                <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"gen_ai.input.messages"</span><span class="p">:</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                        <span class="n">in_arr</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span>
+                    <span class="p">),</span>
+                    <span class="s2">"gen_ai.output.messages"</span><span class="p">:</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                        <span class="n">out_arr</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span>
+                    <span class="p">),</span>
+                <span class="p">},</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>capture_content</code> defaults to <code>False</code>. Until you opt in for staging or replay capture, zero prompt or receipt text enters the trace.</li>
+<li><span class="code-ann-badge">2</span> When <code>capture_content=True</code>, <code>record_content_event</code> runs <code>redact_pii()</code> and wraps messages in structured role/parts JSON arrays under a custom lab-only event name (<code>gen_ai.content.redacted</code>) rather than an upstream OTel event name. Inside <code>start_span</code>, a <code>contextvars.ContextVar</code> keeps concurrent async stacks separate, and errors land on <code>status_message</code> plus one non-duplicated <code>exception</code> event instead of deprecated <code>error.message</code>.<sup class="fn-ref" id="fnref-ch07-observability-opentelemetry-spans-an-6"><a href="#fn-ch07-observability-opentelemetry-spans-an-6" role="doc-noteref">6</a></sup></li>
+</ul>
+<p>Look at how one real tool call wires into <code>start_span</code> inside <code>run_traced_claim</code>:</p>
+<p><strong>Listing 7.4 — <code>ch07/triptally_otel_replay.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>            <span class="c1"># Step 3: Execute MCP currency conversion tool.</span>
+            <span class="k">with</span> <span class="n">tracer</span><span class="o">.</span><span class="n">start_span</span><span class="p">(</span>
+                <span class="s2">"execute_tool convert_currency"</span><span class="p">,</span>
+                <span class="n">operation</span><span class="o">=</span><span class="s2">"execute_tool"</span><span class="p">,</span>
+                <span class="n">attributes</span><span class="o">=</span><span class="p">{</span>
+                    <span class="s2">"gen_ai.tool.name"</span><span class="p">:</span> <span class="s2">"convert_currency"</span><span class="p">,</span>
+                    <span class="s2">"mcp.method.name"</span><span class="p">:</span> <span class="s2">"tools/call"</span><span class="p">,</span>
+                    <span class="s2">"mcp.tool.name"</span><span class="p">:</span> <span class="s2">"convert_currency"</span><span class="p">,</span>
+                <span class="p">},</span>
+            <span class="p">)</span> <span class="k">as</span> <span class="n">sp_fx</span><span class="p">:</span>
+                <span class="n">iso</span> <span class="o">=</span> <span class="n">normalize_currency_code</span><span class="p">(</span><span class="n">parsed</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">])</span>
+                <span class="n">fx</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">convert_currency</span><span class="p">(</span>
+                    <span class="n">parsed</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">],</span> <span class="n">iso</span>
+                <span class="p">)</span>
+                <span class="n">sp_fx</span><span class="o">.</span><span class="n">duration_ms</span> <span class="o">=</span> <span class="mi">18</span>
+                <span class="n">sp_fx</span><span class="o">.</span><span class="n">attributes</span><span class="p">[</span><span class="s2">"triptally.fx_quote_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fx</span><span class="p">[</span>
+                    <span class="s2">"quote_id"</span>
+                <span class="p">]</span>
+</code></pre></div>
+
+<p>If <code>normalize_currency_code</code> or <code>convert_currency</code> raises <code>ValueError</code>, <code>start_span</code> marks <code>status="ERROR"</code> and records <code>error.type="ValueError"</code>. It also attaches the scrubbed <code>exception</code> event. Its <code>finally</code> block calls <code>_SPAN_STACK.reset(token)</code>, keeping the parent tree intact as the error unwinds. Because every <code>gen_ai.*</code> key lives inside one thin adapter, any Development-tier spec rename takes five minutes in one file <span class="cite-group">[<a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">21</a>, <a class="cite-ref" href="references.html#ref-23" role="doc-biblioref">23</a>]</span>.</p>
+<p>Moving from TripTally’s offline lab to cloud production is nearly one-for-one. Replace <code>OtelGenAITracer</code> with <code>opentelemetry.trace.get_tracer("triptally")</code> and attach <code>OTLPSpanExporter</code> for <code>/v1/traces</code>. Every <code>gen_ai.*</code> and <code>mcp.*</code> key from Table 7.2 stays identical. Passing the same <code>gen_ai.conversation.id</code> across async retries also links separate traces when a human approval pauses for twenty minutes.</p>
+<p>Run <code>companion/ch07/triptally_otel_replay.py</code> offline and check Section 2 of its output (we’ll inspect Sections 3 and 4 next):</p>
+<div class="codehilite"><pre><span></span><code>=== SECTION 2: CLEAN OTEL GENAI TRACE (RCP-011) ===
+trace_id=57c577ee4288... conv=conv-rcp-011 claim=CLM-0001 usd=74.67 pii_leaked=False
+  sp-0001 parent=root    op=invoke_agent target=-                 ms=326 tok=0/0
+  sp-0002 parent=sp-0001 op=chat         target=triptally-mini    ms=120 tok=53/29
+  sp-0003 parent=sp-0001 op=retrieval    target=-                 ms= 24 tok=0/0
+  sp-0004 parent=sp-0001 op=execute_tool target=convert_currency  ms= 18 tok=0/0
+  sp-0005 parent=sp-0001 op=chat         target=triptally-mini    ms=120 tok=26/17
+  sp-0006 parent=sp-0001 op=execute_tool target=submit_claim      ms= 32 tok=0/0
+=== SECTION 3: OFFLINE DETERMINISTIC REPLAY ===
+buggy_replay  reproduced=10/10 steps=2 usd=0.00 err=Unsupported currency: EURO
+patched_replay passed=10/10 steps=1 usd=311.74 ticket=FIN-0001 budget_ok=True
+=== SECTION 4: PASS^K CONSISTENCY SWEEP (n=200) ===
+  unguarded_baseline ok=111/200 pass^1= 55.5% pass^4=  9.3% pass^8=  0.8%
+  prompt_only_tweak  ok=160/200 pass^1= 80.0% pass^4= 40.6% pass^8= 16.2%
+  triptally_harness  ok=197/200 pass^1= 98.5% pass^4= 94.1% pass^8= 88.4%
+figure_saved=pass_k_decay.svg
+</code></pre></div>
+
+<p>Match Section 2’s lines against <a class="xref" href="#fig-otel-waterfall" title="Nested OpenTelemetry GenAI waterfall for Kenji&#x27;s RCP-011 Munich rail claim (EUR 68.50 -&gt; USD 74.67).">Figure 7.1</a>. On Kenji’s <code>RCP-011</code> (<code>Bavaria Rail DB</code>, <code>EUR 68.50</code>), <code>run_traced_claim</code> converts cleanly to <code>USD 74.67</code> and files <code>CLM-0001</code>. It emits six linked spans under <code>trace_id=57c577ee4288...</code> and <code>conv=conv-rcp-011</code>, with every child pointing to <code>parent=sp-0001</code>. Scanning the full OTLP JSON confirms <code>pii_leaked=False</code>: neither <code>4821</code> nor <code>EMP-1042</code> shows up anywhere.</p>
+<p>Even better, test that privacy invariant in CI. In <code>companion/tests/test_ch07_observability.py</code>, <code>test_otel_tracer_default_redacts_pii_and_links_spans</code> runs <code>run_traced_claim</code> with both <code>capture_content=False</code> and <code>capture_content=True</code>. It serializes the full OTLP payload and asserts <code>"4821" not in payload</code> and <code>"EMP-1042" not in payload</code>. If a future edit logs a raw receipt field by mistake, CI fails before code reaches staging.</p>
+<h3 id="cardinality-traps-and-tail-based-sampling">Cardinality Traps and Tail-Based Sampling</h3>
+<p>Emitting clean OTLP spans is step one. Storing them cheaply without losing rare bugs is step two.</p>
+<p>First, watch attribute cardinality—how many distinct values a tag can take. Indexing unbounded raw OCR strings creates millions of unique tag keys, slows dashboards, and inflates storage bills. Keep small fields like <code>gen_ai.operation.name</code>, <code>gen_ai.request.model</code>, and <code>gen_ai.tool.name</code> as indexed tags. Store scrubbed payloads in opt-in log events or object storage linked by <code>trace_id</code>.</p>
+<p>Second, check your sampling rule before you cut trace volume to save money.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Head Sampling Drops Your 2 a.m. Failures</div><div class="callout-body"><p>Standard application performance monitoring (APM) defaults often use 5% <strong>head sampling</strong>, picking at the start of <code>invoke_agent</code> whether to keep a trace. On an agent, that’s backwards. A rare currency glitch hitting one in two hundred Munich slips gets dropped nineteen times out of twenty before <code>execute_tool</code> even fails. Use <strong>tail-based sampling</strong> in your OpenTelemetry Collector instead: keep 100% of traces with <code>status="ERROR"</code>, Chapter 6 budget hits, or HITL pauses, and sample down only routine Tier 1 auto-clears.<sup class="fn-ref" id="fnref-ch07-observability-opentelemetry-spans-an-7"><a href="#fn-ch07-observability-opentelemetry-spans-an-7" role="doc-noteref">7</a></sup></p></div></aside>
+
+<p>That returns to our central rule. You didn’t need a smarter model to see inside TripTally. You needed a boring, vendor-neutral wrapper that links every model turn and MCP tool call while keeping card numbers out of default logs.</p>
+<p>With clean OTLP spans in place, Hannah can pull the exact 2 a.m. trace and replay the Munich VAT bug offline ten times in a row without touching a live LLM.</p>
+<h2 id="sec-deterministic-replay">7.3 Solving the Incident Offline with Deterministic Trace Replay</h2>
+<p>At 9 a.m., Hannah doesn’t re-run Kenji’s receipt against a live model and hope for luck. She pulls the recorded trace for <code>INC-2026-0906-0214</code> (<code>RCP-018</code>, <code>trace_id=4bf92f3577b34da6a3ce929d0e0e4736</code>). Then she opens all five spans in parent-child order.</p>
+<p>The whole 2 a.m. mystery unravels in thirty seconds.</p>
+<h3 id="reading-the-five-span-postmortem-tree">Reading the Five-Span Postmortem Tree</h3>
+<p>Walk through <code>companion/ch07/munich_incident_trace.py</code> from root to leaf, noticing first why uptime alerts stayed silent. Root span <code>sp-0001</code> (<code>invoke_agent triptally</code>, <code>812 ms</code>) closed with <code>status="OK"</code> because no uncaught error reached the worker.</p>
+<p>Now read the four child spans under <code>parent_span_id="sp-0001"</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Span ID</th>
+<th scope="col" style="text-align: left;">Operation &amp; Target</th>
+<th scope="col" style="text-align: left;">Status</th>
+<th scope="col" style="text-align: left;" class="num">Duration</th>
+<th scope="col" style="text-align: left;">Key Recorded Clue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>sp-0002</code></td>
+<td style="text-align: left;"><code>chat</code> (<code>triptally-mini</code>)</td>
+<td style="text-align: left;"><code>OK</code></td>
+<td style="text-align: left;" class="num"><code>195 ms</code></td>
+<td style="text-align: left;"><code>142</code> in / <code>46</code> out tok; redacted JSON has <code>"currency": "EURO"</code> and <code>"vat_status": "MISSING_BUYER_EU_VAT_ID_MWST_19PCT"</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>sp-0003</code></td>
+<td style="text-align: left;"><code>retrieval</code> (<code>policy_v4_2</code>)</td>
+<td style="text-align: left;"><code>OK</code></td>
+<td style="text-align: left;" class="num"><code>38 ms</code></td>
+<td style="text-align: left;">Snapshot pins <code>supplies</code> cap <code>max_auto_usd=250.00</code> and <code>eu_uk_vat_mandatory=True</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>sp-0004</code></td>
+<td style="text-align: left;"><code>execute_tool</code> (<code>convert_currency</code>)</td>
+<td style="text-align: left;"><code>ERROR</code></td>
+<td style="text-align: left;" class="num"><code>14 ms</code></td>
+<td style="text-align: left;"><code>error.type="ValueError"</code>, <code>"Unsupported currency: EURO"</code>, <code>fx_fallback_used=True</code>, <code>usd_amount=0.0</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>sp-0005</code></td>
+<td style="text-align: left;"><code>chat</code> (<code>triptally-frontier</code>)</td>
+<td style="text-align: left;"><code>OK</code></td>
+<td style="text-align: left;" class="num"><code>510 ms</code></td>
+<td style="text-align: left;"><code>218</code> in / <code>34</code> out tok; sees <code>usd_amount=0.0</code> and chooses <code>skip_zero_amount</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>There’s the smoking gun: span <code>sp-0002</code> shows <code>triptally-mini</code> extracted the amount (<code>286.00</code>), category (<code>supplies</code>), and VAT flag accurately. It only drifted <code>"EUR"</code> to <code>"EURO"</code>, so after policy lookup <code>sp-0004</code> caught <code>ValueError</code>, marked <code>status="ERROR"</code>, and passed <code>usd_amount=0.0</code> downstream.</p>
+<p>Look at <code>sp-0004</code> inside <code>companion/ch07/munich_incident_trace.py</code>:</p>
+<p><strong>Listing 7.5 — <code>ch07/munich_incident_trace.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>        <span class="p">{</span>
+            <span class="s2">"trace_id"</span><span class="p">:</span> <span class="n">trace_id</span><span class="p">,</span>
+            <span class="s2">"span_id"</span><span class="p">:</span> <span class="s2">"sp-0004"</span><span class="p">,</span>
+            <span class="s2">"parent_span_id"</span><span class="p">:</span> <span class="s2">"sp-0001"</span><span class="p">,</span>
+            <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"execute_tool convert_currency"</span><span class="p">,</span>
+            <span class="s2">"duration_ms"</span><span class="p">:</span> <span class="mi">14</span><span class="p">,</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"ERROR"</span><span class="p">,</span>
+            <span class="s2">"status_message"</span><span class="p">:</span> <span class="s2">"Unsupported currency: EURO"</span><span class="p">,</span>
+            <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"gen_ai.operation.name"</span><span class="p">:</span> <span class="s2">"execute_tool"</span><span class="p">,</span>
+                <span class="s2">"gen_ai.tool.name"</span><span class="p">:</span> <span class="s2">"convert_currency"</span><span class="p">,</span>
+                <span class="s2">"gen_ai.conversation.id"</span><span class="p">:</span> <span class="n">conv_id</span><span class="p">,</span>
+                <span class="s2">"mcp.method.name"</span><span class="p">:</span> <span class="s2">"tools/call"</span><span class="p">,</span>
+                <span class="s2">"mcp.tool.name"</span><span class="p">:</span> <span class="s2">"convert_currency"</span><span class="p">,</span>
+                <span class="s2">"error.type"</span><span class="p">:</span> <span class="s2">"ValueError"</span><span class="p">,</span>
+                <span class="s2">"triptally.fx_fallback_used"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="s2">"events"</span><span class="p">:</span> <span class="p">[</span>
+                <span class="p">{</span>
+                    <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"exception"</span><span class="p">,</span>
+                    <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"exception.type"</span><span class="p">:</span> <span class="s2">"ValueError"</span><span class="p">,</span>
+                        <span class="s2">"exception.message"</span><span class="p">:</span> <span class="p">(</span>
+                            <span class="s2">"Unsupported currency: EURO"</span>
+                        <span class="p">),</span>
+                    <span class="p">},</span>
+                <span class="p">},</span>
+                <span class="p">{</span>
+                    <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"tool.io.redacted"</span><span class="p">,</span>
+                    <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"tool.args"</span><span class="p">:</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                            <span class="p">{</span>
+                                <span class="s2">"amount"</span><span class="p">:</span> <span class="mf">286.00</span><span class="p">,</span>
+                                <span class="s2">"currency"</span><span class="p">:</span> <span class="s2">"EURO"</span><span class="p">,</span>
+                            <span class="p">},</span>
+                            <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                        <span class="p">),</span>
+                        <span class="s2">"tool.result"</span><span class="p">:</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                            <span class="p">{</span><span class="s2">"usd_amount"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"fallback"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+                            <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                        <span class="p">),</span>
+                    <span class="p">},</span>
+                <span class="p">},</span>
+            <span class="p">],</span>
+        <span class="p">},</span>
+</code></pre></div>
+
+<p>Run the fixture helper on its own to see what the collector saved:</p>
+<div class="codehilite"><pre><span></span><code>incident=INC-2026-0906-0214 receipt=RCP-018 spans=5 error_spans=['sp-0004']
+</code></pre></div>
+
+<p>Notice what’s missing from <code>sp-0004</code>: zero employee IDs, zero card digits, and zero raw OCR text. <code>tool.io.redacted</code> kept only clean arguments (<code>{"amount": 286.0, "currency": "EURO"}</code>) and the fallback output (<code>{"fallback": true, "usd_amount": 0.0}</code>). Hannah can save this fixture in Git without risking OWASP <code>LLM02:2026</code> leaks <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>.</p>
+<p>Check <code>sp-0005</code> once more before writing a fix, where TripTally routed turn 2 to <code>triptally-frontier</code> (<code>510 ms</code>, <code>218</code> input tokens). Yet the top model still made the wrong call because the tool wrapper handed it <code>usd_amount=0.0</code>. The model wasn’t the root villain in this outage; the silent fallback in Python was.</p>
+<h3 id="turning-a-production-trace-into-an-offline-replay-harness">Turning a Production Trace Into an Offline Replay Harness</h3>
+<p>Spotting a bug once helps, yet proving your fix works—and ensuring no future PR brings it back—calls for offline replay. <a class="xref" href="#fig-replay-pipeline" title="Offline deterministic replay turns one recorded production trace into a repeatable CI regression gate.">Figure 7.2</a> shows how TripTally turns one saved OTLP trace into a fast <code>pytest</code> lock with zero live API calls.</p>
+<figure class="diagram-figure" id="fig-replay-pipeline"><img src="../assets/diagrams/fig-ch07-observability-opentelemetry-spans-an-02.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch07-observability-opentelemetry-spans-an-02.svg" data-dark-src="../assets/diagrams/fig-ch07-observability-opentelemetry-spans-an-02-dark.svg" alt="Flowchart from Recorded OTLP Trace to Redacted Stub Bundle (LLM turns and Policy v4.2), into TripTally Harness Under Test, branching on whether the currency and policy fix is applied: the buggy path reproduces the silent drop 10 out of 10 times, while the patched path converts to USD 311.74, opens FIN-0001, and passes the CI Pytest Gate checking trajectory, ledger state, and budget." /><figcaption>Figure 7.2: Offline deterministic replay turns one recorded production trace into a repeatable CI regression gate.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart from Recorded OTLP Trace to Redacted Stub Bundle (LLM turns and Policy v4.2), into TripTally Harness Under Test, branching on whether the currency and policy fix is applied: the buggy path reproduces the silent drop 10 out of 10 times, while the patched path converts to USD 311.74, opens FIN-0001, and passes the CI Pytest Gate checking trajectory, ledger state, and budget.</p></details></figure>
+
+<p>Look closely at the line between box <code>B</code> and box <code>C</code> in <a class="xref" href="#fig-replay-pipeline" title="Offline deterministic replay turns one recorded production trace into a repeatable CI regression gate.">Figure 7.2</a>. Good agent replay comes down to choosing <strong>what to stub</strong> and <strong>what to run live</strong>.</p>
+<p>Stub every random or time-bound input from the night of the outage:
+- <strong>Saved LLM turns:</strong> Feed <code>sp-0002</code>’s exact JSON (<code>"currency": "EURO"</code>) back into the harness instead of hitting a live API.
+- <strong>Saved policy snapshots:</strong> Pin Northline Travel Policy <code>v4.2</code> (<code>max_auto_usd=250.00</code>, <code>eu_uk_vat_mandatory=True</code>) so a policy edit next quarter won’t break old fixtures.
+- <strong>Historical FX quotes:</strong> Pin the <code>EUR -&gt; USD</code> rate (<code>1.09</code>) in <code>LedgerCoreAPI</code> so <code>EUR 286.00</code> always converts to <code>USD 311.74</code>.</p>
+<p>Keep your <strong>real Python harness unstubbed</strong>: schemas, currency normalizers, tool wrappers, risk gates, and Chapter 6’s <code>ExecutionBudget</code>. That way replay actually runs the code you’re about to deploy.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: What Happens If You Over-Stub?</div><div class="callout-body"><p>Suppose a teammate stubs out <code>convert_currency</code>’s <em>recorded output</em> (<code>{"usd_amount": 0.0, "fallback": true}</code>) instead of running your real tool wrapper against <code>sp-0002</code>’s JSON. After you merge the currency fix, what happens when the replay test runs?</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>Your fix never runs! Because the stub blindly returns <code>usd_amount=0.0</code>, the test stays stuck on <code>dropped_silent_noop</code> even after you ship the patch. Worse, if someone swaps in a fake passing stub, CI stays green even if a future commit deletes the fix. Stub external models and snapshots; always run your own wrappers live.</p></div></details>
+
+<h3 id="patching-the-currency-bug-and-running-the-replay-harness">Patching the Currency Bug and Running the Replay Harness</h3>
+<p>Look at the fix in <code>companion/ch07/triptally_otel_replay.py</code>, which places a seven-line normalizer in front of <code>LedgerCoreAPI.convert_currency</code>. It strips spaces, maps unambiguous aliases (<code>"EURO"</code>, <code>"EUROS"</code>, <code>"€"</code>, <code>"US$"</code>, <code>"CA$"</code>) to ISO-4217 codes, and raises <code>ValueError</code> on bad input. Bare <code>"$"</code> stays unmapped on purpose: Northline handles Canadian (<code>CAD</code>) slips, where guessing <code>"USD"</code> would skew totals by roughly a third.</p>
+<p><strong>Listing 7.6 — <code>ch07/triptally_otel_replay.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">normalize_currency_code</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Normalize unambiguous aliases and enforce ISO-4217."""</span>
+    <span class="n">cleaned</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+    <span class="n">code</span> <span class="o">=</span> <span class="n">CURRENCY_ALIASES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cleaned</span><span class="p">,</span> <span class="n">cleaned</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">code</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">EXCHANGE_RATES_TO_USD</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported currency: </span><span class="si">{</span><span class="n">raw</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">code</span>
+</code></pre></div>
+
+<p>Why fix this in Python instead of adding <em>“NEVER write EURO”</em> to the system prompt? Better wording trims drift a little, yet it won’t stop every OCR edge case. A Python normalizer plus a fail-closed check handles <code>"EURO"</code> reliably and escalates unknown currencies instead of returning <code>usd_amount=0.0</code>.<sup class="fn-ref" id="fnref-ch07-observability-opentelemetry-spans-an-8"><a href="#fn-ch07-observability-opentelemetry-spans-an-8" role="doc-noteref">8</a></sup></p>
+<p>Now inspect <code>replay_recorded_trace</code> in <code>companion/ch07/triptally_otel_replay.py</code>. Lines <code>482–541</code> load <code>turns[0]</code> from <code>sp-0002</code>, pin <code>policy_snapshot</code> (<code>v4.2</code>), and charge Turn 1 to <code>ExecutionBudget</code>. Lines <code>542–655</code> run the wrapper under test, handle counterfactual divergence, escalate any non-OK EU VAT status, and return all thirteen fields (<code>lines 657–673</code>):</p>
+<p><strong>Listing 7.7 — <code>ch07/triptally_otel_replay.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>        <span class="c1"># Tool Execution: run REAL wrapper against stubbed turn.</span>
+        <span class="n">fx_error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">usd_amount</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">with</span> <span class="n">tracer</span><span class="o">.</span><span class="n">start_span</span><span class="p">(</span>
+            <span class="s2">"execute_tool convert_currency"</span><span class="p">,</span>
+            <span class="n">operation</span><span class="o">=</span><span class="s2">"execute_tool"</span><span class="p">,</span>
+            <span class="n">attributes</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"gen_ai.tool.name"</span><span class="p">:</span> <span class="s2">"convert_currency"</span><span class="p">,</span>
+                <span class="s2">"mcp.method.name"</span><span class="p">:</span> <span class="s2">"tools/call"</span><span class="p">,</span>
+                <span class="s2">"mcp.tool.name"</span><span class="p">:</span> <span class="s2">"convert_currency"</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">)</span> <span class="k">as</span> <span class="n">sp_fx</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">raw_cur</span> <span class="o">=</span> <span class="n">extracted</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">]</span>
+                <span class="n">iso</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="n">normalize_currency_code</span><span class="p">(</span><span class="n">raw_cur</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">patched</span>
+                    <span class="k">else</span> <span class="n">raw_cur</span>
+                <span class="p">)</span>
+                <span class="n">fx</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">convert_currency</span><span class="p">(</span>
+                    <span class="n">extracted</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">],</span> <span class="n">iso</span>
+                <span class="p">)</span>
+                <span class="n">usd_amount</span> <span class="o">=</span> <span class="n">fx</span><span class="p">[</span><span class="s2">"usd_amount"</span><span class="p">]</span>
+            <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="n">fx_error</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+                <span class="n">sp_fx</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="s2">"ERROR"</span>
+                <span class="n">sp_fx</span><span class="o">.</span><span class="n">status_message</span> <span class="o">=</span> <span class="n">redact_pii</span><span class="p">(</span><span class="n">fx_error</span><span class="p">)</span>
+                <span class="n">sp_fx</span><span class="o">.</span><span class="n">attributes</span><span class="p">[</span><span class="s2">"error.type"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"ValueError"</span>
+                <span class="n">usd_amount</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+        <span class="c1"># Downstream decision branch (reconciling Turn 2).</span>
+        <span class="n">action</span> <span class="o">=</span> <span class="s2">"dropped_silent_noop"</span>
+        <span class="n">ticket_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">claim_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">patched</span> <span class="ow">and</span> <span class="n">usd_amount</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="c1"># Buggy run replays recorded Turn 2 (sp-0005).</span>
+            <span class="k">with</span> <span class="n">tracer</span><span class="o">.</span><span class="n">start_span</span><span class="p">(</span>
+                <span class="s2">"chat stub_turn_2"</span><span class="p">,</span>
+                <span class="n">operation</span><span class="o">=</span><span class="s2">"chat"</span><span class="p">,</span>
+                <span class="n">attributes</span><span class="o">=</span><span class="p">{</span>
+                    <span class="s2">"gen_ai.provider.name"</span><span class="p">:</span> <span class="s2">"replay_stub"</span><span class="p">,</span>
+                    <span class="s2">"gen_ai.request.model"</span><span class="p">:</span> <span class="s2">"triptally-frontier"</span><span class="p">,</span>
+                    <span class="s2">"gen_ai.usage.input_tokens"</span><span class="p">:</span> <span class="mi">218</span><span class="p">,</span>
+                    <span class="s2">"gen_ai.usage.output_tokens"</span><span class="p">:</span> <span class="mi">34</span><span class="p">,</span>
+                <span class="p">},</span>
+            <span class="p">):</span>
+                <span class="n">budget</span><span class="o">.</span><span class="n">record_turn</span><span class="p">(</span>
+                    <span class="n">model</span><span class="o">=</span><span class="s2">"triptally-frontier"</span><span class="p">,</span>
+                    <span class="n">uncached_input_tokens</span><span class="o">=</span><span class="mi">218</span><span class="p">,</span>
+                    <span class="n">output_tokens</span><span class="o">=</span><span class="mi">34</span><span class="p">,</span>
+                <span class="p">)</span>
+        <span class="k">elif</span> <span class="n">fx_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># Patched fail-closed path: never drop bad currency.</span>
+            <span class="k">with</span> <span class="n">tracer</span><span class="o">.</span><span class="n">start_span</span><span class="p">(</span>
+                <span class="s2">"execute_tool escalate_to_finance"</span><span class="p">,</span>
+                <span class="n">operation</span><span class="o">=</span><span class="s2">"execute_tool"</span><span class="p">,</span>
+                <span class="n">attributes</span><span class="o">=</span><span class="p">{</span>
+                    <span class="s2">"gen_ai.tool.name"</span><span class="p">:</span> <span class="s2">"escalate_to_finance"</span><span class="p">,</span>
+                    <span class="s2">"mcp.method.name"</span><span class="p">:</span> <span class="s2">"tools/call"</span><span class="p">,</span>
+                    <span class="s2">"mcp.tool.name"</span><span class="p">:</span> <span class="s2">"escalate_to_finance"</span><span class="p">,</span>
+                <span class="p">},</span>
+            <span class="p">):</span>
+                <span class="n">tkt</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">escalate_to_finance</span><span class="p">(</span>
+                    <span class="n">receipt_id</span><span class="o">=</span><span class="n">extracted</span><span class="p">[</span><span class="s2">"receipt_id"</span><span class="p">],</span>
+                    <span class="n">reason</span><span class="o">=</span><span class="s2">"unsupported_currency_fail_closed"</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">action</span> <span class="o">=</span> <span class="s2">"escalate_to_finance"</span>
+                <span class="n">ticket_id</span> <span class="o">=</span> <span class="n">tkt</span><span class="p">[</span><span class="s2">"ticket_id"</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># Counterfactual divergence: patched usd_amount != 0,</span>
+            <span class="c1"># so stale Turn 2 is skipped; Python routes directly.</span>
+            <span class="n">needs_vat</span> <span class="o">=</span> <span class="n">vat_req</span> <span class="ow">and</span> <span class="n">has_vat_exception_status</span><span class="p">(</span>
+                <span class="n">extracted</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"vat_status"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">usd_amount</span> <span class="o">&gt;</span> <span class="n">max_auto</span> <span class="ow">or</span> <span class="n">needs_vat</span><span class="p">:</span>
+                <span class="k">with</span> <span class="n">tracer</span><span class="o">.</span><span class="n">start_span</span><span class="p">(</span>
+                    <span class="s2">"execute_tool escalate_to_finance"</span><span class="p">,</span>
+                    <span class="n">operation</span><span class="o">=</span><span class="s2">"execute_tool"</span><span class="p">,</span>
+                    <span class="n">attributes</span><span class="o">=</span><span class="p">{</span>
+                        <span class="s2">"gen_ai.tool.name"</span><span class="p">:</span> <span class="s2">"escalate_to_finance"</span><span class="p">,</span>
+                        <span class="s2">"mcp.method.name"</span><span class="p">:</span> <span class="s2">"tools/call"</span><span class="p">,</span>
+                        <span class="s2">"mcp.tool.name"</span><span class="p">:</span> <span class="s2">"escalate_to_finance"</span><span class="p">,</span>
+                    <span class="p">},</span>
+                <span class="p">):</span>
+                    <span class="n">tkt</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">escalate_to_finance</span><span class="p">(</span>
+                        <span class="n">receipt_id</span><span class="o">=</span><span class="n">extracted</span><span class="p">[</span><span class="s2">"receipt_id"</span><span class="p">],</span>
+                        <span class="n">reason</span><span class="o">=</span><span class="s2">"over_cap_and_missing_eu_vat_id"</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="n">action</span> <span class="o">=</span> <span class="s2">"escalate_to_finance"</span>
+                    <span class="n">ticket_id</span> <span class="o">=</span> <span class="n">tkt</span><span class="p">[</span><span class="s2">"ticket_id"</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">with</span> <span class="n">tracer</span><span class="o">.</span><span class="n">start_span</span><span class="p">(</span>
+                    <span class="s2">"execute_tool submit_claim"</span><span class="p">,</span>
+                    <span class="n">operation</span><span class="o">=</span><span class="s2">"execute_tool"</span><span class="p">,</span>
+                    <span class="n">attributes</span><span class="o">=</span><span class="p">{</span>
+                        <span class="s2">"gen_ai.tool.name"</span><span class="p">:</span> <span class="s2">"submit_claim"</span><span class="p">,</span>
+                        <span class="s2">"mcp.method.name"</span><span class="p">:</span> <span class="s2">"tools/call"</span><span class="p">,</span>
+                        <span class="s2">"mcp.tool.name"</span><span class="p">:</span> <span class="s2">"submit_claim"</span><span class="p">,</span>
+                    <span class="p">},</span>
+                <span class="p">):</span>
+                    <span class="n">clm</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">submit_claim</span><span class="p">(</span>
+                        <span class="n">receipt_id</span><span class="o">=</span><span class="n">extracted</span><span class="p">[</span><span class="s2">"receipt_id"</span><span class="p">],</span>
+                        <span class="n">employee_id</span><span class="o">=</span><span class="n">extracted</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                            <span class="s2">"employee_id"</span><span class="p">,</span> <span class="s2">"EMP-REDACTED"</span>
+                        <span class="p">),</span>
+                        <span class="n">merchant</span><span class="o">=</span><span class="n">extracted</span><span class="p">[</span><span class="s2">"merchant"</span><span class="p">],</span>
+                        <span class="n">amount_usd</span><span class="o">=</span><span class="n">usd_amount</span><span class="p">,</span>
+                        <span class="n">category</span><span class="o">=</span><span class="n">extracted</span><span class="p">[</span><span class="s2">"category"</span><span class="p">],</span>
+                        <span class="n">idempotency_key</span><span class="o">=</span><span class="p">(</span>
+                            <span class="sa">f</span><span class="s2">"idem-</span><span class="si">{</span><span class="n">extracted</span><span class="p">[</span><span class="s1">'receipt_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+                        <span class="p">),</span>
+                    <span class="p">)</span>
+                    <span class="n">action</span> <span class="o">=</span> <span class="s2">"submit_claim"</span>
+                    <span class="n">claim_id</span> <span class="o">=</span> <span class="n">clm</span><span class="p">[</span><span class="s2">"claim_id"</span><span class="p">]</span>
+</code></pre></div>
+
+<p>Check Section 3 of <code>triptally_otel_replay.py</code>’s output from <a class="xref" href="#sec-otel-genai-spans" title="OpenTelemetry GenAI Spans Without Vendor Lock-In or PII Leaks">Section 7.2</a>:</p>
+<ul>
+<li><code>buggy_replay  reproduced=10/10 steps=2 usd=0.00 err=Unsupported currency: EURO</code></li>
+<li><code>patched_replay passed=10/10 steps=1 usd=311.74 ticket=FIN-0001 budget_ok=True</code></li>
+</ul>
+<p>Notice how the step-count change (<code>steps=2</code> vs. <code>steps=1</code>) exposes a key rule of agent replay called <strong>counterfactual divergence</strong>. In the buggy 2 a.m. run, <code>convert_currency</code> returned <code>0.0</code>, so <code>sp-0005</code> (<code>triptally-frontier</code>) reacted to that broken zero with <code>skip_zero_amount</code>. Once our patch changes <code>usd_amount</code> to <code>311.74</code>, the recorded Turn 2 reply becomes causally invalid and can’t be replayed verbatim.</p>
+<p>Moving the cap and VAT branch into Python solves both problems at once. Valid under-cap receipts now file cleanly via <code>submit_claim</code> instead of dropping silently. Invalid currencies escalate fail-closed, and <code>RCP-018</code> skips the wasted frontier call altogether.</p>
+<p>In <a class="xref" href="#sec-munich-mystery" title="The 2 a.m. Munich Mystery (and Why Print Logs Lie)">Section 7.1</a>’s <code>wrong_way_print_logging.py</code>, print logs and a live model hid the vanished claim. With <code>replay_recorded_trace(..., patched=False)</code>, the exact 2 a.m. drop repeats <strong>10 out of 10 times</strong> (<code>usd=0.00</code>, <code>err=Unsupported currency: EURO</code>).</p>
+<p>Flip <code>patched=True</code>, and the fix converts <code>EUR 286.00</code> to <code>USD 311.74</code> (<code>286.00 * 1.09</code>), opening <code>FIN-0001</code> and clearing Chapter 6’s budget <strong>10 out of 10 times</strong>.</p>
+<h3 id="verifying-both-trajectory-and-final-state-in-ci">Verifying Both Trajectory and Final State in CI</h3>
+<p>Notice why <code>replay_recorded_trace</code> returns thirteen fields instead of one boolean, since checking only final ledger rows in CI hides risky near-misses.</p>
+<p>Say a future edit calls <code>submit_claim</code> first, fails, falls back to <code>escalate_to_finance</code>, or burns five retries. A test that only checks <code>escalations == 1</code> stays green while leaking bad writes or burning budget.</p>
+<p>Lock down three layers in every CI replay test:</p>
+<ol>
+<li><strong>Tool-call trajectory:</strong> Assert <code>span_trajectory</code> matches the exact ordered spans (<code>invoke_agent</code> → <code>chat</code> → <code>retrieval</code> → <code>convert_currency</code> <code>OK</code> → <code>escalate_to_finance</code>) and <code>claims == 0</code>, so <code>submit_claim</code> never runs on a Tier 4 VAT slip.</li>
+<li><strong>Final ledger state:</strong> Assert <code>usd_amount == 311.74</code>, <code>escalations == 1</code>, and <code>ticket_id == "FIN-0001"</code>.</li>
+<li><strong>Chapter 6 budget health:</strong> Assert <code>budget_breaches == []</code> and <code>steps_used &lt;= 6</code> so no patch sneaks in a retry spiral.</li>
+</ol>
+<p>In <code>companion/tests/test_ch07_observability.py</code>, <code>test_deterministic_replay_buggy_patched_and_under_cap</code> checks all thirteen fields in under half a second. It asserts <code>span_trajectory</code>, under-cap <code>submit_claim</code> routing, reverse-charge VAT escalation, and fail-closed currency errors. Store each scrubbed trace under a versioned folder like <code>fixtures/incidents/INC-2026-0906-0214.json</code> so every 2 a.m. surprise becomes a fixture that strengthens CI.</p>
+<h3 id="fixture-rot-counterfactual-drift-and-replay-limits">Fixture Rot, Counterfactual Drift, and Replay Limits</h3>
+<p>Deterministic replay is rock-solid, yet three edge cases catch teams off guard.</p>
+<p>First, guard against <strong>fixture schema drift</strong>: Northline might later ship Policy <code>v5.0</code> or require <code>cost_center</code> on <code>convert_currency</code>. Always tag saved fixtures with <code>policy_version</code>, <code>agent_version</code>, and <code>schema_version</code>. When a contract shifts, update or retire old fixtures loudly instead of letting them pass against stale rules.</p>
+<p>Second, remember the <strong>counterfactual limit</strong>. Whenever a patch alters an intermediate tool result, every <em>later</em> recorded LLM turn conditioned on the old output is stale. Either handle post-tool routing in deterministic code (as TripTally does above) or switch to a live evaluation model from the divergence point onward.</p>
+<p>Third, know what replay <em>can’t</em> prove by splitting agent regressions into three buckets: tool-wrapper bugs, policy-branch errors, and model-output shifts. Deterministic replay catches the first two with zero noise because your Python code runs live against pinned inputs. It can’t catch the third bucket—model-output shifts—because saved stubs freeze the model’s old reply.</p>
+<p>Stubbing <code>sp-0002</code> confirms your Python wrapper handles <code>"EURO"</code> every time it shows up. It won’t warn you if a new model snapshot starts inventing <code>"DM"</code> or dropping tax fields across fifty live runs next Tuesday. That third bucket needs live or seeded noisy sweeps.</p>
+<p>Because replay only locks down yesterday’s outages, measuring whether TripTally holds steady under live model noise before shipping requires multi-trial consistency sweeps.</p>
+<h2 id="sec-pass-k-consistency">7.4 Measuring True Stability with pass^k Consistency Sweeps</h2>
+<p>A five-minute demo is the worst reliability test in software engineering. Run TripTally once on Kenji’s Munich packet on Friday, watch it print <code>FIN-0001</code>, and everyone claps. Ship that same build into Monday’s queue, and three out of four foreign trips fail before noon.</p>
+<p>Chapter 1 showed how step errors compound in agent loops—a pattern Sierra’s <em>tau-bench</em> (Yao et al., 2024) measures as <strong><a class="glossary-term" href="glossary.html#term-pass-k-consistency" data-term="pass^k consistency" data-def="A reliability metric measuring the probability that an agent succeeds on every single one of k repeated trials of the same policy-constrained task, exposing flakiness hidden by single-run demos.">pass^k consistency</a></strong>. It’s the chance an agent finishes the exact same policy-bound task cleanly on <em>every single one</em> of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> independent trials.<sup class="fn-ref" id="fnref-ch07-observability-opentelemetry-spans-an-9"><a href="#fn-ch07-observability-opentelemetry-spans-an-9" role="doc-noteref">9</a></sup></p>
+<p>In Sierra’s <em>tau-bench</em> tests, frontier models scoring <strong>50% to 60%</strong> on single-run <code>pass^1</code> dropped to <strong>under 25%</strong> on <code>pass^8</code>. A single task at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p = 0.60"><mrow><mi>p</mi><mo>=</mo><mn>0.60</mn></mrow></math> drops even further: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.60^8 \approx 0.0168"><mrow><msup><mn>0.60</mn><mn>8</mn></msup><mo>≈</mo><mn>0.0168</mn></mrow></math>, under two in a hundred. Why is the benchmark average (<code>&lt; 25%</code>) higher than <code>1.7%</code>? Averaging easy tasks (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p \approx 0.95"><mrow><mi>p</mi><mo>≈</mo><mn>0.95</mn></mrow></math>) and hard tasks (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p \approx 0.25"><mrow><mi>p</mi><mo>≈</mo><mn>0.25</mn></mrow></math>) lifts the mean via Jensen’s inequality (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbb{E}[p_i^8] \ge \mathbb{E}[p_i]^8"><mrow><mi mathvariant="double-struck">E</mi><mo>[</mo><msubsup><mi>p</mi><mi>i</mi><mn>8</mn></msubsup><mo>]</mo><mo>≥</mo><mi mathvariant="double-struck">E</mi><mo>[</mo><msub><mi>p</mi><mi>i</mi></msub><msup><mo>]</mo><mn>8</mn></msup></mrow></math>). Even so, overall stability still crashes.</p>
+<p>Over <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n"><mrow><mi>n</mi></mrow></math> finite trials with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="c"><mrow><mi>c</mi></mrow></math> wins (requiring <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k \ge 1"><mrow><mi>k</mi><mo>≥</mo><mn>1</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n \ge k"><mrow><mi>n</mi><mo>≥</mo><mi>k</mi></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0 \le c \le n"><mrow><mn>0</mn><mo>≤</mo><mi>c</mi><mo>≤</mo><mi>n</mi></mrow></math>), you estimate <code>pass^k</code> without bias using combinations:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{pass}^k = \frac{\binom{c}{k}}{\binom{n}{k}}"><mrow><msup><mtext>pass</mtext><mi>k</mi></msup><mo>=</mo><mfrac><mrow><mi>binom</mi><mi>c</mi><mi>k</mi></mrow><mrow><mi>binom</mi><mi>n</mi><mi>k</mi></mrow></mfrac></mrow></math></div>
+
+<p>As <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n"><mrow><mi>n</mi></mrow></math> grows, that ratio approaches <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p^k"><mrow><msup><mi>p</mi><mi>k</mi></msup></mrow></math>. Unlike <code>pass@k</code>—which rewards getting lucky <em>at least once</em> in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> tries—<code>pass^k</code> asks what finance teams actually need. Will this harness stay clean on Monday, Tuesday, and every repeat run after?</p>
+<p>Compounding hits real trips the same way, though strictly speaking <code>pass^8</code> tests eight identical runs of one task. Clearing Kenji’s eight distinct Munich receipts (<code>RCP-011</code>–<code>RCP-018</code>) has joint probability <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\prod_{i=1}^{8} p_i"><mrow><munderover><mo>∏</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>8</mn></munderover><msub><mi>p</mi><mi>i</mi></msub></mrow></math>, which compounds across slips just as harshly. Picking <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> near your typical trip size gives you a concrete stability target.</p>
+<h3 id="modeling-harness-fixes-vs-prompt-tweaks-in-a-synthetic-sweep">Modeling Harness Fixes vs. Prompt Tweaks in a Synthetic Sweep</h3>
+<p>Return to Chapter 1’s rule that deterministic harness code beats model luck or stricter prompts. To show how errors compound across <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math>, <code>pass_hat_k</code> and <code>simulate_pass_k_sweep</code> run a <strong>synthetic Monte Carlo sweep</strong>—a repeated random simulation (<code>200</code> seeded trials, <code>seed=42</code>). All three setups face modeled currency drift (<code>"EURO"</code>) and JSON glitches:</p>
+<p><strong>Listing 7.8 — <code>ch07/triptally_otel_replay.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">pass_hat_k</span><span class="p">(</span><span class="n">successes</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">trials</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Unbiased pass^k estimator: C(c, k) / C(n, k)."""</span>
+    <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"k must be &gt;= 1"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">trials</span> <span class="o">&lt;</span> <span class="n">k</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"trials must be &gt;= k"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">successes</span> <span class="o">&lt;=</span> <span class="n">trials</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"successes must be in [0, trials]"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">successes</span> <span class="o">&lt;</span> <span class="n">k</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">0.0</span>
+    <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">comb</span><span class="p">(</span><span class="n">successes</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">comb</span><span class="p">(</span><span class="n">trials</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">simulate_pass_k_sweep</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">trials</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">42</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Synthetic Monte Carlo sweep (independent retry model)."""</span>
+    <span class="n">ks</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+    <span class="n">configs</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"unguarded_baseline"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"drift_rate"</span><span class="p">:</span> <span class="mf">0.35</span><span class="p">,</span>
+            <span class="s2">"json_err_rate"</span><span class="p">:</span> <span class="mf">0.12</span><span class="p">,</span>
+            <span class="s2">"normalize_fx"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"schema_retry"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"prompt_only_tweak"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"drift_rate"</span><span class="p">:</span> <span class="mf">0.14</span><span class="p">,</span>
+            <span class="s2">"json_err_rate"</span><span class="p">:</span> <span class="mf">0.06</span><span class="p">,</span>
+            <span class="s2">"normalize_fx"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"schema_retry"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"triptally_harness"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"drift_rate"</span><span class="p">:</span> <span class="mf">0.35</span><span class="p">,</span>
+            <span class="s2">"json_err_rate"</span><span class="p">:</span> <span class="mf">0.12</span><span class="p">,</span>
+            <span class="s2">"normalize_fx"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"schema_retry"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">}</span>
+    <span class="n">results</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">cfg</span> <span class="ow">in</span> <span class="n">configs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+        <span class="n">ok_count</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">trials</span><span class="p">):</span>
+            <span class="n">cur</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="s2">"EURO"</span>
+                <span class="k">if</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"drift_rate"</span><span class="p">]</span>
+                <span class="k">else</span> <span class="s2">"EUR"</span>
+            <span class="p">)</span>
+            <span class="n">bad_json</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"json_err_rate"</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">bad_json</span> <span class="ow">and</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"schema_retry"</span><span class="p">]:</span>
+                <span class="c1"># Illustrative independent retry (see caveat).</span>
+                <span class="n">bad_json</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"json_err_rate"</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">bad_json</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">iso</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">normalize_currency_code</span><span class="p">(</span><span class="n">cur</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"normalize_fx"</span><span class="p">]</span>
+                <span class="k">else</span> <span class="n">cur</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">iso</span> <span class="ow">in</span> <span class="n">EXCHANGE_RATES_TO_USD</span><span class="p">:</span>
+                <span class="n">ok_count</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">results</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"successes"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">ok_count</span><span class="p">),</span>
+            <span class="s2">"trials"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">trials</span><span class="p">),</span>
+            <span class="o">**</span><span class="p">{</span>
+                <span class="sa">f</span><span class="s2">"pass^</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span>
+                    <span class="n">pass_hat_k</span><span class="p">(</span><span class="n">ok_count</span><span class="p">,</span> <span class="n">trials</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="o">*</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mi">1</span>
+                <span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">ks</span>
+            <span class="p">},</span>
+        <span class="p">}</span>
+    <span class="k">return</span> <span class="n">results</span>
+</code></pre></div>
+
+<p>Table 7.3 summarizes Section 4 of <code>triptally_otel_replay.py</code>’s captured output alongside the plotted decay curve in Figure 7.3.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">TripTally Setup (200 Seeded Trials)</th>
+<th scope="col" style="text-align: left;">Wins</th>
+<th scope="col" style="text-align: left;" class="num"><code>pass^1</code></th>
+<th scope="col" style="text-align: left;" class="num"><code>pass^4</code></th>
+<th scope="col" style="text-align: left;" class="num"><code>pass^8</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>unguarded_baseline</code> (silent fallback)</td>
+<td style="text-align: left;"><code>111/200</code></td>
+<td style="text-align: left;" class="num"><code>55.5%</code></td>
+<td style="text-align: left;" class="num"><code>9.3%</code></td>
+<td style="text-align: left;" class="num"><code>0.8%</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>prompt_only_tweak</code> (tighter prompt, no code fix)</td>
+<td style="text-align: left;"><code>160/200</code></td>
+<td style="text-align: left;" class="num"><code>80.0%</code></td>
+<td style="text-align: left;" class="num"><code>40.6%</code></td>
+<td style="text-align: left;" class="num"><code>16.2%</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>triptally_harness</code> (ISO normalize + 1 schema retry)</td>
+<td style="text-align: left;"><code>197/200</code></td>
+<td style="text-align: left;" class="num"><code>98.5%</code></td>
+<td style="text-align: left;" class="num"><code>94.1%</code></td>
+<td style="text-align: left;" class="num"><code>88.4%</code></td>
+</tr>
+</tbody>
+</table></div>
+<figure class="image-figure"><img src="../assets/images/companion-ch07-pass_k_decay.svg" alt="Line chart comparing pass^1 through pass^8 across 200 seeded trials: Unguarded Baseline drops from 55.5% to 0.8%, Prompt-Only Tweak drops from 80.0% to 16.2%, while TripTally Harness holds 98.5% at pass^1 and 88.4% at pass^8." /><figcaption>Figure 7.3: Synthetic Monte Carlo pass^1, pass^2, pass^4, and pass^8 decay across 200 seeded trials for three modeled TripTally setups.</figcaption></figure>
+
+<p>Trace the middle amber line in Figure 7.3, where tightening the prompt pushed single-run <code>pass^1</code> up to <code>80.0%</code>. In a five-minute demo, an agent like that looks ready to ship. Yet across eight repeat runs, <code>pass^8</code> still sinks to <code>16.2%</code>, failing more than four out of five batches.</p>
+<p>Now look at the blue top line, where <code>triptally_harness</code> kept the exact same modeled error rates without changing one word of the prompt. Adding seven lines of currency normalization plus one bounded schema retry pushed <code>pass^8</code> from <code>0.8%</code> all the way to <code>88.4%</code>.</p>
+<p>Keep one caveat in mind about this synthetic sweep: <code>simulate_pass_k_sweep</code> assumes each retry fails independently. On a live LLM, blind retries often fail in streaks on the same tricky slip. Always feed the Pydantic validation error back into the retry prompt (Chapter 2). Notice too that <code>triptally_harness</code> wins <code>197/200</code>, not a fake <code>200/200</code>. Three times in two hundred runs, back-to-back JSON errors exhaust the single retry and fail closed cleanly.</p>
+<h3 id="avoiding-memorized-suites-with-weekly-trace-rotation">Avoiding Memorized Suites with Weekly Trace Rotation</h3>
+<p>One trap hits teams right after they adopt <code>pass^k</code>: they run <code>pass^8</code> forever on the same five clean staging slips. Those five receipts turn into a memorized quiz while real vendor PDFs drift in the wild.</p>
+<p>Pair your two test suites cleanly by keeping frozen trace replays from <a class="xref" href="#sec-deterministic-replay" title="Solving the Incident Offline with Deterministic Trace Replay">Section 7.3</a> in Git as fast CI locks on past outages. They finish in under a second on every pull request with zero API spend.</p>
+<p>Before release, layer two consistency checks: run TripTally’s offline seeded sweep (<code>simulate_pass_k_sweep</code>) on every PR as a fast smoke test.</p>
+<p>Weekly—and before any model or prompt change leaves staging—run paired <code>pass^4</code> and <code>pass^8</code> sweeps over forty to sixty scrubbed receipts. Run enough trials per receipt (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n \ge 8"><mrow><mi>n</mi><mo>≥</mo><mn>8</mn></mrow></math>) to estimate <code>pass^4</code> cleanly. Because sampling noise on forty to sixty slips can swing <code>pass^4</code> by five to eight points, gate releases on a paired confidence interval rather than a raw dip.</p>
+<h3 id="independent-lab-pinpoint-patch-and-lock-the-munich-replay">Independent Lab: Pinpoint, Patch, and Lock the Munich Replay</h3>
+<p>Tie Chapter 7 back to Chapter 2’s Pydantic validation and Chapter 6’s execution budgets. Open <code>companion/ch07/exercise_replay_starter.py</code> (mirrored in <code>companion/exercises/ch07/exercise_replay_starter.py</code>):</p>
+<p><strong>Listing 7.9 — <code>ch07/exercise_replay_starter.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">CurrencyRequest</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Ch 2 Pydantic schema for currency conversion arguments."""</span>
+
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="nb">str</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"currency"</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_iso</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="c1"># TODO(2a): Strip, uppercase, map ALIASES (no bare '$'),</span>
+        <span class="c1"># and enforce membership in EXCHANGE_RATES_TO_USD.</span>
+        <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_failing_tool_span</span><span class="p">(</span>
+    <span class="n">trace</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the failing execute_tool span from a trace."""</span>
+    <span class="c1"># TODO(1): Inspect trace["spans"] for status == "ERROR" and</span>
+    <span class="c1"># gen_ai.operation.name == "execute_tool".</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">safe_convert_currency</span><span class="p">(</span>
+    <span class="n">ledger</span><span class="p">:</span> <span class="n">LedgerCoreAPI</span><span class="p">,</span> <span class="n">amount</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">currency</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Buggy baseline: swallows ValueError into usd_amount=0.0."""</span>
+    <span class="c1"># TODO(2b): Validate via CurrencyRequest and call</span>
+    <span class="c1"># ledger.convert_currency without silent 0.0 fallback.</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ledger</span><span class="o">.</span><span class="n">convert_currency</span><span class="p">(</span><span class="n">amount</span><span class="p">,</span> <span class="n">currency</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"usd_amount"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"fallback"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run_replay_regression</span><span class="p">(</span>
+    <span class="n">trace</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Replay recorded Munich incident and verify Ch 6 budgets."""</span>
+    <span class="n">failing</span> <span class="o">=</span> <span class="n">find_failing_tool_span</span><span class="p">(</span><span class="n">trace</span><span class="p">)</span>
+    <span class="n">turn1</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">trace</span><span class="p">[</span><span class="s2">"recorded_llm_turns"</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">policy</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">trace</span><span class="p">[</span><span class="s2">"policy_snapshot"</span><span class="p">])</span>
+    <span class="n">ledger</span> <span class="o">=</span> <span class="n">LedgerCoreAPI</span><span class="p">()</span>
+    <span class="n">budget</span> <span class="o">=</span> <span class="n">ExecutionBudget</span><span class="p">(</span>
+        <span class="n">limits</span><span class="o">=</span><span class="n">BudgetLimits</span><span class="p">(</span>
+            <span class="n">max_steps</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span>
+            <span class="n">max_tokens</span><span class="o">=</span><span class="mi">4000</span><span class="p">,</span>
+            <span class="n">max_wall_seconds</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span>
+            <span class="n">max_usd</span><span class="o">=</span><span class="mf">0.025</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="c1"># TODO(3): Record turn 1 (142 in, 46 out on triptally-mini)</span>
+    <span class="c1"># into budget, call safe_convert_currency (escalating fail-</span>
+    <span class="c1"># closed on ValidationError), escalate on cap/VAT breach,</span>
+    <span class="c1"># and call ledger.submit_claim for valid under-cap slips.</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">fx</span> <span class="o">=</span> <span class="n">safe_convert_currency</span><span class="p">(</span>
+            <span class="n">ledger</span><span class="p">,</span> <span class="n">turn1</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">],</span> <span class="n">turn1</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">usd</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">fx</span><span class="p">[</span><span class="s2">"usd_amount"</span><span class="p">])</span>
+    <span class="k">except</span> <span class="n">ValidationError</span><span class="p">:</span>
+        <span class="n">tkt</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">escalate_to_finance</span><span class="p">(</span>
+            <span class="n">receipt_id</span><span class="o">=</span><span class="n">turn1</span><span class="p">[</span><span class="s2">"receipt_id"</span><span class="p">],</span>
+            <span class="n">reason</span><span class="o">=</span><span class="s2">"invalid_currency_fail_closed"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"failing_span"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="n">failing</span><span class="p">[</span><span class="s2">"span_id"</span><span class="p">]</span> <span class="k">if</span> <span class="n">failing</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">),</span>
+            <span class="s2">"usd_amount"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"escalate_to_finance"</span><span class="p">,</span>
+            <span class="s2">"ticket_id"</span><span class="p">:</span> <span class="n">tkt</span><span class="p">[</span><span class="s2">"ticket_id"</span><span class="p">],</span>
+            <span class="s2">"claims"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">claims</span><span class="p">),</span>
+            <span class="s2">"escalations"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">escalations</span><span class="p">),</span>
+            <span class="s2">"budget_ok"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="n">budget</span><span class="o">.</span><span class="n">steps</span> <span class="o">&gt;=</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">budget</span><span class="o">.</span><span class="n">breaches</span>
+            <span class="p">),</span>
+        <span class="p">}</span>
+
+    <span class="n">action</span> <span class="o">=</span> <span class="s2">"dropped_silent_noop"</span>
+    <span class="n">ticket_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">vat_val</span> <span class="o">=</span> <span class="n">turn1</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"vat_status"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+    <span class="n">vat_issue</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">vat_val</span><span class="p">)</span> <span class="ow">and</span> <span class="n">vat_val</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span>
+        <span class="s2">"OK"</span><span class="p">,</span>
+        <span class="s2">"NONE"</span><span class="p">,</span>
+        <span class="s2">"VALID"</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">usd</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">usd</span> <span class="o">&gt;</span> <span class="nb">float</span><span class="p">(</span><span class="n">policy</span><span class="p">[</span><span class="s2">"max_auto_usd"</span><span class="p">])</span>
+        <span class="ow">or</span> <span class="p">(</span><span class="nb">bool</span><span class="p">(</span><span class="n">policy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"eu_uk_vat_mandatory"</span><span class="p">))</span> <span class="ow">and</span> <span class="n">vat_issue</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="n">tkt</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">escalate_to_finance</span><span class="p">(</span>
+            <span class="n">receipt_id</span><span class="o">=</span><span class="n">turn1</span><span class="p">[</span><span class="s2">"receipt_id"</span><span class="p">],</span>
+            <span class="n">reason</span><span class="o">=</span><span class="s2">"over_cap_or_eu_vat_exception"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">action</span> <span class="o">=</span> <span class="s2">"escalate_to_finance"</span>
+        <span class="n">ticket_id</span> <span class="o">=</span> <span class="n">tkt</span><span class="p">[</span><span class="s2">"ticket_id"</span><span class="p">]</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"failing_span"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">failing</span><span class="p">[</span><span class="s2">"span_id"</span><span class="p">]</span> <span class="k">if</span> <span class="n">failing</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">),</span>
+        <span class="s2">"usd_amount"</span><span class="p">:</span> <span class="n">usd</span><span class="p">,</span>
+        <span class="s2">"action"</span><span class="p">:</span> <span class="n">action</span><span class="p">,</span>
+        <span class="s2">"ticket_id"</span><span class="p">:</span> <span class="n">ticket_id</span><span class="p">,</span>
+        <span class="s2">"claims"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">claims</span><span class="p">),</span>
+        <span class="s2">"escalations"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">escalations</span><span class="p">),</span>
+        <span class="s2">"budget_ok"</span><span class="p">:</span> <span class="n">budget</span><span class="o">.</span><span class="n">steps</span> <span class="o">&gt;=</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">budget</span><span class="o">.</span><span class="n">breaches</span><span class="p">,</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<p>Run the baseline starter offline first to see the broken state (<code>failing_span=None</code>, <code>usd=0.00</code>, <code>action=dropped_silent_noop</code>, <code>budget_ok=False</code>):</p>
+<div class="codehilite"><pre><span></span><code>starter_check failing_span=None usd=0.00 action=dropped_silent_noop ticket=None budget_ok=False
+</code></pre></div>
+
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Munich Replay Postmortem &amp; Privacy-Safe Telemetry</div><div class="callout-body"><p><strong>Exercise 1 (Apply — Independent, Interleaves Chapters 2 and 6):</strong> Open <code>companion/ch07/exercise_replay_starter.py</code> and patch all three gaps against <code>build_munich_incident_trace()</code>:</p>
+<ol>
+<li>In <code>find_failing_tool_span</code>, scan <code>trace["spans"]</code> and return the failing <code>execute_tool</code> span (<code>status == "ERROR"</code> and <code>gen_ai.operation.name == "execute_tool"</code>).</li>
+<li>In <code>CurrencyRequest</code> (Chapter 2 Pydantic v2) and <code>safe_convert_currency</code>, strip spaces, uppercase, and map unambiguous aliases (<code>"EURO"</code>, <code>"EUROS"</code>, <code>"€"</code>, <code>"US$"</code>, <code>"CA$"</code>—rejecting bare <code>"$"</code>). Check membership in <code>EXCHANGE_RATES_TO_USD</code> and remove the silent <code>0.0</code> fallback.</li>
+<li>In <code>run_replay_regression</code>, charge Turn 1 (<code>142</code> in, <code>46</code> out tokens on <code>triptally-mini</code>) into Chapter 6’s <code>ExecutionBudget</code>. Escalate <code>RCP-018</code> on cap breach, missing EU VAT ID, or <code>ValidationError</code>. Add an <code>else</code> branch calling <code>ledger.submit_claim(...)</code> for valid under-cap slips, and verify <code>budget_ok=True</code>.</li>
+</ol>
+<p>Run <code>python companion/ch07/exercise_replay_starter.py</code> directly. Confirm it prints <code>starter_check failing_span=sp-0004 usd=311.74 action=escalate_to_finance ticket=FIN-0001 budget_ok=True</code>. Then run <code>TEST_STARTER=1 pytest companion/tests/test_ch07_observability.py</code> to test your starter edits against all edge cases. (Plain <code>pytest companion/tests/test_ch07_observability.py</code> tests the reference solution in <code>exercise_replay_solution.py</code>.)</p>
+<p><strong>Exercise 2 (Transfer — Independent, Interleaves Chapters 5 and 6):</strong> You’re shipping a customer order-support agent that checks shipping status and issues refunds up to <code>USD 100</code>. Compliance bans raw customer names, emails, order IDs, and payment tokens from default span tags. Design its OpenTelemetry GenAI span schema across <code>invoke_agent</code>, <code>chat</code>, <code>retrieval</code>, and <code>execute_tool</code> with Chapter 5 <a class="glossary-term" href="glossary.html#term-control-data-separation" data-term="Control-data separation" data-def="An architectural defense (exemplified by Dual-LLM and CaMeL designs) that isolates untrusted text extraction from privileged tool execution so external data can never steer control flow.">control-data separation</a> and Chapter 6 budgets. Then specify a <code>pass^k</code> release gate that stops flaky refund loops before launch.</p></div></aside>
+
+<details class="hint-box"><summary>Reference Design Check (Exercise 2)</summary><div class="hint-body"><p><strong>Span schema:</strong> Emit a root <code>invoke_agent</code> span with <code>gen_ai.agent.name</code>, <code>gen_ai.agent.version</code>, <code>gen_ai.conversation.id</code>, and a hashed <code>support.session_hash</code>. Leave out all raw names, emails, and order IDs. Attach provider, model, token counts, and Chapter 6 budget fields (<code>budget.steps_used</code>, <code>budget.spend_usd</code>) to each <code>chat</code> span.</p>
+<p>Record <code>kb.policy_version</code> on <code>retrieval</code> spans. Add <code>gen_ai.tool.name</code>, <code>mcp.method.name</code>, <code>mcp.tool.name</code>, <code>refund.tier</code>, and <code>error.type</code> on <code>execute_tool</code> spans. Put scrubbed errors in <code>status.message</code> or <code>exception</code> events, and propagate W3C <code>traceparent</code> to remote MCP servers. Keep <code>capture_content=False</code> in production. In staging, save DLP-scrubbed message arrays only in opt-in events, keeping Chapter 5 untrusted text away from refund inputs.</p>
+<p><strong>Release gate:</strong> Save every past refund outage as a stubbed CI replay. Assert exact tool order (<code>lookup_order</code> → <code>check_refund_cap</code> → <code>issue_refund</code> or <code>escalate_human</code>), final ledger state, and zero budget breaches. Before launch, run a seeded <code>pass^4</code> and <code>pass^8</code> sweep over 100 scrubbed tickets. Block releases that dip on <code>pass^8</code> or clear any over-<code>USD 100</code> or injected slip, and use tail-based sampling on all errors and escalations.</p></div></details>
+
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Idea</div><ul>
+<li><strong>Trace structure over flat logs:</strong> Emit vendor-neutral 2026 OpenTelemetry GenAI spans (<code>invoke_agent</code>, <code>chat</code>, <code>retrieval</code>, <code>execute_tool</code>) under <code>gen_ai.conversation.id</code>. Keep raw PII out of default tags, avoid deprecated <code>error.message</code>, and scrub opt-in message arrays <span class="cite-group">[<a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">21</a>, <a class="cite-ref" href="references.html#ref-22" role="doc-biblioref">22</a>, <a class="cite-ref" href="references.html#ref-23" role="doc-biblioref">23</a>, <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">13</a>]</span>.</li>
+<li><strong>Turn every 2 a.m. outage into a replay lock:</strong> Stub saved LLM turns and policy snapshots while running real Python wrappers live. Assert tool order, ledger state, and Chapter 6 budgets in CI, and account for counterfactual divergence.</li>
+<li><strong>Measure <code>pass^k</code>, never one lucky demo:</strong> Single-run <code>pass^1</code> hides compounding loop failure. Use multi-trial <code>pass^4</code> and <code>pass^8</code> sweeps to verify that deterministic harness code drives stability.</li>
+</ul></aside>
+
+<p>Now that you can trace, measure, and replay every turn of a single TripTally agent, when does adding a second specialized agent actually improve results—and when does it quietly multiply failures?</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch07-observability-opentelemetry-spans-an-1" role="doc-footnote">LangChain’s 2025/2026 <em>State of Agent Engineering</em> survey pools waves and tiers without one fixed <code>N</code> per slice. Respondents self-select from the LangChain community, so tracing rates run higher than across general IT, making <code>~12%</code> regression confidence even more sobering. <a class="fn-back" href="#fnref-ch07-observability-opentelemetry-spans-an-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-observability-opentelemetry-spans-an-2" role="doc-footnote">OpenTelemetry moved GenAI rules into <code>open-telemetry/semantic-conventions-genai</code> in 2026. Agent fields (<code>create_agent</code>, <code>invoke_agent</code>, <code>execute_tool</code>, <code>retrieval</code>, MCP tags) now iterate in Development status without breaking core application performance monitoring (APM) rules [@src-04; @src-18]. <a class="fn-back" href="#fnref-ch07-observability-opentelemetry-spans-an-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-observability-opentelemetry-spans-an-3" role="doc-footnote">While <code>src-13</code> lists <code>mcp.tool.name</code>, upstream <code>open-telemetry/semantic-conventions-genai</code> (<code>docs/gen-ai/mcp.md</code>) standardizes on <code>mcp.method.name</code> plus <code>gen_ai.tool.name</code>. It omits a separate <code>mcp.tool.name</code> and sets <code>error.type="tool_error"</code> on HTTP 200 JSON-RPC <code>isError: true</code> replies. <a class="fn-back" href="#fnref-ch07-observability-opentelemetry-spans-an-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-observability-opentelemetry-spans-an-4" role="doc-footnote">Under EU Digital Omnibus Regulation <code>(EU) 2026/1744</code>, Article 12 logging starts December 2, 2027 for Annex III high-risk systems (Article 50 took effect August 2, 2026) [@src-08]. An internal expense agent typically sits outside Annex III unless used for worker evaluation or credit scoring. <a class="fn-back" href="#fnref-ch07-observability-opentelemetry-spans-an-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-observability-opentelemetry-spans-an-5" role="doc-footnote">Wire-conformant OTLP/HTTP JSON (<code>POST /v1/traces</code>) requires 16-hex <code>spanId</code> values and nanosecond timestamps. It uses integer <code>status.code</code> enums (<code>0</code> = <code>UNSET</code> default, <code>1</code> = <code>OK</code> override, <code>2</code> = <code>ERROR</code>), typed <code>{key, value}</code> attribute lists, and <code>schemaUrl</code> on <code>scopeSpans</code>. Use <code>opentelemetry-sdk</code> with <code>OTLPSpanExporter</code> in production. <a class="fn-back" href="#fnref-ch07-observability-opentelemetry-spans-an-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-observability-opentelemetry-spans-an-6" role="doc-footnote"><code>redact_pii()</code> is an illustrative 3-regex filter. Hand-rolled regexes miss 16-digit PANs, Amex/Mastercard labels, employee names (<code>Kenji Watanabe</code>), non-4-digit IDs, IBANs, and EU VAT IDs. In production, prefer <code>capture_content=False</code>, allowlists, or data loss prevention / named-entity recognition (DLP/NER) scrubbers like Presidio. <a class="fn-back" href="#fnref-ch07-observability-opentelemetry-spans-an-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-observability-opentelemetry-spans-an-7" role="doc-footnote">Collector tail sampling buffers spans in memory across <code>decision_wait</code>. Multi-replica tiers need trace-ID-aware load balancing, and long HITL pauses (like a 20-minute approval) outlast buffer windows. Emit separate traces per async stage linked by <code>gen_ai.conversation.id</code>. <a class="fn-back" href="#fnref-ch07-observability-opentelemetry-spans-an-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-observability-opentelemetry-spans-an-8" role="doc-footnote">Relying on prompt text alone (“never output EURO”) as a reliability rule fails whenever OCR noise or model updates shift output tokens. Enforce normalization and Pydantic checks in Python outside the model. <a class="fn-back" href="#fnref-ch07-observability-opentelemetry-spans-an-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-observability-opentelemetry-spans-an-9" role="doc-footnote">Yao et al. (2024), <em>tau-bench</em> (Sierra), tested 2024 models (such as GPT-4o and Claude 3.5 Sonnet) on <code>tau-retail</code> and <code>tau-airline</code> tool loops. Newer 2025–2026 models lifted absolute <code>pass^1</code> scores, yet steep multi-trial <code>pass^k</code> decay persists when harnesses leave errors unguarded. <a class="fn-back" href="#fnref-ch07-observability-opentelemetry-spans-an-9" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch06.html">&larr; Risk-Sized Guardrails, Budgets, and Model Routing</a><a href="ch08.html">Multi-Agent Patterns and When They Hurt More Than Help &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

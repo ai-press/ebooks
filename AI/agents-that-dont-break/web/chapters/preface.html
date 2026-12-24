@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Preface — Agents That Don&#x27;t Break</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Agents That Don&#x27;t Break</a></div>
+<div class="book-subtitle">Building Reliable AI Agents from First Principles</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html" class="active">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Restraint, Bounded Loops, and Tool Contracts</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Climb the Autonomy Ladder Last</a></li>
+<li><a href="../chapters/ch02.html">The Bounded Agent Loop and Strict Schemas</a></li>
+<li><a href="../chapters/ch03.html">Tool Design as API Engineering and MCP</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Memory Hygiene and Beating Context Rot</a></li>
+<li><a href="../chapters/ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta</a></li>
+<li><a href="../chapters/ch06.html">Risk-Sized Guardrails, Budgets, and Model Routing</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Observability, OpenTelemetry Spans, and Deterministic Replay</a></li>
+<li><a href="../chapters/ch08.html">Multi-Agent Patterns and When They Hurt More Than Help</a></li>
+<li><a href="../chapters/ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/agents-that-don-t-break-building-reliable-ai-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="preface"><h1 id="preface-who-this-book-is-for">Preface: Who This Book Is For</h1>
+<p>If you have called a language model API, built a quick prototype, and watched it fail on messy inputs, this book is for you. You need no machine learning background or model-training math—only basic Python, familiarity with JSON APIs, and the habit of asking what happens when a dependency breaks.</p>
+<p>Most agent failures do not happen because the model lacks intelligence. They happen because code trusts a text generator with unguarded loops, loose schemas, broad credentials, and bloated prompts. When you treat a language model like a flaky third-party network service—and wrap it in an inspectable software harness—everything changes.</p>
+<p>Across nine chapters, you will evolve <strong>TripTally</strong>, a travel-expense assistant at a field-services firm, from one model call into a production system:</p>
+<ul>
+<li><strong>Part I (Chapters 1–3)</strong> covers restraint and contracts: climbing the autonomy ladder reluctantly, bounding loops with strict Pydantic schemas, and designing idempotent, least-privilege tools and Model Context Protocol (MCP) servers.</li>
+<li><strong>Part II (Chapters 4–6)</strong> hardens the system: fighting context rot, stopping prompt injection with control-data separation, and enforcing dollar budgets, human approval gates, and model routing.</li>
+<li><strong>Part III (Chapters 7–9)</strong> readies your agent for operations: OpenTelemetry tracing and deterministic replay, multi-agent cost-benefit discipline, and safe shipping with staged rollouts, kill switches, and immutable audit logs.</li>
+</ul>
+<aside class="callout callout-tip" role="doc-tip"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-2 7.5V11h4V9.5A4 4 0 0 0 8 2zm-1.5 10.5h3v1.3h-3z" fill="currentColor"/></svg>How to Read This Book</div><div class="callout-body"><p>Every chapter pairs a runnable <strong>Wrong-Way</strong> failure demo with its fixed production harness, all running offline on deterministic <code>FakeLLM</code> fixtures with zero API keys required. Read sequentially to watch TripTally grow, run the tests as you go, and check the Glossary whenever a term needs a quick refresh.</p></div></aside>
+<nav class="chapter-nav"><a href="../index.html">&larr; Book Home</a><a href="get-the-code.html">Get the Code &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

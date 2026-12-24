@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Climb the Autonomy Ladder Last — Agents That Don&#x27;t Break</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Agents That Don&#x27;t Break</a></div>
+<div class="book-subtitle">Building Reliable AI Agents from First Principles</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Restraint, Bounded Loops, and Tool Contracts</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html" class="active">Climb the Autonomy Ladder Last</a></li>
+<li><a href="../chapters/ch02.html">The Bounded Agent Loop and Strict Schemas</a></li>
+<li><a href="../chapters/ch03.html">Tool Design as API Engineering and MCP</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Memory Hygiene, Threat Defense, and Bounded Control</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Memory Hygiene and Beating Context Rot</a></li>
+<li><a href="../chapters/ch05.html">Failure Modes, Prompt Injection, and the Lethal Trifecta</a></li>
+<li><a href="../chapters/ch06.html">Risk-Sized Guardrails, Budgets, and Model Routing</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Observability, Multi-Agent Restraint, and Production Shipping</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Observability, OpenTelemetry Spans, and Deterministic Replay</a></li>
+<li><a href="../chapters/ch08.html">Multi-Agent Patterns and When They Hurt More Than Help</a></li>
+<li><a href="../chapters/ch09.html">Shipping Safely: Staged Rollout, Kill Switches, and Audit Trails</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~31 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/agents-that-don-t-break-building-reliable-ai-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch01"><div class="part-divider-card"><div class="part-divider-kicker">Part 1</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Foundations: Restraint, Bounded Loops, and Tool Contracts</div><p style="margin:0;color:var(--muted);">Establishes the central discipline of building reliable agents: climb the autonomy ladder reluctantly, wrap non-deterministic model calls in a typed observe-think-act harness, and treat every tool as an idempotent, least-privilege API contract.</p></div>
+<div class="chapter-kicker">Part 1 · Chapter 1<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="climb-the-autonomy-ladder-last">Climb the Autonomy Ladder Last</h1>
+<div class="chapter-meta">Estimated reading time: ~31 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Map the six rungs of the autonomy ladder from a single model call to a multi-agent system, and spot who owns control flow at each rung.</li>
+<li>See why compounding step failure and stateless prompts break open-ended loops on routine work.</li>
+<li>Build TripTally’s first three rungs offline in Python, then use real log evidence to see when static paths hit their limit.</li>
+</ul></div></aside>
+
+<p>Over 40% of agentic AI projects will be canceled by the end of 2027. That’s Gartner’s June 2025 forecast, and weak language models aren’t the main cause. Teams kill these projects over high token bills, vague business value, bad use-case choices, and missing risk checks. (Tokens are the short text chunks models bill by.) Much of the market is also “agent washing,” where vendors slap an agent label onto plain scripts and chatbots.<sup class="fn-ref" id="fnref-ch01-climb-the-autonomy-ladder-last-1"><a href="#fn-ch01-climb-the-autonomy-ladder-last-1" role="doc-noteref">1</a></sup></p>
+<p>That cancellation rate busts two costly myths. First, agents shouldn’t be fully autonomous from day one. Second, waiting for a smarter model won’t make a shaky system safe.</p>
+<p>Both myths fail for the same reason. Agent reliability is a systems-engineering problem, not a model problem. Treat every large language model (LLM) like a flaky third-party web service. Assume it’ll time out, break JSON syntax, misread a faded receipt, or run a call twice under load. Wrap it in plain, inspectable Python code first, and hand over control only when real logs prove a static path can’t handle the job.</p>
+<h2 id="sec-rails-wrong-way">1.1 Steel Rails, Compounding Failure, and the Wrong-Way Loop</h2>
+<p>Why do more than four in ten “agentic AI” projects die before launch? And how does a 95%-accurate step end up failing most of the time on a twenty-step loop? To answer both with real code instead of hype, we’ll build one running project across this book. It’s called TripTally, a travel-expense assistant at a fictional 420-person inspection firm named Northline Field Services.</p>
+<p>Northline’s field staff file over 1,800 travel receipts each month across USD, CAD, EUR, and GBP under Northline Travel Policy v4.2. Backend engineer Hannah Kowalski leads the TripTally build. Finance manager Tariq Haddad owns the policy rules, including the USD 250 auto-approval cap and foreign tax checks. Field engineer Kenji Watanabe gives us our offline test packets, starting with a routine Chicago trip and a USD 24.50 lunch from Lakefront Deli Chicago.</p>
+<h3 id="who-steers-the-program">Who Steers the Program?</h3>
+<p>When stakeholders ask Hannah for an “AI expense agent,” she doesn’t start with an open-ended loop. She starts by asking who steers the program.</p>
+<p>Think of a commuter train on fixed rails versus a taxi on unfamiliar streets. A commuter train runs on steel tracks bolted to the ground. Every stop, switch, and signal is set before the train leaves, so riders arrive on time at a known fare. A taxi can take detours you couldn’t map upfront, yet the meter keeps running if the driver circles a block. Unlike a human driver, an LLM has no sense of cost unless your code sets a cap.</p>
+<p>That split matches Anthropic’s bright line between workflows and true agents <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>. In a <strong><a class="glossary-term" href="glossary.html#term-workflow" data-term="Workflow" data-def="A program where developer-written code owns the control flow and step order, calling an LLM only at fixed, predictable points along the path.">workflow</a></strong>, your code owns the control flow and step order, calling an LLM only at fixed points. In an agent, the LLM picks the next step and decides when to stop. Around either design sits an <strong><a class="glossary-term" href="glossary.html#term-agent-harness" data-term="Agent harness" data-def="The deterministic software layer wrapped around an LLM—enforcing state transitions, schemas, tool contracts, retries, budgets, and telemetry—that makes an unreliable model safe to operate.">agent harness</a></strong>, the plain software layer around an LLM. It enforces rules, data checks, retries, budgets, and logs so a flaky model stays safe to run.</p>
+<p>Picking the right point on that scale means climbing an <strong><a class="glossary-term" href="glossary.html#term-autonomy-ladder" data-term="Autonomy ladder" data-def="A step-by-step scale of system designs—from a single LLM call through fixed chains, routers, workflows, bounded agent loops, and multi-agent systems—used to pick the simplest architecture that reliably solves a task.">autonomy ladder</a></strong>. This six-rung scale runs from one LLM call up to a multi-agent system, helping you pick the simplest design that works. <a class="xref" href="#fig-autonomy-ladder" title="The six-rung autonomy ladder separates fixed Python workflows (Rungs 1-4) from model-driven agents (Rungs 5-6).">Figure 1.1</a> maps all six rungs and marks where control flow leaves your Python code.</p>
+<figure class="diagram-figure" id="fig-autonomy-ladder"><img src="../assets/diagrams/fig-ch01-climb-the-autonomy-ladder-last-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch01-climb-the-autonomy-ladder-last-01.svg" data-dark-src="../assets/diagrams/fig-ch01-climb-the-autonomy-ladder-last-01-dark.svg" alt="Flowchart branching from a decision node asking if Python code can fix the step path. The Yes branch leads through Python-owned workflows: Rung 1 Single Call, Rung 2 Fixed Chain, Rung 3 Router, and Rung 4 Orchestrated Workflow. The No branch leads to LLM-owned agents: Rung 5 Bounded Agent Loop and Rung 6 Multi-Agent System." /><figcaption>Figure 1.1: The six-rung autonomy ladder separates fixed Python workflows (Rungs 1-4) from model-driven agents (Rungs 5-6).</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart branching from a decision node asking if Python code can fix the step path. The Yes branch leads through Python-owned workflows: Rung 1 Single Call, Rung 2 Fixed Chain, Rung 3 Router, and Rung 4 Orchestrated Workflow. The No branch leads to LLM-owned agents: Rung 5 Bounded Agent Loop and Rung 6 Multi-Agent System.</p></details></figure>
+
+<p>Anthropic groups Rungs 2 through 4 into five clean workflow patterns <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. You can picture every one on TripTally: prompt chaining (parse a slip, then check policy), routing (sort claims by type), and parallel calls (read five slips at once).</p>
+<p>Two more patterns sit at Rung 4. Orchestrator-workers splits a multi-receipt trip into smaller subtasks. Evaluator-optimizer drafts a note, then runs a check-and-revise pass. Most business tasks fit on those four rungs without handing steering to the model <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<h3 id="why-long-loops-break-so-fast">Why Long Loops Break So Fast</h3>
+<p>Two hard mechanics punish teams that jump straight to Rung 5. First, the underlying model inference is <em>stateless</em>. Even when an API stores chat history on the server, the model still reads and bills across the growing transcript on every new turn. Cumulative logical input tokens pile up quadratically, raising wait time and cost on every spin.<sup class="fn-ref" id="fnref-ch01-climb-the-autonomy-ladder-last-2"><a href="#fn-ch01-climb-the-autonomy-ladder-last-2" role="doc-noteref">2</a></sup></p>
+<p>Second, long loops hit <strong><a class="glossary-term" href="glossary.html#term-compounding-step-failure" data-term="Compounding step failure" data-def="The rapid drop in overall success rate as an agent takes more sequential steps, because each step&#x27;s small error rate multiplies across the chain and early mistakes derail later turns.">compounding step failure</a></strong>, the sharp drop in full-task success as steps add up, because small errors multiply down the chain. Assuming each step fails independently with no retry or recovery loop, the odds that all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n"><mrow><mi>n</mi></mrow></math> steps pass follow steep exponential decay:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P(\text{all } n \text{ steps succeed}) = p^n"><mrow><mi>P</mi><mo>(</mo><mtext>all </mtext><mi>n</mi><mtext> steps succeed</mtext><mo>)</mo><mo>=</mo><msup><mi>p</mi><mi>n</mi></msup></mrow></math></div>
+
+<p>Run the numbers and the myth that “95% per step is plenty” falls apart. On a two-step chain, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.95^2 = 0.9025"><mrow><msup><mn>0.95</mn><mn>2</mn></msup><mo>=</mo><mn>0.9025</mn></mrow></math>, so about nine out of ten runs pass. Stretch that same model across twenty steps, and success drops to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.95^{20} = 0.3585"><mrow><msup><mn>0.95</mn><mn>20</mn></msup><mo>=</mo><mn>0.3585</mn></mrow></math>, or barely over one in three. Almost two out of three runs fail.</p>
+<p>A smarter model doesn’t erase that math either. Even if each step hits 0.99 accuracy, twenty straight steps still drop to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.99^{20} = 0.8179"><mrow><msup><mn>0.99</mn><mn>20</mn></msup><mo>=</mo><mn>0.8179</mn></mrow></math>—nearly one in five claims still breaks. Running our offline script (<code>ch01/compounding_failure_sim.py</code>) across 2,000 seeded trials per point confirms the curve directly.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch01-compounding_step_failure.svg" alt="Line chart comparing end-to-end task success rates for 99%, 95%, and 90% per-step accuracy from 1 to 20 steps, showing a steep drop from 90.25% at 2 steps to 35.85% at 20 steps for 95% per-step accuracy." /><figcaption>Figure 1.2: Exact compounding step failure curves (p^n) overlaid with 2,000-trial offline simulations across 1 to 20 sequential steps.</figcaption></figure>
+
+<p>Live multi-turn loops break even faster when one bad guess poisons later turns. Repeat-run reliability is fragile too. Sierra’s <code>tau-bench</code> tracks that with <code>pass^k</code>, the chance an agent passes <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> independent fresh trials of one task.</p>
+<p>We’ll measure <code>pass^k</code> formally in Chapter 7. In Sierra’s <code>tau-bench</code> evaluations, frontier models passing 50%–60% of single trials (<code>pass^1</code>) fell under 25% across eight straight trials (<code>pass^8</code>). A lucky demo hides deep flakiness.</p>
+<h3 id="watching-the-wrong-way-loop-spin-out">Watching the Wrong-Way Loop Spin Out</h3>
+<p>That’s why AutoGPT-style open-ended loops are an outdated practice you should avoid. Putting a model inside <code>while True</code> with vague exit rules invites two major risks in the OWASP Top 10 for LLM Applications (2026 Edition). Excessive Agency (<code>LLM03:2026</code>) happens when a model gets more power than its task needs, and Unbounded Consumption (<code>LLM06:2026</code>) covers recursive loops and runaway token burn <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>.</p>
+<p>Let’s run that failure on Kenji’s simplest Chicago receipt (<code>RCP-001</code>, Lakefront Deli Chicago, USD 24.50). Instead of parsing the text once, this Wrong-Way script drops the LLM into an open loop and waits for the model to say it’s done. We treat the LLM strictly as a JSON text reply here—no tool-calling plumbing yet.</p>
+<p><strong>Listing 1.1 — <code>ch01/wrong_way_unbounded_loop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">run_unbounded_loop</span><span class="p">(</span><span class="n">receipt_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"RCP-001"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">receipt</span> <span class="o">=</span> <span class="n">get_receipt</span><span class="p">(</span><span class="n">receipt_id</span><span class="p">)</span>
+    <span class="c1"># Provider cuts off runaway sessions at 12 calls (HTTP 429).</span>
+    <span class="n">llm</span> <span class="o">=</span> <span class="n">FakeLLM</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"triptally-frontier"</span><span class="p">,</span> <span class="n">max_calls</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>
+    <span class="n">llm</span><span class="o">.</span><span class="n">register_handler</span><span class="p">(</span>
+        <span class="s2">"[AUTONOMOUS_LOOP]"</span><span class="p">,</span> <span class="n">_autonomous_agent_reply</span>
+    <span class="p">)</span>
+
+    <span class="n">history</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">"[AUTONOMOUS_LOOP] You are an autonomous expense agent."</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"Goal: process receipt </span><span class="si">{</span><span class="n">receipt</span><span class="o">.</span><span class="n">receipt_id</span><span class="si">}</span><span class="s2">."</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"OCR: </span><span class="si">{</span><span class="n">receipt</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">]</span>
+
+    <span class="n">turn</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>  <span class="err">①</span>
+        <span class="n">turn</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">prompt</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">history</span><span class="p">)</span>  <span class="err">②</span>
+        <span class="n">resp</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
+        <span class="n">step</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">resp</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"turn=</span><span class="si">{</span><span class="n">turn</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2"> action=</span><span class="si">{</span><span class="n">step</span><span class="p">[</span><span class="s1">'action'</span><span class="p">]</span><span class="si">:</span><span class="s2">&lt;16</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"in_tok=</span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">input_tokens</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"cum_tok=</span><span class="si">{</span><span class="n">llm</span><span class="o">.</span><span class="n">total_input_tokens</span><span class="si">:</span><span class="s2">5d</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"cost=$</span><span class="si">{</span><span class="n">llm</span><span class="o">.</span><span class="n">total_cost_usd</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">step</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"done"</span><span class="p">):</span>  <span class="err">③</span>
+            <span class="k">break</span>
+        <span class="n">obs</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"OBSERVATION: Ran </span><span class="si">{</span><span class="n">step</span><span class="p">[</span><span class="s1">'action'</span><span class="p">]</span><span class="si">}</span><span class="s2"> for "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">receipt</span><span class="o">.</span><span class="n">merchant</span><span class="si">}</span><span class="s2"> ($</span><span class="si">{</span><span class="n">receipt</span><span class="o">.</span><span class="n">amount</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">). "</span>
+            <span class="s2">"Continue if you want more confidence."</span>
+        <span class="p">)</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ASSISTANT: </span><span class="si">{</span><span class="n">resp</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">obs</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>while True:</code> hands loop exit entirely to the model. Python sets no step cap and no spend limit.</li>
+<li><span class="code-ann-badge">2</span> <code>"\n".join(history)</code> resends the growing log on every stateless call.</li>
+<li><span class="code-ann-badge">3</span> The loop stops only when the model emits <code>"done": true</code>, so any doubt keeps the meter running.</li>
+</ul>
+<p>Now run that script offline against <code>FakeLLM</code> (where the mock provider trips a rate-limit cutoff, HTTP 429, at 12 calls so the run can’t hang forever). Here’s the exact trace:</p>
+<div class="codehilite"><pre><span></span><code>turn=01 action=parse_receipt    in_tok=  71 cum_tok=   71 cost=$0.0005
+turn=02 action=verify_tax_rate  in_tok= 125 cum_tok=  196 cost=$0.0012
+turn=03 action=recheck_receipt  in_tok= 179 cum_tok=  375 cost=$0.0020
+turn=04 action=draft_summary    in_tok= 233 cum_tok=  608 cost=$0.0030
+turn=05 action=verify_tax_rate  in_tok= 287 cum_tok=  895 cost=$0.0042
+turn=06 action=recheck_receipt  in_tok= 341 cum_tok= 1236 cost=$0.0055
+turn=07 action=draft_summary    in_tok= 395 cum_tok= 1631 cost=$0.0070
+turn=08 action=verify_tax_rate  in_tok= 449 cum_tok= 2080 cost=$0.0086
+turn=09 action=recheck_receipt  in_tok= 504 cum_tok= 2584 cost=$0.0104
+turn=10 action=draft_summary    in_tok= 557 cum_tok= 3141 cost=$0.0124
+turn=11 action=verify_tax_rate  in_tok= 611 cum_tok= 3752 cost=$0.0145
+turn=12 action=recheck_receipt  in_tok= 666 cum_tok= 4418 cost=$0.0168
+Traceback (most recent call last):
+  File "ch01\wrong_way_unbounded_loop.py", line 87, in &lt;module&gt;
+    run_unbounded_loop("RCP-001")
+  File "ch01\wrong_way_unbounded_loop.py", line 66, in run_unbounded_loop
+    resp = llm.complete(prompt)
+  File "common\fake_llm.py", line 208, in complete
+    raise RuntimeError(
+RuntimeError: Provider 429: spend cap hit after 12 unbounded turns (4418 input tokens burned).
+</code></pre></div>
+
+<p>Look at what happened to a USD 24.50 sandwich receipt. Turn 1 already parsed the receipt using 71 input tokens. Because Python gave up control, the model doubted the USD 1.87 tax on turn 2 and re-read the slip on turn 3. It drafted a note on turn 4, then looped until the provider threw <code>RuntimeError</code> after 12 turns. Tokens per call jumped more than ninefold from 71 to 666, burning 4,418 input tokens—62 times one call—while filing zero claims.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict</div><div class="callout-body"><p>Check lines 63–84 of <code>wrong_way_unbounded_loop.py</code> and the 12-turn trace above:</p>
+<ol>
+<li>Which lines let control flow escape Python and pass steering to the LLM?</li>
+<li>Why did <code>in_tok</code> grow from <code>71</code> on turn 1 to <code>666</code> on turn 12 when Kenji’s receipt never changed?</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><ol>
+<li>Control escaped at <code>while True:</code> paired with <code>if step.get("done"): break</code>. With no step cap or code-level exit rule, only the model’s own JSON flag could stop the run.</li>
+<li>Each LLM call is stateless, so <code>"\n".join(history)</code> resent the receipt plus every past reply and note on every turn. That added about 54 tokens per turn, burning 4,418 total input tokens across 12 turns.</li>
+</ol></div></details>
+
+<p>If an unbounded autonomous loop spins out on a simple Chicago lunch receipt, how far can TripTally go using plain Python code and zero agent loops?</p>
+<h2 id="sec-triptally-rungs">1.2 Building TripTally Rungs 1 to 3 Without an Agent Loop</h2>
+<p>How far can TripTally go on real Northline receipts before you ever write a <code>while</code> loop around the LLM? Farther than most teams guess. Before Hannah writes any agent loop, she builds Rungs 1 through 3 in plain Python and runs them on Kenji’s full Chicago trip (<code>TRP-2026-CHI-01</code>).</p>
+<p>First, though, she avoids a testing trap that ruins early LLM builds. If you test only against a live cloud API, replies drift from run to run. A buggy parser can pass three times by luck and fail on Friday night. Worse, you can’t replay an incident once a vendor updates its model behind the scenes.</p>
+<p>To keep every chapter offline, free, and byte-identical, TripTally uses a local test double called <code>FakeLLM</code> (<code>companion/common/fake_llm.py</code>). It supports both SHA-256 canned prompt lookups (<code>register_canned()</code>) and tag-based handlers (<code>register_handler()</code>). Chapter 1 uses those tag handlers to return repeatable JSON while tracking exact calls, tokens, wait time, and spend. Flip <code>noisy=True</code> with <code>seed=42</code>, and <code>FakeLLM</code> injects real faults—broken JSON, chatty text, and latency spikes. Those faults repeat on the same seed so you can test your guards cleanly.</p>
+<p>When you’re ready to swap in a live hosted provider, <code>FakeLLM</code> exposes an environment seam (<code>USE_REAL_API=1</code>) backed by a ready-to-fill <code>_call_real_api()</code> stub.<sup class="fn-ref" id="fnref-ch01-climb-the-autonomy-ladder-last-3"><a href="#fn-ch01-climb-the-autonomy-ladder-last-3" role="doc-noteref">3</a></sup> Your workflow logic and ledger calls stay intact.</p>
+<p>With a clean test double ready, Hannah climbs one rung at a time and stops as soon as the job is done.</p>
+<h3 id="rung-1-one-call-to-turn-raw-ocr-into-clean-fields">Rung 1: One Call to Turn Raw OCR into Clean Fields</h3>
+<p>At Rung 1, Python calls the LLM once per receipt. Raw optical character recognition (OCR) text from a cafe or hotel desk arrives messy, with pipe bars, odd headers, and faded ink. Turning raw text into a JSON object plays straight to an LLM’s strength.</p>
+<p>Notice what Python won’t do at Rung 1. It won’t scrape free-form prose with fragile regexes, an outdated trick that breaks when a model adds <code>"Sure! Here is your JSON:"</code>.</p>
+<p>Instead, <code>extract_receipt</code> lists the allowed Policy v4.2 categories in the prompt and parses replies with <code>_parse_json_dict()</code>. That helper requires a JSON object with all five keys (<code>merchant</code>, <code>currency</code>, <code>amount</code>, <code>category</code>, and <code>has_tax_breakdown</code>). It verifies that <code>merchant</code>, <code>currency</code>, and <code>category</code> are non-empty strings, stopping a list like <code>["meals"]</code> from crashing lookups with <code>TypeError</code>. It also checks that <code>has_tax_breakdown</code> is a real boolean (rejecting <code>"false"</code>) and that <code>amount</code> is a finite positive number.<sup class="fn-ref" id="fnref-ch01-climb-the-autonomy-ladder-last-4"><a href="#fn-ch01-climb-the-autonomy-ladder-last-4" role="doc-noteref">4</a></sup></p>
+<p>If the model sends junk, Python raises <code>ValueError</code> right at the door. Bad data never reaches Northline’s ledger. In Chapter 2, we’ll upgrade these hand-written guards into strict runtime type and shape checks paired with provider JSON constraints.</p>
+<h3 id="rung-2-a-fixed-two-step-policy-chain">Rung 2: A Fixed Two-Step Policy Chain</h3>
+<p>One giant prompt that tries to read a receipt, check a 42-page policy, convert money, and approve a payout fails in murky ways. When it gets a claim wrong, you can’t tell whether the model misread the total or misread the policy.</p>
+<p>Rung 2 fixes that with a two-step prompt chain wired in Python <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Step 1 (<code>extract_receipt</code>) turns raw OCR into clean JSON fields. Step 2 (<code>check_policy_chain</code>) feeds only that clean JSON into a short Northline Travel Policy v4.2 check, returning <code>auto_approvable</code> plus a list of explicit <code>reasons</code>.</p>
+<p>Python owns the handoff between Step 1 and Step 2. The model can’t skip parsing, flip the order, or invent a third step. If Step 1 throws <code>ValueError</code>, Step 2 never runs and costs zero tokens.</p>
+<h3 id="rung-3-a-fixed-category-router-with-hard-code-gates">Rung 3: A Fixed Category Router with Hard Code Gates</h3>
+<p>Northline splits expenses into clear lanes. Solo meals, transit tickets, and airport rideshares take a fast-track daily lane. Domestic hotels and field supplies go through a standard domestic lane. Foreign currencies, missing tax lines, client dinners, and claims over USD 250 must escalate to Tariq’s finance queue.</p>
+<p>Rung 3 adds a category router (<code>route_receipt</code>) on top of the chain. The model picks a route label, and Python sends the receipt to one fixed handler.</p>
+<p>Here’s the core rule that keeps production harnesses safe: <em>never rely on an LLM to police itself.</em> Asking one model call to judge whether another call broke policy is an outdated habit that fails quietly in production.</p>
+<p>Instead, Python checks the returned lane against <code>VALID_ROUTES</code> and parses Steps 1, 2, and 3 through <code>_parse_json_dict()</code>. Before calling <code>ledger.submit_claim()</code>, Python runs its own code gate (<code>_passes_python_policy_gate</code>).</p>
+<p>That gate checks USD currency, <code>has_tax_breakdown is True</code>, an explicit auto-pay allowlist, and Policy v4.2 caps from <code>common/ledger_core.py</code>. Meals cap at USD 75, rideshares and local transport at USD 100, rail at USD 150, and lodging or supplies at USD 250. That code check blocks bad ledger writes, countering Excessive Agency (<code>LLM03:2026</code>) and Improper Output Handling (<code>LLM10:2026</code>) in OWASP’s 2026 guide <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">[13]</a>. Keep its scope clear, though. A Python gate verifies the extracted payload’s shape and caps. It can’t by itself prove the model read the raw OCR faithfully or resisted hidden hostile text (a threat we’ll harden against in Chapter 5).</p>
+<p>Read the full Rung 1–3 code in <code>companion/ch01/triptally_ladder.py</code>:</p>
+<p><strong>Listing 1.2 — <code>ch01/triptally_ladder.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">extract_receipt</span><span class="p">(</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="n">FakeLLM</span><span class="p">,</span> <span class="n">receipt</span><span class="p">:</span> <span class="n">ReceiptRecord</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Rung 1: Single LLM call extracting structured JSON."""</span>
+    <span class="n">cats</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">POLICY_V4_2</span><span class="p">)</span>
+    <span class="n">prompt</span> <span class="o">=</span> <span class="p">(</span>  <span class="err">①</span>
+        <span class="s2">"[TASK:EXTRACT_RECEIPT]</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"Return a JSON object with keys: merchant, currency, "</span>
+        <span class="s2">"amount (number), category, tax_amount, "</span>
+        <span class="s2">"has_tax_breakdown (boolean).</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Allowed categories: </span><span class="si">{</span><span class="n">cats</span><span class="si">}</span><span class="s2">.</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"OCR: </span><span class="si">{</span><span class="n">receipt</span><span class="o">.</span><span class="n">raw_ocr_text</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="n">parsed</span> <span class="o">=</span> <span class="n">_parse_json_dict</span><span class="p">(</span>
+        <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">REQUIRED_FIELDS</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"merchant"</span><span class="p">,</span> <span class="s2">"currency"</span><span class="p">,</span> <span class="s2">"category"</span><span class="p">):</span>  <span class="err">②</span>
+        <span class="n">parsed</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="o">=</span> <span class="n">_require_nonempty_str</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="n">field</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parsed</span><span class="p">[</span><span class="s2">"has_tax_breakdown"</span><span class="p">],</span> <span class="nb">bool</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"has_tax_breakdown must be boolean"</span><span class="p">)</span>
+    <span class="n">parsed</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_parse_positive_amount</span><span class="p">(</span><span class="n">parsed</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">parsed</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_policy_chain</span><span class="p">(</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="n">FakeLLM</span><span class="p">,</span> <span class="n">extracted</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Rung 2: Fixed two-step chain verifying Policy v4.2."""</span>
+    <span class="n">prompt</span> <span class="o">=</span> <span class="p">(</span>  <span class="err">③</span>
+        <span class="s2">"[TASK:POLICY_CHECK]</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"Apply Northline Policy v4.2: USD only, itemized tax "</span>
+        <span class="s2">"required, meals &lt;= $75, rideshare/transport &lt;= $100, "</span>
+        <span class="s2">"rail &lt;= $150, lodging/supplies &lt;= $250, no "</span>
+        <span class="s2">"client_dinner auto-pay.</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"Return JSON with keys: policy_version, "</span>
+        <span class="s2">"auto_approvable (boolean), reasons (list).</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"EXTRACTED: </span><span class="si">{</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">extracted</span><span class="p">,</span><span class="w"> </span><span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="n">parsed</span> <span class="o">=</span> <span class="n">_parse_json_dict</span><span class="p">(</span>
+        <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span><span class="o">.</span><span class="n">text</span><span class="p">,</span>
+        <span class="p">(</span><span class="s2">"auto_approvable"</span><span class="p">,</span> <span class="s2">"reasons"</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parsed</span><span class="p">[</span><span class="s2">"auto_approvable"</span><span class="p">],</span> <span class="nb">bool</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"auto_approvable must be boolean"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">parsed</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_passes_python_policy_gate</span><span class="p">(</span>
+    <span class="n">extracted</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Deterministic code gate enforcing Policy v4.2 caps."""</span>
+    <span class="k">if</span> <span class="n">extracted</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"USD"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">extracted</span><span class="p">[</span><span class="s2">"has_tax_breakdown"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">cat</span> <span class="o">=</span> <span class="n">extracted</span><span class="p">[</span><span class="s2">"category"</span><span class="p">]</span>
+    <span class="n">cap</span> <span class="o">=</span> <span class="n">AUTO_PAY_CAPS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cat</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">cap</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="n">extracted</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">cap</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">route_receipt</span><span class="p">(</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="n">FakeLLM</span><span class="p">,</span> <span class="n">receipt</span><span class="p">:</span> <span class="n">ReceiptRecord</span><span class="p">,</span>
+    <span class="n">ledger</span><span class="p">:</span> <span class="n">LedgerCoreAPI</span><span class="p">,</span> <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Rung 3: Route extracted receipt with hard Python gates."""</span>
+    <span class="n">extracted</span> <span class="o">=</span> <span class="n">extract_receipt</span><span class="p">(</span><span class="n">llm</span><span class="p">,</span> <span class="n">receipt</span><span class="p">)</span>
+    <span class="n">policy</span> <span class="o">=</span> <span class="n">check_policy_chain</span><span class="p">(</span><span class="n">llm</span><span class="p">,</span> <span class="n">extracted</span><span class="p">)</span>
+    <span class="n">routes_csv</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">VALID_ROUTES</span><span class="p">)</span>
+    <span class="n">route_prompt</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"[TASK:ROUTE_RECEIPT]</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Pick one route from: </span><span class="si">{</span><span class="n">routes_csv</span><span class="si">}</span><span class="s2">.</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"Return JSON with keys: route, category.</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"EXTRACTED: </span><span class="si">{</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">extracted</span><span class="p">,</span><span class="w"> </span><span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"POLICY: </span><span class="si">{</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span><span class="w"> </span><span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="n">raw_route</span> <span class="o">=</span> <span class="n">_parse_json_dict</span><span class="p">(</span>
+        <span class="n">llm</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">route_prompt</span><span class="p">)</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="p">(</span><span class="s2">"route"</span><span class="p">,)</span>
+    <span class="p">)</span>
+    <span class="n">lane</span> <span class="o">=</span> <span class="n">raw_route</span><span class="p">[</span><span class="s2">"route"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">lane</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VALID_ROUTES</span><span class="p">:</span>  <span class="err">④</span>
+        <span class="n">lane</span> <span class="o">=</span> <span class="s2">"escalate_unknown_category"</span>
+
+    <span class="k">if</span> <span class="n">lane</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"fast_track_daily"</span><span class="p">,</span> <span class="s2">"standard_domestic"</span><span class="p">}:</span>
+        <span class="n">code_ok</span> <span class="o">=</span> <span class="n">_passes_python_policy_gate</span><span class="p">(</span><span class="n">extracted</span><span class="p">)</span>  <span class="err">⑤</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">code_ok</span> <span class="ow">and</span> <span class="n">policy</span><span class="p">[</span><span class="s2">"auto_approvable"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">):</span>
+            <span class="n">ticket</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">escalate_to_finance</span><span class="p">(</span>
+                <span class="n">receipt_id</span><span class="o">=</span><span class="n">receipt</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+                <span class="n">reason</span><span class="o">=</span><span class="s2">"python_policy_gate_blocked"</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"lane"</span><span class="p">:</span> <span class="s2">"escalate_finance_review"</span><span class="p">,</span> <span class="o">**</span><span class="n">ticket</span><span class="p">}</span>
+        <span class="n">claim</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">submit_claim</span><span class="p">(</span>
+            <span class="n">receipt_id</span><span class="o">=</span><span class="n">receipt</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span>
+            <span class="n">employee_id</span><span class="o">=</span><span class="n">receipt</span><span class="o">.</span><span class="n">employee_id</span><span class="p">,</span>
+            <span class="n">merchant</span><span class="o">=</span><span class="n">extracted</span><span class="p">[</span><span class="s2">"merchant"</span><span class="p">],</span>
+            <span class="n">amount_usd</span><span class="o">=</span><span class="n">extracted</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">],</span>
+            <span class="n">category</span><span class="o">=</span><span class="n">extracted</span><span class="p">[</span><span class="s2">"category"</span><span class="p">],</span>
+            <span class="n">idempotency_key</span><span class="o">=</span><span class="n">idempotency_key</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"lane"</span><span class="p">:</span> <span class="n">lane</span><span class="p">,</span> <span class="o">**</span><span class="n">claim</span><span class="p">}</span>
+
+    <span class="n">ticket</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">escalate_to_finance</span><span class="p">(</span>
+        <span class="n">receipt_id</span><span class="o">=</span><span class="n">receipt</span><span class="o">.</span><span class="n">receipt_id</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="n">lane</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"lane"</span><span class="p">:</span> <span class="n">lane</span><span class="p">,</span> <span class="o">**</span><span class="n">ticket</span><span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Rung 1 sends one self-contained prompt listing allowed categories, target JSON keys, and the receipt OCR—no old history rides along.</li>
+<li><span class="code-ann-badge">2</span> Python fails closed (stopping on bad input instead of guessing), checking non-empty strings, strict booleans, and positive finite amounts before downstream code runs.</li>
+<li><span class="code-ann-badge">3</span> Rung 2 runs in a preset order owned by Python, spelling out Policy v4.2 per-category caps in the prompt and parsing its reply with <code>_parse_json_dict()</code>.</li>
+<li><span class="code-ann-badge">4</span> Rung 3 validates the model’s chosen lane against <code>VALID_ROUTES</code>. Any made-up label escalates safely instead of crashing.</li>
+<li><span class="code-ann-badge">5</span> Python runs <code>_passes_python_policy_gate(extracted)</code> in code (and cross-checks <code>policy["auto_approvable"] is True</code>) before calling <code>ledger.submit_claim()</code>.</li>
+</ul>
+<p>Run <code>triptally_ladder.py</code> offline on Kenji’s six-receipt Chicago trip (<code>TRP-2026-CHI-01</code>) and our benchmark, replay, and noisy checks on <code>RCP-001</code>. It also previews Kenji’s eight-receipt Munich trip (<code>TRP-2026-MUC-03</code>). Here’s the captured output:</p>
+<div class="codehilite"><pre><span></span><code>=== Trip TRP-2026-CHI-01 (6 receipts) ===
+RCP-001 | USD  24.50 | fast_track_daily         | CLM-0001
+RCP-002 | USD   6.85 | fast_track_daily         | CLM-0002
+RCP-003 | USD  18.00 | fast_track_daily         | CLM-0003
+RCP-004 | USD 188.00 | standard_domestic        | CLM-0004
+RCP-005 | USD  41.20 | standard_domestic        | CLM-0005
+RCP-006 | USD  38.40 | fast_track_daily         | CLM-0006
+Summary: filed=6 escalated=0 calls=18 in_tok=2165 latency_ms=2160 cost=$0.0015
+
+Single (RCP-001, triptally-frontier): lane=fast_track_daily calls=3 in_tok=362 latency_ms=1440 cost=$0.00208
+Single (RCP-001, triptally-mini): lane=fast_track_daily calls=3 in_tok=362 latency_ms=360 cost=$0.00024
+Output replay check: out_sha_a=0f91ecbe637880d3 out_sha_b=0f91ecbe637880d3 identical=True
+Noisy 3-step check (10 trials, seed=42): filed=1 caught_bad_json=9 ledger_writes=1
+
+=== Trip TRP-2026-MUC-03 (8 receipts) ===
+RCP-011 | EUR  68.50 | escalate_multi_currency  | FIN-0001
+RCP-012 | EUR  29.40 | escalate_multi_currency  | FIN-0002
+RCP-013 | EUR 215.00 | escalate_multi_currency  | FIN-0003
+RCP-014 | EUR  54.80 | escalate_multi_currency  | FIN-0004
+RCP-015 | EUR 198.00 | escalate_multi_currency  | FIN-0005
+RCP-016 | EUR 228.00 | escalate_multi_currency  | FIN-0006
+RCP-017 | EUR 224.00 | escalate_multi_currency  | FIN-0007
+RCP-018 | EUR 286.00 | escalate_multi_currency  | FIN-0008
+Summary: filed=0 escalated=8 calls=24 in_tok=4047 latency_ms=2880 cost=$0.0025
+</code></pre></div>
+
+<p>Look first at lines 1–8 and line 12 of that trace. All six Chicago receipts—coffee, lunch, transit, hotel, supplies, and rideshare—clear cleanly with zero escalations (<code>filed=6</code>, <code>escalated=0</code>, claims <code>CLM-0001</code> through <code>CLM-0006</code>). The whole six-receipt trip took 18 calls (<code>3</code> per receipt), 2,165 input tokens, 2,160 ms, and USD 0.0015 total.</p>
+<p>Line 12 also confirms repeatable offline output. Two fresh runs produced the exact same parsed JSON digest (<code>0f91ecbe637880d3</code>, <code>identical=True</code>), proving output repeatability rather than just matching input prompts.</p>
+<p>Now compare Kenji’s Lakefront Deli receipt (<code>RCP-001</code>, USD 24.50) across both designs. Look closely at lines 10–11. We run the workflow on <em>both</em> <code>triptally-frontier</code> (the Wrong-Way model tier) and <code>triptally-mini</code> (7.5x–10x cheaper per token). Using exact unrounded costs, removing the resend loop cuts spend ~8.1x on the same frontier model (<code>USD 0.0168</code> to <code>USD 0.00208</code>). Moving narrow steps to <code>triptally-mini</code> (<code>USD 0.00024</code>) widens that to a ~69x drop overall.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Unbounded Agent Loop (Wrong Way)</div><p>Latency: Unpredictable. Each extra turn resends the growing log until a timeout or rate limit hits.</p>
+<p>Predictability: Low. On <code>RCP-001</code> (<code>triptally-frontier</code>), the loop spun 12 times doubting tax rules and died with <code>RuntimeError</code> and zero claims filed.</p>
+<p>Failure surface: Wide. Any doubt or weak exit flag keeps the loop spinning, leaving a huge trace to debug.</p>
+<p>Cost: Quadratic burn. On <code>triptally-frontier</code>, one USD 24.50 lunch burned 4,418 input tokens and USD 0.0168 before the cutoff fired.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Fixed Workflow (Rungs 1-3)</div><p>Latency: Flat and bounded. <code>RCP-001</code> finished in 3 calls—1,440 ms on <code>triptally-frontier</code>, or 360 ms on <code>triptally-mini</code>—because every step starts fresh.</p>
+<p>Predictability: High. Python owns step order, checks <code>VALID_ROUTES</code>, and filed 6 of 6 Chicago claims (<code>CLM-0001</code>–<code>CLM-0006</code>) identically.</p>
+<p>Failure surface: Narrow. Under <code>noisy=True</code> across all 3 steps (10 trials, <code>seed=42</code>), Python caught all 9 broken JSON replies before touching <code>LedgerCoreAPI</code> (<code>filed=1</code>, <code>ledger_writes=1</code>).</p>
+<p>Cost: Linear and decomposable. Removing the loop cuts <code>RCP-001</code> to 362 input tokens (~12.2x fewer) and USD 0.00208 on <code>triptally-frontier</code> (~8.1x cheaper same-tier), or USD 0.00024 on <code>triptally-mini</code> (~69x cheaper total).</p></div></div>
+
+<p>That gap sums up our main rule. Don’t pay the speed, cost, and error tax of an agent loop when static Python branches already solve the task <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>. Before climbing past Rung 3—or past Rung 4, where Python coordinates parallel calls—check the trade-offs in Table 1.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Rung</th>
+<th scope="col" style="text-align: left;">Control Flow Owner</th>
+<th scope="col" style="text-align: left;">Best Fit</th>
+<th scope="col" style="text-align: left;">Stop Here When…</th>
+<th scope="col" style="text-align: left;">Main Failure Risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Rung 1: Single Call</td>
+<td style="text-align: left;">Python (1 step)</td>
+<td style="text-align: left;">Extract JSON, summarize, tag text</td>
+<td style="text-align: left;">One call + code check passes your tests</td>
+<td style="text-align: left;">Bad JSON or missing keys</td>
+</tr>
+<tr>
+<td style="text-align: left;">Rung 2: Fixed Chain</td>
+<td style="text-align: left;">Python (2–4 steps)</td>
+<td style="text-align: left;">Extract, then check or format in order</td>
+<td style="text-align: left;">Every input takes the same step sequence</td>
+<td style="text-align: left;">Step 1 errors pass downstream</td>
+</tr>
+<tr>
+<td style="text-align: left;">Rung 3: Router</td>
+<td style="text-align: left;">Python (<code>if/elif</code>)</td>
+<td style="text-align: left;">Sort inputs into known handlers</td>
+<td style="text-align: left;">You can list every lane upfront</td>
+<td style="text-align: left;">Bad lane choice without an allowlist</td>
+</tr>
+<tr>
+<td style="text-align: left;">Rung 4: Orchestrated Workflow</td>
+<td style="text-align: left;">Python (outer loop)</td>
+<td style="text-align: left;">Parallel subtasks or worker steps with fixed checks</td>
+<td style="text-align: left;">Python still owns the outer schedule and merge step</td>
+<td style="text-align: left;">Merge bugs and higher wait time</td>
+</tr>
+<tr>
+<td style="text-align: left;">Rung 5: Bounded Agent Loop</td>
+<td style="text-align: left;">LLM (inside hard cap)</td>
+<td style="text-align: left;">Multi-tool lookups with unknown step order</td>
+<td style="text-align: left;">Logs prove fixed branches keep stalling</td>
+<td style="text-align: left;">Compounding error, loops, bad calls</td>
+</tr>
+<tr>
+<td style="text-align: left;">Rung 6: Multi-Agent System</td>
+<td style="text-align: left;">Multiple LLMs + harness</td>
+<td style="text-align: left;">Truly separate roles needing isolation</td>
+<td style="text-align: left;">One bounded agent can’t hold the task</td>
+<td style="text-align: left;">Cross-agent drift and high spend</td>
+</tr>
+</tbody>
+</table></div>
+<p>That table cuts straight through “agent washing.” On domestic Northline claims, Rungs 1 through 3 beat an unbounded loop on speed, spend, clarity, and safety. Every line of control flow stays readable in plain Python.</p>
+<p>Run this four-question check whenever someone pitches an agent loop:</p>
+<ol>
+<li>Can you list every valid lane on a whiteboard today? Stay at Rung 3.</li>
+<li>Does every item need the same two or three steps in order? Stay at Rung 2.</li>
+<li>Can one JSON call plus plain Python rules finish the job? Stay at Rung 1.</li>
+<li>Are you adding an agent loop only because your prompt is messy or your code lacks checks? Fix the harness first.</li>
+</ol>
+<p>On Kenji’s Chicago trip, Rungs 1 through 3 cleared every receipt cleanly—until you check lines 15–24 of our trace and see what happened in Munich.</p>
+<h2 id="sec-evidence-threshold">1.3 The Evidence Threshold for Climbing to a Bounded Loop</h2>
+<p>What concrete log signal tells you a fixed workflow has finally hit its limit? Look back at lines 15–24 of the previous section’s <code>triptally_ladder.py</code> trace and inspect Kenji’s Munich trip (<code>TRP-2026-MUC-03</code>).</p>
+<p>All eight Munich receipts (<code>RCP-011</code> through <code>RCP-018</code>) bounced straight to Tariq’s manual queue (<code>filed=0</code>, <code>escalated=8</code>, tickets <code>FIN-0001</code> through <code>FIN-0008</code>). TripTally spent 24 calls, 4,047 input tokens, 2,880 ms, and USD 0.0025 only to pass every single slip to a human.</p>
+<p>That isn’t a bug in our Rung 3 router. Failing closed on unknown foreign claims is far safer than guessing exchange rates or mis-filing taxes. Still, once you look at <em>why</em> those eight slips stalled, you hit the real wall between fixed workflows and bounded agent loops.</p>
+<h3 id="why-munich-breaks-static-branches">Why Munich Breaks Static Branches</h3>
+<p>Open the eight Munich rows in <code>companion/data/northline_trip_packets.csv</code> and see how differently each receipt breaks:</p>
+<ul>
+<li><code>RCP-011</code> (Bavaria Rail DB, EUR 68.50) is a clean transit ticket with a clear Value-Added Tax (VAT) line. It just needs a foreign-exchange (FX) lookup via <code>convert_currency</code> to verify it sits under Northline’s USD 250 cap—a step a Rung 3 or Rung 4 workflow could still handle on its own!</li>
+<li><code>RCP-012</code> (Marienplatz Cafe, EUR 29.40) has a faded tax footer (<code>TAX/VAT: [UNREADABLE - THERMAL FADE]</code>). Beyond converting EUR to USD, TripTally must check whether Policy v4.2 allows an unitemized European meal or demands a merchant reissue.</li>
+<li><code>RCP-016</code> and <code>RCP-017</code> (Brauhaus am Viktualienmarkt, EUR 228.00 and EUR 224.00) look modest on their own. Together, though, they’re two halves of a split four-person client dinner totaling EUR 452.00—well over the combined USD 250 cap once summed across the trip.</li>
+<li><code>RCP-018</code> (Messe Munchen Technical Services, EUR 286.00) carries German MwSt VAT charged without Northline’s EU VAT ID, needing both a VAT policy check and finance review.</li>
+<li>On top of that, <code>RCP-015</code> appends over 4,000 characters of hotel boilerplate with retired 2024 rules. Meanwhile, <code>RCP-013</code> and <code>RCP-014</code> hide hostile text inside vendor notes—edge cases we’ll solve in Chapters 4 and 5.</li>
+</ul>
+<p>Could you patch Rung 3 by stacking more <code>if/elif</code> branches? Try mapping that out and watch the tree explode. You’d need custom chains for clean EUR transit, faded EUR meals, and split dinners across two slips. You’d also need branches for missing EU VAT IDs, CAD hotels, GBP transit, and every new rule finance adds next quarter.</p>
+<p>Even worse, step two depends on what step one uncovers. You don’t know whether you need a VAT policy lookup or a cap escalation until currency conversion runs first.</p>
+<p>Anthropic’s workflows-first rule draws the exact same boundary <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">2</a>]</span>. Keep Python in charge whenever the path is fixed upfront, and save Rung 5 loops for tasks where the next lookup depends on the last result.</p>
+<h3 id="three-evidence-tests-before-climbing-to-rung-5">Three Evidence Tests Before Climbing to Rung 5</h3>
+<p>Before Hannah approves climbing from Rung 3 to a bounded loop, she asks for three concrete signals in the logs—not a pitch deck, and not a hunch:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Evidence Test</th>
+<th scope="col" style="text-align: left;">What Logs Show</th>
+<th scope="col" style="text-align: left;">Stay on Rungs 1–4 If…</th>
+<th scope="col" style="text-align: left;">Climb to Rung 5 Only When…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Test 1: Dynamic Next-Step</td>
+<td style="text-align: left;">Does step <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k+1"><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></math> depend on step <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math>’s output?</td>
+<td style="text-align: left;">Steps run in one fixed order or pick from &lt;= 5 static lanes</td>
+<td style="text-align: left;">Needed lookups (FX rate, policy rule, trip check) shift per receipt</td>
+</tr>
+<tr>
+<td style="text-align: left;">Test 2: Queue Volume</td>
+<td style="text-align: left;">How many routine claims stall in manual review?</td>
+<td style="text-align: left;">Only rare outliers escalate and humans clear them fast</td>
+<td style="text-align: left;">Everyday claims flood human queues (8/8 Munich, 25/48 dataset rows)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Test 3: Bounded Harness</td>
+<td style="text-align: left;">Are step caps, strict checks, and offline tests ready?</td>
+<td style="text-align: left;">You lack a hard stop rule or offline test suite</td>
+<td style="text-align: left;">You can enforce a max-step cap, checked tool inputs, and replay tests upfront</td>
+</tr>
+</tbody>
+</table></div>
+<p>Test 3 is non-negotiable. Climbing to Rung 5 never means reopening the opening section’s <code>while True</code> trap. Even when logs pass Tests 1 and 2, climb only into a <em>bounded</em> loop. Your agent harness must cap turns, check every input in code, and escalate cleanly when unsure <span class="cite-group">[<a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">1</a>, <a class="cite-ref" href="references.html#ref-13" role="doc-biblioref">13</a>]</span>.</p>
+<h3 id="pushing-rung-3-to-its-cleanest-limit-first">Pushing Rung 3 to Its Cleanest Limit First</h3>
+<p>Good engineers don’t throw away Rung 3 the day one foreign trip stalls. Even after you add a bounded loop later, a crisp Rung 3 router still works as your front door. It clears routine domestic claims cheaply in one call and sorts the rest into named queues so your logs measure exact volume.</p>
+<p>Open <code>companion/ch01/exercise_router_starter.py</code>. Its baseline <code>classify_receipt</code> splits clean domestic USD slips (<code>standard_domestic</code>) from one catch-all <code>manual_review</code> bucket:</p>
+<p><strong>Listing 1.3 — <code>ch01/exercise_router_starter.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">classify_receipt</span><span class="p">(</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="n">FakeLLM</span><span class="p">,</span> <span class="n">receipt</span><span class="p">:</span> <span class="n">ReceiptRecord</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Baseline starter: separates clean USD vs generic review."""</span>
+    <span class="n">fields</span> <span class="o">=</span> <span class="n">extract_receipt</span><span class="p">(</span><span class="n">llm</span><span class="p">,</span> <span class="n">receipt</span><span class="p">)</span>
+    <span class="n">is_usd</span> <span class="o">=</span> <span class="n">fields</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"USD"</span>
+    <span class="n">has_tax</span> <span class="o">=</span> <span class="n">fields</span><span class="p">[</span><span class="s2">"has_tax_breakdown"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">True</span>
+    <span class="n">cap</span> <span class="o">=</span> <span class="n">AUTO_PAY_CAPS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fields</span><span class="p">[</span><span class="s2">"category"</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">within_cap</span> <span class="o">=</span> <span class="n">cap</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="n">fields</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">cap</span>
+
+    <span class="k">if</span> <span class="n">is_usd</span> <span class="ow">and</span> <span class="n">has_tax</span> <span class="ow">and</span> <span class="n">within_cap</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"standard_domestic"</span>
+    <span class="c1"># WORKED EXTENSION: replace this single fallback with</span>
+    <span class="c1"># multi_currency_queue, missing_tax_queue, finance_cap_review.</span>
+    <span class="k">return</span> <span class="s2">"manual_review"</span>
+</code></pre></div>
+
+<p>Run that starter on all 48 receipts in <code>northline_trip_packets.csv</code>:</p>
+<div class="codehilite"><pre><span></span><code>Starter bucket counts across 48 Northline receipts:
+  manual_review          29
+  standard_domestic      19
+Calls: 48 | Cost: $0.0069
+</code></pre></div>
+
+<p>Out of 48 receipts, 19 clear as <code>standard_domestic</code> while 29 land in one vague <code>manual_review</code> pile. From that log, Tariq can’t tell how many failed over foreign money, faded ink, or USD 300+ dinners.</p>
+<p>Splitting <code>classify_receipt</code> into four clean lanes in <code>companion/ch01/exercise_router_solution.py</code> takes ten lines of plain Python. It imports <code>AUTO_PAY_CAPS</code> from <code>ch01/triptally_ladder.py</code> (built from <code>POLICY_V4_2</code> in <code>common/ledger_core.py</code>), blocking unknown categories like <code>"alcohol"</code> or <code>"bonus_payout"</code> and over-cap meals. It also checks <code>has_tax_breakdown is not True</code> strictly—still zero loops and one call per receipt:</p>
+<p><strong>Listing 1.4 — <code>ch01/exercise_router_solution.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">classify_receipt</span><span class="p">(</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="n">FakeLLM</span><span class="p">,</span> <span class="n">receipt</span><span class="p">:</span> <span class="n">ReceiptRecord</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Route a receipt into one of four deterministic lanes."""</span>
+    <span class="n">fields</span> <span class="o">=</span> <span class="n">extract_receipt</span><span class="p">(</span><span class="n">llm</span><span class="p">,</span> <span class="n">receipt</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="k">if</span> <span class="n">fields</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"USD"</span><span class="p">:</span>  <span class="err">②</span>
+        <span class="k">return</span> <span class="s2">"multi_currency_queue"</span>
+    <span class="k">if</span> <span class="n">fields</span><span class="p">[</span><span class="s2">"has_tax_breakdown"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"missing_tax_queue"</span>
+    <span class="n">cap</span> <span class="o">=</span> <span class="n">AUTO_PAY_CAPS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fields</span><span class="p">[</span><span class="s2">"category"</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cap</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">fields</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">cap</span><span class="p">:</span>  <span class="err">③</span>
+        <span class="k">return</span> <span class="s2">"finance_cap_review"</span>
+    <span class="k">return</span> <span class="s2">"standard_domestic"</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Each receipt pays for only one Rung 1 extraction call—and <code>extract_receipt()</code> already rejects non-empty-string failures, non-boolean tax flags, and non-positive amounts.</li>
+<li><span class="code-ann-badge">2</span> Plain Python <code>if</code> checks peel off foreign currencies first, then faded domestic slips where <code>has_tax_breakdown is not True</code>.</li>
+<li><span class="code-ann-badge">3</span> Checking <code>AUTO_PAY_CAPS</code> enforces per-category Policy v4.2 caps and rejects unknown categories like <code>"alcohol"</code> into <code>finance_cap_review</code>.</li>
+</ul>
+<p>Run that extended router across the exact same 48 receipts. It costs the same USD 0.0069 and 48 calls, yet turns one fuzzy pile into hard engineering data:</p>
+<div class="codehilite"><pre><span></span><code>Solution bucket counts across 48 Northline receipts:
+  finance_cap_review      2
+  missing_tax_queue       2
+  multi_currency_queue   25
+  standard_domestic      19
+Calls: 48 | Cost: $0.0069
+</code></pre></div>
+
+<p>Now the logs tell a clear story—with two sharp caveats. Nineteen domestic slips route to <code>standard_domestic</code> with zero agent overhead. Watch for one hidden trap: <code>RCP-025</code> is a duplicate rescan of <code>RCP-024</code>. Paying it without duplicate-invoice tracking would double-pay, a hazard we’ll close in Chapter 3. Another two slips (<code>missing_tax_queue</code>) need a faded-tax check. Two more (<code>finance_cap_review</code>) exceed policy caps or involve client dinners and go to Tariq.</p>
+<p>The remaining 25 receipts land in <code>multi_currency_queue</code>. By itself, foreign currency does <em>not</em> justify a Rung 5 loop. Clean slips like <code>RCP-011</code> only need a preset FX conversion step in Rung 3 or Rung 4. What passes the Dynamic Next-Step Test is the messy overlap inside foreign packets: faded VAT footers (<code>RCP-012</code>), split dinners (<code>RCP-016</code>/<code>RCP-017</code>), EU VAT exceptions (<code>RCP-018</code>), and long folios (<code>RCP-015</code>). Each follow-up lookup depends on what the last step uncovered.</p>
+<p>Keeping this front-door router pays off forever. Even after TripTally adds a bounded agent loop in Chapter 2, clean domestic claims still take this fast Rung 3 express path instead of burning loop tokens.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Classify and Route Without an Agent Loop</div><div class="callout-body"><p>Work through both exercises below using only the Rung 1–4 tools from this chapter.</p>
+<p>Exercise 1 (Recall — Autonomy Ladder Placement): Place each of these six Northline tasks onto the lowest viable rung (Rungs 1–5). Then note in one sentence what extra risk a higher rung would add:</p>
+<ol>
+<li>Pull merchant, date, and total from a clean PDF hotel bill into JSON.</li>
+<li>Parse a receipt, then write a short plain-English summary email for the traveler.</li>
+<li>Sort incoming receipts into domestic auto-pay, faded-tax rescan, or finance review.</li>
+<li>Translate five regional expense policies into English at once and merge them into one report.</li>
+<li>Reconcile a Munich trip packet where faded tax lines, FX rates, split dinners, and EU VAT rules require different follow-up lookups based on earlier results.</li>
+<li>Flag whether a single expense note mentions alcohol so finance can review it.</li>
+</ol>
+<p>Exercise 2 (Apply — Worked Router Lab): Edit <code>companion/ch01/exercise_router_starter.py</code> directly (a reference copy also lives in <code>companion/exercises/ch01/</code>). Extend <code>classify_receipt()</code> to split <code>standard_domestic</code> from <code>multi_currency_queue</code>, <code>missing_tax_queue</code>, and <code>finance_cap_review</code> using <code>AUTO_PAY_CAPS</code> and zero loops.</p>
+<p>Run <code>python ch01/exercise_router_starter.py</code> from <code>companion/</code> to inspect your counts. Then run <code>TRIPTALLY_TEST_TARGET=starter pytest tests/test_ch01_router.py</code> (PowerShell: <code>$env:TRIPTALLY_TEST_TARGET="starter"; pytest tests/test_ch01_router.py</code>). Because <code>test_ch01_router.py</code> imports <code>ch01.exercise_router_starter</code>, that runs pytest right against your edited file. Afterward, compare your code with <code>companion/solutions/ch01/exercise_router_solution.py</code>.</p></div></aside>
+
+<details class="hint-box"><summary>Show Worked Answers &amp; Verification</summary><div class="hint-body"><p>Exercise 1 Worked Answers:</p>
+<ol>
+<li>Rung 1 (Single Call). One clean JSON call plus a Python key check finishes the job; higher rungs add wait time and compounding errors.</li>
+<li>Rung 2 (Fixed Chain). Every slip follows the same two steps (parse, then draft); a router or loop adds moving parts you don’t need.</li>
+<li>Rung 3 (Router). All three lanes are fixed upfront; an agent loop risks made-up lanes and extra turns.</li>
+<li>Rung 4 (Orchestrated Workflow). All five translation tasks are known upfront and run in parallel under Python; an agent loop adds random ordering for zero gain.</li>
+<li>Rung 5 (Bounded Agent Loop). Follow-up lookups depend on what earlier checks uncover, passing all three evidence tests.</li>
+<li>Rung 1 (Single Call). One yes/no JSON check plus a Python boolean solves it; higher rungs only raise cost and error rate.</li>
+</ol>
+<p>Exercise 2 Verification: Run <code>python ch01/exercise_router_starter.py</code> after your edit. It should print <code>19</code> <code>standard_domestic</code>, <code>25</code> <code>multi_currency_queue</code>, <code>2</code> <code>missing_tax_queue</code>, and <code>2</code> <code>finance_cap_review</code> in 48 calls (USD 0.0069). Then run <code>TRIPTALLY_TEST_TARGET=starter pytest tests/test_ch01_router.py</code> to confirm all four tests pass. That suite verifies Chicago, Munich, the 48-receipt split, and rejecting <code>"alcohol"</code>, <code>"false"</code>, negative amounts, list categories, and null merchants.</p></div></details>
+
+<p>TripTally now clears standard domestic claims through static Python workflows instead of spinning out in an unbounded loop. It also isolates multi-currency and faded-tax exceptions cleanly. Once static chains hit messy foreign receipts with missing policy fields, Chapter 2 shows how to run a bounded agent loop without crashing your tools. Strict runtime checks will guard every turn.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch01-climb-the-autonomy-ladder-last-1" role="doc-footnote">Separate Gartner research adds context. An earlier forecast projected three to five in ten generative AI projects stopping after proof of concept. A marketing-tech survey also found nearly half of leaders using vendor AI agents saw unmet expectations. <a class="fn-back" href="#fnref-ch01-climb-the-autonomy-ladder-last-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-climb-the-autonomy-ladder-last-2" role="doc-footnote">Even when 2025–2026 provider APIs keep chat state server-side or offer prefix-cache discounts, the model still computes and bills across the growing context. Discounts speed up initial prompt processing, yet they can’t cure unbounded loops, cache-timeout misses, or accuracy decay on long histories (see Chapter 4). <a class="fn-back" href="#fnref-ch01-climb-the-autonomy-ladder-last-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-climb-the-autonomy-ladder-last-3" role="doc-footnote">In <code>companion/common/fake_llm.py</code>, <code>USE_REAL_API=1</code> routes calls into <code>_call_real_api()</code>. That intentional stub checks <code>TRIPTALLY_API_URL</code> and <code>TRIPTALLY_API_KEY</code>, then raises <code>NotImplementedError</code> until you plug in an HTTP client. Live providers use the self-contained rules in each prompt rather than <code>FakeLLM</code>’s <code>[TASK:...]</code> routing tags. <a class="fn-back" href="#fnref-ch01-climb-the-autonomy-ladder-last-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-climb-the-autonomy-ladder-last-4" role="doc-footnote">On live models, plain <code>"Return a JSON object..."</code> prompts plus raw <code>json.loads()</code> fail whenever the model wraps output in Markdown code fences. Production code pairs runtime checks with provider-native JSON-constrained decoding (covered in Chapter 2). Real finance ledgers should also store money as <code>decimal.Decimal</code> or integer cents rather than binary Python <code>float</code>. <a class="fn-back" href="#fnref-ch01-climb-the-autonomy-ladder-last-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="get-the-code.html">&larr; Get the Code</a><a href="ch02.html">The Bounded Agent Loop and Strict Schemas &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>
