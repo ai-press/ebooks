@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Self-Attention as Soft Lookup — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html" class="active">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~40 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch04"><div class="part-divider-card"><div class="part-divider-kicker">Part 2</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><p style="margin:0;color:var(--muted);">Assemble and train a complete 2-layer character-level GPT in pure NumPy—coding causal multi-head self-attention, Pre-LayerNorm residual blocks, positional encodings, deterministic CPU training, and sampling—while catching silent failures through gradient checks and Wrong-Way demos.</p></div>
+<div class="chapter-kicker">Part 2 · Chapter 4<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="self-attention-as-soft-lookup">Self-Attention as Soft Lookup</h1>
+<div class="chapter-meta">Estimated reading time: ~40 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain <strong>self-attention</strong> as soft weighted lookup using Queries, Keys, Values, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/\sqrt{d_k}"><mrow><mn>1</mn><mo>/</mo><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> scaling, contrasting parallel self-attention against legacy sequential RNNs and LSTMs.</li>
+<li>Implement causal <strong>multi-head attention</strong> forward and backward passes in pure NumPy and verify every weight gradient against numerical finite differences.</li>
+<li>Diagnose future-token leakage in the missing-causal-mask Wrong-Way demo using training-versus-generation traces and input-gradient causality checks.</li>
+</ul></div></aside>
+
+<p>Picture <code>HarborLog TinyGPT</code> predicting the next character inside a harbor dispatch. The clue it needs often sits 20 or more characters earlier—linking a station header, a wind direction, or an earlier tide reading directly to the current position. Part I’s models couldn’t reach that far because every prediction saw only one character at a time.</p>
+<p>To break that one-character limit, every <a class="glossary-term" href="glossary.html#term-token" data-term="Token" data-def="The basic discrete piece of text—such as a character, subword chunk, or common word—mapped to an integer ID before a language model processes it.">token</a> needs to scan earlier context and pull in relevant clues in parallel. How does a transformer blend distant clues selectively across an entire sequence without peeking at the future?</p>
+<h2 id="sec-soft-lookup">4.1 Soft Lookup: Queries, Keys, and Values Without the Mystique</h2>
+<p>Open the first dispatch in <code>harborlog.txt</code>:</p>
+<div class="codehilite"><pre><span></span><code>[06:00] HARBOR TOWER | north wind 08 kt | clear tide | R. Patel: tidewater rising near pier 2; seawall dry.
+</code></pre></div>
+
+<p>Watch what your eyes do at two spots in that line. Right after <code>north wind 08</code>, you glance back at <code>wind</code> and <code>08</code> to predict <code>kt</code> (knots). Over sixty characters later, right after <code>seawall</code>, you skip <code>pier 2;</code> and scan nearly fifty characters back to <code>clear tide</code> to predict <code>dry</code>.</p>
+<p>Different positions need different past clues at wildly different distances. A short fixed window misses <code>clear tide</code>. Widening a count table hits Chapter 1’s <a class="glossary-term" href="glossary.html#term-sparsity" data-term="Sparsity" data-def="The rapid collapse of reliable counts in n-gram tables as context length grows, leaving almost every possible sequence of words or characters with zero observations in the training data.">sparsity</a> wall. You need a layer that lets every token pick its own relevant history on the fly.</p>
+<h3 id="why-parallel-self-attention-replaced-legacy-sequential-networks">Why Parallel Self-Attention Replaced Legacy Sequential Networks</h3>
+<p>Before transformers took over language modeling, engineers relied on recurrent neural networks (RNNs) and Long Short-Term Memory networks (LSTMs). Those are <strong>legacy sequential architectures</strong>, now <strong>replaced by</strong> parallel transformer attention. Seeing why they stalled makes attention’s design click right away.</p>
+<p>An RNN reads our 110-character HarborLog dispatch left to right, one character per step. It folds <code>[</code> into one fixed-width state vector. Then it blends <code>0</code> into that same vector, repeating over a hundred overwrites by the end of the line.</p>
+<p>That one-by-one chain creates two major failure modes. First, you hit a <strong>sequential training bottleneck</strong>: step 60 can’t run until steps 1 through 59 finish. Even with the full training line already in memory, your hardware sits idle waiting on a relay race. Second, you hit a <strong>compressed memory bottleneck</strong>. Early clues like <code>HARBOR TOWER</code> get overwritten by newer letters, and backward slopes shrink as they pass through dozens of chained steps.</p>
+<p>Transformers replace that relay race with <strong><a class="glossary-term" href="glossary.html#term-self-attention" data-term="Self-attention" data-def="A mechanism that lets every token in a sequence compare itself against earlier tokens and blend their information using learned similarity scores rather than fixed positional rules.">self-attention</a></strong>, a layer where every token compares itself against earlier tokens in parallel and blends their values by relevance <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Two tokens ninety characters apart connect in a single matrix multiply.</p>
+<p>That direct link removes the sequential bottleneck during training. It’s why a full GPT-2 forward pass fits in roughly 40 lines of NumPy <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.<sup class="fn-ref" id="fnref-ch04-self-attention-as-soft-lookup-1"><a href="#fn-ch04-self-attention-as-soft-lookup-1" role="doc-noteref">1</a></sup></p>
+<p>Still, there’s a real engineering trade-off. Comparing every token against every earlier token takes work proportional to sequence length squared (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math>). On a 110-character HarborLog line, that cost is tiny. On a 100,000-token file, quadratic growth becomes a major speed and memory budget you’ll measure in Part III.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Design Choice</th>
+<th scope="col" style="text-align: left;">Legacy Sequential RNN / LSTM</th>
+<th scope="col" style="text-align: left;">Modern Parallel Self-Attention</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Step dependency</strong></td>
+<td style="text-align: left;">Strict left-to-right chain (<code>step 1 -&gt; ... -&gt; step T</code>)</td>
+<td style="text-align: left;">Parallel across all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> positions during training and prompt prefill (reading your input prompt)<sup class="fn-ref" id="fnref-ch04-self-attention-as-soft-lookup-2"><a href="#fn-ch04-self-attention-as-soft-lookup-2" role="doc-noteref">2</a></sup></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Path across distance</strong></td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> chained updates; early clues fade</td>
+<td style="text-align: left;">Direct 1-step path between any two tokens</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Sequence scaling cost</strong></td>
+<td style="text-align: left;">Linear in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> with fixed state size; cannot parallelize across <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math></td>
+<td style="text-align: left;">Quadratic (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math>) pairwise comparisons during training</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="from-rigid-python-dictionaries-to-soft-qkv-blending">From Rigid Python Dictionaries to Soft QKV Blending</h3>
+<p>If every token should pull clues from earlier tokens, a Python dictionary (<code>context["wind"]</code>) looks like a natural starting point. Wire a plain <code>dict</code> inside a neural network and two things break right away.</p>
+<p>First, exact keys are brittle. Querying <code>context["gust"]</code> when the stored key is <code>"wind"</code> raises <code>KeyError</code>. You get zero partial credit for close meanings.</p>
+<p>Second, hard lookup destroys learning slopes. Recall Chapter 3’s foggy hillside with a flashlight aimed at your boots. <a class="glossary-term" href="glossary.html#term-gradient" data-term="Gradient" data-def="The local slope of the loss with respect to each model weight, telling you which direction points uphill and how steeply nudging that weight changes the error.">Gradient</a> descent needs small weight nudges to shift the loss smoothly. An exact <code>if key == query</code> check stays flat almost everywhere, then jumps in one sharp cliff. Its slope is zero almost everywhere, so <a class="glossary-term" href="glossary.html#term-backpropagation" data-term="Backpropagation" data-def="The step-by-step backward pass that multiplies local sensitivities from the final loss back through every operation to compute gradients for all weights in one sweep.">backpropagation</a> can’t learn.</p>
+<p>Step into a working kitchen pantry lined with glass spice jars to see a smoother design. Each jar shows a printed label on the front (what it advertises) and holds ground spice inside (the flavor it adds). A chef arrives with a tasting request (“warm, mildly smoky, hint of citrus”). Instead of grabbing one jar, the chef scores every front label against the request. Those scores turn into blending shares summing to <code>1.0</code>, and the chef scoops a weighted mix of the spices inside.</p>
+<p>Transformers run that exact soft blend through <strong>Query-Key-Value (QKV)</strong> projections. Every token starts as an <a class="glossary-term" href="glossary.html#term-embedding" data-term="Embedding" data-def="A fixed-length list of floating-point numbers (coordinates) assigned to a token so that tokens used in similar contexts land near each other in numeric space.">embedding</a> vector—its city-neighborhood coordinates from Chapter 2. Multiply that embedding by three learned weight matrices (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_Q"><mrow><msub><mi>W</mi><mi>Q</mi></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_K"><mrow><msub><mi>W</mi><mi>K</mi></msub></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_V"><mrow><msub><mi>W</mi><mi>V</mi></msub></mrow></math>), and one token plays three roles at once:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Role</th>
+<th scope="col" style="text-align: left;">Pantry Analogy</th>
+<th scope="col" style="text-align: left;">Matrix Projection</th>
+<th scope="col" style="text-align: left;">What It Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Query (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q"><mrow><mi>q</mi></mrow></math>)</strong></td>
+<td style="text-align: left;">Chef’s tasting request</td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q = x W_Q"><mrow><mi>q</mi><mo>=</mo><mi>x</mi><msub><mi>W</mi><mi>Q</mi></msub></mrow></math></td>
+<td style="text-align: left;">States what earlier context this token seeks</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Key (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math>)</strong></td>
+<td style="text-align: left;">Jar’s front label</td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k = x W_K"><mrow><mi>k</mi><mo>=</mo><mi>x</mi><msub><mi>W</mi><mi>K</mi></msub></mrow></math></td>
+<td style="text-align: left;">Advertises what clue this token offers</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Value (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v"><mrow><mi>v</mi></mrow></math>)</strong></td>
+<td style="text-align: left;">Spice flavor inside</td>
+<td style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v = x W_V"><mrow><mi>v</mi><mo>=</mo><mi>x</mi><msub><mi>W</mi><mi>V</mi></msub></mrow></math></td>
+<td style="text-align: left;">Supplies the payload blended when matched</td>
+</tr>
+</tbody>
+</table></div>
+<p>Unlike fixed dictionary keys, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_Q"><mrow><msub><mi>W</mi><mi>Q</mi></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_K"><mrow><msub><mi>W</mi><mi>K</mi></msub></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_V"><mrow><msub><mi>W</mi><mi>V</mi></msub></mrow></math> are trained floating-point weights. The same token can advertise one trait as a Key while asking for another as a Query.</p>
+<p>To score matches, you take Chapter 2’s dot product between the current Query and each earlier Key. Passing those scores through Chapter 3’s <a class="glossary-term" href="glossary.html#term-softmax" data-term="Softmax" data-def="A mathematical function that exponentiates raw logits and divides by their sum, turning any list of positive or negative scores into a valid probability distribution summing to 1.0.">softmax</a> gives <strong><a class="glossary-term" href="glossary.html#term-attention-weights" data-term="Attention weights" data-def="The post-softmax normalized percentages (summing to 1.0 per row) that decide how much of each earlier token&#x27;s Value vector gets blended into the current token&#x27;s output.">attention weights</a></strong>—nonnegative shares summing to <code>1.0</code> that blend the Value vectors.</p>
+<p>Watch out for one persistent myth around the phrase “soft lookup.” It does <em>not</em> mean a hidden database or web index lives inside the weights. A language model stores no web pages or lookup tables. It computes Queries, Keys, and Values on the fly from your prompt’s embeddings through compressed weight matrices. Soft lookup blends context <em>inside the active input</em>. That’s why models compose fresh sentences fluently—and why they can still output plausible errors when a fact isn’t in your prompt.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Hard Python Dict Lookup</div><p><strong>Matching rule:</strong> Exact equality (<code>query == key</code>). Any slight mismatch returns <code>None</code> or raises <code>KeyError</code>.</p>
+<p><strong>Output shape:</strong> Returns one stored Value verbatim and discards every other entry.</p>
+<p><strong>Differentiability:</strong> Flat zero slope almost everywhere with abrupt jumps; backpropagation can’t tune keys or queries.</p></div><div class="compare-col compare-right"><div class="compare-title">B · Soft QKV Attention Lookup</div><p><strong>Matching rule:</strong> Continuous dot-product similarity (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q \cdot k_i"><mrow><mi>q</mi><mo>·</mo><msub><mi>k</mi><mi>i</mi></msub></mrow></math>) plus softmax, giving partial credit to near matches.</p>
+<p><strong>Output shape:</strong> Returns a weighted blend (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sum_i w_i v_i"><mrow><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>w</mi><mi>i</mi></msub><msub><mi>v</mi><mi>i</mi></msub></mrow></math>) with the Value vector’s width, combining multiple tokens at once.</p>
+<p><strong>Differentiability:</strong> Smooth everywhere with nonzero slopes; nudging any entry in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_Q"><mrow><msub><mi>W</mi><mi>Q</mi></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_K"><mrow><msub><mi>W</mi><mi>K</mi></msub></mrow></math>, or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_V"><mrow><msub><mi>W</mi><mi>V</mi></msub></mrow></math> shifts the output cleanly.</p></div></div>
+
+<h3 id="watching-soft-lookup-blend-context-in-numbers">Watching Soft Lookup Blend Context in Numbers</h3>
+<p>Concrete arithmetic turns that idea into numbers you can check with basic algebra. Although <code>HarborLog TinyGPT</code> runs on single characters, start with four readable earlier tokens from our dispatch: <code>HARBOR</code>, <code>TOWER</code>, <code>wind</code>, and <code>08</code>. Give each token a tiny 2-number Key and Value vector.</p>
+<p>Look at the spot right after <code>08</code>, where your model predicts <code>kt</code>. Its Query is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q = [1.0, 0.5]"><mrow><mi>q</mi><mo>=</mo><mo>[</mo><mn>1.0</mn><mo>,</mo><mn>0.5</mn><mo>]</mo></mrow></math>, pointing toward wind-speed cues. Score each earlier Key with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q \cdot k_i"><mrow><mi>q</mi><mo>·</mo><msub><mi>k</mi><mi>i</mi></msub></mrow></math>, then run softmax to get the weights:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Earlier Token</th>
+<th scope="col" style="text-align: left;">Key Vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k_i"><mrow><msub><mi>k</mi><mi>i</mi></msub></mrow></math></th>
+<th scope="col" style="text-align: left;" class="num">Match Score <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q \cdot k_i"><mrow><mi>q</mi><mo>·</mo><msub><mi>k</mi><mi>i</mi></msub></mrow></math></th>
+<th scope="col" style="text-align: left;" class="num">Attention Weight <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_i"><mrow><msub><mi>w</mi><mi>i</mi></msub></mrow></math></th>
+<th scope="col" style="text-align: left;">Value Vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v_i"><mrow><msub><mi>v</mi><mi>i</mi></msub></mrow></math></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>HARBOR</code></td>
+<td style="text-align: left;"><code>[0.4, 0.2]</code></td>
+<td style="text-align: left;" class="num"><code>0.50</code></td>
+<td style="text-align: left;" class="num"><code>0.1102</code></td>
+<td style="text-align: left;"><code>[0.2, 0.8]</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>TOWER</code></td>
+<td style="text-align: left;"><code>[-0.6, -0.4]</code></td>
+<td style="text-align: left;" class="num"><code>-0.80</code></td>
+<td style="text-align: left;" class="num"><code>0.0300</code></td>
+<td style="text-align: left;"><code>[-0.4, 0.6]</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>wind</code></td>
+<td style="text-align: left;"><code>[1.4, 1.2]</code></td>
+<td style="text-align: left;" class="num"><code>2.00</code></td>
+<td style="text-align: left;" class="num"><code>0.4939</code></td>
+<td style="text-align: left;"><code>[1.0, 0.2]</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>08</code></td>
+<td style="text-align: left;"><code>[1.2, 1.0]</code></td>
+<td style="text-align: left;" class="num"><code>1.70</code></td>
+<td style="text-align: left;" class="num"><code>0.3659</code></td>
+<td style="text-align: left;"><code>[0.8, 0.4]</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Check two dot products by hand. For <code>wind</code>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(1.0)(1.4) + (0.5)(1.2) = 2.00"><mrow><mo>(</mo><mn>1.0</mn><mo>)</mo><mo>(</mo><mn>1.4</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>(</mo><mn>1.2</mn><mo>)</mo><mo>=</mo><mn>2.00</mn></mrow></math>. For <code>TOWER</code>, negative coordinates point away from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q"><mrow><mi>q</mi></mrow></math>, giving <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-0.80"><mrow><mo>−</mo><mn>0.80</mn></mrow></math>.</p>
+<p>Run <code>[0.50, -0.80, 2.00, 1.70]</code> through Chapter 3’s max-shifted softmax, and the weights sum cleanly to <code>1.0000</code>. Together, <code>wind</code> (<code>49.39%</code>) and <code>08</code> (<code>36.59%</code>) claim <code>85.98%</code> of the attention budget. <code>HARBOR</code> gets <code>11.02%</code>, and <code>TOWER</code> drops to <code>3.00%</code>.</p>
+<p>Now blend all four Values coordinate by coordinate:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{out}_1 = (0.1102)(0.2) + (0.0300)(-0.4) + (0.4939)(1.0) + (0.3659)(0.8) \approx 0.7966"><mrow><msub><mtext>out</mtext><mn>1</mn></msub><mo>=</mo><mo>(</mo><mn>0.1102</mn><mo>)</mo><mo>(</mo><mn>0.2</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.0300</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>0.4</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.4939</mn><mo>)</mo><mo>(</mo><mn>1.0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.3659</mn><mo>)</mo><mo>(</mo><mn>0.8</mn><mo>)</mo><mo>≈</mo><mn>0.7966</mn></mrow></math></div>
+
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{out}_2 = (0.1102)(0.8) + (0.0300)(0.6) + (0.4939)(0.2) + (0.3659)(0.4) \approx 0.3513"><mrow><msub><mtext>out</mtext><mn>2</mn></msub><mo>=</mo><mo>(</mo><mn>0.1102</mn><mo>)</mo><mo>(</mo><mn>0.8</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.0300</mn><mo>)</mo><mo>(</mo><mn>0.6</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.4939</mn><mo>)</mo><mo>(</mo><mn>0.2</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.3659</mn><mo>)</mo><mo>(</mo><mn>0.4</mn><mo>)</mo><mo>≈</mo><mn>0.3513</mn></mrow></math></div>
+
+<p>The blended vector <code>[0.7966, 0.3513]</code> sits cleanly between <code>wind</code> (<code>[1.0, 0.2]</code>) and <code>08</code> (<code>[0.8, 0.4]</code>). Nudge any entry in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q"><mrow><mi>q</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K"><mrow><mi>K</mi></mrow></math>, or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V"><mrow><mi>V</mi></mrow></math> by <code>0.01</code>, and both coordinates shift smoothly with zero <code>KeyError</code> cliffs.</p>
+<p>That table handles one Query on tiny 2-number vectors, yet real models run every token in parallel across wider vectors. How do you scale this smooth lookup to full matrices without pushing softmax into flat, zero-slope extremes?</p>
+<h2 id="sec-scaled-dot-product">4.2 Walking Through Scaled Dot-Product Attention by Hand</h2>
+<p>In <a class="xref" href="#sec-soft-lookup" title="Soft Lookup: Queries, Keys, and Values Without the Mystique">Section 4.1</a>, one Query blended four tiny 2-number rows. Real transformers don’t loop over tokens one by one. You stack all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> tokens into three matrices—<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q"><mrow><mi>Q</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K"><mrow><mi>K</mi></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V"><mrow><mi>V</mi></mrow></math>, each of shape <code>(T, d_k)</code>—and score every pair at once with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q K^T"><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math>.</p>
+<p>That matrix multiply hides a sneaky failure mode once vectors get wider. What goes wrong when embedding vectors grow longer and you forget to divide dot-product scores by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math>?</p>
+<h3 id="step-1-projecting-and-scoring-three-characters-by-hand">Step 1: Projecting and Scoring Three Characters by Hand</h3>
+<p>Drop down from words to the single characters <code>HarborLog TinyGPT</code> actually reads. Take the first three letters of <code>north</code>: <code>'n'</code>, <code>'o'</code>, and <code>'r'</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T = 3"><mrow><mi>T</mi><mo>=</mo><mn>3</mn></mrow></math>). After projecting each embedding through <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_Q"><mrow><msub><mi>W</mi><mi>Q</mi></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_K"><mrow><msub><mi>W</mi><mi>K</mi></msub></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_V"><mrow><msub><mi>W</mi><mi>V</mi></msub></mrow></math>, each letter owns a 4-number vector (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = 4"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>4</mn></mrow></math>):</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="Q = \begin{bmatrix} 1 &amp; 0 &amp; 1 &amp; 0 \\ 0 &amp; 1 &amp; 0 &amp; 1 \\ 1 &amp; 1 &amp; 0 &amp; 0 \end{bmatrix}, \quad K = \begin{bmatrix} 1 &amp; 0 &amp; 1 &amp; 0 \\ 0 &amp; 2 &amp; 0 &amp; 0 \\ 2 &amp; 0 &amp; 0 &amp; 2 \end{bmatrix}, \quad V = \begin{bmatrix} 1.0 &amp; 0.0 &amp; 0.5 &amp; 0.0 \\ 0.0 &amp; 1.0 &amp; 0.0 &amp; 0.5 \\ 0.5 &amp; 0.5 &amp; 1.0 &amp; 0.0 \end{bmatrix}"><mrow><mi>Q</mi><mo>=</mo><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow><mo>,</mo><mspace width="1em"/><mi>K</mi><mo>=</mo><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>2</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>2</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>2</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow><mo>,</mo><mspace width="1em"/><mi>V</mi><mo>=</mo><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>1.0</mn></mtd><mtd><mn>0.0</mn></mtd><mtd><mn>0.5</mn></mtd><mtd><mn>0.0</mn></mtd></mtr><mtr><mtd><mn>0.0</mn></mtd><mtd><mn>1.0</mn></mtd><mtd><mn>0.0</mn></mtd><mtd><mn>0.5</mn></mtd></mtr><mtr><mtd><mn>0.5</mn></mtd><mtd><mn>0.5</mn></mtd><mtd><mn>1.0</mn></mtd><mtd><mn>0.0</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow></mrow></math></div>
+
+<p>Row 0 belongs to <code>'n'</code>, row 1 to <code>'o'</code>, and row 2 to <code>'r'</code>. Transpose <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K"><mrow><mi>K</mi></mrow></math> from <code>(3, 4)</code> to <code>(4, 3)</code> and multiply <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="S = Q K^T"><mrow><mi>S</mi><mo>=</mo><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math>. Cell <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="S_{i,j}"><mrow><msub><mi>S</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub></mrow></math> holds the dot product of token <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="i"><mrow><mi>i</mi></mrow></math>’s Query against token <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="j"><mrow><mi>j</mi></mrow></math>’s Key:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Query Token</th>
+<th scope="col" style="text-align: center;" class="num">Match With Key <code>'n'</code> <code>[1,0,1,0]</code></th>
+<th scope="col" style="text-align: center;" class="num">Match With Key <code>'o'</code> <code>[0,2,0,0]</code></th>
+<th scope="col" style="text-align: center;" class="num">Match With Key <code>'r'</code> <code>[2,0,0,2]</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Row 0 (<code>'n'</code>) <code>[1,0,1,0]</code></td>
+<td style="text-align: center;" class="num"><code>2.0</code></td>
+<td style="text-align: center;" class="num"><code>0.0</code></td>
+<td style="text-align: center;" class="num"><code>2.0</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Row 1 (<code>'o'</code>) <code>[0,1,0,1]</code></td>
+<td style="text-align: center;" class="num"><code>0.0</code></td>
+<td style="text-align: center;" class="num"><code>2.0</code></td>
+<td style="text-align: center;" class="num"><code>2.0</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Row 2 (<code>'r'</code>) <code>[1,1,0,0]</code></td>
+<td style="text-align: center;" class="num"><code>1.0</code></td>
+<td style="text-align: center;" class="num"><code>2.0</code></td>
+<td style="text-align: center;" class="num"><code>2.0</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Check row 2 (<code>'r'</code>) with basic algebra. Paired with Key <code>'n'</code>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(1)(1) + (1)(0) + (0)(1) + (0)(0) = 1.0"><mrow><mo>(</mo><mn>1</mn><mo>)</mo><mo>(</mo><mn>1</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>1</mn><mo>)</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>(</mo><mn>1</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>=</mo><mn>1.0</mn></mrow></math>. Next, dot row 2 with Key <code>'o'</code> to get <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(1)(0) + (1)(2) + (0)(0) + (0)(0) = 2.0"><mrow><mo>(</mo><mn>1</mn><mo>)</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>1</mn><mo>)</mo><mo>(</mo><mn>2</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>=</mo><mn>2.0</mn></mrow></math>. Finally, Key <code>'r'</code> yields <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(1)(2) + (1)(0) + (0)(0) + (0)(2) = 2.0"><mrow><mo>(</mo><mn>1</mn><mo>)</mo><mo>(</mo><mn>2</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>1</mn><mo>)</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0</mn><mo>)</mo><mo>(</mo><mn>2</mn><mo>)</mo><mo>=</mo><mn>2.0</mn></mrow></math>. One <code>(3, 4) @ (4, 3)</code> multiply builds the full <code>(3, 3)</code> match grid in parallel.</p>
+<h3 id="step-2-the-naive-attempt-and-why-unscaled-softmax-freezes">Step 2: The Naive Attempt and Why Unscaled Softmax Freezes</h3>
+<p>Suppose you skip scaling and feed raw <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q K^T"><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math> scores straight into softmax. At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = 4"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>4</mn></mrow></math>, scores like <code>0.0</code>, <code>1.0</code>, and <code>2.0</code> look tame. That calm breaks fast once vector width climbs to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = 64"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>64</mn></mrow></math> or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = 512"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>512</mn></mrow></math>.</p>
+<p>Each dot product sums <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math> coordinate products. When Query and Key entries start near unit spread (mean <code>0</code>, standard deviation <code>1</code>), adding <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math> products grows the typical score spread by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math>.<sup class="fn-ref" id="fnref-ch04-self-attention-as-soft-lookup-3"><a href="#fn-ch04-self-attention-as-soft-lookup-3" role="doc-noteref">3</a></sup> At width <code>64</code>, scores stretch by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{64} = 8"><mrow><msqrt><mn>64</mn></msqrt><mo>=</mo><mn>8</mn></mrow></math>. At width <code>512</code>, they stretch by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{512} \approx 22.63"><mrow><msqrt><mn>512</mn></msqrt><mo>≈</mo><mn>22.63</mn></mrow></math>.</p>
+<p>Watch softmax—and its backward slope—when three modest base scores <code>[1.0, 0.5, 0.0]</code> stretch by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Vector Width <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math></th>
+<th scope="col" style="text-align: left;">Unscaled Scores (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\times\sqrt{d_k}"><mrow><mo>×</mo><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math>)</th>
+<th scope="col" style="text-align: center;" class="num">Top Attention Weight <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_0"><mrow><msub><mi>p</mi><mn>0</mn></msub></mrow></math></th>
+<th scope="col" style="text-align: center;" class="num">Self-Slope <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_0(1 - p_0)"><mrow><msub><mi>p</mi><mn>0</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>0</mn></msub><mo>)</mo></mrow></math></th>
+<th scope="col" style="text-align: center;">Slope Loss vs. Scaled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Scaled (any <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math>)</td>
+<td style="text-align: left;"><code>[1.00, 0.50, 0.00]</code></td>
+<td style="text-align: center;" class="num"><code>0.5065</code></td>
+<td style="text-align: center;" class="num"><code>0.2500</code></td>
+<td style="text-align: center;"><code>1x</code> (baseline)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>4</code> (unscaled)</td>
+<td style="text-align: left;"><code>[2.00, 1.00, 0.00]</code></td>
+<td style="text-align: center;" class="num"><code>0.6652</code></td>
+<td style="text-align: center;" class="num"><code>0.2227</code></td>
+<td style="text-align: center;"><code>1.1x</code> weaker</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>16</code> (unscaled)</td>
+<td style="text-align: left;"><code>[4.00, 2.00, 0.00]</code></td>
+<td style="text-align: center;" class="num"><code>0.8668</code></td>
+<td style="text-align: center;" class="num"><code>0.1154</code></td>
+<td style="text-align: center;"><code>2.2x</code> weaker</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>64</code> (unscaled)</td>
+<td style="text-align: left;"><code>[8.00, 4.00, 0.00]</code></td>
+<td style="text-align: center;" class="num"><code>0.9817</code></td>
+<td style="text-align: center;" class="num"><code>0.0180</code></td>
+<td style="text-align: center;"><code>13.9x</code> weaker</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>128</code> (unscaled)</td>
+<td style="text-align: left;"><code>[11.31, 5.66, 0.00]</code></td>
+<td style="text-align: center;" class="num"><code>0.9965</code></td>
+<td style="text-align: center;" class="num"><code>0.0035</code></td>
+<td style="text-align: center;"><code>71.8x</code> weaker</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>256</code> (unscaled)</td>
+<td style="text-align: left;"><code>[16.00, 8.00, 0.00]</code></td>
+<td style="text-align: center;" class="num"><code>0.9997</code></td>
+<td style="text-align: center;" class="num"><code>0.00034</code></td>
+<td style="text-align: center;"><code>745x</code> weaker</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>512</code> (unscaled)</td>
+<td style="text-align: left;"><code>[22.63, 11.31, 0.00]</code></td>
+<td style="text-align: center;" class="num"><code>0.99999</code></td>
+<td style="text-align: center;" class="num"><code>0.000012</code></td>
+<td style="text-align: center;"><code>20,488x</code> weaker</td>
+</tr>
+</tbody>
+</table></div>
+<p>Trace that collapse using Chapter 3’s rise-over-run intuition. Nudge the winning score <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="s_0"><mrow><msub><mi>s</mi><mn>0</mn></msub></mrow></math> by a tiny step <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="h = 10^{-6}"><mrow><mi>h</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow></math>, and its softmax weight <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_0"><mrow><msub><mi>p</mi><mn>0</mn></msub></mrow></math> moves at rate <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_0(1 - p_0)"><mrow><msub><mi>p</mi><mn>0</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>0</mn></msub><mo>)</mo></mrow></math>. At <code>0.5065</code>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_0(1 - p_0) \approx 0.2500"><mrow><msub><mi>p</mi><mn>0</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>0</mn></msub><mo>)</mo><mo>≈</mo><mn>0.2500</mn></mrow></math>. That’s softmax’s peak sensitivity, so weight updates respond immediately.</p>
+<p>At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = 64"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>64</mn></mrow></math> unscaled, the gap between top and runner-up widens from <code>0.5</code> to <code>4.0</code>. Because softmax exponentiates scores, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{4.0} \approx 54.6"><mrow><msup><mi>e</mi><mn>4.0</mn></msup><mo>≈</mo><mn>54.6</mn></mrow></math> slams <code>98.17%</code> of the weight onto one token. Once <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_0"><mrow><msub><mi>p</mi><mn>0</mn></msub></mrow></math> jams near <code>1.0</code>, pushing <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="s_0"><mrow><msub><mi>s</mi><mn>0</mn></msub></mrow></math> higher barely moves the needle. Its slope drops to <code>0.0180</code>. By <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = 512"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>512</mn></mrow></math>, the slope shrinks over twenty thousand times, stranding gradient descent on a flat plain.</p>
+<figure class="diagram-figure" id="fig-scaling-saturation"><img src="../assets/diagrams/chart-ch04-self-attention-as-soft-lookup-01.svg" class="theme-svg" data-light-src="../assets/diagrams/chart-ch04-self-attention-as-soft-lookup-01.svg" data-dark-src="../assets/diagrams/chart-ch04-self-attention-as-soft-lookup-01-dark.svg" alt="Line chart comparing steady scaled softmax slope at 0.2500 against unscaled slope dropping from 0.2227 at d_k=4 to 0.00001 at d_k=512." /><figcaption>Figure 4.3: Without 1/sqrt(d_k) scaling, softmax self-slope p(1 - p) collapses toward zero as d_k grows, freezing gradient updates on wider vectors.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Line chart: Dividing by sqrt(d_k) Keeps Softmax Slopes Alive Across Vector Widths. Series &#x27;Scaled (Q @ K^T / sqrt(d_k))&#x27; — 4: 0.25, 16: 0.25, 64: 0.25, 128: 0.25, 256: 0.25, 512: 0.25. Series &#x27;Unscaled (Q @ K^T)&#x27; — 4: 0.223, 16: 0.115, 64: 0.018, 128: 0.004, 256: 0, 512: 0.</p></details></figure>
+
+<p>Look at <a class="xref" href="#fig-scaling-saturation" title="Without 1/sqrt(d_k) scaling, softmax self-slope p(1 - p) collapses toward zero as d_k grows, freezing gradient updates on wider vectors.">Figure 4.1</a>. One division fixes the cliff: scale every score by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/\sqrt{d_k}"><mrow><mn>1</mn><mo>/</mo><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> right before softmax.</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^T}{\sqrt{d_k}}\right) V"><mrow><mtext>Attention</mtext><mo>(</mo><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo>)</mo><mo>=</mo><mtext>softmax</mtext><mo stretchy="true">(</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mfrac><mo stretchy="true">)</mo><mi>V</mi></mrow></math></div>
+
+<p>Dividing by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> restores the score spread back to <code>1.0</code> whether <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math> is <code>4</code>, <code>64</code>, or <code>512</code>. Your weights stay responsive at step 0, and backpropagation keeps strong slopes flowing into <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_Q"><mrow><msub><mi>W</mi><mi>Q</mi></msub></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_K"><mrow><msub><mi>W</mi><mi>K</mi></msub></mrow></math>. Note one subtle trade-off: scaling also multiplies raw dot-product slopes by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/\sqrt{d_k}"><mrow><mn>1</mn><mo>/</mo><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math>, which is slightly gentler at tiny widths like <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = 4"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>4</mn></mrow></math> (<code>0.125</code> versus <code>0.2227</code>). Once <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math> reaches <code>64</code> or more, exponential softmax flattening crushes unscaled slopes far faster than <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/\sqrt{d_k}"><mrow><mn>1</mn><mo>/</mo><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> ever could.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Check the Saturation Cliff Yourself</div><div class="callout-body"><p>Suppose a <code>d_k = 36</code> attention head omits the <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/\sqrt{d_k}"><mrow><mn>1</mn><mo>/</mo><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> division, stretching a row of scores from <code>[1.0, 0.5, 0.0]</code> by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{36} = 6"><mrow><msqrt><mn>36</mn></msqrt><mo>=</mo><mn>6</mn></mrow></math> to <code>[6.0, 3.0, 0.0]</code>.</p>
+<ol>
+<li>Apply Chapter 3’s max-shift trick to <code>[6.0, 3.0, 0.0]</code>. What are the three shifted exponents?</li>
+<li>Roughly what fraction of the attention weight lands on the first token, and what happens to its local slope <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_0(1 - p_0)"><mrow><msub><mi>p</mi><mn>0</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>0</mn></msub><mo>)</mo></mrow></math>?</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><ol>
+<li>Subtract the max (<code>6.0</code>) to get <code>[0.0, -3.0, -6.0]</code>. Exponentiating gives <code>e^0 = 1.0000</code>, <code>e^-3 ≈ 0.0498</code>, and <code>e^-6 ≈ 0.0025</code>, summing to <code>1.0523</code>.</li>
+<li>Dividing gives <code>p_0 ≈ 1.0000 / 1.0523 ≈ 0.9503</code> (<code>95.03%</code>), leaving <code>4.73%</code> on token 2 and <code>0.24%</code> on token 3. Its self-slope <code>p_0 * (1 - p_0) = 0.9503 × 0.0497 ≈ 0.0472</code>—about <code>5.3x</code> flatter than the scaled slope <code>0.2500</code>.</li>
+</ol></div></details>
+
+<h3 id="step-3-scaling-softmax-and-blending-values-on-n-o-r">Step 3: Scaling, Softmax, and Blending Values on <code>'n'</code>, <code>'o'</code>, <code>'r'</code></h3>
+<p>Return to our 3-character matrix with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = 4"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>4</mn></mrow></math>. Divide every cell in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="S = Q K^T"><mrow><mi>S</mi><mo>=</mo><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math> by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{4} = 2.0"><mrow><msqrt><mn>4</mn></msqrt><mo>=</mo><mn>2.0</mn></mrow></math> (multiply by <code>0.5</code>):</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="S_{\text{scaled}} = \frac{1}{2} \begin{bmatrix} 2.0 &amp; 0.0 &amp; 2.0 \\ 0.0 &amp; 2.0 &amp; 2.0 \\ 1.0 &amp; 2.0 &amp; 2.0 \end{bmatrix} = \begin{bmatrix} 1.0 &amp; 0.0 &amp; 1.0 \\ 0.0 &amp; 1.0 &amp; 1.0 \\ 0.5 &amp; 1.0 &amp; 1.0 \end{bmatrix}"><mrow><msub><mi>S</mi><mtext>scaled</mtext></msub><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>2.0</mn></mtd><mtd><mn>0.0</mn></mtd><mtd><mn>2.0</mn></mtd></mtr><mtr><mtd><mn>0.0</mn></mtd><mtd><mn>2.0</mn></mtd><mtd><mn>2.0</mn></mtd></mtr><mtr><mtd><mn>1.0</mn></mtd><mtd><mn>2.0</mn></mtd><mtd><mn>2.0</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow><mo>=</mo><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>1.0</mn></mtd><mtd><mn>0.0</mn></mtd><mtd><mn>1.0</mn></mtd></mtr><mtr><mtd><mn>0.0</mn></mtd><mtd><mn>1.0</mn></mtd><mtd><mn>1.0</mn></mtd></mtr><mtr><mtd><mn>0.5</mn></mtd><mtd><mn>1.0</mn></mtd><mtd><mn>1.0</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow></mrow></math></div>
+
+<p>Now run Chapter 3’s max-shifted softmax across each row. On row 0 (<code>[1.0, 0.0, 1.0]</code>), subtracting <code>1.0</code> yields <code>[0.0, -1.0, 0.0]</code>. Exponentiating gives <code>[1.0000, 0.3679, 1.0000]</code>, summing to <code>2.3679</code>. Dividing each entry by <code>2.3679</code> yields <code>[0.4223, 0.1554, 0.4223]</code>. Repeat for rows 1 and 2 to build the full weight grid <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W"><mrow><mi>W</mi></mrow></math>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Query Token</th>
+<th scope="col" style="text-align: center;" class="num">Weight on <code>'n'</code></th>
+<th scope="col" style="text-align: center;" class="num">Weight on <code>'o'</code></th>
+<th scope="col" style="text-align: center;" class="num">Weight on <code>'r'</code></th>
+<th scope="col" style="text-align: center;">Row Sum</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Row 0 (<code>'n'</code>)</td>
+<td style="text-align: center;" class="num"><code>0.4223</code></td>
+<td style="text-align: center;" class="num"><code>0.1554</code></td>
+<td style="text-align: center;" class="num"><code>0.4223</code></td>
+<td style="text-align: center;"><code>1.0000</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Row 1 (<code>'o'</code>)</td>
+<td style="text-align: center;" class="num"><code>0.1554</code></td>
+<td style="text-align: center;" class="num"><code>0.4223</code></td>
+<td style="text-align: center;" class="num"><code>0.4223</code></td>
+<td style="text-align: center;"><code>1.0000</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Row 2 (<code>'r'</code>)</td>
+<td style="text-align: center;" class="num"><code>0.2327</code></td>
+<td style="text-align: center;" class="num"><code>0.3837</code></td>
+<td style="text-align: center;" class="num"><code>0.3837</code></td>
+<td style="text-align: center;"><code>1.0000</code>*</td>
+</tr>
+</tbody>
+</table></div>
+<p>*Row 2’s exact weights (<code>0.23270</code>, <code>0.38365</code>, <code>0.38365</code>) sum to <code>1.00000</code> before four-decimal rounding.</p>
+<p>Finally, multiply <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W"><mrow><mi>W</mi></mrow></math> <code>(3, 3)</code> by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V"><mrow><mi>V</mi></mrow></math> <code>(3, 4)</code> to build context-enriched vectors <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Trace row 0 (<code>'n'</code>) across all four columns:</p>
+<ul>
+<li>Column 0: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.4223)(1.0) + (0.1554)(0.0) + (0.4223)(0.5) = 0.6335"><mrow><mo>(</mo><mn>0.4223</mn><mo>)</mo><mo>(</mo><mn>1.0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.1554</mn><mo>)</mo><mo>(</mo><mn>0.0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.4223</mn><mo>)</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>=</mo><mn>0.6335</mn></mrow></math></li>
+<li>Column 1: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.4223)(0.0) + (0.1554)(1.0) + (0.4223)(0.5) = 0.3665"><mrow><mo>(</mo><mn>0.4223</mn><mo>)</mo><mo>(</mo><mn>0.0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.1554</mn><mo>)</mo><mo>(</mo><mn>1.0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.4223</mn><mo>)</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>=</mo><mn>0.3665</mn></mrow></math></li>
+<li>Column 2: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.4223)(0.5) + (0.1554)(0.0) + (0.4223)(1.0) = 0.6335"><mrow><mo>(</mo><mn>0.4223</mn><mo>)</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.1554</mn><mo>)</mo><mo>(</mo><mn>0.0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.4223</mn><mo>)</mo><mo>(</mo><mn>1.0</mn><mo>)</mo><mo>=</mo><mn>0.6335</mn></mrow></math></li>
+<li>Column 3: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.4223)(0.0) + (0.1554)(0.5) + (0.4223)(0.0) = 0.0777"><mrow><mo>(</mo><mn>0.4223</mn><mo>)</mo><mo>(</mo><mn>0.0</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.1554</mn><mo>)</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.4223</mn><mo>)</mo><mo>(</mo><mn>0.0</mn><mo>)</mo><mo>=</mo><mn>0.0777</mn></mrow></math></li>
+</ul>
+<p>One matrix multiply <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O = W V"><mrow><mi>O</mi><mo>=</mo><mi>W</mi><mi>V</mi></mrow></math> returns a fresh <code>(3, 4)</code> tensor matching your input shape:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="O = \begin{bmatrix} 0.6335 &amp; 0.3665 &amp; 0.6335 &amp; 0.0777 \\ 0.3665 &amp; 0.6335 &amp; 0.5000 &amp; 0.2112 \\ 0.4245 &amp; 0.5755 &amp; 0.5000 &amp; 0.1918 \end{bmatrix}"><mrow><mi>O</mi><mo>=</mo><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>0.6335</mn></mtd><mtd><mn>0.3665</mn></mtd><mtd><mn>0.6335</mn></mtd><mtd><mn>0.0777</mn></mtd></mtr><mtr><mtd><mn>0.3665</mn></mtd><mtd><mn>0.6335</mn></mtd><mtd><mn>0.5000</mn></mtd><mtd><mn>0.2112</mn></mtd></mtr><mtr><mtd><mn>0.4245</mn></mtd><mtd><mn>0.5755</mn></mtd><mtd><mn>0.5000</mn></mtd><mtd><mn>0.1918</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow></mrow></math></div>
+
+<p>Every row now holds blended clues from its neighbors. There’s no grammar tree, no rulebook, and no hidden database here—only matrix multiplication and softmax. Every surprising behavior of a frontier model grows out of this exact next-token prediction arithmetic scaled up.</p>
+<h3 id="two-production-edge-cases-to-watch">Two Production Edge Cases to Watch</h3>
+<p>Dividing by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> keeps step-0 slopes healthy, yet two subtle bugs still ambush real runs:</p>
+<ol>
+<li><strong>Oversized starting weights override the scale factor.</strong> The <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/\sqrt{d_k}"><mrow><mn>1</mn><mo>/</mo><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math> rule assumes <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q"><mrow><mi>Q</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K"><mrow><mi>K</mi></mrow></math> start near unit spread. If your starting projection weights are <code>5x</code> too large (standard deviation <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="5 / \sqrt{d_{\text{model}}}"><mrow><mn>5</mn><mo>/</mo><msqrt><msub><mi>d</mi><mtext>model</mtext></msub></msqrt></mrow></math>), both <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q"><mrow><mi>Q</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K"><mrow><mi>K</mi></mrow></math> grow <code>5x</code> wider and dot-product scores blow up by <code>25x</code> on step 0. Keep starter weights small (scaled near <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/\sqrt{d_{\text{model}}}"><mrow><mn>1</mn><mo>/</mo><msqrt><msub><mi>d</mi><mtext>model</mtext></msub></msqrt></mrow></math>) and always keep Chapter 3’s max-shift inside softmax.</li>
+<li><strong>Score drift over long training.</strong> Even with small starter weights, thousands of update steps can slowly grow the numbers inside <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_Q"><mrow><msub><mi>W</mi><mi>Q</mi></msub></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_K"><mrow><msub><mi>W</mi><mi>K</mi></msub></mrow></math>. If training triples those weights, your dot-product scores jump <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="3 \times 3 = 9"><mrow><mn>3</mn><mo>×</mo><mn>3</mn><mo>=</mo><mn>9</mn></mrow></math> times larger and re-flatten softmax. Even when you rescale the input vectors <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="X"><mrow><mi>X</mi></mrow></math>—a step you’ll build in Chapter 5—larger weights in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_Q"><mrow><msub><mi>W</mi><mi>Q</mi></msub></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_K"><mrow><msub><mi>W</mi><mi>K</mi></msub></mrow></math> still inflate <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q"><mrow><mi>Q</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K"><mrow><mi>K</mi></mrow></math>. Production models prevent this score drift with gentle penalties that keep weights small, by rescaling <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q"><mrow><mi>Q</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K"><mrow><mi>K</mi></mrow></math> directly after projection (QK-Norm), or by putting a smooth ceiling on raw scores.</li>
+</ol>
+<p>Now glance back at rows 0 and 1 of our weight table <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W"><mrow><mi>W</mi></mrow></math>. Token 0 (<code>'n'</code>) put <code>42.23%</code> of its weight on token 2 (<code>'r'</code>), two steps into the future. Token 1 (<code>'o'</code>) put <code>42.23%</code> right on <code>'r'</code>—the exact next letter it’s supposed to guess. Unmasked attention lets every earlier token read the answer key sitting to its right.</p>
+<h2 id="sec-causal-mask">4.3 Wrong-Way Demo: Peeking Into the Future Without a Causal Mask</h2>
+<p>In <a class="xref" href="#sec-scaled-dot-product" title="Walking Through Scaled Dot-Product Attention by Hand">Section 4.2</a>, our three-token example ended on an awkward bug: token 0 (<code>'n'</code>) spent <code>42.23%</code> of its attention weight reading token 2 (<code>'r'</code>). That leak exposes a nasty trap in language modeling. Why can a transformer bug make your training loss look amazingly good while completely ruining text generation?</p>
+<h3 id="parallel-training-versus-autoregressive-generation">Parallel Training Versus Autoregressive Generation</h3>
+<p>During training, transformers run fast by scoring every position in a snippet at once. Hand <code>HarborLog TinyGPT</code> a 16-character slice <code>x = "north wind 08 kt"</code> and shifted targets <code>y = "orth wind 08 kt "</code>. One matrix multiply predicts all 16 next characters in parallel <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<p>Spot the catch hiding inside <code>x</code>. For every position <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> from <code>0</code> to <code>14</code>, the true answer <code>y[t]</code> already sits right inside <code>x[t + 1]</code>. During autoregressive generation, that future slice doesn’t exist yet. Your model reads a prompt ending at <code>t</code>, predicts one letter from the last slot, appends it, and runs again <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<p>To stop position <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> from reading its own answer during training, you apply a <strong><a class="glossary-term" href="glossary.html#term-causal-mask" data-term="Causal mask" data-def="An upper-triangular mask that sets attention scores for future positions to negative infinity before softmax so a token at position t can only attend to positions 0 through t.">causal mask</a></strong>. This upper-triangular grid is added before softmax and sets every future score (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="j &gt; i"><mrow><mi>j</mi><mo>&gt;</mo><mi>i</mi></mrow></math>) to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\infty"><mrow><mo>−</mo><mo>∞</mo></mrow></math>. Because <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{-\infty} = 0.0"><mrow><msup><mi>e</mi><mrow><mo>−</mo><mo>∞</mo></mrow></msup><mo>=</mo><mn>0.0</mn></mrow></math>, softmax zeroes out every future weight. Better yet, the allowed past weights automatically re-normalize to sum to <code>1.0</code>.</p>
+<p>Apply that upper-triangular <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\infty"><mrow><mo>−</mo><mo>∞</mo></mrow></math> mask to our <code>'n'</code>, <code>'o'</code>, <code>'r'</code> scaled scores from <a class="xref" href="#sec-scaled-dot-product" title="Walking Through Scaled Dot-Product Attention by Hand">Section 4.2</a>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="S_{\text{masked}} = \begin{bmatrix} 1.0 &amp; -\infty &amp; -\infty \\ 0.0 &amp; 1.0 &amp; -\infty \\ 0.5 &amp; 1.0 &amp; 1.0 \end{bmatrix} \xrightarrow{\text{softmax}} W_{\text{causal}} = \begin{bmatrix} 1.0000 &amp; 0.0000 &amp; 0.0000 \\ 0.2689 &amp; 0.7311 &amp; 0.0000 \\ 0.2327 &amp; 0.3837 &amp; 0.3837 \end{bmatrix}"><mrow><msub><mi>S</mi><mtext>masked</mtext></msub><mo>=</mo><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>1.0</mn></mtd><mtd><mrow><mo>−</mo><mo>∞</mo></mrow></mtd><mtd><mrow><mo>−</mo><mo>∞</mo></mrow></mtd></mtr><mtr><mtd><mn>0.0</mn></mtd><mtd><mn>1.0</mn></mtd><mtd><mrow><mo>−</mo><mo>∞</mo></mrow></mtd></mtr><mtr><mtd><mn>0.5</mn></mtd><mtd><mn>1.0</mn></mtd><mtd><mn>1.0</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow><mi>xrightarrow</mi><mtext>softmax</mtext><msub><mi>W</mi><mtext>causal</mtext></msub><mo>=</mo><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>1.0000</mn></mtd><mtd><mn>0.0000</mn></mtd><mtd><mn>0.0000</mn></mtd></mtr><mtr><mtd><mn>0.2689</mn></mtd><mtd><mn>0.7311</mn></mtd><mtd><mn>0.0000</mn></mtd></mtr><mtr><mtd><mn>0.2327</mn></mtd><mtd><mn>0.3837</mn></mtd><mtd><mn>0.3837</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow></mrow></math></div>
+
+<p>Check row 1 (<code>'o'</code>): with <code>'r'</code> set to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\infty"><mrow><mo>−</mo><mo>∞</mo></mrow></math>, only <code>'n'</code> (<code>0.0</code>) and <code>'o'</code> (<code>1.0</code>) survive. Since <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{0} = 1.0000"><mrow><msup><mi>e</mi><mn>0</mn></msup><mo>=</mo><mn>1.0000</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{1} \approx 2.7183"><mrow><msup><mi>e</mi><mn>1</mn></msup><mo>≈</mo><mn>2.7183</mn></mrow></math>, dividing by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="3.7183"><mrow><mn>3.7183</mn></mrow></math> gives <code>[0.2689, 0.7311, 0.0000]</code>. Row 0 (<code>'n'</code>) sees only itself (<code>1.0000</code>). Row 2 (<code>'r'</code>) stays unchanged because no letters follow it. Always mask with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\infty"><mrow><mo>−</mo><mo>∞</mo></mrow></math> <em>before</em> softmax rather than writing <code>0.0</code>: since <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{0.0} = 1.0"><mrow><msup><mi>e</mi><mn>0.0</mn></msup><mo>=</mo><mn>1.0</mn></mrow></math>, a zero score actually <em>grants</em> future tokens positive weight.</p>
+<p>Trace the full causal attention pipeline in <a class="xref" href="#fig-causal-attention-flow" title="Causal self-attention branches input embeddings into Q, K, and V, masks future scores to -inf before softmax, and blends Value rows.">Figure 4.2</a>, where <code>T</code> is sequence length and <code>C = d_model</code> is the embedding width. It follows input embeddings through projections, scaling, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\infty"><mrow><mo>−</mo><mo>∞</mo></mrow></math> masking, softmax, and Value blending.</p>
+<figure class="diagram-figure" id="fig-causal-attention-flow"><img src="../assets/diagrams/fig-ch04-self-attention-as-soft-lookup-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch04-self-attention-as-soft-lookup-01.svg" data-dark-src="../assets/diagrams/fig-ch04-self-attention-as-soft-lookup-01-dark.svg" alt="Flowchart showing Input Embeddings X branching into Query Q, Key K, and Value V; Q and K combine into scaled scores with an upper-triangular -inf causal mask, pass through softmax to produce lower-triangular weights, and multiply V to emit the blended output." /><figcaption>Figure 4.1: Causal self-attention branches input embeddings into Q, K, and V, masks future scores to -inf before softmax, and blends Value rows.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing Input Embeddings X branching into Query Q, Key K, and Value V; Q and K combine into scaled scores with an upper-triangular -inf causal mask, pass through softmax to produce lower-triangular weights, and multiply V to emit the blended output.</p></details></figure>
+
+<h3 id="breaking-harborlog-on-purpose-the-missing-mask-collapse">Breaking HarborLog on Purpose: The Missing-Mask Collapse</h3>
+<p>What happens when you forget that single <code>np.where(mask, -np.inf, scores)</code> line? Tomas Novak and Mei-Ling Zhou test it directly in <code>companion/ch04/wrong_way_no_causal_mask.py</code> (<code>COMPANION_SEED=42</code>). The script trains two identical 1-layer, 4-head attention models (<code>MiniAttentionLM</code>, adding a temporary per-slot position tag <code>P</code> we’ll study properly in Chapter 5) for 240 steps on <code>harborlog.txt</code>. One runs with <code>causal=True</code>, the other with <code>causal=False</code>. Then both generate from <code>"north wind "</code> and face a backward causality check:</p>
+<p><strong>Listing 4.1 — <code>ch04/wrong_way_no_causal_mask.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="n">report</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">"=== Training Loss vs. Autoregressive Generation ==="</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"Causal ON  train=</span><span class="si">{</span><span class="n">l_c</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">  val=</span><span class="si">{</span><span class="n">v_c</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Generated: </span><span class="si">{</span><span class="n">gen_c</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"Causal OFF train=</span><span class="si">{</span><span class="n">l_u</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">  val=</span><span class="si">{</span><span class="n">v_u</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"  Generated: </span><span class="si">{</span><span class="n">gen_u</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">]</span>
+
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">SEED</span><span class="p">)</span>
+    <span class="n">X_probe</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">24</span><span class="p">))</span>
+    <span class="n">leak_c</span> <span class="o">=</span> <span class="n">check_lm_causality</span><span class="p">(</span>
+        <span class="n">p_causal</span><span class="p">,</span> <span class="n">X_probe</span><span class="p">,</span> <span class="n">n_heads</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">causal</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
+    <span class="n">leak_u</span> <span class="o">=</span> <span class="n">check_lm_causality</span><span class="p">(</span>
+        <span class="n">p_leaky</span><span class="p">,</span> <span class="n">X_probe</span><span class="p">,</span> <span class="n">n_heads</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">causal</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="n">report</span> <span class="o">+=</span> <span class="p">[</span>
+        <span class="s2">"=== Input-Gradient Causality Assertion ==="</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"Causal ON  max |d logit[t] / d X[&gt;t]|: </span><span class="si">{</span><span class="n">leak_c</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"Causal OFF max |d logit[t] / d X[&gt;t]|: </span><span class="si">{</span><span class="n">leak_u</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">report</span><span class="p">),</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+
+    <span class="k">assert</span> <span class="n">leak_c</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"Masked model leaked future tokens!"</span>
+    <span class="k">assert</span> <span class="n">leak_u</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">,</span> <span class="p">(</span>  <span class="err">①</span>
+        <span class="sa">f</span><span class="s2">"Future-token leakage detected: max grad=</span><span class="si">{</span><span class="n">leak_u</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Assert that future inputs (<code>X[&gt;t]</code>) exert exact zero slope (<code>0.0</code>) on earlier outputs; omitting the mask trips this check right away.</li>
+</ul>
+<p>Run <code>wrong_way_no_causal_mask.py</code> and inspect the captured crash trace:</p>
+<div class="codehilite"><pre><span></span><code>=== Training Loss vs. Autoregressive Generation ===
+Causal ON  train=1.3142  val=1.8284
+  Generated: 'north wind stight choll |  M. Alvarez: fogh win'
+Causal OFF train=0.1530  val=0.1749
+  Generated: 'north wind  nrr ap | | | ft | M| M. floft. M...'
+=== Input-Gradient Causality Assertion ===
+Causal ON  max |d logit[t] / d X[&gt;t]|: 0.00e+00
+Causal OFF max |d logit[t] / d X[&gt;t]|: 3.89e+01
+Traceback (most recent call last):
+  File "ch04\wrong_way_no_causal_mask.py", line 108, in &lt;module&gt;
+    main()
+  File "ch04\wrong_way_no_causal_mask.py", line 102, in main
+    assert leak_u == 0.0, (  ①
+AssertionError: Future-token leakage detected: max grad=38.9394
+</code></pre></div>
+
+<p>Compare those two loss lines. The honest <code>Causal ON</code> run finishes at <code>train=1.3142</code> and <code>val=1.8284</code>. That already beats Part I’s bigram wall (<code>2.1357</code>) by over <code>0.30</code> nats and writes recognizable HarborLog structure (<code>'north wind stight choll |  M. Alvarez: fogh win'</code>).</p>
+<p>Meanwhile, the unmasked <code>Causal OFF</code> run plunges to <code>train=0.1530</code> and <code>val=0.1749</code>—nearly ten times lower! On a dashboard, that drop looks thrilling. Yet ask it to generate from <code>"north wind "</code>, and it collapses into stuttered pipes and stray fragments: <code>'north wind  nrr ap | | | ft | M| M. floft. M...'</code>.</p>
+<p>Inspect the attention heatmap below, rendered by <code>companion/ch04/causal_mha.py</code> on <code>"north wind 08 kt"</code>, to catch the unmasked model red-handed.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch04-attention_heatmap.svg" alt="Two-panel blue heatmap comparing lower-triangular causal attention weights on the left against unmasked attention on the right showing a bright diagonal stripe one step ahead at t+1." /><figcaption>Figure 4.4: Measured HarborLog attention weights (averaged across 4 heads) with causal mask ON (left, 0.00 above diagonal) versus OFF (right, 0.7585 average weight on future slot t+1).</figcaption></figure>
+
+<p>The left panel (<code>Causal Mask ON</code>) stays strictly lower-triangular: its largest upper-triangular weight is exact <code>0.00e+00</code>. Now look at the right panel (<code>No Causal Mask</code>). A dark stripe cuts right along the super-diagonal (<code>j = t + 1</code>), pulling an average weight of <code>0.7585</code>—over <code>75%</code> of the attention budget staring one letter into the future!</p>
+<p>During training, <code>Causal OFF</code> found a shortcut: copy token <code>t + 1</code> straight into <a class="glossary-term" href="glossary.html#term-logit" data-term="Logit" data-def="An unnormalized raw score produced by a model for each vocabulary token before softmax converts those scores into probabilities.">logit</a> <code>t</code>. Next-token training rewards low loss without caring <em>how</em> the model got it, so gradient descent happily exploits any leak. The moment generation starts at the end of a prompt, slot <code>t + 1</code> doesn’t exist, and the model falls apart.</p>
+<h3 id="catching-future-leaks-automatically-with-input-gradient-causality">Catching Future Leaks Automatically With Input-Gradient Causality</h3>
+<p>Don’t trust training or validation loss to verify causality, because future leaks make both look better. Instead, use Chapter 3’s habit of testing slopes directly.</p>
+<p>If your layer is truly causal, changing any future input <code>X[:, t+1:, :]</code> can’t move <code>out[:, t, :]</code> by a single bit. Place a nonzero upstream probe strictly at position <code>t</code> (<code>dout[:, t, :]</code>) and run <code>mha_backward</code>. Every future gradient <code>dX[:, t+1:, :]</code> must equal exact <code>0.0</code>. Read <code>check_input_causality</code> in <code>companion/ch04/causal_mha.py</code>:</p>
+<p><strong>Listing 4.2 — <code>ch04/causal_mha.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">check_input_causality</span><span class="p">(</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">X</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">n_heads</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">causal</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return max |d out[t] / d X[&gt;t]| across all positions."""</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="n">mha_forward</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">,</span> <span class="n">causal</span><span class="o">=</span><span class="n">causal</span><span class="p">)</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
+    <span class="n">t_len</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">worst_leak</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">t_pos</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">t_len</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">dout</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+        <span class="n">dout</span><span class="p">[:,</span> <span class="n">t_pos</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">X</span><span class="p">[:,</span> <span class="n">t_pos</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">dX</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">mha_backward</span><span class="p">(</span><span class="n">dout</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">cache</span><span class="p">)</span>
+        <span class="n">future_grad</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">dX</span><span class="p">[:,</span> <span class="n">t_pos</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:,</span> <span class="p">:])))</span>
+        <span class="n">worst_leak</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">worst_leak</span><span class="p">,</span> <span class="n">future_grad</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">worst_leak</span>
+</code></pre></div>
+
+<p>Sweeping across every position <code>t</code> from <code>0</code> to <code>T - 2</code>, our masked layer reports exact <code>0.00e+00</code> (<code>Causal ON</code>). Turn the mask off (<code>Causal OFF</code>), and future tokens leak a huge backward slope: <code>6.29e-01</code> inside isolated MHA at random init, climbing to <code>3.89e+01</code> (<code>38.9394</code>) through <code>MiniAttentionLM</code>’s output logits in <code>check_lm_causality</code>. That immediately raises <code>AssertionError</code>.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Off-by-One Masks and Sequence-Wide Leaks</div><div class="callout-body"><p>Future leaks still slip into codebases that <em>do</em> write a causal mask. Two bugs cause most incidents:</p>
+<ol>
+<li><strong>Wrong diagonal offset <code>k</code>:</strong> Calling <code>np.triu(..., k=0)</code> hides each token from <em>itself</em>, turning row 0 into all <code>-inf</code> and causing <code>NaN</code> in softmax. Calling <code>k=2</code> leaves <code>t + 1</code> open, recreating the exact cheating collapse above. Always use <code>k=1</code>.</li>
+<li><strong>Pre-attention sequence mixing:</strong> Normalizing across the time axis (<code>axis=1</code>) instead of the feature axis (<code>axis=-1</code>) leaks future means into earlier tokens before attention even runs.</li>
+</ol>
+<p>Wrap your <em>full</em> model forward and backward pass in an end-to-end causality check, from output logits back to input embeddings <code>X</code>. Testing the whole model—not only isolated MHA—catches both mask bugs and pre-attention leaks automatically.</p></div></aside>
+
+<p>Our causal mask now seals off every future token across a full parallel pass. Yet one attention matrix still has to track punctuation, reporter names, and wind units at different distances—how can a single layer follow several patterns at once?</p>
+<h2 id="sec-multi-head-attention">4.4 Many Lenses at Once: Multi-Head Attention in Plain NumPy</h2>
+<p>Return to our HarborLog line right after <code>seawall</code>:</p>
+<div class="codehilite"><pre><span></span><code>[06:00] HARBOR TOWER | north wind 08 kt | clear tide | R. Patel: tidewater rising near pier 2; seawall 
+</code></pre></div>
+
+<p>To predict <code>dry</code> well, that single spot needs two different clues at once. Nearby, <code>; seawall</code> signals that a short status word comes next. Forty characters back, <code>clear tide</code> tells you <em>which</em> status word fits (<code>dry</code>, not <code>flooded</code>).</p>
+<p>One causal attention grid hits an averaging wall here. Every row of softmax weights sums to <code>1.0</code>. Splitting that budget fifty-fifty between <code>pier 2;</code> and <code>clear tide</code> mixes two unrelated Values into a muddied average. If a single set of attention weights can only focus on one pattern at a time, how does a model track punctuation, syntax, and recent entities simultaneously?</p>
+<h3 id="why-splitting-channels-beats-stacking-full-width-heads">Why Splitting Channels Beats Stacking Full-Width Heads</h3>
+<p>A naive fix runs four full-width attention layers side by side, each at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_{\text{model}} = 24"><mrow><msub><mi>d</mi><mtext>model</mtext></msub><mo>=</mo><mn>24</mn></mrow></math>. Check the cost: four separate <code>(24, 24)</code> Query, Key, and Value matrices quadruple both parameter count (<code>4x</code>) and multiply-add work (<code>4x</code>).</p>
+<p>Transformers use a cleaner idea called <strong><a class="glossary-term" href="glossary.html#term-multi-head-attention" data-term="Multi-head attention" data-def="Running several smaller self-attention heads in parallel on separate subspaces of the embedding so the layer can simultaneously track different relationships such as syntax, punctuation, and recent entities.">multi-head attention</a></strong>. You split each token’s projected channels into <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H"><mrow><mi>H</mi></mrow></math> smaller parallel subspaces of width <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = C / H"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mi>C</mi><mo>/</mo><mi>H</mi></mrow></math> and run scaled causal attention in each subspace. Then you concatenate the head outputs back to width <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C"><mrow><mi>C</mi></mrow></math> and mix them through an output matrix <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_O"><mrow><msub><mi>W</mi><mi>O</mi></msub></mrow></math>.</p>
+<p>Compare the math budget on our HarborLog <code>MiniAttentionLM</code> (<code>C = 24</code>, <code>T = 16</code>, <code>H = 4</code> heads, so <code>d_k = 24 / 4 = 6</code>):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Architecture (<code>T = 16, C = 24</code>)</th>
+<th scope="col" style="text-align: center;">Projection Weights (<code>Wq, Wk, Wv, Wo</code>)</th>
+<th scope="col" style="text-align: center;"><code>Q @ K^T</code> Multiply-Adds</th>
+<th scope="col" style="text-align: center;">Distinct Attention Maps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Single wide head (<code>H = 1, d_k = 24</code>)</td>
+<td style="text-align: center;"><code>4 x (24 x 24) = 2,304</code></td>
+<td style="text-align: center;"><code>16 x 16 x 24 = 6,144</code></td>
+<td style="text-align: center;"><code>1</code> map of <code>(16, 16)</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Four split heads (<code>H = 4, d_k = 6</code>)</td>
+<td style="text-align: center;"><code>4 x (24 x 24) = 2,304</code></td>
+<td style="text-align: center;"><code>4 x (16 x 16 x 6) = 6,144</code></td>
+<td style="text-align: center;"><code>4</code> maps of <code>(16, 16)</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Four full-width heads (naive)</td>
+<td style="text-align: center;"><code>16 x (24 x 24) = 9,216</code></td>
+<td style="text-align: center;"><code>4 x (16 x 16 x 24) = 24,576</code></td>
+<td style="text-align: center;"><code>4</code> maps of <code>(16, 16)</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at row two. Parameter count stays flat at <code>2,304</code> weights, and <code>Q @ K^T</code> still takes <code>6,144</code> multiply-adds (the same holds for <code>W @ V</code>). For the exact same core matrix bill, you gain four independent <code>(16, 16)</code> lenses. One head can track delimiters (<code>|</code> or <code>:</code>), a second can lock onto the station name, and a third can scan back across weather clues.</p>
+<p>There’s one honest extra cost: softmax now runs on <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H"><mrow><mi>H</mi></mrow></math> grids of size <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T \times T"><mrow><mi>T</mi><mo>×</mo><mi>T</mi></mrow></math> (<code>4 x 256 = 1,024</code> exponentials instead of <code>256</code>). On HarborLog’s 16-character slices, that overhead is tiny. In standard attention that stores the full grid in memory, buffer size grows linearly with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H"><mrow><mi>H</mi></mrow></math> and quadratically with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math>. (Memory-aware tiled implementations such as FlashAttention compute blocks on the fly without storing the full <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H \times T \times T"><mrow><mi>H</mi><mo>×</mo><mi>T</mi><mo>×</mo><mi>T</mi></mrow></math> grid, keeping memory linear in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> while total math remains <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(T^2)"><mrow><mi>O</mi><mo>(</mo><msup><mi>T</mi><mn>2</mn></msup><mo>)</mo></mrow></math>.) You’ll measure long-context serving budgets in Chapter 7.</p>
+<h3 id="tensor-shapes-in-plain-numpy-split-attend-merge-mix">Tensor Shapes in Plain NumPy: Split, Attend, Merge, Mix</h3>
+<p>You don’t need a Python loop over heads. Every batch enters as a 3D tensor of shape <code>(B, T, C)</code>. Here <code>B</code> is batch size, <code>T</code> is sequence length, and <code>C = d_model</code> is the channel width.</p>
+<p>NumPy’s <code>@</code> operator broadcasts across leading axes. Move head count <code>H</code> into axis <code>1</code>, and one <code>Q @ np.swapaxes(K, -2, -1)</code> call runs every head in parallel. Trace the shapes in <a class="xref" href="#fig-mha-reshape" title="Multi-head attention splits channel axis C into H parallel subspaces of width d_k, runs causal attention in each head independently, concatenates them back to C, and mixes across heads with W_O.">Figure 4.4</a>.</p>
+<figure class="diagram-figure" id="fig-mha-reshape"><img src="../assets/diagrams/fig-ch04-self-attention-as-soft-lookup-02.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch04-self-attention-as-soft-lookup-02.svg" data-dark-src="../assets/diagrams/fig-ch04-self-attention-as-soft-lookup-02-dark.svg" alt="Flowchart showing projected Q, K, V tensors of shape (B, T, C) reshaped and transposed to (B, H, T, d_k), branching into parallel Head 0 and Head 1..H-1 causal attention lanes of shape (B, T, d_k), then merging via transpose and reshape back to (B, T, C) before multiplying by W_O." /><figcaption>Figure 4.2: Multi-head attention splits channel axis C into H parallel subspaces of width d_k, runs causal attention in each head independently, concatenates them back to C, and mixes across heads with W_O.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing projected Q, K, V tensors of shape (B, T, C) reshaped and transposed to (B, H, T, d_k), branching into parallel Head 0 and Head 1..H-1 causal attention lanes of shape (B, T, d_k), then merging via transpose and reshape back to (B, T, C) before multiplying by W_O.</p></details></figure>
+
+<p>Read the two helpers in <code>companion/ch04/causal_mha.py</code> that handle those reshapes. Note the explicit divisibility check so mismatched head counts raise a clear <code>ValueError</code>:</p>
+<p><strong>Listing 4.3 — <code>ch04/causal_mha.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">split_heads</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Reshape (B, T, C) -&gt; (B, H, T, d_k) for parallel heads."""</span>
+    <span class="n">b_sz</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">c_dim</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">if</span> <span class="n">c_dim</span> <span class="o">%</span> <span class="n">n_heads</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"C=</span><span class="si">{</span><span class="n">c_dim</span><span class="si">}</span><span class="s2"> not divisible by n_heads=</span><span class="si">{</span><span class="n">n_heads</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">d_k</span> <span class="o">=</span> <span class="n">c_dim</span> <span class="o">//</span> <span class="n">n_heads</span>
+    <span class="k">return</span> <span class="n">x</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">b_sz</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">,</span> <span class="n">d_k</span><span class="p">)</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span>
+        <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">merge_heads</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Reshape (B, H, T, d_k) -&gt; (B, T, C) to concat heads."""</span>
+    <span class="n">b_sz</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">d_k</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">return</span> <span class="n">x</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span>
+        <span class="n">b_sz</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">n_heads</span> <span class="o">*</span> <span class="n">d_k</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<p>Now read <code>mha_forward</code> right below them:</p>
+<p><strong>Listing 4.4 — <code>ch04/causal_mha.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">mha_forward</span><span class="p">(</span>
+    <span class="n">X</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">n_heads</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">causal</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Scaled dot-product multi-head attention forward pass."""</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">c_dim</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">d_k</span> <span class="o">=</span> <span class="n">c_dim</span> <span class="o">//</span> <span class="n">n_heads</span>
+
+    <span class="n">Q</span> <span class="o">=</span> <span class="n">split_heads</span><span class="p">(</span><span class="n">X</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wq"</span><span class="p">],</span> <span class="n">n_heads</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">K</span> <span class="o">=</span> <span class="n">split_heads</span><span class="p">(</span><span class="n">X</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wk"</span><span class="p">],</span> <span class="n">n_heads</span><span class="p">)</span>
+    <span class="n">V</span> <span class="o">=</span> <span class="n">split_heads</span><span class="p">(</span><span class="n">X</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wv"</span><span class="p">],</span> <span class="n">n_heads</span><span class="p">)</span>
+
+    <span class="n">scores</span> <span class="o">=</span> <span class="p">(</span><span class="n">Q</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d_k</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="k">if</span> <span class="n">causal</span><span class="p">:</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">triu</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">t_len</span><span class="p">,</span> <span class="n">t_len</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">scores</span><span class="p">)</span>  <span class="err">③</span>
+
+    <span class="n">weights</span> <span class="o">=</span> <span class="n">softmax_last</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="n">ctx</span> <span class="o">=</span> <span class="n">weights</span> <span class="o">@</span> <span class="n">V</span>
+    <span class="n">concat</span> <span class="o">=</span> <span class="n">merge_heads</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>  <span class="err">⑤</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">concat</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wo"</span><span class="p">]</span>  <span class="err">⑥</span>
+
+    <span class="n">cache</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"X"</span><span class="p">:</span> <span class="n">X</span><span class="p">,</span>
+        <span class="s2">"Q"</span><span class="p">:</span> <span class="n">Q</span><span class="p">,</span>
+        <span class="s2">"K"</span><span class="p">:</span> <span class="n">K</span><span class="p">,</span>
+        <span class="s2">"V"</span><span class="p">:</span> <span class="n">V</span><span class="p">,</span>
+        <span class="s2">"weights"</span><span class="p">:</span> <span class="n">weights</span><span class="p">,</span>
+        <span class="s2">"concat"</span><span class="p">:</span> <span class="n">concat</span><span class="p">,</span>
+        <span class="s2">"n_heads"</span><span class="p">:</span> <span class="n">n_heads</span><span class="p">,</span>
+        <span class="s2">"d_k"</span><span class="p">:</span> <span class="n">d_k</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="n">out</span><span class="p">,</span> <span class="n">cache</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Project <code>(B, T, C)</code> once per role (<code>Wq</code>, <code>Wk</code>, <code>Wv</code>), then split channels into <code>(B, H, T, d_k)</code> so every head gets its own slice of width <code>d_k</code>.</li>
+<li><span class="code-ann-badge">2</span> Swap the last two axes of <code>K</code> so <code>@</code> computes <code>(T, d_k) @ (d_k, T)</code> inside every <code>(B, H)</code> lane at once, scaling by <code>1 / np.sqrt(d_k)</code>—never <code>np.sqrt(c_dim)</code>.</li>
+<li><span class="code-ann-badge">3</span> Build one <code>(T, T)</code> upper-triangular boolean mask (<code>k=1</code>) and broadcast it across all batches and heads, turning every future score into <code>-np.inf</code>.</li>
+<li><span class="code-ann-badge">4</span> Run max-shifted softmax along the last axis so every head gets lower-triangular weights, then multiply by <code>V</code> to blend per-head Values.</li>
+<li><span class="code-ann-badge">5</span> Undo the transpose and concatenate all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H"><mrow><mi>H</mi></mrow></math> subspaces from <code>(B, H, T, d_k)</code> back into <code>(B, T, C)</code>.</li>
+<li><span class="code-ann-badge">6</span> Multiply by <code>Wo</code> (<code>(C, C)</code>) so features from separate heads mix into one unified vector before leaving the layer.</li>
+</ul>
+<p>Without step 6 (<code>concat @ Wo</code>), channels <code>0..5</code> would hold strictly Head 0’s summary while channels <code>6..11</code> held strictly Head 1’s summary. The heads would sit side by side without ever sharing what they found.</p>
+<h3 id="two-silent-reshape-traps-in-production-code">Two Silent Reshape Traps in Production Code</h3>
+<p>Writing <code>split_heads</code> and <code>merge_heads</code> exposes two classic NumPy bugs that raise zero errors while quietly wrecking quality:</p>
+<ol>
+<li><strong>Calling <code>reshape(B, H, T, d_k)</code> without <code>transpose</code>.</strong> Because <code>B * T * C</code> equals <code>B * H * T * d_k</code>, NumPy accepts <code>x.reshape(B, H, T, d_k)</code> with zero complaints. Yet memory runs token by token (<code>(B, T, C)</code>). Skipping the intermediate <code>(B, T, H, d_k)</code> reshape slices time steps across heads—dumping early letters into Head 0 and later ones into Head 3 while breaking causality! Always split the <em>last</em> axis first, then swap axes <code>1</code> and <code>2</code>.</li>
+<li><strong>Scaling by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{C}"><mrow><msqrt><mi>C</mi></msqrt></mrow></math> instead of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k}"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow></math>.</strong> Each head’s dot product sums <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = C / H"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mi>C</mi><mo>/</mo><mi>H</mi></mrow></math> terms, not <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C"><mrow><mi>C</mi></mrow></math>. Dividing by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{C}"><mrow><msqrt><mi>C</mi></msqrt></mrow></math> shrinks score spread by an extra <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{H}"><mrow><msqrt><mi>H</mi></msqrt></mrow></math>, flattening initial attention toward a uniform average.</li>
+</ol>
+<h3 id="from-parallel-heads-to-emergent-circuits-at-frontier-scale">From Parallel Heads to Emergent Circuits at Frontier Scale</h3>
+<p>Splitting 24 channels into 4 heads gives HarborLog four small workspaces. Now scale that exact layout across dozens of layers and heads trained on trillions of tokens.</p>
+<p>In 2025, Anthropic published <em>On the Biology of a Large Language Model</em> <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>. Researchers used interpretability probes called Cross-Layer Transcoders and feature-flow maps called attribution graphs to trace live circuits inside Claude 3.5 Haiku. Those graphs mapped circuits spanning both attention routing and feed-forward transforms across layers—not attention heads acting alone. They found multi-step look-ahead planning, such as picking a rhyming word before writing a line. They also found shared multilingual concepts and separate circuits for factual retrieval versus confident fabricated answers <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>.<sup class="fn-ref" id="fnref-ch04-self-attention-as-soft-lookup-4"><a href="#fn-ch04-self-attention-as-soft-lookup-4" role="doc-noteref">4</a></sup></p>
+<p>Those traces dismantle both popular extremes about language models. A frontier transformer isn’t a copy-paste database, and it isn’t a conscious human mind. It’s a next-token predictor whose parallel subspaces let gradient descent carve specialized circuits out of floating-point arrays. Every surprising skill—and every blind spot—grows out of that single game plus scale.</p>
+<p>You now hold the full forward pass of causal multi-head attention in roughly 30 lines of NumPy. Next, you’ll reverse every reshape, softmax row, and matrix product by hand in <code>mha_backward</code> and verify every weight slope against finite differences.</p>
+<h2 id="sec-mha-backprop">4.5 Coding and Gradient-Checking Causal Multi-Head Attention</h2>
+<p>Your forward pass in <code>mha_forward</code> chains seven clean steps: projections, head splitting, scaled <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q K^T"><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\infty"><mrow><mo>−</mo><mo>∞</mo></mrow></math> masking, softmax, Value blending, and output mixing. Can you write the backward pass through <code>Q</code>, <code>K</code>, <code>V</code>, softmax, and multi-head concatenation in pure NumPy and prove it has zero sign or transpose bugs?</p>
+<h3 id="reversing-multi-head-attention-one-step-at-a-time">Reversing Multi-Head Attention One Step at a Time</h3>
+<p>You already know almost every rule from Chapter 3. For any matrix multiply <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C = A B"><mrow><mi>C</mi><mo>=</mo><mi>A</mi><mi>B</mi></mrow></math>, slopes flow backward as <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="dA = dC\, B^T"><mrow><mi>d</mi><mi>A</mi><mo>=</mo><mi>d</mi><mi>C</mi><mspace width="0.2em"/><msup><mi>B</mi><mi>T</mi></msup></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="dB = A^T\, dC"><mrow><mi>d</mi><mi>B</mi><mo>=</mo><msup><mi>A</mi><mi>T</mi></msup><mspace width="0.2em"/><mi>d</mi><mi>C</mi></mrow></math>. Only one step is new: walking slopes backward through row-wise softmax.</p>
+<p>A naive attempt treats each weight <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_j"><mrow><msub><mi>w</mi><mi>j</mi></msub></mrow></math> as independent and multiplies <code>dweights * weights * (1 - weights)</code>. That fails because every row sums to <code>1.0</code>. Pushing score <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="s_j"><mrow><msub><mi>s</mi><mi>j</mi></msub></mrow></math> upward raises <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_j"><mrow><msub><mi>w</mi><mi>j</mi></msub></mrow></math> while pulling every sibling weight <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_k"><mrow><msub><mi>w</mi><mi>k</mi></msub></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k \neq j"><mrow><mi>k</mi><mo>≠</mo><mi>j</mi></mrow></math>) downward by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_j w_k"><mrow><msub><mi>w</mi><mi>j</mi></msub><msub><mi>w</mi><mi>k</mi></msub></mrow></math>.</p>
+<p>To capture both effects in one vectorized line, compute the row’s weighted average slope (<code>row_dot = sum(dweights * weights)</code>) and subtract it before multiplying by <code>weights</code>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="d\text{scores}_{j} = w_j \left(d\text{weights}_{j} - \sum_{k} d\text{weights}_{k}\, w_k\right)"><mrow><mi>d</mi><msub><mtext>scores</mtext><mi>j</mi></msub><mo>=</mo><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="true">(</mo><mi>d</mi><msub><mtext>weights</mtext><mi>j</mi></msub><mo>−</mo><munder><mo>∑</mo><mi>k</mi></munder><mi>d</mi><msub><mtext>weights</mtext><mi>k</mi></msub><mspace width="0.2em"/><msub><mi>w</mi><mi>k</mi></msub><mo stretchy="true">)</mo></mrow></math></div>
+
+<p>Check that rule with basic algebra on a tiny 3-token row. Suppose <code>weights = [0.5, 0.3, 0.2]</code> and upstream layers return <code>dweights = [1.0, 0.0, -0.5]</code>. First compute the weighted row average:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{row\_dot} = (1.0)(0.5) + (0.0)(0.3) + (-0.5)(0.2) = 0.5 - 0.1 = 0.4"><mrow><mtext>row_dot</mtext><mo>=</mo><mo>(</mo><mn>1.0</mn><mo>)</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.0</mn><mo>)</mo><mo>(</mo><mn>0.3</mn><mo>)</mo><mo>+</mo><mo>(</mo><mo>−</mo><mn>0.5</mn><mo>)</mo><mo>(</mo><mn>0.2</mn><mo>)</mo><mo>=</mo><mn>0.5</mn><mo>−</mo><mn>0.1</mn><mo>=</mo><mn>0.4</mn></mrow></math></div>
+
+<p>Now subtract <code>0.4</code> from each upstream slope and multiply by each token’s weight:</p>
+<ul>
+<li>Token 0: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.5)(1.0 - 0.4) = +0.30"><mrow><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>(</mo><mn>1.0</mn><mo>−</mo><mn>0.4</mn><mo>)</mo><mo>=</mo><mo>+</mo><mn>0.30</mn></mrow></math></li>
+<li>Token 1: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.3)(0.0 - 0.4) = -0.12"><mrow><mo>(</mo><mn>0.3</mn><mo>)</mo><mo>(</mo><mn>0.0</mn><mo>−</mo><mn>0.4</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>0.12</mn></mrow></math></li>
+<li>Token 2: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.2)(-0.5 - 0.4) = -0.18"><mrow><mo>(</mo><mn>0.2</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>0.5</mn><mo>−</mo><mn>0.4</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>0.18</mn></mrow></math></li>
+</ul>
+<p>Look at two built-in sanity checks inside <code>[+0.30, -0.12, -0.18]</code>. First, even though token 1’s own <code>dweight</code> was <code>0.0</code>, it still receives a negative slope (<code>-0.12</code>) because boosting token 0 steals probability mass from token 1. Second, the positive slope (<code>+0.30</code>) balances the two negative slopes (<code>-0.12</code> and <code>-0.18</code>, totaling <code>-0.30</code>) to exact zero. That zero-sum conservation matches Chapter 3’s shift invariance: shifting every score by the same constant changes nothing after softmax.</p>
+<p>Better yet, check what happens in masked future cells. Because <code>weights</code> is exact <code>0.0</code> above the diagonal and <code>dweights</code> stays finite, multiplying by <code>0.0</code> zeroes out every future score gradient cleanly with zero <code>0 * inf</code> risk.</p>
+<p>Now read <code>mha_backward</code> in <code>companion/ch04/causal_mha.py</code> from output back to input:</p>
+<p><strong>Listing 4.5 — <code>ch04/causal_mha.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">mha_backward</span><span class="p">(</span>
+    <span class="n">dout</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Manual backward pass through causal multi-head attn."""</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"X"</span><span class="p">]</span>
+    <span class="n">Q</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">V</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"Q"</span><span class="p">],</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"K"</span><span class="p">],</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"V"</span><span class="p">]</span>
+    <span class="n">weights</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"weights"</span><span class="p">]</span>
+    <span class="n">concat</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"concat"</span><span class="p">]</span>
+    <span class="n">n_heads</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"n_heads"</span><span class="p">]</span>
+    <span class="n">d_k</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"d_k"</span><span class="p">]</span>
+    <span class="n">c_dim</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="n">dWo</span> <span class="o">=</span> <span class="n">concat</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">c_dim</span><span class="p">)</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dout</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">c_dim</span><span class="p">)</span>
+    <span class="n">dconcat</span> <span class="o">=</span> <span class="n">dout</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wo"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">dctx</span> <span class="o">=</span> <span class="n">split_heads</span><span class="p">(</span><span class="n">dconcat</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">)</span>  <span class="err">①</span>
+
+    <span class="n">dweights</span> <span class="o">=</span> <span class="n">dctx</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">V</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">dV</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">@</span> <span class="n">dctx</span>
+
+    <span class="n">row_dot</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dweights</span> <span class="o">*</span> <span class="n">weights</span><span class="p">,</span> <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">dscores</span> <span class="o">=</span> <span class="n">weights</span> <span class="o">*</span> <span class="p">(</span><span class="n">dweights</span> <span class="o">-</span> <span class="n">row_dot</span><span class="p">)</span>  <span class="err">③</span>
+    <span class="n">dscores</span> <span class="o">=</span> <span class="n">dscores</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d_k</span><span class="p">)</span>
+
+    <span class="n">dQ</span> <span class="o">=</span> <span class="n">dscores</span> <span class="o">@</span> <span class="n">K</span>  <span class="err">④</span>
+    <span class="n">dK</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">dscores</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">@</span> <span class="n">Q</span>
+
+    <span class="n">dQ_lin</span> <span class="o">=</span> <span class="n">merge_heads</span><span class="p">(</span><span class="n">dQ</span><span class="p">)</span>  <span class="err">⑤</span>
+    <span class="n">dK_lin</span> <span class="o">=</span> <span class="n">merge_heads</span><span class="p">(</span><span class="n">dK</span><span class="p">)</span>
+    <span class="n">dV_lin</span> <span class="o">=</span> <span class="n">merge_heads</span><span class="p">(</span><span class="n">dV</span><span class="p">)</span>
+
+    <span class="n">x_2d</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">c_dim</span><span class="p">)</span>
+    <span class="n">dWq</span> <span class="o">=</span> <span class="n">x_2d</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dQ_lin</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">c_dim</span><span class="p">)</span>  <span class="err">⑥</span>
+    <span class="n">dWk</span> <span class="o">=</span> <span class="n">x_2d</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dK_lin</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">c_dim</span><span class="p">)</span>
+    <span class="n">dWv</span> <span class="o">=</span> <span class="n">x_2d</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dV_lin</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">c_dim</span><span class="p">)</span>
+
+    <span class="n">dX</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">dQ_lin</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wq"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+        <span class="o">+</span> <span class="n">dK_lin</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wk"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+        <span class="o">+</span> <span class="n">dV_lin</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wv"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+    <span class="p">)</span>
+    <span class="n">grads</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Wq"</span><span class="p">:</span> <span class="n">dWq</span><span class="p">,</span> <span class="s2">"Wk"</span><span class="p">:</span> <span class="n">dWk</span><span class="p">,</span> <span class="s2">"Wv"</span><span class="p">:</span> <span class="n">dWv</span><span class="p">,</span> <span class="s2">"Wo"</span><span class="p">:</span> <span class="n">dWo</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">dX</span><span class="p">,</span> <span class="n">grads</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Reverse <code>out = concat @ Wo</code> (<code>dWo = concat.T @ dout</code>, <code>dconcat = dout @ Wo.T</code>), then call <code>split_heads(dconcat, n_heads)</code> to invert <code>merge_heads</code>.</li>
+<li><span class="code-ann-badge">2</span> Reverse <code>ctx = weights @ V</code> across all <code>(B, H)</code> lanes at once: <code>dweights = dctx @ V^T</code> and <code>dV = weights^T @ dctx</code>.</li>
+<li><span class="code-ann-badge">3</span> Run the row-wise softmax rule (<code>weights * (dweights - row_dot)</code>), then divide by <code>np.sqrt(d_k)</code> to reverse scaling.</li>
+<li><span class="code-ann-badge">4</span> Reverse <code>scores = Q @ K^T</code>: <code>dQ = dscores @ K</code>, and <code>dK = dscores^T @ Q</code>. Don’t drop <code>np.swapaxes(dscores, -2, -1)</code> on <code>dK</code>—omitting it keeps the same <code>(B, H, T, d_k)</code> shape while corrupting every Key gradient.</li>
+<li><span class="code-ann-badge">5</span> Invert <code>split_heads</code> by calling <code>merge_heads</code> on <code>dQ</code>, <code>dK</code>, and <code>dV</code>, returning <code>(B, H, T, d_k)</code> to <code>(B, T, C)</code>.</li>
+<li><span class="code-ann-badge">6</span> Compute <code>dWq</code>, <code>dWk</code>, and <code>dWv</code> against flattened <code>X</code>, then <strong>sum all three paths</strong> into <code>dX</code>. When one input fans out into three branches (<code>Q</code>, <code>K</code>, and <code>V</code>), its total slope equals the sum of all three branch slopes.</li>
+</ul>
+<h3 id="proving-every-weight-slope-with-finite-differences">Proving Every Weight Slope With Finite Differences</h3>
+<p>In attention code, transpose and sign bugs rarely raise a Python error. Instead, they stall training silently. Tomas verifies <code>mha_backward</code> before trusting it on HarborLog by extending Chapter 3’s centered finite-difference check to tensor outputs.</p>
+<p><code>mha_forward</code> returns a full <code>(B, T, C)</code> array rather than a scalar loss. To check it, <code>grad_check_mha</code> builds a scalar probe <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = \sum (\text{out} \odot \text{probe})"><mrow><mi>L</mi><mo>=</mo><mo>∑</mo><mo>(</mo><mtext>out</mtext><mo>⊙</mo><mtext>probe</mtext><mo>)</mo></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\odot"><mrow><mo>⊙</mo></mrow></math> is the elementwise product. That scalar’s exact slope with respect to <code>out</code> is <code>probe</code> itself. Now you can verify <code>X</code>, <code>Wq</code>, <code>Wk</code>, <code>Wv</code>, and <code>Wo</code> against <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(L(p + \varepsilon) - L(p - \varepsilon)) / (2\varepsilon)"><mrow><mo>(</mo><mi>L</mi><mo>(</mo><mi>p</mi><mo>+</mo><mi>ε</mi><mo>)</mo><mo>−</mo><mi>L</mi><mo>(</mo><mi>p</mi><mo>−</mo><mi>ε</mi><mo>)</mo><mo>)</mo><mo>/</mo><mo>(</mo><mn>2</mn><mi>ε</mi><mo>)</mo></mrow></math>:</p>
+<p><strong>Listing 4.6 — <code>ch04/causal_mha.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">grad_check_mha</span><span class="p">(</span>
+    <span class="n">X</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">n_heads</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">causal</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-5</span><span class="p">,</span>
+    <span class="n">samples</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Verify MHA analytic gradients via centered finite diff."""</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">99</span><span class="p">)</span>
+    <span class="n">probe</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="n">mha_forward</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">,</span> <span class="n">causal</span><span class="o">=</span><span class="n">causal</span><span class="p">)</span>
+    <span class="n">_</span> <span class="o">=</span> <span class="n">out</span>
+    <span class="n">dX</span><span class="p">,</span> <span class="n">grads</span> <span class="o">=</span> <span class="n">mha_backward</span><span class="p">(</span><span class="n">probe</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">cache</span><span class="p">)</span>
+    <span class="n">targets</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"X"</span><span class="p">:</span> <span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">dX</span><span class="p">)}</span>
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Wq"</span><span class="p">,</span> <span class="s2">"Wk"</span><span class="p">,</span> <span class="s2">"Wv"</span><span class="p">,</span> <span class="s2">"Wo"</span><span class="p">):</span>
+        <span class="n">targets</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">grads</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+
+    <span class="n">errors</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">analytic</span><span class="p">)</span> <span class="ow">in</span> <span class="n">targets</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">idxs</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span>
+            <span class="n">arr</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="n">arr</span><span class="o">.</span><span class="n">size</span><span class="p">),</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)</span>
+        <span class="n">worst</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">flat_i</span> <span class="ow">in</span> <span class="n">idxs</span><span class="p">:</span>
+            <span class="n">coord</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unravel_index</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">flat_i</span><span class="p">),</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+            <span class="n">orig</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">])</span>
+            <span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig</span> <span class="o">+</span> <span class="n">eps</span>
+            <span class="n">o_p</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">mha_forward</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">,</span> <span class="n">causal</span><span class="p">)</span>
+            <span class="n">l_p</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">o_p</span> <span class="o">*</span> <span class="n">probe</span><span class="p">))</span>
+            <span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig</span> <span class="o">-</span> <span class="n">eps</span>
+            <span class="n">o_m</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">mha_forward</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">,</span> <span class="n">causal</span><span class="p">)</span>
+            <span class="n">l_m</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">o_m</span> <span class="o">*</span> <span class="n">probe</span><span class="p">))</span>
+            <span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig</span>
+            <span class="n">num_g</span> <span class="o">=</span> <span class="p">(</span><span class="n">l_p</span> <span class="o">-</span> <span class="n">l_m</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">eps</span><span class="p">)</span>
+            <span class="n">diff</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">num_g</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">analytic</span><span class="p">[</span><span class="n">coord</span><span class="p">]))</span>
+            <span class="n">worst</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">worst</span><span class="p">,</span> <span class="n">diff</span><span class="p">)</span>
+        <span class="n">errors</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">worst</span>
+    <span class="k">return</span> <span class="n">errors</span>
+</code></pre></div>
+
+<p>Run <code>companion/ch04/causal_mha.py</code> under <code>COMPANION_SEED=42</code> and inspect the captured log:</p>
+<div class="codehilite"><pre><span></span><code>=== Finite-Difference Gradient Check (Causal MHA) ===
+  X   max abs error: 5.43e-11
+  Wq  max abs error: 6.32e-11
+  Wk  max abs error: 7.54e-11
+  Wv  max abs error: 7.93e-11
+  Wo  max abs error: 3.48e-11
+
+=== Input-Gradient Causality Probe ===
+  Causal mask ON  max future leak: 0.00e+00
+  Causal mask OFF max future leak: 6.29e-01
+
+=== HarborLog MiniAttentionLM (240 Steps, Seed 42) ===
+  Causal ON  | train: 1.3142 | val: 1.8284
+  Causal OFF | train: 0.1530 | val: 0.1749
+  Upper-tri weight mass (Causal ON) : 0.00e+00
+  Super-diag avg weight (Causal OFF): 0.7585
+Saved figure: attention_heatmap.svg
+</code></pre></div>
+
+<p>Every weight matrix—and the input tensor <code>X</code>—matches empirical finite differences to ten or eleven decimal places.<sup class="fn-ref" id="fnref-ch04-self-attention-as-soft-lookup-5"><a href="#fn-ch04-self-attention-as-soft-lookup-5" role="doc-noteref">5</a></sup> Errors stay tiny across the board: <code>5.43e-11</code> on <code>X</code>, <code>6.32e-11</code> on <code>Wq</code>, <code>7.54e-11</code> on <code>Wk</code>, <code>7.93e-11</code> on <code>Wv</code>, and <code>3.48e-11</code> on <code>Wo</code>.</p>
+<p>Trace what happens if you accidentally write <code>dK = dscores @ Q</code> without <code>np.swapaxes(dscores, -2, -1)</code>. Both <code>dscores</code> and its transpose share shape <code>(B, H, T, T)</code>, so NumPy runs without raising a single shape error. Your training loop even keeps printing numbers, yet <code>Wk</code> walks off in the wrong direction while loss plateaus early. Running <code>grad_check_mha</code> catches that silent transpose error in milliseconds by flagging a massive mismatch on <code>Wk</code> and <code>X</code>.</p>
+<p>Two production habits keep this check reliable across every model you build:</p>
+<ol>
+<li><strong>Run gradient checks in <code>float64</code> with <code>eps = 1e-5</code>.</strong> As you saw in Chapter 3, <code>float32</code> noise kicks in near <code>1e-4</code> and can hide subtle transpose mistakes behind rounding jitter.</li>
+<li><strong>Pair finite differences with causality checks.</strong> Finite differences prove your backward math matches your <em>written</em> forward pass—even if you forgot the mask! Running both <code>grad_check_mha</code> (<code>&lt; 1e-6</code>) and end-to-end causality (<code>== 0.0</code>) proves your layer is both exact and strictly causal.</li>
+</ol>
+<p>That same script also saves the attention heatmap shown earlier, confirming <code>0.00e+00</code> upper-triangular weight mass with the mask on versus <code>0.7585</code> super-diagonal leakage without it.</p>
+<h3 id="practice-hand-computation-and-multi-head-verification">Practice: Hand Computation and Multi-Head Verification</h3>
+<p>Lock in both the paper arithmetic and the NumPy reshaping mechanics with two completion exercises.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Exercise 1: Hand-Compute Causal Scaled Dot-Product Attention</div><div class="callout-body"><p>Take a 3-token HarborLog snippet (<code>'f'</code>, <code>'o'</code>, <code>'g'</code>) with head dimension <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_k = 4"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>4</mn></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="Q = \begin{bmatrix} 2 &amp; 0 &amp; 0 &amp; 0 \\ 0 &amp; 2 &amp; 0 &amp; 0 \\ 2 &amp; 0 &amp; 0 &amp; 2 \end{bmatrix}, \quad K = \begin{bmatrix} 1 &amp; 0 &amp; 0 &amp; 0 \\ 0 &amp; 1 &amp; 2 &amp; 0 \\ 0 &amp; 0 &amp; 0 &amp; 2 \end{bmatrix}"><mrow><mi>Q</mi><mo>=</mo><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>2</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>2</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>2</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>2</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow><mo>,</mo><mspace width="1em"/><mi>K</mi><mo>=</mo><mrow><mo stretchy="true">[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>2</mn></mtd></mtr></mtable><mo stretchy="true">]</mo></mrow></mrow></math></div>
+
+<p>Complete these three steps by hand using basic algebra:</p>
+<ol>
+<li>Compute the raw score matrix <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="S = Q K^T"><mrow><mi>S</mi><mo>=</mo><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math> and divide by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{d_k} = 2"><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><mo>=</mo><mn>2</mn></mrow></math>.</li>
+<li>Apply the upper-triangular <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\infty"><mrow><mo>−</mo><mo>∞</mo></mrow></math> causal mask (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k = 1"><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow></math>).</li>
+<li>Compute the exact row-wise softmax attention weights to four decimal places.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Answer &amp; Check</summary><div class="hint-body"><ol>
+<li>Raw scores by row: <code>[[2, 0, 0], [0, 2, 0], [2, 0, 4]]</code>. Dividing by <code>sqrt(4) = 2</code> gives scaled scores <code>[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 2.0]]</code>.</li>
+<li>After masking future entries (<code>j &gt; i</code>) to <code>-inf</code>, the three rows become <code>[[1.0, -inf, -inf], [0.0, 1.0, -inf], [1.0, 0.0, 2.0]]</code>.</li>
+<li>Applying row-wise softmax (<code>e^0 = 1.0000</code>, <code>e^1 ≈ 2.7183</code>, <code>e^2 ≈ 7.3891</code>):</li>
+<li>First row (<code>'f'</code>): <code>[1.0000, 0.0000, 0.0000]</code></li>
+<li>Second row (<code>'o'</code>): <code>[1.0000 / 3.7183, 2.7183 / 3.7183, 0.0000]</code> = <code>[0.2689, 0.7311, 0.0000]</code></li>
+<li>Third row (<code>'g'</code>): sum = <code>2.7183 + 1.0000 + 7.3891 = 11.1074</code>, giving <code>[0.2447, 0.0900, 0.6652]</code>.</li>
+</ol></div></details>
+
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Head Splitting, Finite Differences, and Causality</div><div class="callout-body"><p>Open <code>companion/exercises/ch04/ex04_head_split_starter.py</code>, which loads Chapter 2’s <code>CharTokenizer</code> and embedding table <code>E[ids]</code> on <code>"north wind"</code>. Complete all three <code># TODO:</code> markers (the two reshape helpers plus the verification block in <code>main()</code>):</p>
+<ol>
+<li>Implement <code>split_heads_student</code> (<code>(B, T, C) -&gt; (B, H, T, d_k)</code>) and <code>merge_heads_student</code> (<code>(B, H, T, d_k) -&gt; (B, T, C)</code>) with reshape, <code>transpose(0, 2, 1, 3)</code>, and a divisibility check on <code>c_dim % n_heads</code>.</li>
+<li>Verify <code>student_mha_forward</code> matches reference <code>mha_forward</code> (<code>atol=1e-12</code>), and perturb future tokens <code>X[:, 5:, :]</code> to confirm early outputs shift by exact <code>0.0</code>. Then run Chapter 3’s centered finite differences directly on <code>student_mha_forward</code> (<code>&lt; 1e-6</code>) plus <code>check_input_causality</code> (<code>== 0.0</code>).</li>
+</ol>
+<p>Compare your code and output against <code>companion/solutions/ch04/ex04_head_split_solution.py</code>, which passes with <code>0.00e+00</code> reference diff, <code>0.00e+00</code> leak, and finite-difference errors below <code>8e-11</code>.</p></div></aside>
+
+<h3 id="what-pure-attention-still-cannot-do">What Pure Attention Still Cannot Do</h3>
+<p><code>HarborLog TinyGPT</code> now owns a gradient-verified, strictly causal multi-head attention engine in plain NumPy. Every weight slope checks out to ten decimal places, and your causality test seals off future tokens completely. Even one attention layer trims HarborLog validation loss from Part I’s <code>2.1357</code> bigram wall down to <code>1.8284</code>.</p>
+<p>Yet strip away the temporary slot tag <code>P</code> from <code>MiniAttentionLM</code> and feed raw embeddings <code>E[x]</code> into one <code>mha_forward</code> layer. Without explicit position signals, token <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t"><mrow><mi>t</mi></mrow></math> treats its earlier prefix (<code>0..t-1</code>) as an unordered bag. Predicting <code>08</code> after <code>"north wind "</code> yields the exact same vector as predicting <code>08</code> after <code>"wind north "</code>!<sup class="fn-ref" id="fnref-ch04-self-attention-as-soft-lookup-6"><a href="#fn-ch04-self-attention-as-soft-lookup-6" role="doc-noteref">6</a></sup></p>
+<p>Pure weighted averages also can’t run nonlinear feature transforms at each token or preserve clean gradient highways across deep stacks. In Chapter 5, you’ll add positional encodings, feed-forward layers, residual shortcuts, and normalization to build a full transformer block.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch04-self-attention-as-soft-lookup-1" role="doc-footnote">Inference fits in ~40–60 lines of plain NumPy, yet training larger educational NumPy GPTs (~3.2 million parameters) takes roughly an hour on CPU [@src-08]. To keep every <code>HarborLog TinyGPT</code> run deterministic and under 60 seconds with <code>COMPANION_SEED=42</code>, we size our model compactly without skipping any core transformer step. <a class="fn-back" href="#fnref-ch04-self-attention-as-soft-lookup-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-self-attention-as-soft-lookup-2" role="doc-footnote">Parallel step computation applies during training and prompt prefill, when all input tokens are already known. During autoregressive decoding, standard transformers still generate one token per step. They also cache past keys and values in $O(T)$ growing memory per layer (unlike an RNN’s fixed state)—a serving budget you’ll measure in Chapter 7. <a class="fn-back" href="#fnref-ch04-self-attention-as-soft-lookup-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-self-attention-as-soft-lookup-3" role="doc-footnote">Formally, if each coordinate $q_m$ and $k_m$ is independent with mean <code>0</code> and variance <code>1</code>, then $\text{Var}(q_m k_m) = 1$. Summing $d_k$ independent terms yields $\text{Var}(q \cdot k) = d_k$, so the standard deviation scales as $\sqrt{d_k}$. Dividing $q \cdot k$ by $\sqrt{d_k}$ divides its variance by $(\sqrt{d_k})^2 = d_k$, restoring variance to <code>1</code>. <a class="fn-back" href="#fnref-ch04-self-attention-as-soft-lookup-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-self-attention-as-soft-lookup-4" role="doc-footnote">Anthropic’s study also found an important behavioral caveat. A model’s written chain-of-thought can sometimes fabricate a plausible rationale that diverges from the real internal circuits behind its answer [@src-23]. You’ll examine that gap closely in Chapter 9. <a class="fn-back" href="#fnref-ch04-self-attention-as-soft-lookup-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-self-attention-as-soft-lookup-5" role="doc-footnote">For speed, <code>grad_check_mha</code> checks absolute error (<code>atol</code>) on 10 sampled entries per tensor. Production gradient tests combine relative error (<code>rtol</code>) and absolute error (<code>atol</code>), as in <code>np.allclose</code>. That prevents huge gradients from triggering false alarms and stops tiny gradients from masking real bugs. <a class="fn-back" href="#fnref-ch04-self-attention-as-soft-lookup-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-self-attention-as-soft-lookup-6" role="doc-footnote">Note one subtle distinction. Unmasked attention is order-blind: shuffling the input tokens shuffles the outputs in lockstep. The causal mask breaks full-sequence symmetry because swapping <code>'a'</code> and <code>'b'</code> changes what position 0 sees. Multi-layer causal stacks can even extract weak position cues from that mask boundary alone, yet explicit positional encodings remain essential for reliable word-order and distance tracking. <a class="fn-back" href="#fnref-ch04-self-attention-as-soft-lookup-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch03.html">&larr; Slopes, Loss, and Learning by Hand</a><a href="ch05.html">Inside the Transformer Block and Tracking Word Order &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

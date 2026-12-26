@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html" class="active">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~37 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch08"><div class="chapter-kicker">Part 3 · Chapter 8<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="making-giants-small-and-fast-quantization-lora-moe-and-slm-first-routing">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</h1>
+<div class="chapter-meta">Estimated reading time: ~37 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Build 8-bit and 32-weight block-scaled 4-bit <strong>quantization</strong> on HarborLog TinyGPT in pure NumPy, and compare FP8, GGUF, AWQ, GPTQ, and OCP MXFP4.</li>
+<li>Train a pure-NumPy <strong>Low-Rank Adaptation (LoRA)</strong> adapter on frozen weights, prove zero-overhead weight merging, and trace how <strong>knowledge distillation</strong> trains small students.</li>
+<li>Separate total memory from active per-token compute in <strong>Mixture-of-Experts (MoE)</strong> models, and apply <strong>SLM-first routing</strong> instead of defaulting to monolithic giants.</li>
+</ul></div></aside>
+
+<p>When you load a 32-billion-parameter model in 16-bit floats, the file eats roughly 64 to 66 gigabytes of RAM (64 GB of raw weights plus runtime buffers). Every <a class="glossary-term" href="glossary.html#term-token" data-term="Token" data-def="The basic discrete piece of text—such as a character, subword chunk, or common word—mapped to an integer ID before a language model processes it.">token</a> it writes hauls those weights across memory wires—even for a one-word <code>"yes"</code> or a short JSON tag. Shrink those same weights to modern 4-bit blocks, and the file drops to 18–20 gigabytes. It now fits on one workstation card with almost the same language quality.</p>
+<p>That arithmetic kills an outdated habit from the early boom years: “bigger is always better.” Sending every prompt to the largest dense model wastes bandwidth. It also slows replies and burns budget.</p>
+<p>Over Chapters 1 through 6, you built <code>HarborLog TinyGPT</code> (<code>52,643</code> weights, <code>210.6 KB</code> in <code>float32</code>, <code>0.6028</code> val loss). In Chapter 7, you saw long prompts crowd RAM with KV-cache prep bowls. Now we cut the other half of the bill. You’ll shrink static weights, adapt frozen models cheaply, activate only a slice of weights per token, and route routine work to small models first.</p>
+<h2 id="sec-quantization">8.1 Shrinking Weights Without Losing the Plot: Quantization From FP8 to MXFP4</h2>
+<p>How can you shrink a 66-gigabyte model down to roughly 18 gigabytes without scrambling its language skills? The answer starts with a hardware bottleneck. During text generation, modern chips rarely wait on math. They wait on memory.</p>
+<p>Trace one forward pass of our Chapter 5 transformer block as it writes one new character. You take a single token vector and multiply it by <code>Wq</code>, <code>Wk</code>, <code>Wv</code>, <code>Wo</code>, <code>W1</code>, and <code>W2</code>. Each matrix holds millions or billions of stored weights, yet you touch each weight once per output token.</p>
+<p>Hauling those bytes from main memory to the compute cores takes far longer than multiplying them. Low-batch generation is memory-bandwidth bound. Shrinking each weight from 16 bits (2 bytes) to 4 bits (half a byte) cuts memory traffic nearly fourfold.<sup class="fn-ref" id="fnref-ch08-making-giants-small-and-fast-quantiz-1"><a href="#fn-ch08-making-giants-small-and-fast-quantiz-1" role="doc-noteref">1</a></sup></p>
+<p>Serving models in 32-bit floats (<code>FP32</code>) is an outdated default. It wastes 4x to 8x more memory bandwidth than modern formats. Production teams use <strong><a class="glossary-term" href="glossary.html#term-quantization" data-term="Quantization" data-def="Storing model weights or activations in lower-precision numeric formats (such as FP8, INT8, 4-bit GGUF/AWQ/GPTQ, or block-microscaled MXFP4) to slash memory footprint and accelerate inference.">quantization</a></strong> instead. They store trained weights in narrower formats—like 8-bit or 4-bit numbers—by mapping values onto a smaller grid with a scale factor.</p>
+<h3 id="why-one-global-ruler-breaks-concrete-arithmetic-first">Why One Global Ruler Breaks: Concrete Arithmetic First</h3>
+<p>Before touching NumPy, work through four weights by hand:</p>
+<p><code>w = [-0.18, 0.04, 0.12, 0.96]</code></p>
+<p>Try naive uniform per-tensor INT4 quantization, an outdated method that sets one single scale for an entire matrix. Signed 4-bit integers run from <code>-7</code> to <code>+7</code> (<code>qmax = 7</code>). To keep the largest weight (<code>0.96</code>) from clipping, you set one global step size:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{scale} = \frac{\max(|w|)}{7} = \frac{0.96}{7} \approx 0.1371"><mrow><mtext>scale</mtext><mo>=</mo><mfrac><mrow><mi mathvariant="normal">max</mi><mo>(</mo><mo>|</mo><mi>w</mi><mo>|</mo><mo>)</mo></mrow><mn>7</mn></mfrac><mo>=</mo><mfrac><mn>0.96</mn><mn>7</mn></mfrac><mo>≈</mo><mn>0.1371</mn></mrow></math></div>
+
+<p>Now divide each weight by <code>0.1371</code>, round to an integer in <code>[-7, 7]</code>, and multiply back to see what the model reads at runtime:</p>
+<ul>
+<li><code>-0.18 / 0.1371 = -1.31</code> rounds to <code>-1</code> → <code>-0.137</code> (error <code>0.043</code>)</li>
+<li><code>0.04 / 0.1371 = 0.29</code> rounds to <code>0</code> → <code>0.000</code> (wiped out!)</li>
+<li><code>0.12 / 0.1371 = 0.88</code> rounds to <code>1</code> → <code>0.137</code> (error <code>0.017</code>)</li>
+<li><code>0.96 / 0.1371 = 7.00</code> rounds to <code>7</code> → <code>0.960</code> (exact)</li>
+</ul>
+<p>One big outlier (<code>0.96</code>) stretched the ruler for every neighbor. As a result, <code>0.04</code> vanished to zero, and subtle gaps between small weights collapsed. In real transformers, peak weights routinely sit 5x to 10x above the median weight magnitude (<code>median(|w|)</code>). Naive per-tensor INT4 crushes the dense middle of the matrix, and that’s why modern tools replaced it with block-scaled formats.</p>
+<p>Think of hardware-store part bins with shared unit labels. A good shop doesn’t dump tiny watch screws and heavy steel anchor bolts into one tub measured in whole inches. Instead, it sorts parts into small bins—say, 32 weights per bin—and stamps one scale label on each bin.</p>
+<p>A bin holding <code>[-0.18, 0.04, 0.12]</code> gets a fine ruler (<code>0.18 / 7 = 0.0257</code>). Now <code>0.04</code> rounds to <code>2 * 0.0257 = 0.051</code> instead of zero. The bin holding <code>0.96</code> carries its own wider label without hurting any other bin. You pay only a tiny bit of extra storage for each bin’s scale tag.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Wrong Way: Naive Per-Tensor INT4</div><p>Uses one global <code>max(|W|) / 7</code> scale across a whole matrix. One extreme weight stretches the step size for thousands of normal weights, crushing small values to zero and spiking loss.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Right Way: Block-Scaled 4-Bit (GGUF / MXFP4)</div><p>Splits weights into 32-element blocks, each with its own compact local scale (16-bit or 8-bit). Outliers stay isolated in their own bin, keeping 4-bit quality close to FP16 at ~0.55–0.65 GB per billion weights.</p></div></div>
+
+<h3 id="navigating-20252026-quantization-formats">Navigating 2025–2026 Quantization Formats</h3>
+<p>By 2025–2026, post-training quantization (PTQ)—shrinking weights after training without retraining—moved past ad-hoc integer rounding into hardware-native formats. On Hopper and Ada GPUs, <code>FP8</code> became the near-lossless default (<code>~1 GB</code> per billion weights). On 7B–8B models, it adds roughly <code>+0.001</code> to perplexity (a standard score of how surprised a model is by test text; lower is better).</p>
+<p>On laptops, CPUs, and Apple Silicon, <code>GGUF</code> k-quants like <code>Q4_K_M</code> lead local runs. Unlike older flat 32-weight blocks, <code>Q4_K_M</code> packs 256-weight super-blocks made of eight 32-weight sub-blocks (<code>~4.5</code> bits per weight base). Keeping sensitive tensors like attention <code>Wv</code> and MLP <code>W2</code> at 6-bit precision brings the overall average to roughly <code>4.8–4.9</code> bits per weight.</p>
+<p>On standard datacenter GPUs, <code>AWQ</code> (Activation-Aware Weight Quantization) shields the tiny fraction of weight channels hit by big activations. <code>GPTQ</code> takes another angle, tweaking nearby weights layer by layer to absorb rounding error.</p>
+<p>The newest hardware standard is the Open Compute Project’s MicroXcaling (MX) Specification v1.1.0 (October 2026). <code>MXFP4</code> packs 32 four-bit <code>E2M1</code> float values (<code>0, 0.5, 1, 1.5, 2, 3, 4, 6</code> and their negatives) behind one 8-bit <code>UE8M0</code> power-of-two scale. Sharing one 8-bit scale across 32 weights adds <code>8 / 32 = 0.25</code> bits per weight, giving an exact footprint of <code>4.25</code> bits per value.</p>
+<p>Unlike uniform integers, <code>E2M1</code> puts tight steps near zero (<code>0.5, 1.0, 1.5, 2.0</code>) and wider steps at the tails (<code>3, 4, 6</code>). That spacing matches the bell-shaped spread of trained transformer weights.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Format</th>
+<th scope="col" style="text-align: left;">Footprint per 1B Weights</th>
+<th scope="col" style="text-align: left;">Hardware Target</th>
+<th scope="col" style="text-align: left;">Outlier Handling</th>
+<th scope="col" style="text-align: left;">Perplexity Impact (7B–8B)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">FP16 / BF16</td>
+<td style="text-align: left;"><code>~2.0 GB</code></td>
+<td style="text-align: left;">Modern GPUs (baseline)</td>
+<td style="text-align: left;">Full range per weight</td>
+<td style="text-align: left;"><code>0.000</code> (baseline)</td>
+</tr>
+<tr>
+<td style="text-align: left;">FP8 / INT8</td>
+<td style="text-align: left;"><code>~1.0 GB</code></td>
+<td style="text-align: left;">Hopper / Ada GPUs</td>
+<td style="text-align: left;">Fine-grained or per-channel scales</td>
+<td style="text-align: left;"><code>~+0.001</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">GGUF Q4_K_M</td>
+<td style="text-align: left;"><code>~0.55–0.65 GB</code></td>
+<td style="text-align: left;">Local CPUs &amp; Apple Silicon</td>
+<td style="text-align: left;">256-weight super-blocks (8x32 sub-blocks); 6-bit sensitive layers</td>
+<td style="text-align: left;"><code>~+0.02</code> to <code>+0.0535</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">AWQ / GPTQ</td>
+<td style="text-align: left;"><code>~0.55–0.65 GB</code></td>
+<td style="text-align: left;">Standard GPUs (Marlin kernel)</td>
+<td style="text-align: left;">Activation-protected channels / error repair</td>
+<td style="text-align: left;"><code>~+0.05</code> to <code>+0.15</code> (calibration-dependent)</td>
+</tr>
+<tr>
+<td style="text-align: left;">OCP MXFP4</td>
+<td style="text-align: left;"><code>~0.53–0.55 GB</code> (<code>4.25</code> b/val)</td>
+<td style="text-align: left;">Blackwell / RTX 50-series</td>
+<td style="text-align: left;">32-weight <code>E2M1</code> + 8-bit <code>UE8M0</code> exponent</td>
+<td style="text-align: left;">Near-lossless with rotation PTQ</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two practical systems lessons sit behind that table. First, fewer bits don’t automatically mean faster text—unpacking speed matters too. On H200-class hardware, fallback 4-bit code stalls around <code>68–70</code> tokens per second. Using Marlin (a fast GPU 4-bit unpacking kernel), AWQ reaches roughly <code>741</code> tokens per second, and Marlin-GPTQ hits about <code>712</code> tokens per second.</p>
+<p>Second, power-of-two <code>UE8M0</code> scales in raw MXFP4 can only jump in doubles (<code>0.25</code>, <code>0.5</code>, <code>1.0</code>). Imagine a 32-weight block whose largest value sits at <code>1.9</code>. Pick a scale that fits <code>1.9</code> cleanly and you’ll waste nearly half the grid on empty space. Pick the next step down and the peak clips hard at <code>6.0 * scale</code>.</p>
+<p>In 2025, Egiazarian et al.’s Micro-Rotated-GPTQ (MR-GPTQ) solved that dilemma with block-wise Hadamard rotations. Think of one sharp spike sticking out of a 32-weight block like a lump of sugar in batter. Instead of flipping individual signs, a Hadamard transform multiplies the 32-weight vector by a fast reversible mixing matrix (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_{32} / \sqrt{32}"><mrow><msub><mi>H</mi><mn>32</mn></msub><mo>/</mo><msqrt><mn>32</mn></msqrt></mrow></math>) built from <code>+1</code> and <code>-1</code> entries.</p>
+<p>That matrix multiply mixes weighted sums and differences across all 32 slots, spreading a peak of height <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="M"><mrow><mi>M</mi></mrow></math> down to roughly <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="M / \sqrt{32}"><mrow><mi>M</mi><mo>/</mo><msqrt><mn>32</mn></msqrt></mrow></math> before rounding. Applying the matching transform to incoming activations cancels out cleanly during inference: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(x H)(H^T w) = x w"><mrow><mo>(</mo><mi>x</mi><mi>H</mi><mo>)</mo><mo>(</mo><msup><mi>H</mi><mi>T</mi></msup><mi>w</mi><mo>)</mo><mo>=</mo><mi>x</mi><mi>w</mi></mrow></math>. On NVIDIA B200, MR-GPTQ delivered up to <code>3.6x</code> faster individual layers (<code>2.2x</code> faster end-to-end) than FP16. On an RTX 5090, it hit up to <code>6x</code> faster layers (<code>4x</code> faster end-to-end).</p>
+<h3 id="running-quantization-on-harborlog-tinygpt-in-pure-numpy">Running Quantization on HarborLog TinyGPT in Pure NumPy</h3>
+<p>Tomas Novak and Mei-Ling Zhou load the trained FP32 <code>HarborLog TinyGPT</code> checkpoint (<code>harborlog_tinygpt_ckpt.npz</code>, <code>52,643</code> weights, <code>210.6 KB</code> in <code>float32</code>, baseline val loss <code>0.6028</code>). You can test all four quantization schemes on it in pure NumPy.</p>
+<p>Production stacks (<code>GGUF Q4_K_M</code>, <code>AWQ</code>, <code>GPTQ</code>, <code>MXFP4</code>) usually keep token embeddings (<code>W_tok</code>) and the output head (<code>W_lm</code>) at higher precision like <code>FP16</code> or 6-bit. Our script quantizes all fifteen 2D matrices—including <code>W_tok</code>, <code>W_pos</code>, and <code>W_lm</code> (about one-sixth of TinyGPT’s weights)—to keep the test uniform. The 899 one-dimensional biases and <a class="glossary-term" href="glossary.html#term-layernorm" data-term="LayerNorm" data-def="A normalization step that rescales each token&#x27;s feature vector to stable mean and variance before entering attention or MLP sublayers, keeping activations and gradients well behaved across depth.">LayerNorm</a> vectors stay in <code>float32</code>.</p>
+<p>Read <code>quant_per_tensor</code> and <code>quant_block_int4</code> in <code>companion/ch08/quantize_and_lora.py</code>:</p>
+<p><strong>Listing 8.1 — <code>ch08/quantize_and_lora.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">quant_per_tensor</span><span class="p">(</span>
+    <span class="n">w</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">bits</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Symmetric per-tensor INT8/INT4 quantize + dequantize."""</span>
+    <span class="n">qmax</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="p">(</span><span class="n">bits</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span> <span class="o">-</span> <span class="mi">1</span>  <span class="err">①</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">w</span><span class="p">)))</span> <span class="o">/</span> <span class="n">qmax</span> <span class="o">+</span> <span class="mf">1e-12</span>  <span class="err">②</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">w</span> <span class="o">/</span> <span class="n">scale</span><span class="p">),</span> <span class="o">-</span><span class="n">qmax</span><span class="p">,</span> <span class="n">qmax</span><span class="p">)</span>
+    <span class="n">deq</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">n_bytes</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="n">bits</span> <span class="o">/</span> <span class="mf">8.0</span><span class="p">))</span> <span class="o">+</span> <span class="mi">4</span>  <span class="err">③</span>
+    <span class="k">return</span> <span class="n">deq</span><span class="p">,</span> <span class="n">n_bytes</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">quant_block_int4</span><span class="p">(</span>
+    <span class="n">w</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">block_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">32</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""32-weight block-scaled INT4 with FP16 block scales."""</span>
+    <span class="n">flat</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">pad</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">flat</span><span class="p">))</span> <span class="o">%</span> <span class="n">block_size</span>  <span class="err">①</span>
+    <span class="k">if</span> <span class="n">pad</span><span class="p">:</span>
+        <span class="n">flat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">flat</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">pad</span><span class="p">))</span>
+    <span class="n">blocks</span> <span class="o">=</span> <span class="n">flat</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">block_size</span><span class="p">)</span>
+    <span class="n">scales</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">blocks</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">/</span> <span class="mf">7.0</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">s32</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">scales</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="mf">1e-12</span><span class="p">)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">blocks</span> <span class="o">/</span> <span class="n">s32</span><span class="p">),</span> <span class="o">-</span><span class="mi">7</span><span class="p">,</span> <span class="mi">7</span><span class="p">)</span>
+    <span class="n">deq</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">*</span> <span class="n">s32</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)[:</span> <span class="n">w</span><span class="o">.</span><span class="n">size</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="c1"># Full padded 32-weight blocks: 16 B data + 2 B FP16 scale</span>
+    <span class="n">n_bytes</span> <span class="o">=</span> <span class="n">blocks</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">block_size</span> <span class="o">//</span> <span class="mi">2</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>  <span class="err">③</span>
+    <span class="k">return</span> <span class="n">deq</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">n_bytes</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>qmax = (1 &lt;&lt; (bits - 1)) - 1</code> sets the signed ceiling (<code>127</code> for INT8, <code>7</code> for INT4). In <code>quant_block_int4</code>, <code>pad</code> pads the flat weight count up to a multiple of <code>32</code>.</li>
+<li><span class="code-ann-badge">2</span> Per-tensor INT4 sets one global scale for the whole matrix. <code>quant_block_int4</code> computes one compact <code>float16</code> scale per 32-weight block, then guards against zero-block <code>float16</code> underflow <em>after</em> casting back to <code>float32</code> so empty blocks don’t divide by zero into <code>NaN</code>.</li>
+<li><span class="code-ann-badge">3</span> Both functions count exact serialized bytes: per-tensor adds one 4-byte scale, while block INT4 counts full padded 32-weight blocks (<code>16</code> bytes of packed 4-bit weights plus <code>2</code> bytes of FP16 scale per block).</li>
+</ul>
+<p>Next, inspect <code>quant_mxfp4</code> right below it. Notice how OCP MXFP4 swaps integer steps for the 15-level <code>E2M1</code> grid and 8-bit <code>UE8M0</code> scales:</p>
+<p><strong>Listing 8.2 — <code>ch08/quantize_and_lora.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">quant_mxfp4</span><span class="p">(</span>
+    <span class="n">w</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">block_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">32</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Simulate OCP MXFP4 (E2M1 + shared UE8M0 scale)."""</span>
+    <span class="n">flat</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">pad</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">flat</span><span class="p">))</span> <span class="o">%</span> <span class="n">block_size</span>
+    <span class="k">if</span> <span class="n">pad</span><span class="p">:</span>
+        <span class="n">flat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">flat</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">pad</span><span class="p">))</span>
+    <span class="n">blocks</span> <span class="o">=</span> <span class="n">flat</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">block_size</span><span class="p">)</span>
+    <span class="n">amax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">blocks</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="mf">1e-12</span>
+    <span class="p">)</span>
+    <span class="n">exp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="n">amax</span><span class="p">))</span> <span class="o">-</span> <span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">127.0</span><span class="p">,</span> <span class="mf">127.0</span>
+    <span class="p">)</span>  <span class="err">①</span>
+    <span class="n">scales</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">power</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">exp</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">normed</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">blocks</span> <span class="o">/</span> <span class="n">scales</span><span class="p">,</span> <span class="o">-</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">)</span>
+    <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">normed</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">-</span> <span class="n">E2M1_GRID</span><span class="p">),</span> <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span>
+    <span class="p">)</span>  <span class="err">②</span>
+    <span class="n">deq</span> <span class="o">=</span> <span class="p">(</span><span class="n">E2M1_GRID</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">*</span> <span class="n">scales</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)[:</span> <span class="n">w</span><span class="o">.</span><span class="n">size</span><span class="p">]</span>
+    <span class="c1"># Full padded 32-weight blocks: 16 B data + 1 B UE8M0 scale</span>
+    <span class="n">n_bytes</span> <span class="o">=</span> <span class="n">blocks</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">block_size</span> <span class="o">//</span> <span class="mi">2</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">deq</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">n_bytes</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>np.floor(np.log2(amax)) - 2.0</code> aligns the power-of-two scale to <code>E2M1</code>’s top exponent (<code>emax = 2</code>), clamped to <code>UE8M0</code>’s 8-bit <code>[-127, 127]</code> range.<sup class="fn-ref" id="fnref-ch08-making-giants-small-and-fast-quantiz-2"><a href="#fn-ch08-making-giants-small-and-fast-quantiz-2" role="doc-noteref">2</a></sup> Rather than doubling the scale and halving precision for the entire block, OCP’s formula intentionally clips peaks in <code>(6.0, 8.0) * scale</code> (up to <code>25%</code> of peak height).</li>
+<li><span class="code-ann-badge">2</span> Each scaled weight snaps to its closest neighbor on <code>E2M1_GRID</code> (<code>0, 0.5, 1, 1.5, 2, 3, 4, 6</code> and their negatives), packing each padded 32-weight block into <code>17</code> bytes (<code>16</code> data + <code>1</code> scale).</li>
+</ul>
+<p>Run <code>companion/ch08/quantize_and_lora.py</code> under <code>COMPANION_SEED=42</code> and read the captured log. We’ll walk through the bottom LoRA lines in <a class="xref" href="#sec-lora-and-distillation" title="Adapting and Distilling Models: LoRA Overlays and Small Students">Section 8.2</a>:</p>
+<div class="codehilite"><pre><span></span><code>=== Quantization on HarborLog TinyGPT (52,643) ===
+FP32 baseline    |  210.6 KB (1.00x) | val=0.6028 (+0.0000)
+INT8 per-tensor  |   55.4 KB (3.80x) | val=0.6039 (+0.0011)
+Naive INT4       |   29.5 KB (7.13x) | val=0.8150 (+0.2122)
+Block-32 INT4    |   32.7 KB (6.44x) | val=0.6767 (+0.0739)
+MXFP4 E2M1       |   31.1 KB (6.77x) | val=0.7188 (+0.1160)
+Peak/median(|w|) outliers: W_pos=7.6x, b1_W2=6.9x
+
+=== Rank-4 LoRA Adaptation (Frozen Base W_0) ===
+Trainable LoRA params: 1,536 / 52,643 (2.92%)
+LoRA finite-diff max err (f64): 6.54e-11
+Alert bulletin loss: 2.3198 -&gt; 0.2965 (delta=-2.0233)
+Base HarborLog val loss after merge: 2.3900 (baseline 0.6028)
+Merge check max|unmerged - merged| = 1.03e-05 (zero extra ops)
+Adapted sample: [18:00] NORTH PIER | rogue squall 42 kt | storm surge | Tomas Novak: warning rocket fired; ba
+</code></pre></div>
+
+<p>Look closely at the five quantization rows, plotted together in the quantization trade-off chart below:</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch08-quantization_tradeoff.svg" alt="Scatter plot of HarborLog TinyGPT serialized checkpoint size in KB against validation cross-entropy loss, showing INT8 near the FP32 baseline at 55.4 KB, block-32 INT4 at 32.7 KB with 0.6767 loss, MXFP4 at 31.1 KB with 0.7188 loss, and naive per-tensor INT4 degrading sharply to 0.8150 at 29.5 KB." /><figcaption>Figure 8.2: HarborLog TinyGPT size (KB) vs. validation loss across FP32, INT8, naive INT4, block-32 INT4, and MXFP4.</figcaption></figure>
+
+<p>Every systems trade-off from our table shows up inside our 52,643-weight model. Per-tensor INT8 shrinks the checkpoint <code>3.80x</code> (<code>210.6 KB</code> down to <code>55.4 KB</code>) while moving validation loss by only <code>+0.0011</code> (<code>0.6028</code> to <code>0.6039</code>). Even one global ruler holds up when you’ve got 255 integer rungs (<code>-127</code> to <code>+127</code>).</p>
+<p>Drop straight to naive per-tensor INT4, though, and quality breaks. The file shrinks <code>7.13x</code> to <code>29.5 KB</code>, yet validation loss jumps by <code>+0.2122</code> to <code>0.8150</code>. Peak weights in <code>W_pos</code> (<code>7.6x</code>) and <code>b1_W2</code> (<code>6.9x</code>) tower over each matrix’s median weight magnitude (<code>median(|w|)</code>). Those spikes starve normal weights of precision.</p>
+<p>Block-32 INT4 fixes most of that collapse for a tiny memory bill. You pay <code>3.2 KB</code> for per-block FP16 scales, bringing the file to <code>32.7 KB</code> (<code>6.44x</code> smaller than FP32). That cuts naive INT4’s loss penalty by roughly two-thirds, landing at <code>0.6767</code> (<code>+0.0739</code>).</p>
+<p>Raw round-to-nearest MXFP4 E2M1 trims size further to <code>31.1 KB</code> (<code>6.77x</code> smaller) by halving scale storage to 1 byte per block. It lands at <code>0.7188</code> (<code>+0.1160</code>) for two reasons. OCP’s <code>floor(log2)</code> scale clips top-octave peaks up to <code>25%</code>, and <code>E2M1</code>’s coarse outer rungs (<code>3, 4, 6</code>) add extra rounding error. That measured gap shows why production MXFP4 pairs microscaling with Hadamard rotations like MR-GPTQ.</p>
+<p>Compare those results on the same perplexity scale (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\exp(\text{loss})"><mrow><mi mathvariant="normal">exp</mi><mo>(</mo><mtext>loss</mtext><mo>)</mo></mrow></math>) as our 7B–8B table. On <code>HarborLog TinyGPT</code>, Block-32 INT4 lifts validation perplexity from <code>1.83</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\exp(0.6028)"><mrow><mi mathvariant="normal">exp</mi><mo>(</mo><mn>0.6028</mn><mo>)</mo></mrow></math>) to <code>1.97</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\exp(0.6767)"><mrow><mi mathvariant="normal">exp</mi><mo>(</mo><mn>0.6767</mn><mo>)</mo></mrow></math>)—a <code>+0.14</code> perplexity jump (<code>+0.0739</code> nats). By contrast, 7B–32B models absorb <code>Q4_K_M</code> with only <code>+0.02</code> to <code>+0.0535</code> perplexity change (under <code>0.01</code> nats on subword vocabularies). Our 52,643-weight character model has almost zero slack. Billion-parameter matrices have wide redundant capacity that absorbs small rounding noise smoothly.</p>
+<p>Quantization shrinks a frozen model’s file size and speeds up each token, yet it won’t change the model’s habits. Say your team downloads an open-weight 8B or 32B file for private harbor logs. How can you adapt a giant model by training under 0.1% of its weights—and pay zero extra serving latency?</p>
+<h2 id="sec-lora-and-distillation">8.2 Adapting and Distilling Models: LoRA Overlays and Small Students</h2>
+<p>Shrinking weights with 4-bit quantization cuts serving cost, yet a quantized model still behaves identically to the base file you downloaded. What happens when your team wants that model to follow strict maritime dispatch templates or internal ticket schemas?</p>
+<p>The naive path is full fine-tuning: unfreeze every weight and run Chapter 6’s AdamW loop on your domain data. On <code>HarborLog TinyGPT</code>, that takes seconds. Scale up to a 70-billion-parameter model, and the memory bill explodes.</p>
+<p>Holding FP16 weights alone takes <code>140 GB</code>. Mixed-precision AdamW also keeps FP16 gradients (<code>140 GB</code>), an FP32 master copy of the weights (<code>280 GB</code>), and Chapter 6’s two FP32 moment arrays (<code>m</code> and <code>v</code>, <code>560 GB</code>). That adds up to roughly <code>1,120 GB</code> (<code>16</code> bytes per weight) before running a single batch. Worse, if five teams need custom versions, you’ll end up storing five separate <code>140 GB</code> files.</p>
+<h3 id="transparent-tracing-paper-overlays-how-lora-works">Transparent Tracing-Paper Overlays: How LoRA Works</h3>
+<p>Modern teams skip that bill with <strong>Low-Rank Adaptation (LoRA)</strong>. It freezes the original weight matrix <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_0"><mrow><msub><mi>W</mi><mn>0</mn></msub></mrow></math> and learns a small update from two thin matrices, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="A"><mrow><mi>A</mi></mrow></math>. Their product $B A$ has a small inner rank <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> far below the matrix width.</p>
+<p>Picture a master blueprint (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_0"><mrow><msub><mi>W</mi><mn>0</mn></msub></mrow></math>) locked under glass. You don’t redraw the whole building for every small remodel. Instead, you tape transparent tracing paper on top and sketch only the edits (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta W = s \cdot B A"><mrow><mi>Δ</mi><mi>W</mi><mo>=</mo><mi>s</mi><mo>·</mo><mi>B</mi><mi>A</mi></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="s = \alpha / r"><mrow><mi>s</mi><mo>=</mo><mi>α</mi><mo>/</mo><mi>r</mi></mrow></math>). During training, the base blueprint doesn’t change. Only the ink marks on the tracing paper update.</p>
+<p>Back in Chapter 5, you saw how every matrix in a transformer block reshapes vectors in geometric space. LoRA applies that same geometry to weight updates. Take one <code>48 x 48</code> attention matrix like <code>Wq</code> in <code>HarborLog TinyGPT</code>. Updating every cell gives you <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="48 \times 48 = 2,304"><mrow><mn>48</mn><mo>×</mo><mn>48</mn><mo>=</mo><mn>2</mn><mo>,</mo><mn>304</mn></mrow></math> free dials. Locking the update to rank <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r = 4"><mrow><mi>r</mi><mo>=</mo><mn>4</mn></mrow></math> squeezes the change through a 4-dimensional bottleneck:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="W_{\text{eff}} = W_0 + \frac{\alpha}{r}(B A)"><mrow><msub><mi>W</mi><mtext>eff</mtext></msub><mo>=</mo><msub><mi>W</mi><mn>0</mn></msub><mo>+</mo><mfrac><mi>α</mi><mi>r</mi></mfrac><mo>(</mo><mi>B</mi><mi>A</mi><mo>)</mo></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math> has shape <code>(48, 4)</code> (<code>192</code> weights) and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="A"><mrow><mi>A</mi></mrow></math> has shape <code>(4, 48)</code> (<code>192</code> weights). That totals <code>384</code> trainable weights—a <code>6x</code> cut on one tiny matrix.</p>
+<h3 id="scaling-lora-from-tinygpt-to-175b-models">Scaling LoRA From TinyGPT to 175B Models</h3>
+<p>Why do those savings explode on giant models? Two effects multiply together. First, on one square <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d \times d"><mrow><mi>d</mi><mo>×</mo><mi>d</mi></mrow></math> matrix, the trainable share is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{2 d r}{d^2} = \frac{2r}{d}"><mrow><mfrac><mrow><mn>2</mn><mi>d</mi><mi>r</mi></mrow><msup><mi>d</mi><mn>2</mn></msup></mfrac><mo>=</mo><mfrac><mrow><mn>2</mn><mi>r</mi></mrow><mi>d</mi></mfrac></mrow></math>. Scaling width <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d"><mrow><mi>d</mi></mrow></math> from <code>48</code> to <code>12,288</code> (as in GPT-3 175B) at rank <code>r = 4</code> cuts trainable weights by <code>1,536x</code> per adapted matrix (<code>8 / 12,288</code>).</p>
+<p>Second, teams adapt only select matrices—such as <code>Wq</code> and <code>Wv</code> across all 96 layers—while leaving <code>Wk</code>, <code>Wo</code>, the wide <code>4d</code> MLP matrices, and embeddings untouched. Across the full 175B model, those combined savings drop trainable weights to roughly <code>18 million</code> (about <code>10,000x</code> smaller) and cut GPU training memory by roughly <code>3x</code>. For 16-bit base weights, you can also fold $B A$ straight back into <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_0"><mrow><msub><mi>W</mi><mn>0</mn></msub></mrow></math> before serving for zero extra latency.<sup class="fn-ref" id="fnref-ch08-making-giants-small-and-fast-quantiz-3"><a href="#fn-ch08-making-giants-small-and-fast-quantiz-3" role="doc-noteref">3</a></sup></p>
+<h3 id="getting-lora-initialization-right">Getting LoRA Initialization Right</h3>
+<p>One startup detail separates a working LoRA adapter from a broken one. If you fill both <code>B</code> and <code>A</code> with random numbers, step 0 dumps random noise into your pretrained model and scrambles it before training starts.</p>
+<p>If you set both <code>B</code> and <code>A</code> to zero, both slopes (<code>dB</code> and <code>dA</code>) collapse to zero on step 1, so the weights never move. The clean fix sets <code>B</code> to all zeros and <code>A</code> to small Gaussian noise. On step 0, <code>B @ A</code> equals zero, leaving the base model untouched. On step 1, <code>dB</code> multiplies by non-zero <code>A</code>, waking up <code>B</code> so <code>A</code> starts learning on step 2.</p>
+<h3 id="pure-numpy-rank-4-lora-and-zero-latency-merging">Pure-NumPy Rank-4 LoRA and Zero-Latency Merging</h3>
+<p>Read <code>init_lora_adapters</code> and <code>merge_lora_weights</code> in <code>companion/ch08/quantize_and_lora.py</code>. We freeze all <code>52,643</code> base weights of <code>HarborLog TinyGPT</code>. Then we attach rank-4 adapters (<code>alpha = 8.0</code>, <code>scale = 2.0</code>) to four attention matrices (<code>b0_Wq</code>, <code>b0_Wv</code>, <code>b1_Wq</code>, <code>b1_Wv</code>):</p>
+<p><strong>Listing 8.3 — <code>ch08/quantize_and_lora.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">init_lora_adapters</span><span class="p">(</span>
+    <span class="n">base_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">SEED</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="p">:</span> <span class="nb">type</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Init LoRA B=0 (d_in, r) and A~N (r, d_out) overlays."""</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">dt</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">adapters</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">LORA_TARGETS</span><span class="p">:</span>
+        <span class="n">d_in</span><span class="p">,</span> <span class="n">d_out</span> <span class="o">=</span> <span class="n">base_params</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">mat_b</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">d_in</span><span class="p">,</span> <span class="n">rank</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dt</span><span class="p">)</span>  <span class="err">①</span>
+        <span class="n">mat_a</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+            <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d_in</span><span class="p">),</span> <span class="p">(</span><span class="n">rank</span><span class="p">,</span> <span class="n">d_out</span><span class="p">)</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dt</span><span class="p">)</span>  <span class="err">②</span>
+        <span class="n">adapters</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">mat_b</span><span class="p">,</span> <span class="n">mat_a</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">adapters</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Fill <code>mat_b</code> (<code>d_in, rank</code>) with zeros so step 0 matches the frozen base model exactly.</li>
+<li><span class="code-ann-badge">2</span> Fill <code>mat_a</code> (<code>rank, d_out</code>) with small Gaussian noise so gradients flow into <code>mat_b</code> on step 1.</li>
+</ul>
+<p>Once training ends, folding the edits straight into a copy of the base weights takes one line of matrix math:</p>
+<p><strong>Listing 8.4 — <code>ch08/quantize_and_lora.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">merge_lora_weights</span><span class="p">(</span>
+    <span class="n">base_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">adapters</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]],</span>
+    <span class="n">scale</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Fold s * (B @ A) straight into frozen W_0."""</span>
+    <span class="n">merged</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">base_params</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">mb</span><span class="p">,</span> <span class="n">ma</span><span class="p">)</span> <span class="ow">in</span> <span class="n">adapters</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">dt</span> <span class="o">=</span> <span class="n">merged</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span>
+        <span class="n">merged</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">merged</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">+</span> <span class="n">dt</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">mb</span> <span class="o">@</span> <span class="n">ma</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="k">return</span> <span class="n">merged</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Add <code>scale * (mb @ ma)</code> straight into <code>W_0</code>. After merging, serving runs one normal matrix multiply <code>x @ W_merged</code> with zero extra runtime ops.</li>
+</ul>
+<p>How do we get exact slopes for <code>B</code> and <code>A</code> without rewriting Chapter 5’s backprop? Since <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_{\text{eff}} = W_0 + s (B A)"><mrow><msub><mi>W</mi><mtext>eff</mtext></msub><mo>=</mo><msub><mi>W</mi><mn>0</mn></msub><mo>+</mo><mi>s</mi><mo>(</mo><mi>B</mi><mi>A</mi><mo>)</mo></mrow></math>, <code>model.backward(cache)</code> already returns <code>g_eff</code>. Basic matrix chain rules project <code>g_eff</code> onto <code>B</code> and <code>A</code> inside <code>train_lora</code>:<sup class="fn-ref" id="fnref-ch08-making-giants-small-and-fast-quantiz-4"><a href="#fn-ch08-making-giants-small-and-fast-quantiz-4" role="doc-noteref">4</a></sup></p>
+<p><strong>Listing 8.5 — <code>ch08/quantize_and_lora.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">steps</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">xb</span><span class="p">,</span> <span class="n">yb</span> <span class="o">=</span> <span class="n">sample_batch</span><span class="p">(</span><span class="n">data_ids</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">ctx_len</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">params</span> <span class="o">=</span> <span class="n">merge_lora_weights</span><span class="p">(</span>
+            <span class="n">base_params</span><span class="p">,</span> <span class="n">adapters</span><span class="p">,</span> <span class="n">scale</span>
+        <span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">forward_loss</span><span class="p">(</span><span class="n">xb</span><span class="p">,</span> <span class="n">yb</span><span class="p">)</span>
+        <span class="n">grads</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="n">cache</span><span class="p">)</span>  <span class="err">①</span>
+        <span class="n">b1c</span><span class="p">,</span> <span class="n">b2c</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">b1</span> <span class="o">**</span> <span class="n">step</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">b2</span> <span class="o">**</span> <span class="n">step</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">mb</span><span class="p">,</span> <span class="n">ma</span><span class="p">)</span> <span class="ow">in</span> <span class="n">adapters</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">g_eff</span> <span class="o">=</span> <span class="n">grads</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+            <span class="n">db</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">g_eff</span> <span class="o">@</span> <span class="n">ma</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>  <span class="err">②</span>
+            <span class="n">da</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">mb</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">g_eff</span><span class="p">)</span>  <span class="err">③</span>
+            <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="p">(</span><span class="n">mat</span><span class="p">,</span> <span class="n">g</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(((</span><span class="n">mb</span><span class="p">,</span> <span class="n">db</span><span class="p">),</span> <span class="p">(</span><span class="n">ma</span><span class="p">,</span> <span class="n">da</span><span class="p">))):</span>
+                <span class="n">m_st</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="n">b1</span> <span class="o">*</span> <span class="n">m_st</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">idx</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">b1</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+                <span class="p">)</span>
+                <span class="n">v_st</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="n">b2</span> <span class="o">*</span> <span class="n">v_st</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">idx</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">b2</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">g</span> <span class="o">*</span> <span class="n">g</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">mh</span> <span class="o">=</span> <span class="n">m_st</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">idx</span><span class="p">]</span> <span class="o">/</span> <span class="n">b1c</span>
+                <span class="n">vh</span> <span class="o">=</span> <span class="n">v_st</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">idx</span><span class="p">]</span> <span class="o">/</span> <span class="n">b2c</span>
+                <span class="n">mat</span> <span class="o">-=</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">lr</span><span class="p">)</span> <span class="o">*</span> <span class="n">mh</span> <span class="o">/</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">vh</span><span class="p">)</span> <span class="o">+</span> <span class="n">eps</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Run our verified <code>TinyGPT</code> backward pass to get <code>g_eff</code>, the loss slope on each adapted matrix.</li>
+<li><span class="code-ann-badge">2</span> Compute <code>db = scale * (g_eff @ ma.T)</code>, matching shape <code>(d_in, rank)</code>.</li>
+<li><span class="code-ann-badge">3</span> Compute <code>da = scale * (mb.T @ g_eff)</code>, matching shape <code>(rank, d_out)</code>, and update only <code>mb</code> and <code>ma</code> with Adam while <code>base_params</code> stays frozen.</li>
+</ul>
+<p>Look back at the bottom half of our captured <code>quantize_and_lora.py</code> log from <a class="xref" href="#sec-quantization" title="Shrinking Weights Without Losing the Plot: Quantization From FP8 to MXFP4">Section 8.1</a> (<code>COMPANION_SEED=42</code>). Our <code>float64</code> finite-difference <a class="glossary-term" href="glossary.html#term-gradient" data-term="Gradient" data-def="The local slope of the loss with respect to each model weight, telling you which direction points uphill and how steeply nudging that weight changes the error.">gradient</a> check clears at <code>6.54e-11</code>, confirming those two slope lines to eleven decimals.</p>
+<p>Training only <code>1,536</code> LoRA weights (<code>2.92%</code> of the model) for 80 steps on Tomas’s severe-weather alerts drops target loss from <code>2.3198</code> to <code>0.2965</code> (<code>-2.0233</code> nats). Note that both scores measure fast in-distribution fit on the same 48-line synthetic alert set rather than held-out generalization. Given <code>[18:00] NORTH PIER |</code>, the adapted model writes crisp storm alerts (<code>rogue squall 42 kt | storm surge | Tomas Novak: warning rocket fired; ba</code>).</p>
+<p>Now check the merge proof: <code>max|unmerged - merged| = 1.03e-05</code>. The two-branch pass <code>x @ W_0 + scale * ((x @ B) @ A)</code> matches the merged matrix <code>x @ W_merged</code> to <code>float32</code> rounding noise. You pay zero extra latency at serving time.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Narrow LoRA Overwrites General Fluency</div><div class="callout-body"><p>Look honestly at one more line in our captured output. After 80 aggressive steps on storm alerts alone, <code>Base HarborLog val loss after merge</code> jumped from <code>0.6028</code> to <code>2.3900</code>. Freezing <code>97.08%</code> of weights can’t stop a strong adapter from pulling replies toward one narrow template. Production teams curb that drift two ways. Mix <code>10%–20%</code> general replay data into fine-tuning batches before merging, or keep <code>W_0</code> unmerged and swap tiny task adapters per request.</p></div></aside>
+
+<h3 id="knowledge-distillation-teaching-small-students-from-giant-teachers">Knowledge Distillation: Teaching Small Students From Giant Teachers</h3>
+<p>LoRA trims the cost of <em>adapting</em> a large model, yet it doesn’t shrink the base weight count. Merge a rank-4 adapter into a 70B file, and you’ll still serve 70 billion weights per token. To build a truly compact 3B or 8B dense model, teams use <strong><a class="glossary-term" href="glossary.html#term-knowledge-distillation" data-term="Knowledge distillation" data-def="Training a compact student model to imitate the output distributions or reasoning traces of a larger teacher model, transferring capability at a fraction of serving cost.">knowledge distillation</a></strong>. A smaller student model trains on a larger teacher’s probability curves or outputs instead of raw text alone.</p>
+<p>Why does a teacher speed up learning so sharply? Remember our central thesis: a language model is a next-token probability predictor. Standard training feeds the student a harsh one-hot target—<code>1.00</code> on the single observed next word and <code>0.00</code> on every other word.</p>
+<p>Walk through one short harbor line: <code>"The breakwater lamp stayed ____"</code>. Suppose the logbook’s next word is <code>"steady"</code>. Compare the learning signal under hard labels against a giant teacher’s soft probability curve:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Candidate Next Token</th>
+<th scope="col" style="text-align: left;" class="num">Standard Hard Label</th>
+<th scope="col" style="text-align: left;" class="num">Giant Teacher Soft Probabilities</th>
+<th scope="col" style="text-align: left;">What the Student Learns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>"steady"</code></td>
+<td style="text-align: left;" class="num"><code>1.00</code></td>
+<td style="text-align: left;" class="num"><code>0.58</code></td>
+<td style="text-align: left;">Top expected continuation</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>"bright"</code></td>
+<td style="text-align: left;" class="num"><code>0.00</code></td>
+<td style="text-align: left;" class="num"><code>0.31</code></td>
+<td style="text-align: left;">Strong, plausible runner-up</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>"quiet"</code></td>
+<td style="text-align: left;" class="num"><code>0.00</code></td>
+<td style="text-align: left;" class="num"><code>0.09</code></td>
+<td style="text-align: left;">Valid grammar, weaker fit for a lamp</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>"anchor"</code></td>
+<td style="text-align: left;" class="num"><code>0.00</code></td>
+<td style="text-align: left;" class="num"><code>0.02</code></td>
+<td style="text-align: left;">Nonsense in this slot</td>
+</tr>
+</tbody>
+</table></div>
+<p>Under hard labels, <code>"bright"</code> gets penalized the same as <code>"anchor"</code>. The small student gets zero clue that <code>"bright"</code> nearly fits. A giant teacher already saw trillions of tokens, so it hands the student a full probability curve on every token. Teams often soften that curve with <a class="glossary-term" href="glossary.html#term-temperature" data-term="Temperature" data-def="A positive divisor applied to raw logits right before softmax during decoding: lower values sharpen probabilities toward the top token, while higher values flatten odds toward uniform randomness.">temperature</a> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T &gt; 1"><mrow><mi>T</mi><mo>&gt;</mo><mn>1</mn></mrow></math> (Chapter 6’s weighted-die math) so subtle runner-up odds stand out.</p>
+<p>In 2025–2026 practice, distillation runs in two forms. When a lab owns the teacher’s weights, <a class="glossary-term" href="glossary.html#term-logit" data-term="Logit" data-def="An unnormalized raw score produced by a model for each vocabulary token before softmax converts those scores into probabilities.">logit</a> distillation adds KL divergence (an asymmetric mismatch score between two probability curves) to standard cross-entropy.<sup class="fn-ref" id="fnref-ch08-making-giants-small-and-fast-quantiz-5"><a href="#fn-ch08-making-giants-small-and-fast-quantiz-5" role="doc-noteref">5</a></sup> That penalty pulls the student’s odds toward the teacher’s curve at every step.</p>
+<p>What if you only have generated text, or want to pass on multi-step reasoning habits? Sequence distillation creates millions of teacher completions and reasoning traces. Automated checks filter out bad answers, and a compact student trains on those verified traces.</p>
+<p>Distillation still has an honest limit. A 4B student trained on a 600B teacher can learn clean formatting, sharp code, and strong reasoning habits. Even so, its matrices hold 150x fewer dials. It can’t pack an encyclopedia of rare trivia into 4 billion weights. That’s why small models lean on search or tools for exact facts instead of acting like a database.</p>
+<p>Quantization trims each weight’s bit width, LoRA cuts adaptation cost, and distillation packs giant habits into smaller dense students. Yet every dense model still activates 100% of its weights on every single token. The next design breaks that lockstep by keeping a model vast in RAM while keeping per-token work small.</p>
+<h2 id="sec-mixture-of-experts">8.3 Mixture-of-Experts: Separating Memory Footprint From Per-Token Compute</h2>
+<p>How can a 671-billion-parameter model run as fast per token as a 37-billion-parameter model? It refuses to wake up the whole network for every word.</p>
+<p>In Chapter 5, you built our two-layer <code>HarborLog TinyGPT</code> block. Every token rode the residual express highway through causal <a class="glossary-term" href="glossary.html#term-self-attention" data-term="Self-attention" data-def="A mechanism that lets every token in a sequence compare itself against earlier tokens and blend their information using learned similarity scores rather than fixed positional rules.">self-attention</a> and entered one dense feed-forward network (MLP) (<code>W1</code>, GELU, <code>W2</code>). In large dense transformers, those MLP matrices hold roughly two-thirds of every layer’s weights. Whether the next token is a plain comma or an obscure math symbol, a dense model multiplies through 100% of that giant MLP.</p>
+<p><strong>Mixture-of-Experts (MoE)</strong> breaks that lockstep. An MoE layer swaps one huge dense MLP for several smaller parallel “expert” MLPs built like Chapter 5’s <code>W1/W2</code> block. A tiny router then picks only the top <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> experts to run for each token.</p>
+<h3 id="selective-routing-inside-a-layer-concrete-arithmetic-first">Selective Routing Inside a Layer: Concrete Arithmetic First</h3>
+<p>In Chapter 4, self-attention routed selectively across <em>past tokens</em>, blending only pantry jars whose Keys matched the Query. An MoE router uses that exact dot-product-and-<a class="glossary-term" href="glossary.html#term-softmax" data-term="Softmax" data-def="A mathematical function that exponentiates raw logits and divides by their sum, turning any list of positive or negative scores into a valid probability distribution summing to 1.0.">softmax</a> idea on <em>weights inside the current layer</em>.</p>
+<p>Trace one token vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> entering a toy MoE layer with four experts (<code>E0</code>, <code>E1</code>, <code>E2</code>, <code>E3</code>) and <code>top-k = 2</code>. First, multiply <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> by a tiny gating matrix <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_{\text{gate}}"><mrow><msub><mi>W</mi><mtext>gate</mtext></msub></mrow></math> of shape <code>(d_model, 4)</code>. That single dot product yields four router logits:</p>
+<p><code>router_logits = [0.2, 2.4, -0.5, 1.7]</code></p>
+<p>Next, pick the top two experts: <code>E1</code> (<code>2.4</code>) and <code>E3</code> (<code>1.7</code>). Skip <code>E0</code> and <code>E2</code> completely—don’t run their matrix multiplies at all. Subtract the top score (<code>2.4</code>) for stability and run Chapter 3’s softmax on <code>[0.0, -0.7]</code>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="e^{0.0} = 1.0000, \qquad e^{-0.7} \approx 0.4966, \qquad \text{sum} = 1.4966"><mrow><msup><mi>e</mi><mn>0.0</mn></msup><mo>=</mo><mn>1.0000</mn><mo>,</mo><mspace width="2em"/><msup><mi>e</mi><mrow><mo>−</mo><mn>0.7</mn></mrow></msup><mo>≈</mo><mn>0.4966</mn><mo>,</mo><mspace width="2em"/><mtext>sum</mtext><mo>=</mo><mn>1.4966</mn></mrow></math></div>
+
+<p>Dividing gives gate weights <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="g_1 = 1.0000 / 1.4966 \approx 0.668"><mrow><msub><mi>g</mi><mn>1</mn></msub><mo>=</mo><mn>1.0000</mn><mo>/</mo><mn>1.4966</mn><mo>≈</mo><mn>0.668</mn></mrow></math> (<code>66.8%</code>) and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="g_3 = 0.4966 / 1.4966 \approx 0.332"><mrow><msub><mi>g</mi><mn>3</mn></msub><mo>=</mo><mn>0.4966</mn><mo>/</mo><mn>1.4966</mn><mo>≈</mo><mn>0.332</mn></mrow></math> (<code>33.2%</code>). Now run <code>x</code> through <code>E1</code> and <code>E3</code> only, blend their outputs, and add the sum onto Chapter 5’s residual highway:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="y_{\text{MoE}} = 0.668 \cdot E_1(x) + 0.332 \cdot E_3(x)"><mrow><msub><mi>y</mi><mtext>MoE</mtext></msub><mo>=</mo><mn>0.668</mn><mo>·</mo><msub><mi>E</mi><mn>1</mn></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>+</mo><mn>0.332</mn><mo>·</mo><msub><mi>E</mi><mn>3</mn></msub><mo>(</mo><mi>x</mi><mo>)</mo></mrow></math></div>
+
+<p>In this four-expert toy layer, you stored four experts’ worth of capacity while paying math for only two (<code>50%</code>). Real MoE designs scale that idea to dozens or hundreds of fine-grained experts. Many also keep one or two always-on experts for universal grammar so specialists don’t waste capacity on commas and spaces.</p>
+<h3 id="from-frontier-moe-to-workstation-scale">From Frontier MoE to Workstation Scale</h3>
+<p>Take DeepSeek-V3 as a concrete frontier anchor. It holds 671 billion total weights, yet activates only 37 billion weights per token (<code>~5.5%</code> active). Pretraining on <code>14.8 trillion</code> tokens in FP8 mixed precision took <code>2.664 million</code> H800 GPU hours (<code>2.788 million</code> hours total including context extension and post-training). That gives it 671B capacity at roughly 37B per-token math cost.<sup class="fn-ref" id="fnref-ch08-making-giants-small-and-fast-quantiz-6"><a href="#fn-ch08-making-giants-small-and-fast-quantiz-6" role="doc-noteref">6</a></sup></p>
+<p>By 2025–2026, open-weight ecosystems brought sparse MoE down to local machines. Laptop-friendly models like <code>Qwen3-30B-A3B</code> (<code>30B</code> total, <code>3B</code> active) and <code>Gemma-4-26B-A4B</code> (<code>26B</code> total, <code>4B</code> active) fit in <code>~17–20 GB</code> at 4-bit. Larger sparse models like <code>Llama 4 Scout</code> (<code>109B</code> total, <code>17B</code> active) need <code>~60–67 GB</code> in 4-bit—a <code>96–128 GB</code> workstation or multi-GPU box—while keeping per-token speed brisk.</p>
+<h3 id="the-crucial-trade-off-total-memory-vs-active-compute">The Crucial Trade-Off: Total Memory vs. Active Compute</h3>
+<p>Here’s where naive sizing math trips up newcomers. Someone sees ”<code>37B</code> active” on a <code>671B</code> MoE—or ”<code>3B</code> active” on a <code>30B-A3B</code> model. They assume it fits in the RAM of a dense <code>37B</code> or <code>3B</code> model.</p>
+<p>It doesn’t. Every token chooses its own top-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math> experts on the fly, and that choice shifts from word to word. Because the serving engine can’t predict which experts token 42 will pick, all total weights must sit in memory at once.</p>
+<p>Compare static RAM against active per-token work across three real sizes. We’ll use <a class="xref" href="#sec-quantization" title="Shrinking Weights Without Losing the Plot: Quantization From FP8 to MXFP4">Section 8.1</a>’s byte rates (<code>~2.0 GB/1B</code> for FP16, <code>~1.0 GB/1B</code> for FP8, and <code>~0.55 GB/1B</code> for 4-bit block quantization or MXFP4):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Architecture</th>
+<th scope="col" style="text-align: left;">Total Weights (RAM Bill)</th>
+<th scope="col" style="text-align: left;">Active Weights / Token</th>
+<th scope="col" style="text-align: left;">FP16 Weight RAM</th>
+<th scope="col" style="text-align: left;" class="num">FP8 Weight RAM</th>
+<th scope="col" style="text-align: left;">4-Bit Block / MXFP4 RAM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Dense 32B</td>
+<td style="text-align: left;"><code>32B</code> (<code>100%</code>)</td>
+<td style="text-align: left;"><code>32B</code> (<code>100%</code>)</td>
+<td style="text-align: left;"><code>~64–66 GB</code></td>
+<td style="text-align: left;" class="num"><code>~32 GB</code></td>
+<td style="text-align: left;"><code>~18–20 GB</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Sparse MoE 30B-A3B</td>
+<td style="text-align: left;"><code>30B</code> (<code>100%</code>)</td>
+<td style="text-align: left;"><code>3B</code> (<code>10%</code>)</td>
+<td style="text-align: left;"><code>~60 GB</code></td>
+<td style="text-align: left;" class="num"><code>~30 GB</code></td>
+<td style="text-align: left;"><code>~16.5–19.5 GB</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">DeepSeek-V3 MoE</td>
+<td style="text-align: left;"><code>671B</code> (<code>100%</code>)</td>
+<td style="text-align: left;"><code>37B</code> (<code>~5.5%</code>)</td>
+<td style="text-align: left;"><code>~1,342 GB</code></td>
+<td style="text-align: left;" class="num"><code>~671 GB</code></td>
+<td style="text-align: left;"><code>~369 GB</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Read that table row by row and you’ll see why quantization and MoE pair so tightly. MoE slashes per-token math. For a single user stream, it also cuts bytes read per token because sleeping experts stay idle.<sup class="fn-ref" id="fnref-ch08-making-giants-small-and-fast-quantiz-7"><a href="#fn-ch08-making-giants-small-and-fast-quantiz-7" role="doc-noteref">7</a></sup></p>
+<p>Quantization tackles MoE’s biggest pain point: the static RAM bill of holding all sleeping experts at once. Packing <code>30B-A3B</code> into 4-bit GGUF or MXFP4 drops RAM to roughly <code>17–19 GB</code>. One laptop or workstation can hold 30 billion weights while writing text at the speed of a 3B dense model.</p>
+<h3 id="training-pitfall-routing-collapse-and-load-balancing">Training Pitfall: Routing Collapse and Load Balancing</h3>
+<p>If MoE saves so much compute, why did naive early runs fail during training? Trace what happens when you train an MoE router with next-token cross-entropy alone and no guardrails.</p>
+<p>On early batches, random starting weights make two experts slightly sharper than the rest. The router sends more tokens to those two winners. Because they see more tokens, they get more updates, improve faster, and win even more traffic.</p>
+<p>Within a few hundred steps, a rich-get-richer loop locks in. Two monopoly experts grab nearly every token while the rest freeze into dead weight. You pay full MoE RAM for the real capacity of a tiny dense model—a failure known as routing collapse.</p>
+<p>Modern MoE training blocks routing collapse by balancing traffic across experts. Older recipes added a load-balancing loss, though pushing it too hard fought the main language objective. Newer 2025–2026 systems (like DeepSeek-V3) use auxiliary-loss-free bias updates. A small per-expert bias nudges busy experts down and quiet experts up between steps without skewing gradients.</p>
+<h3 id="primary-source-analysis-moe-sieve-and-skewed-expert-traffic">Primary Source Analysis: MoE-Sieve and Skewed Expert Traffic</h3>
+<p>Balancing experts across trillions of web tokens keeps every specialist active during pretraining. Yet a sharp shift appears when you fine-tune a pretrained MoE on one narrow task—like manifests, harbor alerts, or SQL.</p>
+<p>In March 2026, Manzoni’s MoE-Sieve study profiled token routing on downstream tasks and found heavy routing skew <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Even on a balanced base model, a narrow domain hits a small group of “hot” experts over and over. Most “cold” experts sit nearly idle <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Watch what that profiling trace means for the LoRA adapters you built in <a class="xref" href="#sec-lora-and-distillation" title="Adapting and Distilling Models: LoRA Overlays and Small Students">Section 8.2</a>:</p>
+<ul>
+<li>Naive uniform MoE-LoRA attaches rank-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> <code>B</code> and <code>A</code> matrices to <em>every</em> expert in every layer. You waste trainable weights, optimizer memory, and compute on cold experts that barely see a token.</li>
+<li>MoE-Sieve profiles your task data first to count expert hits per layer, then attaches LoRA adapters <em>only</em> to the top 25% most-routed experts per layer while freezing cold experts completely <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</li>
+</ul>
+<p>The measured payoff is sharp. Routing-guided LoRA on only the top 25% experts per layer cuts trainable weights and checkpoint sizes by 70–73%. It also slashes wall-clock training time by up to 50%, staying within <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 1\%"><mrow><mo>±</mo><mn>1</mn><mo>%</mo></mrow></math> of full-MoE LoRA accuracy <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Notice how our central thesis ties all four tools together. Because a transformer is a next-token predictor built from stacked matrix multiplies, efficiency means never spending bits or math where they aren’t needed. Quantization shrinks weight bits, LoRA trims update rank, MoE skips sleeping experts per token, and MoE-Sieve skips cold experts during fine-tuning.</p>
+<p>Yet MoE only routes selectively <em>inside</em> one model. The biggest cost and latency wins in 2025–2026 happen one level higher. They arrive when you route <em>across entire models</em> before a prompt hits a frontier giant.</p>
+<h2 id="sec-slm-first-routing">8.4 SLM-First Routing: Why Right-Sized Models Beat Monolithic Giants</h2>
+<p>When 80% of your app’s prompts are structured extraction, classification, or tool calls, why pay frontier latency and cost for every request?</p>
+<p>Many teams still call the largest cloud API by reflex, betting falling token prices will protect their budget. Stanford’s 2025–2026 AI Index reports show why that bet fails through an “inference-cost inversion.” GPT-3.5-level prices plunged over <code>280x</code> in the 2025 Index (<code>$20.00</code> down to roughly <code>$0.07</code> per million tokens). Yet total enterprise spend kept climbing as agentic loops multiplied token volume.</p>
+<h3 id="why-smaller-overtrained-models-win-zzzmathmltoken37zzz-scaling-economics">Why Smaller Overtrained Models Win: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math> Scaling Economics</h3>
+<p>Back in Chapter 7, you saw why blindly following 2022’s Chinchilla <code>20:1</code> tokens-per-parameter ratio is an outdated habit for live apps. Chinchilla minimized single-pass pretraining loss only. It ignored what happens after training, when a model serves millions of queries or runs multi-step reasoning loops.</p>
+<p>Picture two ways to spend the same total compute budget over a model’s life. You can pay once up front to train a compact 8B model on trillions of extra tokens. Or you can train a larger Chinchilla-sized model on fewer tokens and pay a heavy per-token tax on every live call and reasoning loop.</p>
+<p>In 2026, Roberts et al.’s Train-to-Test (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math>) <a class="glossary-term" href="glossary.html#term-scaling-law" data-term="Scaling law" data-def="An empirical power-law relationship linking pretraining loss to model parameter count, training token volume, and compute budget—revealing how to balance model size against data and inference cost.">scaling law</a> proved that lifecycle trade-off mathematically <a class="cite-ref" href="references.html#ref-05" role="doc-biblioref">[5]</a>. When you count pretraining and repeated inference together, smaller heavily overtrained models strictly beat Chinchilla-optimal larger dense models. That explains why 2025–2026 open labs deliberately pack trillions of training tokens into compact <code>3B–10B</code> models.</p>
+<p>Agentic benchmarks confirm that math. NVIDIA Research’s 2025 study on Small Language Models (Belcak et al., 2025) analyzed real agent loops. Most repetitive calls—JSON formatting, tool calls, extraction, routing, and small code edits—belong on <code>3B–10B</code> SLMs. Moving those narrow tasks off frontier LLMs cuts latency, compute footprint, and energy by 10x to 30x. Local runs drop toward sub-200ms speed.</p>
+<h3 id="designing-an-slm-first-router-architecture-and-edge-cases">Designing an SLM-First Router: Architecture and Edge Cases</h3>
+<p>Trace Tomas’s maritime triage pipeline to see this shift in action. His naive first version hit one frontier cloud API four times per radio log. It called the giant to parse timestamps into JSON, classify wind severity, tag the station, and draft storm rerouting plans.</p>
+<p>Profiling exposed the waste right away. Three of the four calls (<code>75%</code>) were narrow tagging or JSON jobs. Yet every call waited near <code>800ms</code> at p95 latency (95th-percentile wait time) and paid frontier rates.</p>
+<p>The refactored setup uses <strong><a class="glossary-term" href="glossary.html#term-slm-first-routing" data-term="SLM-first routing" data-def="A production serving pattern that handles routine structured prompts on fast Small Language Models (SLMs) and escalates only complex, ambiguous requests to larger frontier or reasoning models.">SLM-first routing</a></strong>. It sends routine, well-structured prompts to a fast, quantized <code>3B–10B</code> Small Language Model by default. Only genuinely hard or ambiguous multi-step prompts escalate to a sparse MoE or frontier model.</p>
+<p>Across production stacks, enterprise AI gateways route the <code>~75–80%</code> of routine prompts (classification, extraction, FAQ lookup) to <code>1B–15B</code> SLMs (<code>Phi-4</code>, <code>Gemma</code>, <code>Ministral</code>, <code>Llama 3.1 8B</code>, or <code>Llama 3.2 1B–3B</code>). That split cuts total inference costs by 65–80% and drops median and average latency sharply.</p>
+<p>On the routine SLM-handled slice, p95 latency drops from roughly <code>800ms</code> down to <code>~120ms</code> (and sub-100ms on-premises). Keep one systems nuance in mind. Because <code>20–25%</code> of hard prompts still hit the slower frontier tier, overall blended p95 stays bounded by that frontier tier. Worse, sequential fallback after a failed local check adds SLM wait time on top of frontier latency.</p>
+<p>Study the two-stage decision path in <a class="xref" href="#fig-slm-router" title="An SLM-first router handles routine prompts locally on a quantized 3B-10B model and escalates ambiguous queries or failed checks to a sparse MoE or frontier model.">Figure 8.2</a>:</p>
+<figure class="diagram-figure" id="fig-slm-router"><img src="../assets/diagrams/fig-ch08-making-giants-small-and-fast-quantiz-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch08-making-giants-small-and-fast-quantiz-01.svg" data-dark-src="../assets/diagrams/fig-ch08-making-giants-small-and-fast-quantiz-01-dark.svg" alt="Flowchart showing an incoming prompt entering a lightweight router, branching routine prompts to a local 3B to 10B quantized SLM followed by a rule-based schema and confidence check that either returns immediately or escalates alongside complex queries to a sparse MoE or frontier reasoning model." /><figcaption>Figure 8.1: An SLM-first router handles routine prompts locally on a quantized 3B-10B model and escalates ambiguous queries or failed checks to a sparse MoE or frontier model.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing an incoming prompt entering a lightweight router, branching routine prompts to a local 3B to 10B quantized SLM followed by a rule-based schema and confidence check that either returns immediately or escalates alongside complex queries to a sparse MoE or frontier reasoning model.</p></details></figure>
+
+<p>Notice how <a class="xref" href="#fig-slm-router" title="An SLM-first router handles routine prompts locally on a quantized 3B-10B model and escalates ambiguous queries or failed checks to a sparse MoE or frontier model.">Figure 8.2</a> lifts Chapter 4’s selective routing and <a class="xref" href="#sec-mixture-of-experts" title="Mixture-of-Experts: Separating Memory Footprint From Per-Token Compute">Section 8.3</a>’s expert gating straight up to the application tier. Two production guardrails keep this router safe under live traffic.<sup class="fn-ref" id="fnref-ch08-making-giants-small-and-fast-quantiz-8"><a href="#fn-ch08-making-giants-small-and-fast-quantiz-8" role="doc-noteref">8</a></sup></p>
+<p>First, guard against overconfident local errors. An LLM predicts likely tokens rather than querying a verified database. Even a fast 4B model can emit broken JSON in <code>90ms</code>. Put a strict gate right after the local SLM—JSON schema parsing, allowed-value checks, or a log-probability floor. Weak replies escalate before a user sees them.</p>
+<p>Second, keep the router tiny. If your routing step takes <code>400ms</code> on a huge model to decide whether a prompt is easy, you’ll throw away half your latency win. Start with fast rules (endpoint type, schema, prompt length) or a tiny classifier taking only a few milliseconds.</p>
+<h3 id="the-production-model-sizing-checklist">The Production Model-Sizing Checklist</h3>
+<p>Use this five-step checklist to permanently replace the outdated “bigger is always better” habit on every new project:</p>
+<ol>
+<li>Audit your prompt mix first. Measure how much traffic is structured extraction, tagging, or tool calling versus open-ended synthesis; if <code>70%+</code> is routine, build SLM-first routing from day one.</li>
+<li>Budget static weight RAM and Chapter 7’s KV cache separately. Multiply total weights by your quantized byte rate (<code>~1.0 GB/1B</code> for FP8, <code>~0.55–0.65 GB/1B</code> for 4-bit GGUF/AWQ/MXFP4); for MoE models, size RAM for <em>total</em> weights and speed for <em>active</em> weights.</li>
+<li>Default to chip-matched quantization, never FP32 or naive INT4. Serve <code>FP8</code> or <code>AWQ</code> on standard GPUs, <code>GGUF Q4_K_M</code> on CPUs and Apple Silicon, and rotation-aware <code>OCP MXFP4</code> (<code>4.25</code> bits/value) on MX-native accelerators.</li>
+<li>Adapt small models before upsizing. When a quantized 3B–10B model misses your domain format, try rank-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> LoRA (with <code>10%–20%</code> general replay data, or MoE-Sieve on the top 25% hot experts <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>) before renting a 10x larger model.</li>
+<li>Gate escalation with strict checks. Pair every local SLM with schema, type, or confidence checks so hard prompts escalate cleanly to a sparse MoE or frontier reasoning model.</li>
+</ol>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Sizing Dense vs. MoE Footprints and Coding Block-4 Quantization + LoRA</div><div class="callout-body"><p>Work through both independent exercises below, tying together Chapters 5, 6, 7, and 8:</p>
+<ol>
+<li>Memory vs. Active Compute Arithmetic (By Hand): Compute static weight RAM for a 32B dense model in <code>FP16</code> (<code>2 bytes/weight</code>), <code>FP8</code> (<code>1 byte/weight</code>), and pure OCP MXFP4 (<code>4.25 bits/weight = 0.53125 bytes/weight</code>). Then compute those same three RAM figures for a 671B-total / 37B-active MoE model, find the active fraction per token, and compare its static RAM against a 37B dense model.</li>
+<li>Hands-On NumPy Quantization &amp; LoRA Merge (Companion Code): Open <code>companion/exercises/ch08/ex08_block_quant_starter.py</code> and finish <code>quantize_block_4bit(w, block_size=32)</code> and <code>merge_lora(w0, mat_b, mat_a, scale)</code> on our trained <code>HarborLog TinyGPT</code> checkpoint (Chapter 6’s <code>210,572 B</code> FP32 checkpoint at <code>val = 0.6028</code>, built from Chapter 5’s <code>48 x 48</code> attention matrices). Confirm <code>&gt; 6x</code> byte reduction with loss delta <code>&lt; +0.10</code>, verify zero-overhead merge equivalence (<code>W_0 + scale * (B @ A)</code>) within <code>1e-5</code>, and compare the compressed static weight footprint (<code>~32.7 KB</code>, freeing <code>~177.9 KB</code>) against Chapter 7’s growing KV cache. Check your results against <code>companion/solutions/ch08/ex08_block_quant_solution.py</code> (<code>Blk4: 32,720 B</code>, <code>6.44x smaller</code>, <code>val=0.6767</code>, <code>LoRA merge max error: 1.43e-06</code>).</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Exercise 1 Answer &amp; Check</summary><div class="hint-body"><ul>
+<li>32B dense model: <code>FP16</code> takes <code>32 x 2 = 64 GB</code> (<code>~64–66 GB</code> with buffers); <code>FP8</code> takes <code>32 x 1 = 32 GB</code>; pure <code>MXFP4</code> takes <code>32 x 0.53125 = 17.0 GB</code> (<code>~18–20 GB</code> including 1D layers and runtime overhead).</li>
+<li>671B-total / 37B-active MoE: Because every sleeping expert must stay in RAM, static weight memory scales with <em>total</em> weights: <code>FP16</code> takes <code>1,342 GB</code>, <code>FP8</code> takes <code>671 GB</code>, and pure <code>MXFP4</code> takes <code>671 x 0.53125 = 356.5 GB</code> (<code>~369 GB</code> at <code>0.55 GB/1B</code> with metadata). Per-token compute runs only <code>37 / 671 = 0.0551</code> (<code>5.51%</code>) of weights—matching a 37B dense model’s math load while needing roughly <code>18.1x</code> more static weight RAM (<code>671 / 37</code>).</li>
+<li>Exercise 2 KV-cache note: Shrinking <code>HarborLog TinyGPT</code> weights from <code>210.6 KB</code> down to <code>32.7 KB</code> frees <code>~177.9 KB</code> of static RAM—headroom that scales directly at production sizes to hold longer prompts or bigger concurrent KV-cache batches from Chapter 7.</li>
+</ul></div></details>
+
+<p>You’ve now seen how to quantize, adapt, sparsify, and route a base next-token predictor. The same engine runs fast and cheaply anywhere from a laptop to a datacenter. Chapter 9 tackles the final step: turning a raw document completer into an aligned assistant that pauses to reason, check its work, and self-correct.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch08-making-giants-small-and-fast-quantiz-1" role="doc-footnote">Memory-bandwidth limits dominate low-batch decoding. Prompt prefill and heavy batching turn compute-bound, where weight-only 4-bit (<code>W4A16</code>) gives smaller speedups than hardware-native <code>FP8</code> or <code>MXFP4</code> tensor math. <a class="fn-back" href="#fnref-ch08-making-giants-small-and-fast-quantiz-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-making-giants-small-and-fast-quantiz-2" role="doc-footnote">Under OCP MX v1.1.0, <code>UE8M0</code> stores an 8-bit biased exponent (<code>0–254</code> maps to <code>2^-127</code> through <code>2^127</code>). Value <code>255</code> marks <code>NaN</code>, and exact <code>0</code> has no exponent code. Our NumPy demo approximates round-to-nearest-even via <code>np.argmin</code> (breaking ties toward <code>-inf</code>) and floors <code>amax</code> at <code>1e-12</code> instead of <code>2^-127</code>. <a class="fn-back" href="#fnref-ch08-making-giants-small-and-fast-quantiz-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-making-giants-small-and-fast-quantiz-3" role="doc-footnote">Teams with tight memory often pair LoRA with 4-bit quantization (QLoRA): frozen $W_0$ sits in 4-bit storage while <code>B</code> and <code>A</code> train in 16-bit. Note the merge catch—you can’t losslessly fold 16-bit <code>B @ A</code> straight into 4-bit <code>W_0</code>. You must either dequantize, merge in 16-bit, and re-quantize (adding slight drift), or serve the adapter unmerged at a small runtime cost. <a class="fn-back" href="#fnref-ch08-making-giants-small-and-fast-quantiz-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-making-giants-small-and-fast-quantiz-4" role="doc-footnote">Building <code>W_eff</code> and running full <code>model.backward</code> across all <code>52,643</code> weights is a teaching shortcut to reuse Chapter 5’s code. Production LoRA and QLoRA never build <code>W_eff</code> or <code>g_eff</code> during training. Doing so erases the <code>3x</code> memory win and fails on 4-bit <code>W_0</code>; real trainers backprop directly through <code>y = x W_0 + s (x B) A</code>. <a class="fn-back" href="#fnref-ch08-making-giants-small-and-fast-quantiz-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-making-giants-small-and-fast-quantiz-5" role="doc-footnote">KL divergence isn’t symmetric: forward KL pushes the student to cover all teacher options, while reverse KL focuses on sharp peaks. With temperature $T &gt; 1$, trainers also scale the KL loss by $T^2$ so gradients stay balanced. <a class="fn-back" href="#fnref-ch08-making-giants-small-and-fast-quantiz-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-making-giants-small-and-fast-quantiz-6" role="doc-footnote">On multi-GPU servers holding a 671B MoE, real serving speed also pays cross-chip communication overhead as tokens shuffle between GPUs. Arithmetic matches a 37B dense model, while end-to-end latency adds routing traffic. <a class="fn-back" href="#fnref-ch08-making-giants-small-and-fast-quantiz-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-making-giants-small-and-fast-quantiz-7" role="doc-footnote">Under heavy multi-user batching, dozens of prompts run at once. Across a big batch, nearly every expert wakes up for some token—making quantized RAM vital even for sparse models. <a class="fn-back" href="#fnref-ch08-making-giants-small-and-fast-quantiz-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-making-giants-small-and-fast-quantiz-8" role="doc-footnote">Before flipping live traffic to an SLM-first router, run the local 3B–10B model in shadow mode beside your frontier model for a week. You’ll measure exact agreement, schema pass rates, and escalation volume with zero user risk. <a class="fn-back" href="#fnref-ch08-making-giants-small-and-fast-quantiz-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch07.html">&larr; Scaling Laws, Hallucinations, and Context Memory</a><a href="ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

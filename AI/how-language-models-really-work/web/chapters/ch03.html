@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Slopes, Loss, and Learning by Hand — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html" class="active">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~31 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch03"><div class="chapter-kicker">Part 1 · Chapter 3<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="slopes-loss-and-learning-by-hand">Slopes, Loss, and Learning by Hand</h1>
+<div class="chapter-meta">Estimated reading time: ~31 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Turn raw model scores (logits) into valid probabilities with numerically stable <strong>softmax</strong>, and score every next-token mistake with <strong>cross-entropy loss</strong>.</li>
+<li>Trace backward weight updates by hand on a tiny two-step neuron using plain rise-over-run slopes—zero calculus notation required.</li>
+<li>Build a pure-NumPy neural bigram model for HarborLog, prove its hand-written gradients to six decimal places, and trigger a real learning-rate explosion.</li>
+</ul></div></aside>
+
+<p>Open a typical neural-network textbook and you’ll hit a wall of partial derivatives by page three. That layout feeds a stubborn myth: that you need advanced calculus before you can train a language model. Suppose Tomas Novak’s HarborLog model reads <code>n</code> and emits raw next-character scores <code>[2.0, 0.0, -1.0]</code> for <code>['o', 'i', 'e']</code>. Turning those scores into probabilities and nudging weights to favor <code>'o'</code> takes plain algebra: multiply, add, find each weight’s local slope, and step downhill.</p>
+<p>In Chapters 1 and 2, Tomas traded a brittle tally notebook for random character embeddings, matching <code>picoGPT</code>’s minimal NumPy spirit <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Still, those coordinates sit frozen until training starts. How does a neural network score how wrong its next-<a class="glossary-term" href="glossary.html#term-token" data-term="Token" data-def="The basic discrete piece of text—such as a character, subword chunk, or common word—mapped to an integer ID before a language model processes it.">token</a> guess was, and nudge every weight without calculus?</p>
+<h2 id="sec-softmax-loss">3.1 From Raw Logits to Surprise: Softmax and Cross-Entropy Loss</h2>
+<p>Open the first dispatch in <code>harborlog.txt</code>:</p>
+<div class="codehilite"><pre><span></span><code>[06:00] HARBOR TOWER | north wind 08 kt | clear tide | R. Patel: tidewater rising near pier 2; seawall dry.
+</code></pre></div>
+
+<p>Tomas starts with a small task on his laptop. Given the letter <code>n</code> from <code>north wind</code>, predict the next character. Chapter 1’s tally table divided raw counts, so its outputs already sat between <code>0</code> and <code>1</code>. A neural layer works differently. It multiplies the token’s <a class="glossary-term" href="glossary.html#term-embedding" data-term="Embedding" data-def="A fixed-length list of floating-point numbers (coordinates) assigned to a token so that tokens used in similar contexts land near each other in numeric space.">embedding</a> coordinates by floating-point weights and spits out raw scores called logits.</p>
+<p>Look at how one neuron builds a single <a class="glossary-term" href="glossary.html#term-logit" data-term="Logit" data-def="An unnormalized raw score produced by a model for each vocabulary token before softmax converts those scores into probabilities.">logit</a>. Pick three candidate next characters after <code>n</code>: <code>o</code> (as in <code>north</code>), <code>i</code> (as in <code>night</code>), and <code>e</code> (as in <code>near</code>). Give token <code>n</code> a two-number embedding <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x = [0.5, -1.0]"><mrow><mi>x</mi><mo>=</mo><mo>[</mo><mn>0.5</mn><mo>,</mo><mo>−</mo><mn>1.0</mn><mo>]</mo></mrow></math>. Each candidate character owns one neuron with two weights <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(w_1, w_2)"><mrow><mo>(</mo><msub><mi>w</mi><mn>1</mn></msub><mo>,</mo><msub><mi>w</mi><mn>2</mn></msub><mo>)</mo></mrow></math> and a bias offset <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b"><mrow><mi>b</mi></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="z = w_1 x_1 + w_2 x_2 + b"><mrow><mi>z</mi><mo>=</mo><msub><mi>w</mi><mn>1</mn></msub><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><msub><mi>w</mi><mn>2</mn></msub><msub><mi>x</mi><mn>2</mn></msub><mo>+</mo><mi>b</mi></mrow></math></div>
+
+<p>Multiply each coordinate by its matching weight, add the products, and shift by the bias. Plug in concrete starter weights for <code>o</code>, <code>i</code>, and <code>e</code>:</p>
+<ul>
+<li>Neuron <code>o</code> with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w = [2.0, -0.5]"><mrow><mi>w</mi><mo>=</mo><mo>[</mo><mn>2.0</mn><mo>,</mo><mo>−</mo><mn>0.5</mn><mo>]</mo></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b = 0.5"><mrow><mi>b</mi><mo>=</mo><mn>0.5</mn></mrow></math>:
+  
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="z_o = (2.0)(0.5) + (-0.5)(-1.0) + 0.5 = 1.0 + 0.5 + 0.5 = 2.0"><mrow><msub><mi>z</mi><mi>o</mi></msub><mo>=</mo><mo>(</mo><mn>2.0</mn><mo>)</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>+</mo><mo>(</mo><mo>−</mo><mn>0.5</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>1.0</mn><mo>)</mo><mo>+</mo><mn>0.5</mn><mo>=</mo><mn>1.0</mn><mo>+</mo><mn>0.5</mn><mo>+</mo><mn>0.5</mn><mo>=</mo><mn>2.0</mn></mrow></math></div>
+</li>
+<li>Neuron <code>i</code> with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w = [0.6, 0.3]"><mrow><mi>w</mi><mo>=</mo><mo>[</mo><mn>0.6</mn><mo>,</mo><mn>0.3</mn><mo>]</mo></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b = 0.0"><mrow><mi>b</mi><mo>=</mo><mn>0.0</mn></mrow></math>:
+  
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="z_i = (0.6)(0.5) + (0.3)(-1.0) + 0.0 = 0.3 - 0.3 = 0.0"><mrow><msub><mi>z</mi><mi>i</mi></msub><mo>=</mo><mo>(</mo><mn>0.6</mn><mo>)</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.3</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>1.0</mn><mo>)</mo><mo>+</mo><mn>0.0</mn><mo>=</mo><mn>0.3</mn><mo>−</mo><mn>0.3</mn><mo>=</mo><mn>0.0</mn></mrow></math></div>
+</li>
+<li>Neuron <code>e</code> with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w = [-1.0, 0.5]"><mrow><mi>w</mi><mo>=</mo><mo>[</mo><mo>−</mo><mn>1.0</mn><mo>,</mo><mn>0.5</mn><mo>]</mo></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b = 0.0"><mrow><mi>b</mi><mo>=</mo><mn>0.0</mn></mrow></math>:
+  
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="z_e = (-1.0)(0.5) + (0.5)(-1.0) + 0.0 = -0.5 - 0.5 = -1.0"><mrow><msub><mi>z</mi><mi>e</mi></msub><mo>=</mo><mo>(</mo><mo>−</mo><mn>1.0</mn><mo>)</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>1.0</mn><mo>)</mo><mo>+</mo><mn>0.0</mn><mo>=</mo><mo>−</mo><mn>0.5</mn><mo>−</mo><mn>0.5</mn><mo>=</mo><mo>−</mo><mn>1.0</mn></mrow></math></div>
+</li>
+</ul>
+<h3 id="turning-raw-scores-into-valid-probabilities">Turning Raw Scores Into Valid Probabilities</h3>
+<p>That tiny layer returns raw logits <code>[2.0, 0.0, -1.0]</code>. You can see right away that the model favors <code>o</code> over <code>i</code>, and prefers both over <code>e</code>. Still, those raw scores aren’t a <a class="glossary-term" href="glossary.html#term-probability-distribution" data-term="Probability distribution" data-def="A list of non-negative numbers assigned to every possible next choice that sum to 1.0 (100%), showing the model&#x27;s relative odds for each candidate.">probability distribution</a>. One score is negative, and another sits at zero. Dividing by the raw sum breaks completely whenever positive and negative scores cancel to zero.</p>
+<p>To fix this, neural networks apply <strong><a class="glossary-term" href="glossary.html#term-softmax" data-term="Softmax" data-def="A mathematical function that exponentiates raw logits and divides by their sum, turning any list of positive or negative scores into a valid probability distribution summing to 1.0.">softmax</a></strong>. Softmax raises Euler’s number (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e \approx 2.7183"><mrow><mi>e</mi><mo>≈</mo><mn>2.7183</mn></mrow></math>) to each logit so every score turns positive, then divides by the total so all probabilities sum to <code>1.0</code>. Run <code>[2.0, 0.0, -1.0]</code> through those steps by hand:</p>
+<ol>
+<li>Exponentiate each logit: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{2.0} \approx 7.3891"><mrow><msup><mi>e</mi><mn>2.0</mn></msup><mo>≈</mo><mn>7.3891</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{0.0} = 1.0000"><mrow><msup><mi>e</mi><mn>0.0</mn></msup><mo>=</mo><mn>1.0000</mn></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{-1.0} \approx 0.3679"><mrow><msup><mi>e</mi><mrow><mo>−</mo><mn>1.0</mn></mrow></msup><mo>≈</mo><mn>0.3679</mn></mrow></math>.</li>
+<li>Sum the positive values: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="7.3891 + 1.0000 + 0.3679 = 8.7570"><mrow><mn>7.3891</mn><mo>+</mo><mn>1.0000</mn><mo>+</mo><mn>0.3679</mn><mo>=</mo><mn>8.7570</mn></mrow></math>.</li>
+<li>Divide each entry by <code>8.7570</code>: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_o \approx 0.8438"><mrow><msub><mi>p</mi><mi>o</mi></msub><mo>≈</mo><mn>0.8438</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_i \approx 0.1142"><mrow><msub><mi>p</mi><mi>i</mi></msub><mo>≈</mo><mn>0.1142</mn></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_e \approx 0.0420"><mrow><msub><mi>p</mi><mi>e</mi></msub><mo>≈</mo><mn>0.0420</mn></mrow></math>.</li>
+</ol>
+<p>Every value now sits strictly between <code>0</code> and <code>1</code>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.8438 + 0.1142 + 0.0420 = 1.0000"><mrow><mn>0.8438</mn><mo>+</mo><mn>0.1142</mn><mo>+</mo><mn>0.0420</mn><mo>=</mo><mn>1.0000</mn></mrow></math>. Ranking stays intact (<code>o</code>, then <code>i</code>, then <code>e</code>). Because <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^z"><mrow><msup><mi>e</mi><mi>z</mi></msup></mrow></math> grows fast, a two-point logit lead (<code>2.0</code> versus <code>0.0</code>) gives <code>o</code> over seven times the probability of <code>i</code>.</p>
+<h3 id="why-naive-softmax-explodes-in-floating-point-code">Why Naive Softmax Explodes in Floating-Point Code</h3>
+<p>That textbook recipe works on <code>[2.0, 0.0, -1.0]</code>, yet it crashes in real training runs. Standard 64-bit floats (<code>float64</code>) top out near <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.8 \times 10^{308}"><mrow><mn>1.8</mn><mo>×</mo><msup><mn>10</mn><mn>308</mn></msup></mrow></math>, so <code>np.exp(710)</code> overflows to <code>inf</code>. Standard 32-bit floats (<code>float32</code>) overflow even earlier at <code>np.exp(89)</code>. Once a single logit spikes, <code>inf / inf</code> produces <code>NaN</code> (Not a Number), which ruins every update that follows.</p>
+<p>One line of algebra fixes this: the <strong>max-shift trick</strong>. Before calling <code>exp</code>, subtract the largest logit <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m = \max(z)"><mrow><mi>m</mi><mo>=</mo><mi mathvariant="normal">max</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow></math> from every score:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{softmax}(z_k) = \frac{e^{z_k - m}}{\sum_j e^{z_j - m}}"><mrow><mtext>softmax</mtext><mo>(</mo><msub><mi>z</mi><mi>k</mi></msub><mo>)</mo><mo>=</mo><mfrac><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>k</mi></msub><mo>−</mo><mi>m</mi></mrow></msup><mrow><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>j</mi></msub><mo>−</mo><mi>m</mi></mrow></msup></mrow></mfrac></mrow></math></div>
+
+<p>This trick leaves the exact probabilities unchanged because <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{z_k - m} = e^{z_k} / e^m"><mrow><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>k</mi></msub><mo>−</mo><mi>m</mi></mrow></msup><mo>=</mo><msup><mi>e</mi><msub><mi>z</mi><mi>k</mi></msub></msup><mo>/</mo><msup><mi>e</mi><mi>m</mi></msup></mrow></math>. You divide top and bottom by the same positive factor <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^m"><mrow><msup><mi>e</mi><mi>m</mi></msup></mrow></math>, which cancels out cleanly. Now the largest shifted logit is always <code>0</code>, so the largest exponential is <code>1.0</code>. Overflow can’t happen.</p>
+<p>Test it on <code>[2.0, 0.0, -1.0]</code>. Subtract <code>2.0</code> to get <code>[0.0, -2.0, -3.0]</code>. Exponentiate to get <code>[1.0000, 0.1353, 0.0498]</code>, summing to <code>1.1851</code>. Dividing by <code>1.1851</code> recovers <code>[0.8438, 0.1142, 0.0420]</code>. Try <code>[1000.0, 998.0, 997.0]</code> next: naive <code>np.exp</code> explodes to <code>NaN</code>, while subtracting <code>1000.0</code> maps straight back to <code>[0.0, -2.0, -3.0]</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Logit vector</th>
+<th scope="col" style="text-align: left;">Naive <code>exp(z) / sum(exp(z))</code></th>
+<th scope="col" style="text-align: left;">Shifted <code>exp(z - max(z))</code></th>
+<th scope="col" style="text-align: left;">Resulting probabilities</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>[2.0, 0.0, -1.0]</code></td>
+<td style="text-align: left;"><code>[7.3891, 1.0000, 0.3679]</code></td>
+<td style="text-align: left;"><code>[1.0000, 0.1353, 0.0498]</code></td>
+<td style="text-align: left;"><code>[0.8438, 0.1142, 0.0420]</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>[1000.0, 998.0, 997.0]</code></td>
+<td style="text-align: left;"><code>[inf, inf, inf]</code> → <code>NaN</code></td>
+<td style="text-align: left;"><code>[1.0000, 0.1353, 0.0498]</code></td>
+<td style="text-align: left;"><code>[0.8438, 0.1142, 0.0420]</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>[-1000.0, -1002.0, -1003.0]</code></td>
+<td style="text-align: left;"><code>[0.0, 0.0, 0.0]</code> → <code>NaN</code></td>
+<td style="text-align: left;"><code>[1.0000, 0.1353, 0.0498]</code></td>
+<td style="text-align: left;"><code>[0.8438, 0.1142, 0.0420]</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at row three as well. When every logit is large and negative, naive <code>exp</code> rounds every entry to <code>0.0</code> and triggers <code>0.0 / 0.0 = NaN</code>. Subtracting <code>-1000.0</code> rescues both extremes at once.</p>
+<p>One edge case still lurks right after softmax. Suppose a model emits shifted logits <code>[0.0, -1000.0]</code>. In <code>float64</code>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{-1000}"><mrow><msup><mi>e</mi><mrow><mo>−</mo><mn>1000</mn></mrow></msup></mrow></math> underflows completely to <code>0.0</code>, so <code>softmax</code> outputs <code>[1.0, 0.0]</code>. If the second token turns out to be the true target and you call <code>np.log(0.0)</code>, Python returns <code>-inf</code> and wrecks the loss.</p>
+<p>You’ll sidestep that trap by computing log-probabilities directly in shifted space:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\ln(\text{softmax}(z_k)) = (z_k - m) - \ln\!\left(\sum_j e^{z_j - m}\right)"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mtext>softmax</mtext><mo>(</mo><msub><mi>z</mi><mi>k</mi></msub><mo>)</mo><mo>)</mo><mo>=</mo><mo>(</mo><msub><mi>z</mi><mi>k</mi></msub><mo>−</mo><mi>m</mi><mo>)</mo><mo>−</mo><mi mathvariant="normal">ln</mi><mo stretchy="true">(</mo><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>j</mi></msub><mo>−</mo><mi>m</mi></mrow></msup><mo stretchy="true">)</mo></mrow></math></div>
+
+<p>Check <code>[0.0, -1000.0]</code> with that formula. Since <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^0 + e^{-1000} = 1.0 + 0.0 = 1.0"><mrow><msup><mi>e</mi><mn>0</mn></msup><mo>+</mo><msup><mi>e</mi><mrow><mo>−</mo><mn>1000</mn></mrow></msup><mo>=</mo><mn>1.0</mn><mo>+</mo><mn>0.0</mn><mo>=</mo><mn>1.0</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(1.0) = 0.0"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mn>1.0</mn><mo>)</mo><mo>=</mo><mn>0.0</mn></mrow></math>, the second entry evaluates to <code>-1000.0 - 0.0 = -1000.0</code>. Instead of blowing up to <code>-inf</code>, <a class="glossary-term" href="glossary.html#term-cross-entropy-loss" data-term="Cross-entropy loss" data-def="A surprise-based error score measuring how poorly a model&#x27;s predicted probabilities match the actual next token, penalizing confident wrong guesses steeply via the negative logarithm of the true token&#x27;s probability.">cross-entropy loss</a> gets a clean, finite penalty of <code>1000.0</code>. That exact log-sum-exp identity is why well-written models don’t take <code>log(softmax(z))</code> as two separate calls.</p>
+<p>There’s a second neat consequence of shift invariance you’ll notice during training. Adding any constant <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="c"><mrow><mi>c</mi></mrow></math> to every logit leaves softmax completely unchanged. Because of that, two models with logits <code>[2.0, 0.0, -1.0]</code> and <code>[12.0, 10.0, 9.0]</code> define the exact same next-token distribution. Only the <em>gaps</em> between logits matter, not their absolute height.</p>
+<h3 id="scoring-mistakes-with-cross-entropy-loss">Scoring Mistakes With Cross-Entropy Loss</h3>
+<p>Our tiny layer predicted <code>[0.8438, 0.1142, 0.0420]</code> for <code>[o, i, e]</code>. In <code>north wind</code>, the true next letter is <code>o</code>, so <code>0.8438</code> is a strong guess. In <code>near</code>, the true letter is <code>e</code>, where the model placed only <code>0.0420</code>.</p>
+<p>We need a single error score to tell whether a weight tweak helped or hurt. Plain linear error (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1 - p_{\text{true}}"><mrow><mn>1</mn><mo>−</mo><msub><mi>p</mi><mtext>true</mtext></msub></mrow></math>) falls short here. Say Model A puts 10% (<code>0.10</code>) on the true token while Model B puts 1% (<code>0.01</code>). Model B is ten times more overconfident in the wrong direction, yet linear error scores them <code>0.90</code> versus <code>0.99</code>. That tiny <code>0.09</code> gap barely punishes blunders.</p>
+<p>Language models use <strong>cross-entropy loss</strong> instead. It scores surprise as the negative natural log of the probability assigned to the true next token:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="L = -\ln(p_{\text{true}})"><mrow><mi>L</mi><mo>=</mo><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><msub><mi>p</mi><mtext>true</mtext></msub><mo>)</mo></mrow></math></div>
+
+<p>Check <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L"><mrow><mi>L</mi></mrow></math> across our three candidates when logits are <code>[2.0, 0.0, -1.0]</code>:</p>
+<ul>
+<li>True character <code>o</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_o = 0.8438"><mrow><msub><mi>p</mi><mi>o</mi></msub><mo>=</mo><mn>0.8438</mn></mrow></math>): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = -\ln(0.8438) \approx 0.17"><mrow><mi>L</mi><mo>=</mo><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>0.8438</mn><mo>)</mo><mo>≈</mo><mn>0.17</mn></mrow></math>. Mild surprise.</li>
+<li>True character <code>i</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_i = 0.1142"><mrow><msub><mi>p</mi><mi>i</mi></msub><mo>=</mo><mn>0.1142</mn></mrow></math>): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = -\ln(0.1142) \approx 2.17"><mrow><mi>L</mi><mo>=</mo><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>0.1142</mn><mo>)</mo><mo>≈</mo><mn>2.17</mn></mrow></math>. Steep surprise.</li>
+<li>True character <code>e</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p_e = 0.0420"><mrow><msub><mi>p</mi><mi>e</mi></msub><mo>=</mo><mn>0.0420</mn></mrow></math>): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = -\ln(0.0420) \approx 3.17"><mrow><mi>L</mi><mo>=</mo><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><mn>0.0420</mn><mo>)</mo><mo>≈</mo><mn>3.17</mn></mrow></math>. Heavy penalty.</li>
+</ul>
+<p>Look at those three decimals: <code>0.17</code>, <code>2.17</code>, <code>3.17</code>. Within one fixed logit vector, a candidate whose logit sits <code>1.0</code> point lower carries <em>exactly</em> <code>1.0</code> extra unit (called a <strong>nat</strong>) of cross-entropy loss. All candidates share the same softmax denominator, so the gap stays exact.</p>
+<p>Mutating a single logit works differently, though. Lowering <code>o</code> from <code>2.0</code> to <code>1.0</code> shifts <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L_o"><mrow><msub><mi>L</mi><mi>o</mi></msub></mrow></math> from <code>0.17</code> to <code>0.41</code> (<code>+0.24</code> nats, not <code>+1.0</code>) because the normalizing sum shrinks too. Now inspect <a class="xref" href="#fig-cross-entropy-curve" title="Cross-entropy loss (-ln p) stays near zero for confident right guesses and climbs steeply as true-token probability approaches zero.">Figure 3.1</a> for Model A (<code>0.10</code>) versus Model B (<code>0.01</code>). Linear error barely moves from <code>0.90</code> to <code>0.99</code>, while cross-entropy doubles from <code>2.30</code> to <code>4.61</code> and climbs past <code>6.91</code> at <code>0.001</code>.</p>
+<figure class="diagram-figure" id="fig-cross-entropy-curve"><img src="../assets/diagrams/chart-ch03-slopes-loss-and-learning-by-hand-01.svg" class="theme-svg" data-light-src="../assets/diagrams/chart-ch03-slopes-loss-and-learning-by-hand-01.svg" data-dark-src="../assets/diagrams/chart-ch03-slopes-loss-and-learning-by-hand-01-dark.svg" alt="Line chart comparing cross-entropy loss from 4.61 at probability 0.01 to 0.01 at probability 0.99 against linear error 1 minus p." /><figcaption>Figure 3.2: Cross-entropy loss (-ln p) stays near zero for confident right guesses and climbs steeply as true-token probability approaches zero.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Line chart: Cross-Entropy Loss Punishes Confident Wrong Predictions Steeply. Series &#x27;Cross-entropy (-ln p)&#x27; — 0.01: 4.61, 0.05: 3, 0.1: 2.3, 0.2: 1.61, 0.3: 1.2, 0.4: 0.92, 0.5: 0.69, 0.6: 0.51, 0.7: 0.36, 0.8: 0.22, 0.9: 0.11, 0.99: 0.01. Series &#x27;Linear error (1 - p)&#x27; — 0.01: 0.99, 0.05: 0.95, 0.1: 0.9, 0.2: 0.8, 0.3: 0.7, 0.4: 0.6, 0.5: 0.5, 0.6: 0.4, 0.7: 0.3, 0.8: 0.2, 0.9: 0.1, 0.99: 0.01.</p></details></figure>
+
+<p>Cross-entropy also gives you a free sanity check before training starts. Our <code>harborlog.txt</code> corpus holds 67 unique characters. An untrained uniform guesser puts <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p = 1/67"><mrow><mi>p</mi><mo>=</mo><mn>1</mn><mo>/</mo><mn>67</mn></mrow></math> on each character, giving a starting loss of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(67) \approx 4.20"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mn>67</mn><mo>)</mo><mo>≈</mo><mn>4.20</mn></mrow></math>. If Tomas sees a fresh HarborLog model open at loss <code>18.0</code>, he knows right away that his initial weights are way too large.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Softmax and Cross-Entropy by Hand</div><div class="callout-body"><p>Given three raw logits <code>[2.0, 1.0, 0.0]</code>:</p>
+<ol>
+<li>Apply the max-shift trick (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z - \max(z)"><mrow><mi>z</mi><mo>−</mo><mi mathvariant="normal">max</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow></math>) and compute the three softmax probabilities step by step.</li>
+<li>Compute the cross-entropy loss if the true target is index <code>0</code>.</li>
+<li>Before using a calculator, predict how much the loss rises if the true target is index <code>2</code> instead of index <code>0</code>, then check your answer.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><ol>
+<li><strong>Shift by max (<code>2.0</code>):</strong> <code>[0.0, -1.0, -2.0]</code>.<br />
+<strong>Exponentiate:</strong> <code>e^0 = 1.0000</code>, <code>e^-1 ≈ 0.3679</code>, <code>e^-2 ≈ 0.1353</code>. Sum <code>= 1.5032</code>.<br />
+<strong>Normalize:</strong> <code>p_0 ≈ 0.6652</code>, <code>p_1 ≈ 0.2447</code>, and <code>p_2 ≈ 0.0900</code>.</li>
+<li><strong>Loss for target index <code>0</code>:</strong> <code>L_0 = -ln(0.6652) ≈ 0.41</code> (<code>0.4076</code>).</li>
+<li><strong>Loss for target index <code>2</code>:</strong> Because index <code>2</code>’s logit (<code>0.0</code>) sits <code>2.0</code> units below index <code>0</code>’s logit (<code>2.0</code>), loss increases by <em>exactly</em> <code>2.0</code> nats: <code>L_2 = -ln(0.0900) ≈ 2.41</code> (<code>2.4076</code>).</li>
+</ol></div></details>
+
+<p>Tomas can now turn raw logits into honest probabilities and score every mistake with one surprise number. Knowing a guess was wrong is only half the job, though. When several operations sit between a weight and that final error, how do you know which way to nudge each weight to shrink the loss?</p>
+<h2 id="sec-backprop-by-hand">3.2 Which Way Is Downhill? Backpropagation by Hand Without Calculus</h2>
+<p>Hiking down a foggy hillside at dusk with a flashlight aimed at your boots leaves you with one reliable cue. You can’t see the valley floor a mile away, and you have no map. All you can inspect is the patch of dirt lit around your shoes. Feel which way tilts upward, turn 180 degrees around, and take one measured step downhill.</p>
+<p>Training a neural network works the exact same way, except across thousands or billions of weights at once instead of two compass directions. At any moment, your model’s current weights place it at one spot on a bumpy error surface.</p>
+<p>Each weight has a local rise-over-run tilt called a <strong><a class="glossary-term" href="glossary.html#term-gradient" data-term="Gradient" data-def="The local slope of the loss with respect to each model weight, telling you which direction points uphill and how steeply nudging that weight changes the error.">gradient</a></strong>, the rate at which loss rises or falls when you nudge that single weight upward. A positive gradient means pushing the weight up makes the error worse (uphill), so you nudge it down. A negative gradient means pushing the weight up lowers the error (downhill), so you nudge it up.</p>
+<p>Your stride length on each update is the <strong><a class="glossary-term" href="glossary.html#term-learning-rate" data-term="Learning rate" data-def="A scalar step-size multiplier controlling how far weights move downhill along the negative gradient on each training update; too small stalls learning and too large causes divergence.">learning rate</a></strong>, written <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta"><mrow><mi>η</mi></mrow></math> (Greek <em>eta</em>). Every weight follows one plain update rule:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="w_{\text{new}} = w_{\text{old}} - \eta \cdot \text{slope}_w"><mrow><msub><mi>w</mi><mtext>new</mtext></msub><mo>=</mo><msub><mi>w</mi><mtext>old</mtext></msub><mo>−</mo><mi>η</mi><mo>·</mo><msub><mtext>slope</mtext><mi>w</mi></msub></mrow></math></div>
+
+<p>Watch the minus sign. Subtracting a positive slope shrinks <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w"><mrow><mi>w</mi></mrow></math>; subtracting a negative slope grows <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w"><mrow><mi>w</mi></mrow></math>. Either way, you move opposite the uphill tilt.</p>
+<h3 id="the-naive-way-to-find-slopesand-why-it-hits-a-wall">The Naive Way to Find Slopes—and Why It Hits a Wall</h3>
+<p>How does Tomas measure <code>slope_w</code> without calculus? His first instinct is direct: wiggle one weight by <code>+0.01</code>, re-run the forward pass, and divide the change in loss by <code>0.01</code>.</p>
+<p>Test that probe on a tiny two-step chain:</p>
+<ol>
+<li>Multiply input <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="a = 2.0"><mrow><mi>a</mi><mo>=</mo><mn>2.0</mn></mrow></math> by weight <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w = 3.0"><mrow><mi>w</mi><mo>=</mo><mn>3.0</mn></mrow></math>: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p = a \cdot w = 6.0"><mrow><mi>p</mi><mo>=</mo><mi>a</mi><mo>·</mo><mi>w</mi><mo>=</mo><mn>6.0</mn></mrow></math>.</li>
+<li>Add bias <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b = -1.0"><mrow><mi>b</mi><mo>=</mo><mo>−</mo><mn>1.0</mn></mrow></math>: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{y} = p + b = 5.0"><mrow><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>=</mo><mi>p</mi><mo>+</mo><mi>b</mi><mo>=</mo><mn>5.0</mn></mrow></math>.</li>
+<li>Score squared error against target <code>8.0</code>: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{err} = 5.0 - 8.0 = -3.0"><mrow><mtext>err</mtext><mo>=</mo><mn>5.0</mn><mo>−</mo><mn>8.0</mn><mo>=</mo><mo>−</mo><mn>3.0</mn></mrow></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = (-3.0)^2 = 9.0"><mrow><mi>L</mi><mo>=</mo><mo>(</mo><mo>−</mo><mn>3.0</mn><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mn>9.0</mn></mrow></math>.</li>
+</ol>
+<p>Now wiggle <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w"><mrow><mi>w</mi></mrow></math> up from <code>3.0</code> to <code>3.01</code> while holding everything else fixed. You get <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p = 6.02"><mrow><mi>p</mi><mo>=</mo><mn>6.02</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{y} = 5.02"><mrow><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>=</mo><mn>5.02</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{err} = -2.98"><mrow><mtext>err</mtext><mo>=</mo><mo>−</mo><mn>2.98</mn></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = (-2.98)^2 = 8.8804"><mrow><mi>L</mi><mo>=</mo><mo>(</mo><mo>−</mo><mn>2.98</mn><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mn>8.8804</mn></mrow></math>. Divide rise by run:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{slope}_w \approx \frac{8.8804 - 9.0000}{0.01} = \frac{-0.1196}{0.01} = -11.96"><mrow><msub><mtext>slope</mtext><mi>w</mi></msub><mo>≈</mo><mfrac><mrow><mn>8.8804</mn><mo>−</mo><mn>9.0000</mn></mrow><mn>0.01</mn></mfrac><mo>=</mo><mfrac><mrow><mo>−</mo><mn>0.1196</mn></mrow><mn>0.01</mn></mfrac><mo>=</mo><mo>−</mo><mn>11.96</mn></mrow></math></div>
+
+<p>Because the slope is negative, raising <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w"><mrow><mi>w</mi></mrow></math> moves downhill. Try a centered nudge instead—testing <code>3.01</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = 8.8804"><mrow><mi>L</mi><mo>=</mo><mn>8.8804</mn></mrow></math>) and <code>2.99</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = 9.1204"><mrow><mi>L</mi><mo>=</mo><mn>9.1204</mn></mrow></math>). The curve’s bend cancels out cleanly, landing on exact <code>-12.0000</code>.<sup class="fn-ref" id="fnref-ch03-slopes-loss-and-learning-by-hand-1"><a href="#fn-ch03-slopes-loss-and-learning-by-hand-1" role="doc-noteref">1</a></sup></p>
+<p>That wiggle trick works on two parameters, and in Section 3 we’ll turn it into our top debugging tool. As a training algorithm, though, it hits a wall fast. Measuring one weight’s slope costs a full forward pass. Even our tiny HarborLog neural bigram holds thousands of weights, and modern language models hold billions. Re-running the model once per weight would turn a ten-second run into days or centuries.</p>
+<h3 id="multiplying-local-slopes-backward">Multiplying Local Slopes Backward</h3>
+<p>Look closely at what happened when we nudged <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w"><mrow><mi>w</mi></mrow></math> by <code>+0.01</code>:</p>
+<ul>
+<li>At the multiply step (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p = 2.0 \cdot w"><mrow><mi>p</mi><mo>=</mo><mn>2.0</mn><mo>·</mo><mi>w</mi></mrow></math>), nudging <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w"><mrow><mi>w</mi></mrow></math> by <code>+0.01</code> moved <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p"><mrow><mi>p</mi></mrow></math> by <code>+0.02</code>. Its <strong>local slope</strong> is <code>2.0</code>.</li>
+<li>At the add step (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{y} = p + b"><mrow><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>=</mo><mi>p</mi><mo>+</mo><mi>b</mi></mrow></math>), nudging <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p"><mrow><mi>p</mi></mrow></math> by <code>+0.02</code> moved <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{y}"><mrow><mover accent="true"><mi>y</mi><mo>^</mo></mover></mrow></math> by <code>+0.02</code>. Adding a constant passes nudges through unchanged, so its <strong>local slope</strong> is <code>1.0</code>.</li>
+<li>At the squared-error step (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = (\hat{y} - 8.0)^2"><mrow><mi>L</mi><mo>=</mo><mo>(</mo><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>−</mo><mn>8.0</mn><msup><mo>)</mo><mn>2</mn></msup></mrow></math>), nudging <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{y}"><mrow><mover accent="true"><mi>y</mi><mo>^</mo></mover></mrow></math> by tiny <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="h"><mrow><mi>h</mi></mrow></math> shifts the loss by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 \cdot \text{err} \cdot h"><mrow><mn>2</mn><mo>·</mo><mtext>err</mtext><mo>·</mo><mi>h</mi></mrow></math> (plus a tiny <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="h^2"><mrow><msup><mi>h</mi><mn>2</mn></msup></mrow></math> term). At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{err} = -3.0"><mrow><mtext>err</mtext><mo>=</mo><mo>−</mo><mn>3.0</mn></mrow></math>, its <strong>local slope</strong> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 \times (-3.0) = -6.0"><mrow><mn>2</mn><mo>×</mo><mo>(</mo><mo>−</mo><mn>3.0</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>6.0</mn></mrow></math>.</li>
+</ul>
+<p>Now multiply those three local slopes together:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{slope}_w = (-6.0) \times 1.0 \times 2.0 = -12.0"><mrow><msub><mtext>slope</mtext><mi>w</mi></msub><mo>=</mo><mo>(</mo><mo>−</mo><mn>6.0</mn><mo>)</mo><mo>×</mo><mn>1.0</mn><mo>×</mo><mn>2.0</mn><mo>=</mo><mo>−</mo><mn>12.0</mn></mrow></math></div>
+
+<p>You landed on exact <code>-12.0</code> without re-running the forward pass! Better yet, you got the bias slope at the exact same time. Since <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b"><mrow><mi>b</mi></mrow></math> enters the add step with local slope <code>1.0</code>, its slope is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(-6.0) \times 1.0 = -6.0"><mrow><mo>(</mo><mo>−</mo><mn>6.0</mn><mo>)</mo><mo>×</mo><mn>1.0</mn><mo>=</mo><mo>−</mo><mn>6.0</mn></mrow></math>.</p>
+<p>This reverse-direction slope multiplication is <strong><a class="glossary-term" href="glossary.html#term-backpropagation" data-term="Backpropagation" data-def="The step-by-step backward pass that multiplies local sensitivities from the final loss back through every operation to compute gradients for all weights in one sweep.">backpropagation</a></strong>. It runs the forward pass once, saves intermediate values, and sweeps backward from loss to inputs. At every step, it multiplies the incoming slope by that operation’s local slope so every weight gets its exact gradient in one pass.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Wiggle-One-Weight Probing</div><ul>
+<li>Re-runs the full forward pass once (or twice) <em>per parameter</em>.</li>
+<li>Compute scales with parameter count: 10,000 weights means 10,000+ passes per step.</li>
+<li>Best role: spot-checking a few weights to verify your gradient code.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">B · Backpropagation</div><ul>
+<li>Runs one forward pass and one backward pass for <em>all</em> parameters together.</li>
+<li>Compute stays roughly 2x–3x a single forward pass at any model size.</li>
+<li>Best role: training everything from tiny NumPy models to frontier transformers.</li>
+</ul></div></div>
+
+<p>Watch one update on our tiny chain using learning rate <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta = 0.05"><mrow><mi>η</mi><mo>=</mo><mn>0.05</mn></mrow></math>:</p>
+<ul>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_{\text{new}} = 3.0 - (0.05)(-12.0) = 3.6"><mrow><msub><mi>w</mi><mtext>new</mtext></msub><mo>=</mo><mn>3.0</mn><mo>−</mo><mo>(</mo><mn>0.05</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>12.0</mn><mo>)</mo><mo>=</mo><mn>3.6</mn></mrow></math></li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="b_{\text{new}} = -1.0 - (0.05)(-6.0) = -0.7"><mrow><msub><mi>b</mi><mtext>new</mtext></msub><mo>=</mo><mo>−</mo><mn>1.0</mn><mo>−</mo><mo>(</mo><mn>0.05</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>6.0</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>0.7</mn></mrow></math></li>
+</ul>
+<p>Plug those updated numbers back into the forward pass: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p = 7.2"><mrow><mi>p</mi><mo>=</mo><mn>7.2</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{y} = 6.5"><mrow><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>=</mo><mn>6.5</mn></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L = (6.5 - 8.0)^2 = 2.25"><mrow><mi>L</mi><mo>=</mo><mo>(</mo><mn>6.5</mn><mo>−</mo><mn>8.0</mn><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mn>2.25</mn></mrow></math>. One measured step cut the squared error from <code>9.0</code> down to <code>2.25</code>.</p>
+<h3 id="backpropagation-through-softmax-and-cross-entropy">Backpropagation Through Softmax and Cross-Entropy</h3>
+<p>HarborLog doesn’t use squared error; it stacks a linear layer, stable softmax, and cross-entropy loss. You might expect exponentials and logs to make the slope ugly. Instead, they cancel into one of the cleanest formulas in machine learning.</p>
+<p>Take any logit vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z"><mrow><mi>z</mi></mrow></math>, its softmax probabilities <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p"><mrow><mi>p</mi></mrow></math>, and a <strong>one-hot target</strong> vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="y"><mrow><mi>y</mi></mrow></math> (<code>1.0</code> on the true token, <code>0.0</code> elsewhere). Multiplying the local slope of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\ln(p_{\text{true}})"><mrow><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><msub><mi>p</mi><mtext>true</mtext></msub><mo>)</mo></mrow></math> backward through softmax cancels every exponential and leaves:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{slope}_z = p - y"><mrow><msub><mtext>slope</mtext><mi>z</mi></msub><mo>=</mo><mi>p</mi><mo>−</mo><mi>y</mi></mrow></math></div>
+
+<p>Check that shortcut on our Section 1 logits <code>[2.0, 0.0, -1.0]</code>, which gave probabilities <code>[0.8438, 0.1142, 0.0420]</code> for <code>[o, i, e]</code>:</p>
+<ul>
+<li><strong>True target <code>o</code> (<code>y = [1, 0, 0]</code>):</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{slope}_z = [-0.1562,\; +0.1142,\; +0.0420]"><mrow><msub><mtext>slope</mtext><mi>z</mi></msub><mo>=</mo><mo>[</mo><mo>−</mo><mn>0.1562</mn><mo>,</mo><mspace width="0.2em"/><mo>+</mo><mn>0.1142</mn><mo>,</mo><mspace width="0.2em"/><mo>+</mo><mn>0.0420</mn><mo>]</mo></mrow></math>. Subtracting <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta \cdot \text{slope}_z"><mrow><mi>η</mi><mo>·</mo><msub><mtext>slope</mtext><mi>z</mi></msub></mrow></math> lifts <code>o</code>’s logit slightly and nudges <code>i</code> and <code>e</code> down in proportion to the probability wasted on them.</li>
+<li><strong>True target <code>e</code> (<code>y = [0, 0, 1]</code>):</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{slope}_z = [+0.8438,\; +0.1142,\; -0.9580]"><mrow><msub><mtext>slope</mtext><mi>z</mi></msub><mo>=</mo><mo>[</mo><mo>+</mo><mn>0.8438</mn><mo>,</mo><mspace width="0.2em"/><mo>+</mo><mn>0.1142</mn><mo>,</mo><mspace width="0.2em"/><mo>−</mo><mn>0.9580</mn><mo>]</mo></mrow></math>. Because the model blundered confidently on <code>o</code>, <code>e</code> gets a huge upward shove (<code>-0.9580</code>) while <code>o</code> gets pulled hard downward (<code>+0.8438</code>).</li>
+</ul>
+<p>Notice a built-in check: the entries of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p - y"><mrow><mi>p</mi><mo>−</mo><mi>y</mi></mrow></math> always sum to <code>0.0</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sum p = 1"><mrow><mo>∑</mo><mi>p</mi><mo>=</mo><mn>1</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sum y = 1"><mrow><mo>∑</mo><mi>y</mi><mo>=</mo><mn>1</mn></mrow></math>). Every push removed from wrong guesses flows straight into lifting the true token. Nudging each logit in <code>[2.0, 0.0, -1.0]</code> by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 0.0001"><mrow><mo>±</mo><mn>0.0001</mn></mrow></math> matches <code>p - y</code> to nine decimal places.</p>
+<p>Once <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{slope}_z"><mrow><msub><mtext>slope</mtext><mi>z</mi></msub></mrow></math> reaches the linear layer <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z = Wx + b"><mrow><mi>z</mi><mo>=</mo><mi>W</mi><mi>x</mi><mo>+</mo><mi>b</mi></mrow></math>, our multiply-and-add rules split the backward signal along two paths, shown in <a class="xref" href="#fig-forward-backward-pass" title="Forward predictions flow from embeddings and weights to loss; backward slopes split at the linear layer to update both weights and embeddings.">Figure 3.2</a>:</p>
+<figure class="diagram-figure" id="fig-forward-backward-pass"><img src="../assets/diagrams/fig-ch03-slopes-loss-and-learning-by-hand-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch03-slopes-loss-and-learning-by-hand-01.svg" data-dark-src="../assets/diagrams/fig-ch03-slopes-loss-and-learning-by-hand-01-dark.svg" alt="Bidirectional flowchart showing Token Embedding x and Weights W, Bias b feeding Linear Layer, Stable Softmax, and Cross-Entropy Loss, with dashed backward gradient arrows returning p minus one_hot to the Linear Layer and splitting to Weight Update and Token Embedding x." /><figcaption>Figure 3.1: Forward predictions flow from embeddings and weights to loss; backward slopes split at the linear layer to update both weights and embeddings.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Bidirectional flowchart showing Token Embedding x and Weights W, Bias b feeding Linear Layer, Stable Softmax, and Cross-Entropy Loss, with dashed backward gradient arrows returning p minus one_hot to the Linear Layer and splitting to Weight Update and Token Embedding x.</p></details></figure>
+
+<p>Follow both dashed arrows leaving the linear layer in <a class="xref" href="#fig-forward-backward-pass" title="Forward predictions flow from embeddings and weights to loss; backward slopes split at the linear layer to update both weights and embeddings.">Figure 3.2</a>:</p>
+<ol>
+<li><strong>Toward weights and bias:</strong> Since each weight multiplies input <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math>, its slope is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{slope}_z \cdot x"><mrow><msub><mtext>slope</mtext><mi>z</mi></msub><mo>·</mo><mi>x</mi></mrow></math>. Bias enters by addition with local slope <code>1</code>, giving <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{slope}_b = \text{slope}_z"><mrow><msub><mtext>slope</mtext><mi>b</mi></msub><mo>=</mo><msub><mtext>slope</mtext><mi>z</mi></msub></mrow></math>.</li>
+<li><strong>Toward embedding <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math>:</strong> Inside $W x$, coordinate <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> mirrors <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w"><mrow><mi>w</mi></mrow></math>, so its local slope is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W"><mrow><mi>W</mi></mrow></math>. Multiplying backward gives <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{slope}_x = W^T \cdot \text{slope}_z"><mrow><msub><mtext>slope</mtext><mi>x</mi></msub><mo>=</mo><msup><mi>W</mi><mi>T</mi></msup><mo>·</mo><msub><mtext>slope</mtext><mi>z</mi></msub></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W^T"><mrow><msup><mi>W</mi><mi>T</mi></msup></mrow></math> is the <strong>transpose</strong> of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W"><mrow><mi>W</mi></mrow></math> (its rows flipped into columns).</li>
+</ol>
+<p>That second arrow closes the loop with Chapter 2’s city-map analogy. Embeddings don’t stay frozen at random blocks. Every time HarborLog predicts the next letter after <code>n</code>, backpropagation nudges <code>n</code>’s row in the embedding table toward coordinates that score the true letter higher.</p>
+<p>Watch that coordinate move happen with exact numbers on our Section 1 example. Start with <code>n</code> at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x = [0.50, -1.00]"><mrow><mi>x</mi><mo>=</mo><mo>[</mo><mn>0.50</mn><mo>,</mo><mo>−</mo><mn>1.00</mn><mo>]</mo></mrow></math> and weights <code>W</code> whose rows are <code>[2.0, -0.5]</code> (for <code>o</code>), <code>[0.6, 0.3]</code> (for <code>i</code>), and <code>[-1.0, 0.5]</code> (for <code>e</code>). When the true next letter is <code>e</code>, our logit slopes are <code>[+0.8438, +0.1142, -0.9580]</code>. Multiply those slopes backward through the two columns of <code>W</code>:</p>
+<ul>
+<li>First coordinate slope: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(2.0)(0.8438) + (0.6)(0.1142) + (-1.0)(-0.9580) = +2.7141"><mrow><mo>(</mo><mn>2.0</mn><mo>)</mo><mo>(</mo><mn>0.8438</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.6</mn><mo>)</mo><mo>(</mo><mn>0.1142</mn><mo>)</mo><mo>+</mo><mo>(</mo><mo>−</mo><mn>1.0</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>0.9580</mn><mo>)</mo><mo>=</mo><mo>+</mo><mn>2.7141</mn></mrow></math>.</li>
+<li>Second coordinate slope: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(-0.5)(0.8438) + (0.3)(0.1142) + (0.5)(-0.9580) = -0.8666"><mrow><mo>(</mo><mo>−</mo><mn>0.5</mn><mo>)</mo><mo>(</mo><mn>0.8438</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.3</mn><mo>)</mo><mo>(</mo><mn>0.1142</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>0.9580</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>0.8666</mn></mrow></math>.</li>
+</ul>
+<p>Now take one update step with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta = 0.1"><mrow><mi>η</mi><mo>=</mo><mn>0.1</mn></mrow></math>: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_1"><mrow><msub><mi>x</mi><mn>1</mn></msub></mrow></math> shifts from <code>0.50</code> down to <code>0.2286</code>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_2"><mrow><msub><mi>x</mi><mn>2</mn></msub></mrow></math> shifts from <code>-1.00</code> up to <code>-0.9133</code>. Plug <code>[0.2286, -0.9133]</code> right back into the exact same frozen output weights <code>W</code>. The logits immediately move from <code>[2.00, 0.00, -1.00]</code> to <code>[1.41, -0.14, -0.69]</code>: wrong-answer <code>o</code> dropped by <code>0.59</code> while true-answer <code>e</code> climbed by <code>0.31</code>, even before <code>W</code> changed a single number!</p>
+<p>Across millions of dispatches—or trillions of web tokens in a frontier model—that single coordinate nudge repeated at scale carves rich neighborhoods of meaning out of random noise. You don’t hand-code grammar rules or semantic clusters. Next-token prediction builds them automatically because putting similar tokens in neighboring blocks shrinks cross-entropy loss.</p>
+<p>One practical catch still stands between us and working code. A misplaced transpose or dropped minus sign in a hand-written backward pass rarely crashes Python; it silently walks in the wrong direction.</p>
+<h2 id="sec-gradient-checking">3.3 Trust, Then Verify: Proving Your Gradients With Finite Differences</h2>
+<p>Neural network bugs rarely crash your script. Drop a minus sign, swap a transpose, or mishandle duplicate indices, and Python still finishes every epoch without an exception. Worse, training loss often <em>still drops</em>—only slower, or to a worse floor—tempting you to tweak settings for hours while your backward math sits broken.</p>
+<p>Scratch-built ML engineers block silent slope bugs with one strict habit: <strong>finite-difference gradient checking</strong>. Before trusting a training curve, pick a dozen random entries in every parameter array. Wiggle each entry by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="+\varepsilon"><mrow><mo>+</mo><mi>ε</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\varepsilon"><mrow><mo>−</mo><mi>ε</mi></mrow></math>, then compute its empirical rise-over-run slope:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{slope}_{\text{num}} = \frac{L(w + \varepsilon) - L(w - \varepsilon)}{2\varepsilon}"><mrow><msub><mtext>slope</mtext><mtext>num</mtext></msub><mo>=</mo><mfrac><mrow><mi>L</mi><mo>(</mo><mi>w</mi><mo>+</mo><mi>ε</mi><mo>)</mo><mo>−</mo><mi>L</mi><mo>(</mo><mi>w</mi><mo>−</mo><mi>ε</mi><mo>)</mo></mrow><mrow><mn>2</mn><mi>ε</mi></mrow></mfrac></mrow></math></div>
+
+<p>Compare that empirical slope against your backward pass. When both match to six or more decimal places across every array, you’ve proved your hand-written slopes are exact.</p>
+<p>Choosing <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\varepsilon"><mrow><mi>ε</mi></mrow></math> brings a real floating-point trade-off. If <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\varepsilon"><mrow><mi>ε</mi></mrow></math> is too wide (like <code>1e-1</code>), the straight line between two spaced-out points drifts from the true local slope. If <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\varepsilon"><mrow><mi>ε</mi></mrow></math> is too tiny (like <code>1e-12</code>), <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L(w + \varepsilon)"><mrow><mi>L</mi><mo>(</mo><mi>w</mi><mo>+</mo><mi>ε</mi><mo>)</mo></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L(w - \varepsilon)"><mrow><mi>L</mi><mo>(</mo><mi>w</mi><mo>−</mo><mi>ε</mi><mo>)</mo></mrow></math> agree in their first twelve digits. Subtracting two nearly equal 64-bit floats erases the real signal, a failure called <strong>catastrophic cancellation</strong>.</p>
+<p>Here’s how that trade-off actually measures on our HarborLog neural bigram’s <code>float64</code> arrays:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Perturbation (<code>eps</code>)</th>
+<th scope="col" style="text-align: left;">Worst <code>E</code> error</th>
+<th scope="col" style="text-align: left;">Worst <code>W</code> error</th>
+<th scope="col" style="text-align: left;">Worst <code>b</code> error</th>
+<th scope="col" style="text-align: left;">Dominant source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>1e-1</code></td>
+<td style="text-align: left;"><code>1.04e-08</code></td>
+<td style="text-align: left;"><code>3.40e-08</code></td>
+<td style="text-align: left;"><code>2.40e-05</code></td>
+<td style="text-align: left;">Curve bend (truncation)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>1e-2</code></td>
+<td style="text-align: left;"><code>1.04e-10</code></td>
+<td style="text-align: left;"><code>3.40e-10</code></td>
+<td style="text-align: left;"><code>2.40e-07</code></td>
+<td style="text-align: left;">Mild curve bend</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>1e-5</code></td>
+<td style="text-align: left;"><code>4.27e-11</code></td>
+<td style="text-align: left;"><code>5.32e-11</code></td>
+<td style="text-align: left;"><code>5.83e-11</code></td>
+<td style="text-align: left;">Sweet spot (~10 digits)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>1e-9</code></td>
+<td style="text-align: left;"><code>3.66e-07</code></td>
+<td style="text-align: left;"><code>4.87e-07</code></td>
+<td style="text-align: left;"><code>5.79e-07</code></td>
+<td style="text-align: left;">Early float rounding</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>1e-12</code></td>
+<td style="text-align: left;"><code>4.85e-04</code></td>
+<td style="text-align: left;"><code>5.81e-04</code></td>
+<td style="text-align: left;"><code>6.00e-04</code></td>
+<td style="text-align: left;">Catastrophic cancellation</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice how cleanly the error forms a U-shape. At <code>eps = 1e-5</code>, every parameter array agrees to ten decimal places. Push <code>eps</code> all the way to <code>1e-12</code> and accuracy collapses by seven orders of magnitude, even though the backward math didn’t change at all. That’s why you shouldn’t blindly pick the smallest epsilon your machine can represent.</p>
+<h3 id="building-and-auditing-harborlogs-neural-bigram">Building and Auditing HarborLog’s Neural Bigram</h3>
+<p>Tomas applies this habit straight to <code>HarborLog TinyGPT</code>. Rather than storing Chapter 1’s sparse pair counts, he writes a neural bigram in pure NumPy—no frameworks needed, matching <code>picoGPT</code>’s transparent style <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Each of the 67 HarborLog characters gets a 16-number row in embedding array <code>E</code> (<code>67 × 16</code>), which multiplies output weights <code>W</code> (<code>16 × 67</code>) plus bias <code>b</code> (<code>67</code>).</p>
+<p>Notice one layout flip from Section 2’s single column vector <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W x + b"><mrow><mi>W</mi><mi>x</mi><mo>+</mo><mi>b</mi></mrow></math>. Batched NumPy stores one token embedding per row, so the forward product becomes <code>X @ W + b</code>. That flips the backward shapes cleanly to <code>dW = X.T @ dlogits</code> and <code>dX = dlogits @ W.T</code>.</p>
+<p>Inspect the forward and backward passes in <code>companion/ch03/neural_bigram_backprop.py</code>:</p>
+<p><strong>Listing 3.1 — <code>ch03/neural_bigram_backprop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">forward_loss</span><span class="p">(</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">x_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">y_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Stable forward pass returning mean cross-entropy loss."""</span>
+    <span class="n">E</span><span class="p">,</span> <span class="n">W</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">params</span><span class="p">[</span><span class="s2">"E"</span><span class="p">],</span> <span class="n">params</span><span class="p">[</span><span class="s2">"W"</span><span class="p">],</span> <span class="n">params</span><span class="p">[</span><span class="s2">"b"</span><span class="p">]</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">E</span><span class="p">[</span><span class="n">x_ids</span><span class="p">]</span>  <span class="c1"># (N, D)</span>
+    <span class="n">logits</span> <span class="o">=</span> <span class="n">X</span> <span class="o">@</span> <span class="n">W</span> <span class="o">+</span> <span class="n">b</span>  <span class="c1"># (N, V)</span>
+    <span class="n">shifted</span> <span class="o">=</span> <span class="n">logits</span> <span class="o">-</span> <span class="n">logits</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">exps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">shifted</span><span class="p">)</span>
+    <span class="n">sum_exp</span> <span class="o">=</span> <span class="n">exps</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">probs</span> <span class="o">=</span> <span class="n">exps</span> <span class="o">/</span> <span class="n">sum_exp</span>
+    <span class="n">log_probs</span> <span class="o">=</span> <span class="n">shifted</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">sum_exp</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">x_ids</span><span class="p">)</span>
+    <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">log_probs</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">y_ids</span><span class="p">]))</span>
+    <span class="n">cache</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"X"</span><span class="p">:</span> <span class="n">X</span><span class="p">,</span>
+        <span class="s2">"probs"</span><span class="p">:</span> <span class="n">probs</span><span class="p">,</span>
+        <span class="s2">"x_ids"</span><span class="p">:</span> <span class="n">x_ids</span><span class="p">,</span>
+        <span class="s2">"y_ids"</span><span class="p">:</span> <span class="n">y_ids</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="n">loss</span><span class="p">,</span> <span class="n">cache</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">backward_grads</span><span class="p">(</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">naive_embed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Hand-written backward pass using local slope products."""</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"X"</span><span class="p">]</span>
+    <span class="n">probs</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"probs"</span><span class="p">]</span>
+    <span class="n">x_ids</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"x_ids"</span><span class="p">]</span>
+    <span class="n">y_ids</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"y_ids"</span><span class="p">]</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">x_ids</span><span class="p">)</span>
+
+    <span class="n">dlogits</span> <span class="o">=</span> <span class="n">probs</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">dlogits</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">y_ids</span><span class="p">]</span> <span class="o">-=</span> <span class="mf">1.0</span>  <span class="err">③</span>
+    <span class="n">dlogits</span> <span class="o">/=</span> <span class="n">n</span>
+
+    <span class="n">dW</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dlogits</span>
+    <span class="n">db</span> <span class="o">=</span> <span class="n">dlogits</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">dX</span> <span class="o">=</span> <span class="n">dlogits</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"W"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+
+    <span class="n">dE</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">"E"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">naive_embed</span><span class="p">:</span>
+        <span class="n">dE</span><span class="p">[</span><span class="n">x_ids</span><span class="p">]</span> <span class="o">+=</span> <span class="n">dX</span>  <span class="c1"># Buggy when x_ids has repeats!</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">dE</span><span class="p">,</span> <span class="n">x_ids</span><span class="p">,</span> <span class="n">dX</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"E"</span><span class="p">:</span> <span class="n">dE</span><span class="p">,</span> <span class="s2">"W"</span><span class="p">:</span> <span class="n">dW</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">:</span> <span class="n">db</span><span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Subtract each row’s max logit before <code>np.exp</code> so extreme scores can’t overflow or underflow.</li>
+<li><span class="code-ann-badge">2</span> Compute <code>shifted - np.log(sum_exp)</code> directly instead of <code>np.log(probs)</code> to prevent <code>log(0.0)</code> from returning <code>-inf</code>.</li>
+<li><span class="code-ann-badge">3</span> Apply <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p - y"><mrow><mi>p</mi><mo>−</mo><mi>y</mi></mrow></math> across the batch by subtracting <code>1.0</code> at each row’s true target column, then divide by <code>n</code> because the loss is a mean.</li>
+<li><span class="code-ann-badge">4</span> Use <code>np.add.at(dE, x_ids, dX)</code> so repeated tokens inside one mini-batch sum every gradient instead of overwriting each other.</li>
+</ul>
+<p>Next comes the verifier, <code>numerical_grad_check</code>, which samples coordinates from <code>E</code>, <code>W</code>, and <code>b</code>:<sup class="fn-ref" id="fnref-ch03-slopes-loss-and-learning-by-hand-2"><a href="#fn-ch03-slopes-loss-and-learning-by-hand-2" role="doc-noteref">2</a></sup></p>
+<p><strong>Listing 3.2 — <code>ch03/neural_bigram_backprop.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">numerical_grad_check</span><span class="p">(</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">x_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">y_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">grads</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-5</span><span class="p">,</span>
+    <span class="n">samples</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">12</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Verify analytic slopes via centered finite differences."""</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">max_abs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">arr</span> <span class="ow">in</span> <span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">worst</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">flat_size</span> <span class="o">=</span> <span class="n">arr</span><span class="o">.</span><span class="n">size</span>
+        <span class="n">idxs</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span>
+            <span class="n">flat_size</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="n">flat_size</span><span class="p">),</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">flat_i</span> <span class="ow">in</span> <span class="n">idxs</span><span class="p">:</span>
+            <span class="n">coord</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unravel_index</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">flat_i</span><span class="p">),</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+            <span class="n">orig</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">])</span>
+            <span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig</span> <span class="o">+</span> <span class="n">eps</span>  <span class="err">⑤</span>
+            <span class="n">l_plus</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">forward_loss</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">x_ids</span><span class="p">,</span> <span class="n">y_ids</span><span class="p">)</span>
+            <span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig</span> <span class="o">-</span> <span class="n">eps</span>
+            <span class="n">l_minus</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">forward_loss</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">x_ids</span><span class="p">,</span> <span class="n">y_ids</span><span class="p">)</span>
+            <span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig</span>
+            <span class="n">num_slope</span> <span class="o">=</span> <span class="p">(</span><span class="n">l_plus</span> <span class="o">-</span> <span class="n">l_minus</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">eps</span><span class="p">)</span>  <span class="err">⑥</span>
+            <span class="n">err</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">num_slope</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">grads</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">coord</span><span class="p">]))</span>
+            <span class="n">worst</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">worst</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span>
+        <span class="n">max_abs</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">worst</span>
+    <span class="k">return</span> <span class="n">max_abs</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">5</span> Perturb one scalar by <code>+eps</code> and by <code>-eps</code>, then restore <code>orig</code> immediately so later checks see an unchanged model.</li>
+<li><span class="code-ann-badge">6</span> Divide <code>l_plus - l_minus</code> by <code>2.0 * eps</code> and track the largest discrepancy against <code>grads[name][coord]</code>.</li>
+</ul>
+<p>Now run <code>neural_bigram_backprop.py</code> on a 128-character batch from <code>harborlog_train.txt</code>. It checks naive <code>dE[x_ids] += dX</code> first, switches to <code>np.add.at</code>, and trains for 600 steps:</p>
+<div class="codehilite"><pre><span></span><code>Vocab size: 67 | Uniform ln(V): 4.2047
+Naive dE[x_ids] += dX max abs err: E=2.29e-03, W=5.32e-11
+Fixed np.add.at       max abs err: E=4.27e-11, W=5.32e-11, b=5.83e-11
+Step   0 | train=4.2016 | val=4.2012
+Step 100 | train=2.6727 | val=2.6958
+Step 300 | train=2.1874 | val=2.2332
+Step 600 | train=2.0887 | val=2.1357
+Ch1 Count Table | train=2.0938 | val=2.1355
+Top-3 next chars after 'n' (Count Table vs Neural):
+  'd' : count=0.246 | neural=0.263
+  'g' : count=0.161 | neural=0.164
+  ' ' : count=0.155 | neural=0.117
+</code></pre></div>
+
+<p>Look closely at those top two error lines. Under naive <code>dE[x_ids] += dX</code>, output weights <code>W</code> passed at <code>5.32e-11</code>, yet embedding table <code>E</code> failed loudly at <code>2.29e-03</code>. Swapping that one line to <code>np.add.at(dE, x_ids, dX)</code> cut <code>E</code>’s error by eight orders of magnitude to <code>4.27e-11</code>. All three arrays now match <code>W</code> (<code>5.32e-11</code>) and <code>b</code> (<code>5.83e-11</code>) to ten decimal places.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Silent Duplicate-Index Overwrites in NumPy</div><div class="callout-body"><p>In any 128-character slice of <code>harborlog_train.txt</code>, spaces and vowels repeat many times. <code>dE[x_ids] += dX</code> looks like a loop over token positions, yet NumPy evaluates all right-hand reads before writing updates back. Whenever <code>x_ids</code> repeats a token ID inside a batch, NumPy writes back only the <em>last</em> duplicate’s gradient and silently drops every earlier copy. Always use <code>np.add.at(dE, x_ids, dX)</code> for scatter-add backward passes, and assert <code>max_err &lt; 1e-6</code> on a batch with repeated tokens.</p></div></aside>
+
+<h3 id="continuous-weights-meet-chapter-1s-count-table">Continuous Weights Meet Chapter 1’s Count Table</h3>
+<p>Now examine the training run that followed. At Step <code>0</code>, the fresh network opens at <code>train=4.2016</code> and <code>val=4.2012</code>, right beside our uniform baseline <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(67) = 4.2047"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mn>67</mn><mo>)</mo><mo>=</mo><mn>4.2047</mn></mrow></math>. Over 600 steps (<code>lr = 2.5</code>, batch <code>512</code>), training loss drops to <code>2.0887</code> and validation loss reaches <code>2.1357</code>—virtually tying Chapter 1’s count table (<code>train=2.0938</code>, <code>val=2.1355</code>).</p>
+<p>Why did the neural model beat the count table slightly on training loss (<code>2.0887</code> versus <code>2.0938</code>)? That happens only because our Chapter 1 baseline applies Laplace <code>+1</code> smoothing. No bigram model can beat an unsmoothed raw count table on training cross-entropy.</p>
+<p>Compare the top-3 predicted characters after <code>'n'</code> in the captured output. Chapter 1’s tally table assigns <code>'d'</code> <code>0.246</code>, <code>'g'</code> <code>0.161</code>, and <code>' '</code> <code>0.155</code>. Our trained neural bigram predicts <code>'d'</code> <code>0.263</code>, <code>'g'</code> <code>0.164</code>, and <code>' '</code> <code>0.117</code>. Both converge toward the same bigram probabilities on frequent HarborLog pairs.</p>
+<p>Yet our neural version replaced a rigid count table with continuous 16-dimensional embeddings <code>E</code> and weights <code>W</code> learned from random noise. That shift from frozen counts to tunable arrays with exact slopes unlocks whole-sequence models in Part II.</p>
+<h3 id="precision-habits-and-floating-point-nondeterminism">Precision Habits and Floating-Point Nondeterminism</h3>
+<p>Notice that every array in <code>neural_bigram_backprop.py</code> uses <code>float64</code>. In 32-bit <code>float32</code> (~7 decimal digits), subtracting <code>l_plus - l_minus</code> with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\varepsilon = 10^{-5}"><mrow><mi>ε</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow></math> loses enough precision to cause <code>1e-3</code> noise even on exact code. Separate verification from speed: prove your backward math in <code>float64</code> first, then lower precision only for fast training benchmarks.</p>
+<p>Finite-precision math also explains a real production surprise. Floating-point addition isn’t strictly associative: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(a + b) + c"><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mo>)</mo><mo>+</mo><mi>c</mi></mrow></math> can differ in its last bit from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="a + (b + c)"><mrow><mi>a</mi><mo>+</mo><mo>(</mo><mi>b</mi><mo>+</mo><mi>c</mi><mo>)</mo></mrow></math> depending on summing order. On your laptop, <code>COMPANION_SEED=42</code> plus fixed single-threaded NumPy yields byte-identical results every run. (On larger matrices, set <code>OMP_NUM_THREADS=1</code> and <code>OPENBLAS_NUM_THREADS=1</code> so BLAS backends don’t multi-thread sums.)</p>
+<p>Cloud inference servers behave differently because they pack live user requests into changing batch sizes. Thinking Machines Lab showed in 2025 that greedy decoding—picking the top-scoring token—doesn’t guarantee bit-identical outputs on cloud APIs, debunking an outdated rule <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. Fluctuating batch sizes alter floating-point reduction order inside GPU kernels. Those tiny logit shifts occasionally flip a token choice unless batch-invariant kernels are used.<sup class="fn-ref" id="fnref-ch03-slopes-loss-and-learning-by-hand-3"><a href="#fn-ch03-slopes-loss-and-learning-by-hand-3" role="doc-noteref">3</a></sup> Byte-identical runs come from fixed execution order, not from greedy decoding alone.</p>
+<p>With verified gradients in place, our HarborLog neural bigram trains from <code>4.2016</code> to <code>2.0887</code> in under four seconds on a laptop CPU. The only catch is picking a sound step size.</p>
+<h2 id="sec-lr-explosion">3.4 Wrong-Way Demo: Watching a Too-High Learning Rate Explode</h2>
+<p>If walking opposite the slope cuts error, why not crank up the learning rate and sprint to the bottom in ten steps? Test that idea on the simplest bowl: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L(w) = w^2"><mrow><mi>L</mi><mo>(</mo><mi>w</mi><mo>)</mo><mo>=</mo><msup><mi>w</mi><mn>2</mn></msup></mrow></math>, whose bottom sits at <code>0</code> with local slope <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2w"><mrow><mn>2</mn><mi>w</mi></mrow></math>.</p>
+<p>Start at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w = 1.0"><mrow><mi>w</mi><mo>=</mo><mn>1.0</mn></mrow></math>, where loss is <code>1.0</code> and slope is <code>2.0</code>. Take a tuned step with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta = 0.2"><mrow><mi>η</mi><mo>=</mo><mn>0.2</mn></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="w_1 = 1.0 - 0.2(2.0) = 0.6 \implies L = 0.36"><mrow><msub><mi>w</mi><mn>1</mn></msub><mo>=</mo><mn>1.0</mn><mo>−</mo><mn>0.2</mn><mo>(</mo><mn>2.0</mn><mo>)</mo><mo>=</mo><mn>0.6</mn><mi>implies</mi><mi>L</mi><mo>=</mo><mn>0.36</mn></mrow></math></div>
+
+<p>Error dropped by nearly two-thirds in one move. Now get impatient and try <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta = 1.2"><mrow><mi>η</mi><mo>=</mo><mn>1.2</mn></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="w_1 = 1.0 - 1.2(2.0) = -1.4 \implies L = 1.96"><mrow><msub><mi>w</mi><mn>1</mn></msub><mo>=</mo><mn>1.0</mn><mo>−</mo><mn>1.2</mn><mo>(</mo><mn>2.0</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>1.4</mn><mi>implies</mi><mi>L</mi><mo>=</mo><mn>1.96</mn></mrow></math></div>
+
+<p>You leaped right past the valley floor at <code>0</code> and landed <em>higher</em> on the far wall. Worse, the slope at <code>-1.4</code> is now steeper (<code>-2.8</code>). Step two flings you back to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="w_2 = -1.4 - 1.2(-2.8) = +1.96"><mrow><msub><mi>w</mi><mn>2</mn></msub><mo>=</mo><mo>−</mo><mn>1.4</mn><mo>−</mo><mn>1.2</mn><mo>(</mo><mo>−</mo><mn>2.8</mn><mo>)</mo><mo>=</mo><mo>+</mo><mn>1.96</mn></mrow></math>, pushing loss to <code>3.84</code>. Each bounce scales your distance from <code>0</code> by <code>1.4</code>, turning descent into an exponential slingshot.</p>
+<h3 id="breaking-harborlog-on-purpose">Breaking HarborLog on Purpose</h3>
+<p>That exact valley-overshoot trap destroys real language models. In <code>companion/ch03/wrong_way_lr_explosion.py</code>, Tomas freezes HarborLog’s starting weights (<code>COMPANION_SEED=42</code>) and 120 mini-batches, then compares four schedules. He tests a tiny rate (<code>0.05</code>), our tuned rate (<code>2.5</code>), a high rate guarded by gradient clipping (<code>25.0</code>, norm cap <code>0.25</code>), and an unclipped huge rate (<code>150.0</code>).</p>
+<p>To track overall step steepness with one number, <code>run_schedule</code> computes the <strong>global L2 gradient norm</strong> (<code>||g||</code>). It squares every slope across <code>E</code>, <code>W</code>, and <code>b</code>, sums them, and takes the square root. Read the shared loop in <code>run_schedule</code>:</p>
+<p><strong>Listing 3.3 — <code>ch03/wrong_way_lr_explosion.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">run_schedule</span><span class="p">(</span>
+    <span class="n">x_tr</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">y_tr</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">init_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">batches</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">lr</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">clip_norm</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Train on fixed batches; return losses, grad norms, boom."""</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">init_params</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="n">losses</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">gnorms</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">boom_step</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">over</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">step</span><span class="p">,</span> <span class="n">idx</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">batches</span><span class="p">):</span>
+            <span class="n">loss</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="n">forward_loss</span><span class="p">(</span>
+                <span class="n">params</span><span class="p">,</span> <span class="n">x_tr</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">y_tr</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+            <span class="p">)</span>
+            <span class="n">grads</span> <span class="o">=</span> <span class="n">backward_grads</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">cache</span><span class="p">)</span>
+            <span class="n">sq_sum</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">g</span> <span class="o">*</span> <span class="n">g</span><span class="p">))</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">grads</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+            <span class="p">)</span>
+            <span class="n">gnorm</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">sq_sum</span><span class="p">))</span>
+            <span class="n">losses</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
+            <span class="n">gnorms</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">gnorm</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">gnorm</span><span class="p">):</span>
+                <span class="n">boom_step</span> <span class="o">=</span> <span class="n">step</span>  <span class="err">①</span>
+                <span class="k">break</span>
+
+            <span class="k">if</span> <span class="n">clip_norm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">gnorm</span> <span class="o">&gt;</span> <span class="n">clip_norm</span><span class="p">:</span>
+                <span class="n">scale</span> <span class="o">=</span> <span class="n">clip_norm</span> <span class="o">/</span> <span class="p">(</span><span class="n">gnorm</span> <span class="o">+</span> <span class="mf">1e-12</span><span class="p">)</span>  <span class="err">②</span>
+                <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">grads</span><span class="p">:</span>
+                    <span class="n">grads</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">grads</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">*</span> <span class="n">scale</span>
+
+            <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
+                <span class="n">params</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">-=</span> <span class="n">lr</span> <span class="o">*</span> <span class="n">grads</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+
+    <span class="k">return</span> <span class="n">losses</span><span class="p">,</span> <span class="n">gnorms</span><span class="p">,</span> <span class="n">boom_step</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Halt and record <code>boom_step</code> the moment cross-entropy loss or global gradient norm becomes non-finite (<code>inf</code> or <code>NaN</code>).</li>
+<li><span class="code-ann-badge">2</span> Whenever global L2 gradient norm <code>gnorm</code> exceeds <code>clip_norm</code>, scale every gradient array by <code>clip_norm / gnorm</code>, shrinking step size without bending the direction.</li>
+</ul>
+<p>Run <code>wrong_way_lr_explosion.py</code> and inspect the captured crash trace:</p>
+<div class="codehilite"><pre><span></span><code>lr=0.05    | 4.201 -&gt; 4.001
+lr=2.50    | 4.201 -&gt; 2.616
+lr=25+clip | 4.201 -&gt; 2.625
+lr=150.0 (unclipped) explosion trace:
+  step   0 | loss=    4.201 | ||g||=2.06e-01
+  step   1 | loss=   17.339 | ||g||=1.25e+00
+  step   2 | loss=   42.005 | ||g||=2.26e+01
+  step   3 | loss= 9705.900 | ||g||=6.11e+02
+  step   4 | loss= 1.05e+07 | ||g||=1.11e+04
+  step   6 | loss= 3.43e+12 | ||g||=2.57e+06
+  step  10 | loss= 1.67e+23 | ||g||=2.75e+12
+  step 110 | loss=      inf | ||g||=5.16e+153
+Traceback (most recent call last):
+  File "ch03\wrong_way_lr_explosion.py", line 201, in &lt;module&gt;
+    main()
+  File "ch03\wrong_way_lr_explosion.py", line 195, in main
+    raise FloatingPointError(
+FloatingPointError: Loss exploded to NaN/Inf at step 110 (lr=150.0)
+</code></pre></div>
+
+<p>Now compare all four schedules visually in the learning-rate divergence figure below.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch03-lr_divergence.svg" alt="Two-panel plot comparing HarborLog training loss on the left and log-scale global gradient norm on the right for four learning-rate schedules." /><figcaption>Figure 3.3: HarborLog loss and gradient norms across tiny (0.05), tuned (2.5), clipped (25 + clip 0.25), and exploding (150) learning rates.</figcaption></figure>
+
+<p>The table below summarizes what both panels of the learning-rate plot reveal across all 120 steps:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Schedule</th>
+<th scope="col" style="text-align: left;">Step 0 → End Loss</th>
+<th scope="col" style="text-align: left;">Gradient Norm (<code>||g||</code>)</th>
+<th scope="col" style="text-align: left;">Diagnosis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>lr = 0.05</code></td>
+<td style="text-align: left;"><code>4.201 -&gt; 4.001</code></td>
+<td style="text-align: left;">Calm (<code>~0.19–0.21</code>)</td>
+<td style="text-align: left;">Safe, but steps are too tiny and burn compute</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>lr = 2.50</code></td>
+<td style="text-align: left;"><code>4.201 -&gt; 2.616</code></td>
+<td style="text-align: left;">Steady (<code>~0.15–0.30</code>)</td>
+<td style="text-align: left;">Smooth descent matching valley curvature</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>lr = 25 + clip 0.25</code></td>
+<td style="text-align: left;"><code>4.201 -&gt; 2.625</code></td>
+<td style="text-align: left;">Capped at <code>0.25</code></td>
+<td style="text-align: left;">Early bounces damped; converges near tuned run</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>lr = 150</code> (unclipped)</td>
+<td style="text-align: left;"><code>4.201 -&gt; inf</code></td>
+<td style="text-align: left;"><code>2.06e-01 -&gt; 5.16e+153</code></td>
+<td style="text-align: left;">Overshoots step 1 (<code>17.339</code>), crashes at step 110</td>
+</tr>
+</tbody>
+</table></div>
+<p>Watch the positive-feedback loop inside the <code>lr = 150</code> trace. At Step <code>0</code>, loss sits at <code>4.201</code> and <code>||g||</code> is a calm <code>2.06e-01</code>. Multiplying by <code>150</code> throws <code>E</code> and <code>W</code> onto a steep far wall, jumping loss to <code>17.339</code> and multiplying <code>||g||</code> sixfold to <code>1.25e+00</code>. By Step <code>3</code>, loss hits <code>9705.900</code>; by Step <code>4</code>, <code>1.05e+07</code>; by Step <code>6</code>, <code>3.43e+12</code>.</p>
+<p>On Step <code>110</code>, <code>||g||</code> reaches <code>5.16e+153</code>, whose square (<code>2.66e+307</code>) sits right under <code>float64</code>’s <code>1.8e+308</code> ceiling. Meanwhile, the forward product <code>X @ W</code> and max-shift overflow <code>float64</code> and push <code>loss</code> to <code>inf</code>. Our script detects the non-finite loss and raises <code>FloatingPointError</code>.</p>
+<h3 id="why-clipping-complementsnever-replacesrate-tuning">Why Clipping Complements—Never Replaces—Rate Tuning</h3>
+<p>Gradient clipping works like a guardrail on a steep road, not a license to floor the gas pedal. Pair <code>clip_norm = 1.0</code> with <code>lr = 150.0</code> and each clipped step still leaps <code>150</code> units across weight space, so training still blows up. You’ll always pair clipping with a short learning-rate sweep—testing 3–4 powers of ten over 50 fixed steps to find the fastest smooth curve.</p>
+<p>Why did <code>lr = 2.5</code> work smoothly here when modern transformers train near <code>1e-3</code>? First, <code>E[x] @ W + b</code> is a shallow two-matrix factorization with small <code>0.1</code> starting weights and batch-averaged slopes (<code>||g|| ~ 0.2</code>). Multiplying <code>0.2</code> by <code>2.5</code> still makes gentle weight moves.</p>
+<p>Second, deeper multi-layer stacks in Part II compound slopes across blocks and steepen curvature. Third, optimizers like Adam divide each weight’s gradient by its running root-mean-square size. That makes Adam’s learning rate scale directly with parameter step size rather than raw gradient magnitude.</p>
+<p>Testing a knob’s actual mechanics beats folklore across the whole stack—a habit we’ll apply to generation-time softmax scaling in Chapter 6.</p>
+<p>In the exercise below, you’ll verify our gradients yourself and compare three HarborLog character pairs: frequent <code>'n' -&gt; 'd'</code> (<code>463</code> hits), rarer <code>'q' -&gt; 'u'</code> (<code>60</code> hits), and unseen <code>'w' -&gt; 'z'</code> (<code>0</code> hits). On <code>'w' -&gt; 'z'</code>, Chapter 1’s raw count table outputs zero unless you add manual smoothing. Our neural bigram assigns tiny nonzero probability (<code>0.0004</code>) because finite logits stay strictly positive after softmax. (Unconstrained training to convergence would still push unseen pairs toward zero.)</p>
+<h3 id="pre-training-verification-checklist">Pre-Training Verification Checklist</h3>
+<p>Before launching any longer run in Part II—when HarborLog grows beyond single-character lookups into whole-sequence layers—Mei-Ling Zhou walks Tomas through five fast checks:</p>
+<ol>
+<li>Check that Step <code>0</code> loss opens near <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(V)"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mi>V</mi><mo>)</mo></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V"><mrow><mi>V</mi></mrow></math> is vocabulary size (<code>~4.20</code> for 67 characters), so oversized starting weights can’t hide.</li>
+<li>Overfit one 32-token batch close to zero loss to confirm your forward wiring and weight updates work.</li>
+<li>Run a <code>float64</code> finite-difference check (<code>max_abs_err &lt; 1e-6</code>) on a batch with repeated tokens to catch scatter-add bugs like <code>dE[x_ids] += dX</code>.</li>
+<li>Sweep 3–4 learning rates over 50 fixed steps and pick the fastest curve whose gradient norm stays steady.</li>
+<li>Enable global L2 gradient clipping (<code>clip_norm</code>) to absorb rare noisy batches without slowing normal updates.</li>
+</ol>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Finite-Difference Audit and Bigram Contrast</div><div class="callout-body"><p>Open <code>companion/exercises/ch03/ex03_grad_check_starter.py</code> and finish the two <code># TODO:</code> sections:</p>
+<ol>
+<li>Implement centered finite-difference checking inside <code>grad_check_param</code> for <code>E</code>, <code>W</code>, and <code>b</code>, asserting <code>err &lt; 1e-6</code> on a 128-character HarborLog slice (revisiting Chapter 2’s embedding table <code>E</code>).</li>
+<li>Train for 300 steps (<code>lr = 2.5</code>, batch <code>512</code>) and compare neural probabilities against Chapter 1’s count table on frequent <code>'n' -&gt; 'd'</code> (<code>raw_cnt = 463</code>), rarer <code>'q' -&gt; 'u'</code> (<code>raw_cnt = 60</code>), and unseen <code>'w' -&gt; 'z'</code> (<code>raw_cnt = 0</code>).</li>
+</ol>
+<p>Check your code and printed table against the verified solution in <code>companion/solutions/ch03/ex03_grad_check_solution.py</code>.</p></div></aside>
+
+<h3 id="closing-part-i-beyond-one-character-memory">Closing Part I: Beyond One-Character Memory</h3>
+<p>Part I took <code>HarborLog TinyGPT</code> from a sparse tally notebook to a tokenized embedding table and now to a pure-NumPy neural network with verified slopes. You proved hand-written backpropagation matches empirical finite differences to ten decimal places—zero calculus prerequisites and zero framework magic required. You also saw how one oversized learning rate turns steady learning into an <code>inf</code> crash unless you measure curvature and clip extreme steps.</p>
+<p>Still, our trained neural bigram hits the exact same ceiling as Chapter 1’s count table (<code>val = 2.1357</code> versus <code>2.1355</code>): every guess sees only <em>one</em> previous character. After reading <code>north win</code>, a bigram neuron sees only <code>n</code> and forgets <code>north wi</code>—and has no memory of <code>WEST LIGHTHOUSE</code> at the start of the dispatch. We now have tokens, coordinates, and gradient-verified learning in pure NumPy—yet how can a model break that one-character wall so tokens across an entire dispatch share context before making a prediction?</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch03-slopes-loss-and-learning-by-hand-1" role="doc-footnote">Why did the one-sided nudge $\Delta w = +0.01$ give <code>-11.96</code> instead of exact <code>-12.00</code>? Because $\text{err} = a w + b - 8$ with $a = 2.0$, nudging $w$ by $+0.01$ shifts $\text{err}$ by $a \Delta w = +0.02$. Expanding $((\text{err} + a \Delta w)^2 - \text{err}^2) / \Delta w = 2 a \cdot \text{err} + a^2 \Delta w$ leaves a $+a^2 \Delta w = +4(0.01) = +0.04$ bias (<code>-12.00 + 0.04 = -11.96</code>). Testing both $+\Delta w$ and $-\Delta w$ cancels that $+a^2 \Delta w$ term identically. <a class="fn-back" href="#fnref-ch03-slopes-loss-and-learning-by-hand-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-slopes-loss-and-learning-by-hand-2" role="doc-footnote">Our compact <code>numerical_grad_check</code> checks absolute error <code>abs(num - analytic) &lt; 1e-6</code>, which fits our well-scaled <code>O(0.01–0.2)</code> gradients. Production verifiers check relative error <code>|a - b| / max(1e-8, |a| + |b|)</code> (or combined <code>rtol</code>/<code>atol</code>). That prevents tiny wrong-sign slopes (<code>|g| &lt; 1e-7</code>) from passing silently and stops huge slopes (<code>|g| &gt; 1e4</code>) from false-failing. They also verify that sampled <code>E</code> rows actually appear in <code>x_ids</code> rather than checking untouched zero rows. <a class="fn-back" href="#fnref-ch03-slopes-loss-and-learning-by-hand-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-slopes-loss-and-learning-by-hand-3" role="doc-footnote">Even a sixth-decimal logit shift matters when two candidate tokens tie near the top. Once a single greedy token flips, every later next-token prediction reads a different prefix, causing two greedy completions to diverge completely [@src-32]. <a class="fn-back" href="#fnref-ch03-slopes-loss-and-learning-by-hand-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch02.html">&larr; Tokens, Subwords, and Coordinates of Meaning</a><a href="ch04.html">Self-Attention as Soft Lookup &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Training, Generalization, and the Truth About Sampling — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html" class="active">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~36 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch06"><div class="chapter-kicker">Part 2 · Chapter 6<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="training-generalization-and-the-truth-about-sampling">Training, Generalization, and the Truth About Sampling</h1>
+<div class="chapter-meta">Estimated reading time: ~36 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Train our 2-layer pure-NumPy HarborLog TinyGPT in under 60 seconds on a laptop CPU (<code>COMPANION_SEED=42</code>), and spot <strong>overfitting</strong> from live train and validation loss curves.</li>
+<li>Trace how <strong>temperature</strong>, <strong>top-k sampling</strong>, and <strong>top-p (nucleus) sampling</strong> reshape next-token logits without changing internal weights, and reproduce greedy loops and gibberish.</li>
+<li>Dismantle the temperature-creativity myth and explain why <code>T = 0</code> still varies across runs on batched cloud APIs.</li>
+</ul></div></aside>
+
+<p>You don’t need framework magic to turn random numbers into a working text writer. In 33 seconds on an ordinary laptop CPU, our pure-NumPy script runs 750 steps and turns 52,643 random weights into a working harbor weather model. Each step repeats four plain tasks: slice shifted characters, score <a class="glossary-term" href="glossary.html#term-cross-entropy-loss" data-term="Cross-entropy loss" data-def="A surprise-based error score measuring how poorly a model&#x27;s predicted probabilities match the actual next token, penalizing confident wrong guesses steeply via the negative logarithm of the true token&#x27;s probability.">cross-entropy loss</a>, backpropagate slopes, and nudge every weight with an adaptive step size. Under <code>COMPANION_SEED=42</code>, HarborLog validation loss drops from <code>4.4760</code> to <code>0.6028</code>—crushing Chapter 1’s <code>2.1355</code> count-table floor.</p>
+<p>At the end of Chapter 5, Tomas Novak wired up our 2-layer Pre-LN <code>HarborLog TinyGPT</code>. Every layer is in place and verified. We have token and position embeddings, two stacked blocks of causal multi-head <a class="glossary-term" href="glossary.html#term-self-attention" data-term="Self-attention" data-def="A mechanism that lets every token in a sequence compare itself against earlier tokens and blend their information using learned similarity scores rather than fixed positional rules.">self-attention</a>, and GELU feed-forward networks on residual connections (our express highway bypass). A final LayerNorm and vocabulary head sit on top, and both our finite-difference and causality checks pass cleanly.</p>
+<p>Right now, though, those weights are still untrained noise. Two practical questions stand between us and a complete Part II build. First, how do you wrap a verified model in a training loop that converges fast on a laptop CPU without blowing up or memorizing? Second, once the weights freeze, what do <a class="glossary-term" href="glossary.html#term-temperature" data-term="Temperature" data-def="A positive divisor applied to raw logits right before softmax during decoding: lower values sharpen probabilities toward the top token, while higher values flatten odds toward uniform randomness.">temperature</a>, top-k, and top-p actually do when the model writes text?</p>
+<h2 id="sec-training-loop">6.1 The Complete Training Loop in Under Sixty Seconds on CPU</h2>
+<p>Builders who code a transformer from scratch often hit a surprise. Jay Mody’s <code>picoGPT</code> packs a full GPT-2 forward pass into about 40 lines of NumPy, loading pretrained weights for inference <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Adding greedy decoding brings the file to around 60 lines. Running one forward pass takes milliseconds on a laptop CPU.</p>
+<p>Training a transformer from scratch on CPU is far slower. Educational character-level NumPy GPTs with around 3.2 million weights take about an hour on CPU before writing coherent text <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Waiting an hour for every tweak kills fast testing. When runs drag on, you stop probing bugs.</p>
+<p>So Mei-Ling Zhou and Tomas size our build tightly for <code>harborlog_train.txt</code> (<code>540</code> dispatches, <code>63,917</code> characters, <code>67</code> unique characters). We pick two Pre-LN layers, four attention heads, width <code>d_model = 48</code>, MLP width <code>d_ff = 128</code>, and span <code>ctx_len = 48</code>. That gives exactly <code>52,643</code> weights—about <code>210 KB</code> in 32-bit floats (<code>float32</code>).</p>
+<p>This setup follows Chapter 3’s precision habit. Before training starts, <code>train_and_sample.py</code> runs <code>grad_check_tinygpt</code> in 64-bit <code>float64</code> on <code>tr[:6]</code> (<code>"[06:00"</code>, where <code>'0'</code> repeats three times to test <a class="glossary-term" href="glossary.html#term-embedding" data-term="Embedding" data-def="A fixed-length list of floating-point numbers (coordinates) assigned to a token so that tokens used in similar contexts land near each other in numeric space.">embedding</a> scatter-add) and asserts <code>max_err &lt; 1e-6</code>. Once our slopes pass, the loop builds <code>TinyGPT</code> in <code>float32</code>. That cuts memory traffic in half and roughly doubles CPU speed with the exact same math.</p>
+<h3 id="turning-one-text-stream-into-768-predictions-per-step">Turning One Text Stream Into 768 Predictions Per Step</h3>
+<p>Before writing the optimizer, look at how a flat stream of character IDs turns into training pairs. Take the first 12 characters of <code>harborlog_train.txt</code>: <code>[06:00] HARB</code>.</p>
+<p>An autoregressive model learns to guess each character from every character before it. We don’t feed <code>[</code> alone, then <code>[0</code>, then <code>[06</code> as separate rows. Instead, we slice one chunk <code>seq</code> of length <code>ctx_len + 1</code> and split it into two shifted arrays: inputs <code>x = seq[:-1]</code> and targets <code>y = seq[1:]</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;" class="num">Position <code>t</code></th>
+<th scope="col" style="text-align: left;">Input char <code>x[t]</code></th>
+<th scope="col" style="text-align: left;">Visible prefix (via causal mask)</th>
+<th scope="col" style="text-align: left;">Target char <code>y[t]</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;" class="num"><code>0</code></td>
+<td style="text-align: left;"><code>[</code></td>
+<td style="text-align: left;"><code>[</code></td>
+<td style="text-align: left;"><code>0</code></td>
+</tr>
+<tr>
+<td style="text-align: left;" class="num"><code>1</code></td>
+<td style="text-align: left;"><code>0</code></td>
+<td style="text-align: left;"><code>[0</code></td>
+<td style="text-align: left;"><code>6</code></td>
+</tr>
+<tr>
+<td style="text-align: left;" class="num"><code>2</code></td>
+<td style="text-align: left;"><code>6</code></td>
+<td style="text-align: left;"><code>[06</code></td>
+<td style="text-align: left;"><code>:</code></td>
+</tr>
+<tr>
+<td style="text-align: left;" class="num"><code>3</code></td>
+<td style="text-align: left;"><code>:</code></td>
+<td style="text-align: left;"><code>[06:</code></td>
+<td style="text-align: left;"><code>0</code></td>
+</tr>
+<tr>
+<td style="text-align: left;" class="num"><code>4</code></td>
+<td style="text-align: left;"><code>0</code></td>
+<td style="text-align: left;"><code>[06:0</code></td>
+<td style="text-align: left;"><code>0</code></td>
+</tr>
+<tr>
+<td style="text-align: left;" class="num"><code>5</code></td>
+<td style="text-align: left;"><code>0</code></td>
+<td style="text-align: left;"><code>[06:00</code></td>
+<td style="text-align: left;"><code>]</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Thanks to Chapter 4’s <a class="glossary-term" href="glossary.html#term-causal-mask" data-term="Causal mask" data-def="An upper-triangular mask that sets attention scores for future positions to negative infinity before softmax so a token at position t can only attend to positions 0 through t.">causal mask</a>, position <code>3</code> reads only <code>[06:</code> and can’t peek at <code>y[3] = '0'</code>. One 48-character slice packed into <code>x</code> and <code>y</code> trains 48 next-character guesses at once in a single matrix multiply. Stack <code>batch_size = 16</code> random slices together, and each forward pass scores <code>16 x 48 = 768</code> predictions in parallel.</p>
+<p>Read <code>sample_batch</code> in <code>companion/ch06/train_and_sample.py</code> to see how NumPy builds both arrays in four lines:</p>
+<p><strong>Listing 6.1 — <code>ch06/train_and_sample.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">sample_batch</span><span class="p">(</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">ctx_len</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Slice shifted next-token pairs x=seq[:-1], y=seq[1:]."""</span>
+    <span class="n">starts</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">-</span> <span class="n">ctx_len</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">)</span>
+    <span class="n">offs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">ctx_len</span><span class="p">)[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">starts</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">+</span> <span class="n">offs</span><span class="p">]</span>  <span class="err">①</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">starts</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">+</span> <span class="n">offs</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>  <span class="err">②</span>
+    <span class="k">return</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Broadcast <code>starts[:, None] + offs</code> to pull a <code>(batch_size, ctx_len)</code> grid of input IDs from the flat array.</li>
+<li><span class="code-ann-badge">2</span> Add <code>+ 1</code> to every index so each target <code>y[b, t]</code> sits one character to the right of <code>x[b, t]</code>.</li>
+</ul>
+<p>Notice the upper bound <code>len(data) - ctx_len - 1</code> passed to <code>rng.integers</code>. NumPy’s <code>rng.integers(low, high)</code> is half-open (<code>[low, high)</code>), so <code>len(data) - ctx_len</code> is already the exact safe ceiling. That puts the largest start at <code>len(data) - ctx_len - 1</code> and the final <code>y</code> index at <code>len(data) - 1</code>. Our extra <code>- 1</code> leaves a one-character margin (skipping only the last slice), whereas <code>len(data) - ctx_len + 1</code> would step past <code>data</code> and raise <code>IndexError</code>.</p>
+<h3 id="why-raw-sgd-struggles-on-a-two-layer-transformer">Why Raw SGD Struggles on a Two-Layer Transformer</h3>
+<p>In Chapter 3, Tomas trained a single-layer neural bigram with plain random-batch <a class="glossary-term" href="glossary.html#term-gradient" data-term="Gradient" data-def="The local slope of the loss with respect to each model weight, telling you which direction points uphill and how steeply nudging that weight changes the error.">gradient</a> descent (known as <strong>SGD</strong>, <code>w -= lr * g</code>) at <code>lr = 2.5</code>. Think back to our foggy-hillside flashlight from Chapter 3: you check the slope at your boots and take one downhill step scaled by the <a class="glossary-term" href="glossary.html#term-learning-rate" data-term="Learning rate" data-def="A scalar step-size multiplier controlling how far weights move downhill along the negative gradient on each training update; too small stalls learning and too large causes divergence.">learning rate</a>. One shared step size worked fine there because a shallow bigram has smooth, even slopes across <code>E</code>, <code>W</code>, and <code>b</code>.</p>
+<p>Stack two attention-and-MLP blocks, and that gentle hill turns into a steep canyon. Different weight groups see wildly different slope sizes on the very same batch:</p>
+<ul>
+<li>Common characters like spaces, pipes (<code>|</code>), and vowels hit <code>W_tok</code> dozens of times per batch. Their gradients stay loud, near <code>0.10–0.30</code>.</li>
+<li>Rare characters like <code>q</code>, <code>z</code>, or sparse capitals show up in only a few batches. Their <code>W_tok</code> rows get tiny average gradients near <code>0.001–0.005</code>.</li>
+<li>Attention matrices (<code>Wq</code>, <code>Wk</code>) and LayerNorm gains (<code>ln1_g</code>) sit at different depths and shift the loss at different rates.</li>
+</ul>
+<p>If you pick a tiny global learning rate (<code>0.01</code>) for raw SGD, rare rows barely move across 750 steps. If you crank the rate up to <code>2.5</code> to move them, steep <a class="glossary-term" href="glossary.html#term-attention-weights" data-term="Attention weights" data-def="The post-softmax normalized percentages (summing to 1.0 per row) that decide how much of each earlier token&#x27;s Value vector gets blended into the current token&#x27;s output.">attention weights</a> slam into the canyon walls and explode.</p>
+<h3 id="adamw-intuition-momentum-plus-per-weight-step-scaling">AdamW Intuition: Momentum Plus Per-Weight Step Scaling</h3>
+<p>Modern transformers fix that mismatch with <strong>AdamW</strong> (Adaptive Moment Estimation with decoupled weight decay). The name sounds dense, yet the math uses only basic algebra. AdamW keeps two extra arrays matching each weight’s shape and updates them at every step <code>t</code>:</p>
+<ol>
+<li><strong>First moment (<code>m</code>, momentum):</strong> a running weighted average of recent gradients (<code>beta1 = 0.9</code>). It smooths noisy batch jitters so weights keep rolling along steady downhill paths.</li>
+<li><strong>Second moment (<code>v</code>, squared slope scale):</strong> a running average of <em>squared</em> gradients (<code>beta2 = 0.999</code>). It tracks how loud or quiet each weight’s slopes have been lately.</li>
+<li><strong>Bias correction:</strong> both <code>m</code> and <code>v</code> start at <code>0</code>, which drags early averages toward zero. Dividing by <code>1 - beta1^t</code> and <code>1 - beta2^t</code> cancels that startup lag.</li>
+</ol>
+<p>Watch AdamW balance two very different weights on Step <code>1</code> (<code>beta1 = 0.9</code>, <code>beta2 = 0.999</code>, <code>lr = 0.01</code>, <code>eps = 1e-8</code>). Give Weight A a steep gradient <code>g_A = 0.20</code> and Weight B a tiny gradient <code>g_B = 0.01</code>:</p>
+<ul>
+<li><strong>Weight A (<code>g = 0.20</code>):</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m_1 = 0.1(0.20) = 0.02"><mrow><msub><mi>m</mi><mn>1</mn></msub><mo>=</mo><mn>0.1</mn><mo>(</mo><mn>0.20</mn><mo>)</mo><mo>=</mo><mn>0.02</mn></mrow></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{m}_1 = 0.02 / 0.1 = 0.20"><mrow><msub><mover accent="true"><mi>m</mi><mo>^</mo></mover><mn>1</mn></msub><mo>=</mo><mn>0.02</mn><mo>/</mo><mn>0.1</mn><mo>=</mo><mn>0.20</mn></mrow></math>. Next, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v_1 = 0.001(0.04) = 0.00004"><mrow><msub><mi>v</mi><mn>1</mn></msub><mo>=</mo><mn>0.001</mn><mo>(</mo><mn>0.04</mn><mo>)</mo><mo>=</mo><mn>0.00004</mn></mrow></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\hat{v}_1 = 0.04"><mrow><msub><mover accent="true"><mi>v</mi><mo>^</mo></mover><mn>1</mn></msub><mo>=</mo><mn>0.04</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{\hat{v}_1} = 0.20"><mrow><msqrt><msub><mover accent="true"><mi>v</mi><mo>^</mo></mover><mn>1</mn></msub></msqrt><mo>=</mo><mn>0.20</mn></mrow></math>. Dividing gives <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.20 / 0.20 = 1.0"><mrow><mn>0.20</mn><mo>/</mo><mn>0.20</mn><mo>=</mo><mn>1.0</mn></mrow></math>, so Weight A steps by <code>0.01</code>.</li>
+<li><strong>Weight B (<code>g = 0.01</code>):</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m_1 = 0.001 \implies \hat{m}_1 = 0.01"><mrow><msub><mi>m</mi><mn>1</mn></msub><mo>=</mo><mn>0.001</mn><mi>implies</mi><msub><mover accent="true"><mi>m</mi><mo>^</mo></mover><mn>1</mn></msub><mo>=</mo><mn>0.01</mn></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v_1 = 0.001(0.0001) \implies \sqrt{\hat{v}_1} = 0.01"><mrow><msub><mi>v</mi><mn>1</mn></msub><mo>=</mo><mn>0.001</mn><mo>(</mo><mn>0.0001</mn><mo>)</mo><mi>implies</mi><msqrt><msub><mover accent="true"><mi>v</mi><mo>^</mo></mover><mn>1</mn></msub></msqrt><mo>=</mo><mn>0.01</mn></mrow></math>. Dividing gives <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.01 / 0.01 = 1.0"><mrow><mn>0.01</mn><mo>/</mo><mn>0.01</mn><mo>=</mo><mn>1.0</mn></mrow></math>, so Weight B <em>also</em> steps by <code>0.01</code>.</li>
+</ul>
+<p>Weight A’s gradient was twenty times larger than Weight B’s, yet both take calm steps near <code>lr = 0.01</code>. On later steps, jittery slopes that flip sign cancel inside <code>m</code> while still growing <code>v</code>. That shrinks steps on shaky axes and speeds up steady ones.</p>
+<p>What does the <strong>“W”</strong> in AdamW mean? It stands for <strong>decoupled weight decay</strong>. At each step, we shrink each weight matrix slightly toward zero (<code>w -= lr * wd * w</code>) <em>outside</em> the division by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{\hat{v}}"><mrow><msqrt><mover accent="true"><mi>v</mi><mo>^</mo></mover></msqrt></mrow></math>. Older L2 penalties added <code>wd * w</code> straight into the gradient, so loud-gradient weights shrank differently from quiet ones. Decoupling keeps the shrink uniform and helps curb memorization, as we’ll measure in <a class="xref" href="#sec-validation-overfitting" title="Reading the Vital Signs: Validation Loss and Overfitting">Section 6.2</a>.</p>
+<p>Read <code>AdamW.step</code> inside <code>companion/ch06/train_and_sample.py</code>:</p>
+<p><strong>Listing 6.2 — <code>ch06/train_and_sample.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">def</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+        <span class="n">grads</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="n">sq</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">g</span> <span class="o">*</span> <span class="n">g</span><span class="p">))</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">grads</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">gnorm</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">sq</span><span class="p">))</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_norm</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="n">gnorm</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_norm</span><span class="p">:</span>
+            <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_norm</span> <span class="o">/</span> <span class="p">(</span><span class="n">gnorm</span> <span class="o">+</span> <span class="mf">1e-12</span><span class="p">)</span>  <span class="err">①</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">t</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">b1_c</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">b1</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">t</span>
+        <span class="n">b2_c</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">b2</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">t</span>
+        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">dt</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span>
+            <span class="n">g</span> <span class="o">=</span> <span class="n">grads</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">*</span> <span class="n">dt</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">m</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">dt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">b1</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">m</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">+</span> <span class="n">dt</span><span class="p">(</span>
+                <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">b1</span>
+            <span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">v</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">dt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">b2</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">v</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">+</span> <span class="n">dt</span><span class="p">(</span>
+                <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">b2</span>
+            <span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">g</span> <span class="o">*</span> <span class="n">g</span><span class="p">)</span>
+            <span class="n">m_hat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">m</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">/</span> <span class="n">dt</span><span class="p">(</span><span class="n">b1_c</span><span class="p">)</span>  <span class="err">②</span>
+            <span class="n">v_hat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">v</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">/</span> <span class="n">dt</span><span class="p">(</span><span class="n">b2_c</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">wd</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                <span class="n">w</span> <span class="o">-=</span> <span class="n">dt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">wd</span><span class="p">)</span> <span class="o">*</span> <span class="n">w</span>  <span class="err">③</span>
+            <span class="n">w</span> <span class="o">-=</span> <span class="n">dt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">lr</span><span class="p">)</span> <span class="o">*</span> <span class="n">m_hat</span> <span class="o">/</span> <span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">v_hat</span><span class="p">)</span> <span class="o">+</span> <span class="n">dt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">eps</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">gnorm</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Compute the global L2 gradient norm (the combined length of all slope arrays) first. If a noisy batch spikes past <code>clip_norm = 1.0</code>, scale all slopes down together before touching <code>m</code> and <code>v</code>.</li>
+<li><span class="code-ann-badge">2</span> Apply bias correction (<code>b1_c = 1 - beta1^t</code>, <code>b2_c = 1 - beta2^t</code>) so Step <code>1</code> isn’t shrunk tenfold toward zero.</li>
+<li><span class="code-ann-badge">3</span> Apply decoupled weight decay (<code>w -= lr * wd * w</code>) only to 2D matrices (<code>w.ndim &gt;= 2</code>), skipping 1D biases and LayerNorm scales.</li>
+</ul>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Decaying LayerNorm Gains and Biases</div><div class="callout-body"><p>If you apply weight decay blindly to every array in <code>params</code>, you’ll shrink 1D <a class="glossary-term" href="glossary.html#term-layernorm" data-term="LayerNorm" data-def="A normalization step that rescales each token&#x27;s feature vector to stable mean and variance before entering attention or MLP sublayers, keeping activations and gradients well behaved across depth.">LayerNorm</a> gains (<code>ln1_g</code>, <code>ln2_g</code>, <code>lnf_g</code>) toward <code>0.0</code>. Those gains need to stay near <code>1.0</code>, or signal flow chokes inside the residual blocks. Always gate weight decay with <code>w.ndim &gt;= 2</code> (embeddings, attention projections, and MLP matrices) and leave 1D biases and LayerNorm vectors alone.</p></div></aside>
+
+<h3 id="running-the-full-deterministic-loop">Running the Full Deterministic Loop</h3>
+<p>With <code>sample_batch</code>, <code>TinyGPT</code>, and <code>AdamW</code> ready, the training loop in <code>main()</code> takes fewer than thirty lines of Python:</p>
+<p><strong>Listing 6.3 — <code>ch06/train_and_sample.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">total_steps</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">step</span> <span class="o">%</span> <span class="n">eval_every</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">tl</span> <span class="o">=</span> <span class="n">eval_split</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">tr</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">101</span><span class="p">)</span>
+            <span class="n">vl</span> <span class="o">=</span> <span class="n">eval_split</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">va</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">202</span><span class="p">)</span>
+            <span class="n">eval_steps</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">step</span><span class="p">)</span>
+            <span class="n">tr_hist</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tl</span><span class="p">)</span>
+            <span class="n">va_hist</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">vl</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">vl</span> <span class="o">&lt;</span> <span class="n">best_val</span><span class="p">:</span>
+                <span class="n">best_val</span> <span class="o">=</span> <span class="n">vl</span>
+                <span class="n">best_step</span> <span class="o">=</span> <span class="n">step</span>
+                <span class="n">best_params</span> <span class="o">=</span> <span class="p">{</span>
+                    <span class="n">k</span><span class="p">:</span> <span class="n">v</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="p">}</span>
+            <span class="nb">print</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Step </span><span class="si">{</span><span class="n">step</span><span class="si">:</span><span class="s2">3d</span><span class="si">}</span><span class="s2"> | train=</span><span class="si">{</span><span class="n">tl</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> | "</span>
+                <span class="sa">f</span><span class="s2">"val=</span><span class="si">{</span><span class="n">vl</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> | gap=</span><span class="si">{</span><span class="n">vl</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">tl</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">step</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">150</span><span class="p">,</span> <span class="mi">350</span><span class="p">):</span>
+                <span class="n">txt</span> <span class="o">=</span> <span class="n">generate_text</span><span class="p">(</span>
+                    <span class="n">model</span><span class="p">,</span> <span class="n">vocab</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">n_chars</span><span class="o">=</span><span class="mi">85</span><span class="p">,</span>
+                    <span class="n">temperature</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">top_p</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">snap_samples</span><span class="p">[</span><span class="n">step</span><span class="p">]</span> <span class="o">=</span> <span class="n">txt</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">n"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">step</span> <span class="o">==</span> <span class="n">total_steps</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">xb</span><span class="p">,</span> <span class="n">yb</span> <span class="o">=</span> <span class="n">sample_batch</span><span class="p">(</span><span class="n">tr</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">ctx_len</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">forward_loss</span><span class="p">(</span><span class="n">xb</span><span class="p">,</span> <span class="n">yb</span><span class="p">)</span>
+        <span class="n">grads</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="n">cache</span><span class="p">)</span>
+        <span class="n">opt</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">grads</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Every 50 steps, the script checks fixed slices of <code>harborlog_train.txt</code> (<code>seed=101</code>) and <code>harborlog_val.txt</code> (<code>seed=202</code>). Whenever validation loss hits a new low, it snapshots a copy of the weights. Note that <code>eval_split</code> never calls <code>backward</code> or <code>opt.step</code>—validation text never moves a single weight.</p>
+<p>Run <code>companion/ch06/train_and_sample.py</code> with <code>COMPANION_SEED=42</code> and inspect the captured output:</p>
+<div class="codehilite"><pre><span></span><code>Seed=42 | Vocab=67 | Params=52,643 | GradCheck(f64) max err=1.74e-09
+Step   0 | train=4.4757 | val=4.4760 | gap=+0.0003
+Step  50 | train=2.0724 | val=2.1594 | gap=+0.0870
+Step 100 | train=1.4682 | val=1.6315 | gap=+0.1632
+Step 150 | train=0.9571 | val=1.2035 | gap=+0.2464
+Step 200 | train=0.6930 | val=0.9585 | gap=+0.2655
+Step 250 | train=0.6058 | val=0.8877 | gap=+0.2819
+Step 300 | train=0.5272 | val=0.7791 | gap=+0.2519
+Step 350 | train=0.4335 | val=0.7224 | gap=+0.2889
+Step 400 | train=0.3832 | val=0.6695 | gap=+0.2862
+Step 450 | train=0.3981 | val=0.6661 | gap=+0.2680
+Step 500 | train=0.3803 | val=0.6427 | gap=+0.2624
+Step 550 | train=0.3686 | val=0.6521 | gap=+0.2836
+Step 600 | train=0.3708 | val=0.6445 | gap=+0.2737
+Step 650 | train=0.3461 | val=0.6028 | gap=+0.2567
+Step 700 | train=0.3626 | val=0.6379 | gap=+0.2753
+Step 750 | train=0.3222 | val=0.6158 | gap=+0.2935
+
+Saved best checkpoint: step=650, val=0.6028
+
+Generation progress (T=0.8, top-p=0.9):
+  step   0: [06:15] NORTH PIER | lStcBzhk9EVnemKEf-kfnE|mk9L.;lhzMLW99cAjSskRsnERj87\nqipkcc77hcdkccdO\nbEVvLAIPgcmjRqE\n
+  step 150: [06:15] NORTH PIER | winotted ght ghorn linght chonest gust lidight cuan jety; gasty; linclede.\n[16:45] NO
+  step 350: [06:15] NORTH PIER | south wind 13 kt | light choping jetttety; lantern glass wiped.\n[15:0] EAST BREAKWATE
+  best(650): [06:15] NORTH PIER | south wind 13 kt | flat swell | Mei-Ling Zhou: breakwater gate logged closed; water ritter near re susecured.\n
+</code></pre></div>
+
+<p>Read that log from top to bottom. First, our <code>float64</code> finite-difference check across active repeated-<a class="glossary-term" href="glossary.html#term-token" data-term="Token" data-def="The basic discrete piece of text—such as a character, subword chunk, or common word—mapped to an integer ID before a language model processes it.">token</a> embedding rows (<code>"[06:00"</code>), position embeddings, attention, MLP weights, and LayerNorm clears at <code>1.74e-09</code>. Next, Step <code>0</code> opens at <code>train=4.4757</code> and <code>val=4.4760</code>. That sits right above the uniform baseline <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(67) = 4.2047"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mn>67</mn><mo>)</mo><mo>=</mo><mn>4.2047</mn></mrow></math> because random starting weights add slight <a class="glossary-term" href="glossary.html#term-logit" data-term="Logit" data-def="An unnormalized raw score produced by a model for each vocabulary token before softmax converts those scores into probabilities.">logit</a> noise.</p>
+<p>By Step <code>50</code>, validation loss drops to <code>2.1594</code>, matching Chapter 1’s <code>2.1355</code> bigram floor. By Step <code>100</code>, our 2-layer transformer breaks past the one-character wall (<code>val=1.6315</code>). Causal self-attention is already reading whole words and pipe markers across the 48-character span. All 750 steps, eval checks, checkpoint export, and plotting finish in about 33 seconds on CPU. That clears our 60-second limit easily and lands on a best validation score of <code>0.6028</code> at Step <code>650</code>.</p>
+<h2 id="sec-validation-overfitting">6.2 Reading the Vital Signs: Validation Loss and Overfitting</h2>
+<p>Check the last three lines of our <code>train_and_sample.py</code> log:</p>
+<ul>
+<li>Step <code>650</code>: <code>train = 0.3461</code>, <code>val = 0.6028</code>, <code>gap = +0.2567</code></li>
+<li>Step <code>700</code>: <code>train = 0.3626</code>, <code>val = 0.6379</code>, <code>gap = +0.2753</code></li>
+<li>Step <code>750</code>: <code>train = 0.3222</code>, <code>val = 0.6158</code>, <code>gap = +0.2935</code></li>
+</ul>
+<p>At Step <code>750</code>, training loss hits its best mark of the whole run (<code>0.3222</code>). Yet our script discards Step <code>750</code> and saves Step <code>650</code> (<code>val = 0.6028</code>) instead. Why can a lower training loss mean a <em>worse</em> model?</p>
+<p>Training loss grades weights on text they’ve already seen. By Step <code>750</code>, the loop has scored <code>576,000</code> character guesses (<code>750 x 768</code>) across <code>63,917</code> training characters—about nine full passes through the file. Once the model learns HarborLog’s shared grammar, extra steps push its <code>52,643</code> weights toward memorizing local quirks: exact buoy numbers, timestamps, and the <code>18</code> rare training anomalies. Memorizing noise cuts training error while hurting guesses on fresh dispatches.</p>
+<p>Two forces shape those final three checkpoints together. First, <code>train_and_sample.py</code> holds a constant learning rate (<code>lr = 9e-3</code>, with no decay schedule) so the loop stays easy to read. Near the bottom of a narrow valley, an undecayed step makes weights bounce across the trough. That’s why <em>both</em> train and validation bump up at Step <code>700</code> (<code>0.3626 / 0.6379</code>) and dip again at Step <code>750</code> (<code>0.3222 / 0.6158</code>).</p>
+<p>Second, memorization pressure builds with every pass over <code>harborlog_train.txt</code>. Remember from Chapter 3 that cross-entropy scores surprise as <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\ln(p_{\text{true}})"><mrow><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><msub><mi>p</mi><mtext>true</mtext></msub><mo>)</mo></mrow></math>. As weights grow overconfident on lines seen nine times, <code>eval_split</code> punishes misses on our <code>6</code> unseen validation anomalies (like <code>SUNKEN REEF | rogue squall 41 kt</code> or <code>OUTER SHOAL | sensor offline</code>). Even a few sharp misses push <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\ln(p_{\text{true}})"><mrow><mo>−</mo><mi mathvariant="normal">ln</mi><mo>(</mo><msub><mi>p</mi><mtext>true</mtext></msub><mo>)</mo></mrow></math> up, widening the gap to <code>+0.2935</code> at Step <code>750</code>.</p>
+<p>That growing gap between seen and unseen text is <strong><a class="glossary-term" href="glossary.html#term-overfitting" data-term="Overfitting" data-def="A failure mode where a model memorizes quirks of its training text—driving training loss down while validation loss climbs on unseen text.">overfitting</a></strong>: a failure mode where a model memorizes training quirks while failing to improve on unseen text. Plotting both curves together turns a black-box run into a clear vital-signs chart.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch06-train_val_loss_curve.svg" alt="Line chart comparing solid blue training loss and dashed amber validation loss over 750 AdamW steps against the Chapter 1 bigram baseline at 2.14, with a dotted vertical line at best validation step 650 and labels for underfitting and overfitting onset." /><figcaption>Figure 6.1: HarborLog TinyGPT train vs. validation cross-entropy over 750 AdamW steps, marking underfitting, best generalization at step 650, and overfitting onset.</figcaption></figure>
+
+<h3 id="reading-the-three-regimes-on-the-loss-curve">Reading the Three Regimes on the Loss Curve</h3>
+<p>Scan the training-and-validation loss curve above from left to right. Almost every language-model run—from our laptop script to giant clusters—moves through three clear zones:</p>
+<ol>
+<li><strong>Underfitting (Steps <code>0</code> to <code>150</code>):</strong> Both curves plunge together from <code>4.4760</code> down to <code>~1.20</code>, with a modest gap (<code>+0.0003</code> to <code>+0.2464</code>). The weights are still picking up core syntax: <code>[HH:MM]</code> timestamps, <code>|</code> pipes, spaces, and common letter pairs. Stopping here wastes most of the model’s capacity.</li>
+<li><strong>Healthy generalization (Steps <code>150</code> to <code>650</code>):</strong> Validation loss keeps falling well below Chapter 1’s <code>2.1355</code> floor, reaching <code>0.6028</code> at Step <code>650</code>. Notice the gap never hits zero—it stays near <code>+0.25</code> to <code>+0.30</code>. That’s expected: <code>harborlog_val.txt</code> (<code>60</code> dispatches) holds <code>6</code> unseen rare anomalies (like a <code>41 kt</code> rogue squall at <code>SUNKEN REEF</code> and a <code>14 deg</code> compass swing at <code>OUTER SHOAL</code>). Fresh text always carries built-in surprise.</li>
+<li><strong>Plateau bounce and overfitting pressure (Steps <code>650</code> to <code>750</code>):</strong> Past Step <code>650</code>, validation stops setting new lows (<code>0.6379</code> at Step <code>700</code>, <code>0.6158</code> at Step <code>750</code>) even while training drops to <code>0.3222</code> and the gap widens to <code>+0.2935</code>. Restoring Step <code>650</code> guards against both constant-LR oscillation on the plateau and late-run memorization of <code>harborlog_train.txt</code>.</li>
+</ol>
+<h3 id="watching-compression-beat-counting">Watching Compression Beat Counting</h3>
+<p>Loss numbers give fast signals, yet you should always read actual generated text beside them. Compare Chapter 1’s bigram table against our 2-layer TinyGPT across four checkpoints on <code>harborlog.txt</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Model / Checkpoint</th>
+<th scope="col" style="text-align: left;" class="num">Val Loss</th>
+<th scope="col" style="text-align: left;">Sampled HarborLog Fragment (<code>T = 0.8, top-p = 0.9</code> for TinyGPT)</th>
+<th scope="col" style="text-align: left;">What Changed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Ch 1 Bigram Table</td>
+<td style="text-align: left;" class="num"><code>2.1355</code></td>
+<td style="text-align: left;"><code>[14:1. st florrear werawind.\n[16; clafollerktipall: 0]</code></td>
+<td style="text-align: left;">Sees only 1 prior char; breaks brackets and words right away</td>
+</tr>
+<tr>
+<td style="text-align: left;">TinyGPT Step <code>0</code></td>
+<td style="text-align: left;" class="num"><code>4.4760</code></td>
+<td style="text-align: left;"><code>[06:15] NORTH PIER \| lStcBzhk9EVnemKEf-kfnE\|mk9L.;lhzMLW99</code></td>
+<td style="text-align: left;">Random noise across all 67 characters</td>
+</tr>
+<tr>
+<td style="text-align: left;">TinyGPT Step <code>150</code></td>
+<td style="text-align: left;" class="num"><code>~1.20</code></td>
+<td style="text-align: left;"><code>[06:15] NORTH PIER \| winotted ght ghorn linght chonest gust</code></td>
+<td style="text-align: left;">Word shapes, spaces, and early fragments (<code>winotted</code>, <code>gust</code>) appear</td>
+</tr>
+<tr>
+<td style="text-align: left;">TinyGPT Step <code>350</code></td>
+<td style="text-align: left;" class="num"><code>0.7224</code></td>
+<td style="text-align: left;"><code>[06:15] NORTH PIER \| south wind 13 kt \| light choping jetttety; lantern glass wiped.</code></td>
+<td style="text-align: left;">Field order (<code>wind</code>, <code>kt \|</code>, <code>lantern glass wiped.</code>) locks in</td>
+</tr>
+<tr>
+<td style="text-align: left;">TinyGPT Best (<code>650</code>)</td>
+<td style="text-align: left;" class="num"><code>0.6028</code></td>
+<td style="text-align: left;"><code>[06:15] NORTH PIER \| south wind 13 kt \| flat swell \| Mei-Ling Zhou: breakwater gate logged closed; water ritter near re susecured.</code></td>
+<td style="text-align: left;">Clean dispatch grammar from station to keeper note</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at that bottom row. You’re watching Core Idea 1—next-symbol compression—work on your own laptop. Chapter 1’s tally notebook couldn’t connect <code>NORTH PIER</code> to <code>south wind 13 kt | flat swell | Mei-Ling Zhou:</code>. Fixed count tables hit the <a class="glossary-term" href="glossary.html#term-sparsity" data-term="Sparsity" data-def="The rapid collapse of reliable counts in n-gram tables as context length grows, leaving almost every possible sequence of words or characters with zero observations in the training data.">sparsity</a> wall after only a couple of letters.</p>
+<p>Our TinyGPT doesn’t use a copy-paste database either—an outdated myth that breaks down right here. It builds <code>Mei-Ling Zhou: breakwater gate logged closed;</code> character by character from <code>210 KB</code> of compressed weights.</p>
+<p>You can also spot the honest limits of <code>52,643</code> weights trained on <code>63 KB</code> of text. Near the end of the line, it smudges <code>tidewater</code> and <code>driftwood</code> into <code>water ritter near re susecured</code>. Clean phrases and clumsy slips both come from the same next-token predictor—not from a lookup index or a conscious mind.</p>
+<h3 id="split-hygiene-weight-decay-and-small-data-levers">Split Hygiene, Weight Decay, and Small-Data Levers</h3>
+<p>Split hygiene matters just as much as your optimizer: how you carve out validation text decides whether your curve tells the truth or hides memorization.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Naive Window Split</div><p>Slice overlapping 48-character chunks from <code>harborlog.txt</code> first, shuffle them, and hold out 10%. Two chunks starting three letters apart share 45 exact characters across splits, so validation grades memorization behind a fake flat curve.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Dispatch-Boundary Split</div><p>Split <code>harborlog.txt</code> at the dispatch boundary first (<code>540</code> train vs. <code>60</code> held-out val dispatches), then slice 48-character chunks inside each split. Validation loss tracks unseen dispatches honestly.</p></div></div>
+
+<p>Once your split is clean, three practical levers keep overfitting in check on small datasets:</p>
+<ol>
+<li><strong>Best-validation checkpointing:</strong> Save a copy of <code>params</code> whenever validation loss sets a new low (<code>Step 650</code> here) instead of keeping the final step (<code>Step 750</code>).</li>
+<li><strong>Decoupled weight decay (<code>weight_decay = 0.005</code>):</strong> Gently shrinking 2D matrices each step discourages huge weights tuned to single quirks. It favors smaller shared weights that explain many dispatches at once.<sup class="fn-ref" id="fnref-ch06-training-generalization-and-the-trut-1"><a href="#fn-ch06-training-generalization-and-the-trut-1" role="doc-noteref">1</a></sup></li>
+<li><strong>Matching model size to data size:</strong> Our <code>52,643</code> weights train on <code>63,917</code> characters—about <code>0.82</code> weights per training character. Whenever weight count nears token count, a network has enough free dials to memorize whole lines. Adding clean, varied data beats almost any penalty tweak.</li>
+</ol>
+<h3 id="overfitting-diagnostic-checklist">Overfitting Diagnostic Checklist</h3>
+<p>Before you sample text from any trained checkpoint, run four fast checks on the loss log:</p>
+<ol>
+<li>Confirm zero document or chunk overlap between train and validation splits before trusting a single chart.</li>
+<li>Check that validation loss beats a simple baseline (<code>2.1355</code> here) and that the train-val gap grows smoothly.</li>
+<li>Compare the validation-trough checkpoint against the final step. If train keeps falling while val flattens or climbs, restore the trough weights.</li>
+<li>Read raw generated samples from both checkpoints—never rely on scalar cross-entropy alone to verify spelling or format.</li>
+</ol>
+<p>With our best weights locked at Step <code>650</code>, all <code>52,643</code> dials are now frozen. Once training stops, what actually happens when you slide temperature, top-k, and top-p to turn those logits into text?</p>
+<h2 id="sec-decoding-arithmetic">6.3 The Arithmetic of Decoding: Temperature, Top-k, and Top-p</h2>
+<p>Open any chat playground and you’ll spot a <code>temperature</code> slider. Casual guides often call it a “creativity dial.” Turn it up, the rumor goes, and the model gets creative; turn it down and it gets logical.</p>
+<p>Nothing inside the transformer changes when you drag that slider. All <code>52,643</code> weights of our trained HarborLog TinyGPT—or billions of weights inside a frontier model—stay frozen. Every attention head and MLP outputs the exact same raw logit vector <code>z</code>. Only one division changes right before <a class="glossary-term" href="glossary.html#term-softmax" data-term="Softmax" data-def="A mathematical function that exponentiates raw logits and divides by their sum, turning any list of positive or negative scores into a valid probability distribution summing to 1.0.">softmax</a>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{softmax}_T(z_i) = \frac{e^{z_i / T}}{\sum_j e^{z_j / T}}"><mrow><msub><mtext>softmax</mtext><mi>T</mi></msub><mo>(</mo><msub><mi>z</mi><mi>i</mi></msub><mo>)</mo><mo>=</mo><mfrac><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>i</mi></msub><mo>/</mo><mi>T</mi></mrow></msup><mrow><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>j</mi></msub><mo>/</mo><mi>T</mi></mrow></msup></mrow></mfrac></mrow></math></div>
+
+<p>That positive divisor <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> is <strong>temperature</strong>: a scaling factor applied to raw logits right before softmax during decoding. Values below <code>1</code> sharpen probabilities toward the top token, while values above <code>1</code> flatten odds toward uniform noise.</p>
+<p>Picture decoding as rolling a 67-sided weighted die whose face weights are sharpened or sanded flat right before each roll. Lowering <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> packs extra lead behind the heaviest face so it lands on top almost every time. Raising <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> sands the faces closer to equal weight so rare faces show up far more often. Notice the limit: sharpening or sanding the die never carves new symbols onto it and never makes the model smarter.</p>
+<h3 id="watching-temperature-reshape-identical-harborlog-logits">Watching Temperature Reshape Identical HarborLog Logits</h3>
+<p>Feed our Step <code>650</code> checkpoint the prompt <code>"[06:15] NORTH PIER | "</code> and inspect its next-character logits. Right after the pipe, HarborLog expects a wind phrase (<code>north wind</code>, <code>south wind</code>, <code>east breeze</code>, <code>west gale</code>, or <code>calm air</code>). Our trained weights pick four clear leaders: <code>'n'</code> at <code>z = +7.90</code>, <code>'s'</code> at <code>z = +7.66</code>, <code>'e'</code> at <code>z = +7.07</code>, and <code>'w'</code> at <code>z = +6.91</code>.</p>
+<p>Those raw gaps are tight: <code>'n'</code> beats <code>'s'</code> by <code>0.24</code> and beats <code>'e'</code> by <code>0.83</code>. To track spread with one number, we measure <strong>entropy</strong> in bits. Here <code>0.0</code> bits means all probability sits on one token, while a completely uniform 67-token distribution hits the ceiling of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\log_2(67) \approx 6.07"><mrow><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><mo>(</mo><mn>67</mn><mo>)</mo><mo>≈</mo><mn>6.07</mn></mrow></math> bits. Watch what happens when <code>softmax_temp</code> divides those exact logits by four values of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Temperature <code>T</code></th>
+<th scope="col" style="text-align: left;" class="num"><code>'n'</code> (<code>+7.90</code>)</th>
+<th scope="col" style="text-align: left;" class="num"><code>'s'</code> (<code>+7.66</code>)</th>
+<th scope="col" style="text-align: left;" class="num"><code>'e'</code> (<code>+7.07</code>)</th>
+<th scope="col" style="text-align: left;" class="num"><code>'w'</code> (<code>+6.91</code>)</th>
+<th scope="col" style="text-align: left;" class="num">Other 63 chars</th>
+<th scope="col" style="text-align: left;" class="num">Entropy (bits)</th>
+<th scope="col" style="text-align: left;">Effect on Distribution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>T = 0.2</code></td>
+<td style="text-align: left;" class="num"><code>75.2%</code></td>
+<td style="text-align: left;" class="num"><code>22.9%</code></td>
+<td style="text-align: left;" class="num"><code>1.2%</code></td>
+<td style="text-align: left;" class="num"><code>0.5%</code></td>
+<td style="text-align: left;" class="num"><code>0.2%</code></td>
+<td style="text-align: left;" class="num"><code>0.93</code></td>
+<td style="text-align: left;">Gaps grow 5x; <code>'n'</code> dominates</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>T = 0.8</code></td>
+<td style="text-align: left;" class="num"><code>38.1%</code></td>
+<td style="text-align: left;" class="num"><code>28.3%</code></td>
+<td style="text-align: left;" class="num"><code>13.6%</code></td>
+<td style="text-align: left;" class="num"><code>11.1%</code></td>
+<td style="text-align: left;" class="num"><code>8.9%</code></td>
+<td style="text-align: left;" class="num"><code>2.19</code></td>
+<td style="text-align: left;">Mild sharpening; all 4 winds active</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>T = 1.0</code></td>
+<td style="text-align: left;" class="num"><code>33.6%</code></td>
+<td style="text-align: left;" class="num"><code>26.5%</code></td>
+<td style="text-align: left;" class="num"><code>14.7%</code></td>
+<td style="text-align: left;" class="num"><code>12.5%</code></td>
+<td style="text-align: left;" class="num"><code>12.7%</code></td>
+<td style="text-align: left;" class="num"><code>2.43</code></td>
+<td style="text-align: left;">Unscaled softmax baseline</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>T = 2.0</code></td>
+<td style="text-align: left;" class="num"><code>19.7%</code></td>
+<td style="text-align: left;" class="num"><code>17.5%</code></td>
+<td style="text-align: left;" class="num"><code>13.0%</code></td>
+<td style="text-align: left;" class="num"><code>12.0%</code></td>
+<td style="text-align: left;" class="num"><code>37.8%</code></td>
+<td style="text-align: left;" class="num"><code>3.81</code></td>
+<td style="text-align: left;">Gaps cut in half; junk tail swells</td>
+</tr>
+</tbody>
+</table></div>
+<p>At <code>T = 0.2</code>, dividing by <code>0.2</code> multiplies every gap by five, so <code>'n'</code> swallows <code>75.2%</code> and entropy drops to <code>0.93</code> bits. At <code>T = 2.0</code>, every gap gets halved. The top four letters shrink while the other <code>63</code> mostly invalid characters—digits, brackets, stray symbols—swell to <code>37.8%</code> of total mass. Entropy climbs to <code>3.81</code> bits toward the 67-character flat ceiling (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\log_2 67 \approx 6.07"><mrow><msub><mi mathvariant="normal">log</mi><mn>2</mn></msub><mn>67</mn><mo>≈</mo><mn>6.07</mn></mrow></math> bits).</p>
+<p>Inspect both effects visually in the temperature-distribution plot below, plotted straight from those live HarborLog logits.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch06-temperature_distributions.svg" alt="Two-panel plot showing grouped bars for the top five next characters plus the other 62 characters across T=0.2, 0.8, 1.0, and 2.0 on the left, and distribution entropy climbing from 0.93 bits toward the 6.07-bit uniform limit on the right." /><figcaption>Figure 6.2: Next-character probabilities (left) and Shannon entropy in bits (right) for identical HarborLog TinyGPT logits across T=0.2, 0.8, 1.0, and 2.0.</figcaption></figure>
+
+<h3 id="busting-the-creativity-knob-myth">Busting the Creativity-Knob Myth</h3>
+<p>Check the bar order in the left panel of that plot across every temperature. <code>'n'</code> is always #1, <code>'s'</code> is always #2, <code>'e'</code> is always #3, and <code>'w'</code> is always #4. Dividing by any positive <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T"><mrow><mi>T</mi></mrow></math> keeps the exact same ranking. Temperature can’t promote a clever rare word above a dull common one. It can only push more odds into the <em>entire</em> tail at once—typos and broken syntax included.</p>
+<p>Controlled tests confirm that math. In 2024, Matthew Renze and Erhan Guven tested nine large language models across multiple-choice problem-solving benchmarks <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>. They swept sampling temperature from <code>0.0</code> to <code>1.0</code>. Changing temperature across that full span produced no statistically significant gain in single-sample accuracy <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>.<sup class="fn-ref" id="fnref-ch06-training-generalization-and-the-trut-2"><a href="#fn-ch06-training-generalization-and-the-trut-2" role="doc-noteref">2</a></sup> Tweaking temperature between <code>0.2</code> and <code>0.7</code> won’t unlock reasoning skills that aren’t already in the weights.</p>
+<h3 id="trimming-the-junk-tail-top-k-and-top-p-sampling">Trimming the Junk Tail: Top-k and Top-p Sampling</h3>
+<p>Look back at the rightmost bar (<code>other 62</code>) in the temperature-distribution plot above. Even at <code>T = 1.0</code>, dozens of invalid characters hold tiny probabilities like <code>0.001</code> or <code>0.002</code>. Any single bad letter looks harmless on its own.</p>
+<p>Summed across 62 junk characters—or <code>100,000</code> unlikely BPE tokens in a frontier model—that tail adds up fast. Sample from an unclipped distribution <code>150</code> times, and sooner or later you’ll draw a stray <code>9</code> or <code>]</code> inside a word. Because autoregressive generation feeds that blunder right back into the next step, one bad draw can derail the whole line.</p>
+<p>To cut off that junk tail, modern decoders pair temperature with one of two filters before drawing a token:</p>
+<ul>
+<li><strong>Top-k sampling</strong> keeps only the <code>k</code> highest-scoring tokens, zeroes out the rest, and renormalizes the survivors to sum to <code>1.0</code>. It’s fast and blocks token #50,000. Its flaw is rigidity: the number of valid next tokens shifts wildly from step to step. After <code>"[06:15] NORTH PIER | "</code>, five letters (<code>n</code>, <code>s</code>, <code>e</code>, <code>w</code>, <code>c</code>) are valid, so <code>top-k = 2</code> wrongly kills three of them. After <code>"north win"</code>, only <code>'d'</code> makes sense, so <code>top-k = 5</code> leaves four bad letters in the pool.</li>
+<li><strong>Top-p (nucleus) sampling</strong> sorts tokens from highest to lowest probability and sums them in order. It keeps the smallest prefix whose total hits threshold <code>p</code> (at least one token) and renormalizes. On <code>"[06:15] NORTH PIER | "</code> at <code>T = 0.8</code>, <code>top_p = 0.90</code> keeps <code>4/67</code> characters (<code>'n'</code>, <code>'s'</code>, <code>'e'</code>, <code>'w'</code>). That drops <code>62</code> invalid symbols plus valid lower-probability <code>'c'</code> (<code>calm air</code>), showing that <code>T &lt; 1</code> plus <code>top_p</code> can clip rarer valid branches alongside tail junk. Right after <code>"north win"</code>, <code>'d'</code> crosses <code>0.90</code> alone, shrinking the nucleus to <code>1</code> candidate.</li>
+</ul>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Temperature, Top-k, and Top-p by Hand</div><div class="callout-body"><p>Say a four-token vocabulary outputs raw logits <code>[3.0, 2.0, 1.0, 0.0]</code>.</p>
+<ol>
+<li>Compute the softmax probabilities at <code>T = 0.5</code>, <code>T = 1.0</code>, and <code>T = 2.0</code>.</li>
+<li>At each temperature, find which token indices survive <code>top-k = 2</code> versus <code>top-p = 0.80</code>, and renormalize the <code>top-p</code> survivors.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>Divide logits by <code>T</code>, subtract the max logit so the leader is <code>0</code>, exponentiate, and divide by the row sum:</p>
+<ul>
+<li><strong><code>T = 0.5</code></strong> (scaled <code>[6, 4, 2, 0]</code>): <code>probs = [0.8650, 0.1171, 0.0158, 0.0021]</code>. <code>top-k = 2</code> keeps <code>{0, 1}</code>. Under <code>top-p = 0.80</code>, token <code>0</code> already tops <code>0.80</code> (<code>0.8650 &gt;= 0.80</code>), so the nucleus keeps <strong>1 token</strong> <code>{0}</code> → <code>[1.0000, 0.0, 0.0, 0.0]</code>.</li>
+<li><strong><code>T = 1.0</code></strong> (scaled <code>[3, 2, 1, 0]</code>): <code>probs = [0.6439, 0.2369, 0.0871, 0.0321]</code>. <code>top-k = 2</code> keeps <code>{0, 1}</code>. Under <code>top-p = 0.80</code>, <code>0.6439</code> is short, then <code>0.6439 + 0.2369 = 0.8808 &gt;= 0.80</code>, keeping <strong>2 tokens</strong> <code>{0, 1}</code> → <code>[0.7311, 0.2689, 0.0, 0.0]</code>.</li>
+<li><strong><code>T = 2.0</code></strong> (scaled <code>[1.5, 1.0, 0.5, 0.0]</code>): <code>probs = [0.4551, 0.2760, 0.1674, 0.1015]</code>. <code>top-k = 2</code> still keeps <code>{0, 1}</code>. Under <code>top-p = 0.80</code>, <code>0.4551 + 0.2760 = 0.7311 &lt; 0.80</code>, so the nucleus widens to <strong>3 tokens</strong> <code>{0, 1, 2}</code> (<code>0.8985 &gt;= 0.80</code>) → <code>[0.5065, 0.3072, 0.1863, 0.0]</code>.</li>
+</ul>
+<p>Notice how <code>top-k = 2</code> freezes the count at two, while <code>top-p = 0.80</code> adapts cleanly from <code>1</code> to <code>2</code> to <code>3</code> tokens as the odds flatten.</p></div></details>
+
+<h3 id="walking-through-the-complete-sampler-in-numpy">Walking Through the Complete Sampler in NumPy</h3>
+<p>Inspect <code>sample_next_token</code> in <code>companion/ch06/train_and_sample.py</code>. It wires temperature scaling, <code>top_k</code>, and <code>top_p</code> together in under thirty lines of NumPy:</p>
+<p><strong>Listing 6.4 — <code>ch06/train_and_sample.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">sample_next_token</span><span class="p">(</span>
+    <span class="n">logits</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+    <span class="n">temperature</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.8</span><span class="p">,</span>
+    <span class="n">top_k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">top_p</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Decode one token via greedy, temp, top-k, or top-p."""</span>
+    <span class="k">if</span> <span class="n">temperature</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">logits</span><span class="p">))</span>  <span class="err">①</span>
+
+    <span class="n">probs</span> <span class="o">=</span> <span class="n">softmax_temp</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">temperature</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">top_k</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">top_k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">probs</span><span class="p">):</span>
+        <span class="n">keep</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argpartition</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="o">-</span><span class="n">top_k</span><span class="p">)[</span><span class="o">-</span><span class="n">top_k</span><span class="p">:]</span>  <span class="err">②</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="n">mask</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">probs</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">probs</span> <span class="o">/=</span> <span class="n">probs</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+
+    <span class="k">if</span> <span class="n">top_p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="mf">0.0</span> <span class="o">&lt;</span> <span class="n">top_p</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">probs</span><span class="p">)[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">cum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">probs</span><span class="p">[</span><span class="n">order</span><span class="p">])</span>
+        <span class="n">cutoff</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">cum</span><span class="p">,</span> <span class="n">top_p</span><span class="p">))</span> <span class="o">+</span> <span class="mi">1</span>  <span class="err">③</span>
+        <span class="n">keep_ids</span> <span class="o">=</span> <span class="n">order</span><span class="p">[:</span><span class="n">cutoff</span><span class="p">]</span>
+        <span class="n">filtered</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="n">filtered</span><span class="p">[</span><span class="n">keep_ids</span><span class="p">]</span> <span class="o">=</span> <span class="n">probs</span><span class="p">[</span><span class="n">keep_ids</span><span class="p">]</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="n">filtered</span> <span class="o">/</span> <span class="n">filtered</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">probs</span><span class="p">),</span> <span class="n">p</span><span class="o">=</span><span class="n">probs</span><span class="p">))</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Catch <code>temperature &lt;= 0.0</code> explicitly with <code>np.argmax(logits)</code> (pick the single highest-scoring character). Dividing by <code>0.0</code> would trigger <code>inf</code> and <code>NaN</code>.</li>
+<li><span class="code-ann-badge">2</span> For <code>top_k</code>, <code>np.argpartition</code> grabs the <code>k</code> biggest odds in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(V)"><mrow><mi>O</mi><mo>(</mo><mi>V</mi><mo>)</mo></mrow></math> time without sorting every token, zeroes the rest, and renormalizes.</li>
+<li><span class="code-ann-badge">3</span> For <code>top_p</code>, sort descending, sum with <code>np.cumsum</code>, and find the cutoff via <code>np.searchsorted(cum, top_p) + 1</code>. That <code>+ 1</code> keeps the boundary token that crossed <code>top_p</code> and guarantees at least one token always survives.</li>
+</ul>
+<p>Watch out for one subtle serving detail: order matters. Running <code>softmax_temp</code> <em>before</em> <code>top_p</code> lets higher temperatures widen the nucleus (just like our hand-worked check above). Reversing the order—running <code>top_p</code> at <code>T = 1.0</code> first, then scaling—locks the candidate set before reweighting it. Both orders exist in real serving stacks, so the same <code>(T, top_p)</code> pair can act slightly differently across providers.</p>
+<p>Now you control every line of decoding arithmetic. Pushing that slider all the way to <code>T = 0.0</code> and <code>T = 2.0</code> shows why production systems live carefully in the middle.</p>
+<h2 id="sec-wrong-way-temperature">6.4 Wrong-Way Demo: Greedy Loops at Zero, Gibberish at Two, and the T=0 Myth</h2>
+<p>In Chapter 3, you broke training by cranking the learning rate until weights blew up to <code>inf</code>. In Chapter 4, you broke attention by removing the causal mask so training loss fell while generation fell apart. Wrong-Way Demo #3 leaves our Step <code>650</code> weights untouched and breaks <em>decoding</em> instead.</p>
+<p>In <code>companion/ch06/wrong_way_temperature.py</code>, Tomas feeds <code>"[06:15] NORTH PIER | "</code> into our trained TinyGPT under three settings. He compares greedy (<code>T = 0.0</code>), calibrated nucleus (<code>T = 0.8, top_p = 0.9</code>), and flat high-entropy (<code>T = 2.0</code>). Each run writes <code>320</code> characters and checks two automated health metrics. <code>uniq6</code> measures the share of distinct 6-character slices (it plunges during verbatim loops). <code>known_words</code> measures the share of alphabetic words present in <code>harborlog.txt</code> (it crashes during gibberish).</p>
+<p>Both checks take fewer than fifteen lines of plain Python in <code>wrong_way_temperature.py</code>:</p>
+<p><strong>Listing 6.5 — <code>ch06/wrong_way_temperature.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">distinct_ngram_ratio</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">6</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">1.0</span>
+    <span class="n">grams</span> <span class="o">=</span> <span class="p">[</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">grams</span><span class="p">))</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">grams</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">corpus_word_rate</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">known_words</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z]+"</span><span class="p">,</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">0.0</span>
+    <span class="n">hits</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span> <span class="k">if</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">known_words</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">hits</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Neither metric requires a second model or human grader. Together, they separate a stuck loop (high <code>known_words</code>, low <code>uniq6</code>) from high-entropy noise (high <code>uniq6</code>, low <code>known_words</code>). Run <code>wrong_way_temperature.py</code> and read the captured failure trace:</p>
+<div class="codehilite"><pre><span></span><code>Prompt: '[06:15] NORTH PIER | '
+Top-4 next chars across temperatures (same logits):
+  'n'  (z=+7.90) -&gt; T=0.2:0.752 | T=0.8:0.381 | T=1.0:0.336 | T=2.0:0.197
+  's'  (z=+7.66) -&gt; T=0.2:0.229 | T=0.8:0.283 | T=1.0:0.265 | T=2.0:0.175
+  'e'  (z=+7.07) -&gt; T=0.2:0.012 | T=0.8:0.136 | T=1.0:0.147 | T=2.0:0.130
+  'w'  (z=+6.91) -&gt; T=0.2:0.005 | T=0.8:0.111 | T=1.0:0.125 | T=2.0:0.120
+
+Entropy &amp; top-1 mass across T:
+  T=0.2 | max_p=0.752 | ent=0.93 b
+  T=0.8 | max_p=0.381 | ent=2.19 b
+  T=1.0 | max_p=0.336 | ent=2.43 b
+  T=2.0 | max_p=0.197 | ent=3.81 b
+
+320-char HarborLog continuations:
+  [T=0.0 (greedy)] uniq6=0.46 | known_words=83%
+    north wind 12 kt | flat swell | Mei-Ling Zhou: breakwater lamp steady; ferry cleared buoy 10 hon jety; lantern glas wiped.\n[02:00] SOUTH JETY | north wind 12 kt | flat swell | Mei-Ling Zhou
+  [T=0.8, top-p=0.9] uniq6=0.80 | known_words=57%
+    south wind 13 kt | flat swell | Mei-Ling Zhou: breakwater gate logged closed; water ritter near re susecured.\n[02:0] SOUTH JETY | east broy coqu ret 14 kt | flat swell | Mei-Ling Zhou: dift
+  [T=2.0 (flat)] uniq6=0.98 | known_words=23%
+    southwind 19 kt | steavy fo: rovkef: ealorkwhon ime nnnnes briliong .\n[09:00] NPIES8 BREAKIGNAKWAL | north west gust 424 kt HATE | | ea5lli7 kt | denMei-LIG8 | HTH. JLinom] oj03vleyarfrn Ao
+Traceback (most recent call last):
+  File "ch06\wrong_way_temperature.py", line 213, in &lt;module&gt;
+    main()
+  File "ch06\wrong_way_temperature.py", line 204, in main
+    raise ValueError(
+ValueError: Decoding extremes failed quality check: T=0.0 collapsed into repetition (uniq6=0.46) and T=2.0 produced high-entropy gibberish (known_words=23%).
+</code></pre></div>
+
+<p>Compare all three runs side by side. Remember that every row comes from the exact same <code>52,643</code> frozen weights:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Setting</th>
+<th scope="col" style="text-align: left;">Health Signals (<code>320</code> chars)</th>
+<th scope="col" style="text-align: left;">Observed HarborLog Continuation (Excerpt)</th>
+<th scope="col" style="text-align: left;">Failure / Behavior Diagnosis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>T = 0.0</code> (greedy)</td>
+<td style="text-align: left;"><code>uniq6 = 0.46</code>, <code>known_words = 83%</code></td>
+<td style="text-align: left;"><code>north wind 12 kt \| flat swell \| Mei-Ling Zhou: breakwater lamp steady; ferry cleared buoy 10 hon jety; lantern glas wiped.\n[02:00] SOUTH JETY \| north wind 12 kt \| flat swell \| Mei-Ling Zhou...</code></td>
+<td style="text-align: left;"><strong>Greedy repetition loop:</strong> re-enters the same 48-char slice and repeats the dispatch verbatim forever</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>T = 0.8, top-p = 0.9</code></td>
+<td style="text-align: left;"><code>uniq6 = 0.80</code>, <code>known_words = 57%</code></td>
+<td style="text-align: left;"><code>south wind 13 kt \| flat swell \| Mei-Ling Zhou: breakwater gate logged closed; ... \n[02:0] SOUTH JETY \| east ... 14 kt \| flat swell \| Mei-Ling Zhou:</code></td>
+<td style="text-align: left;"><strong>Balanced decoding:</strong> escapes the greedy loop, mixes wind speeds and notes while keeping dispatch format</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>T = 2.0</code> (flat)</td>
+<td style="text-align: left;"><code>uniq6 = 0.98</code>, <code>known_words = 23%</code></td>
+<td style="text-align: left;"><code>southwind 19 kt \| steavy fo: rovkef: ealorkwhon ime nnnnes briliong .\n[09:00] NPIES8 BREAKIGNAKWAL \| north west gust 424 kt HATE \| \| ea5lli7 kt \| denMei-LIG8</code></td>
+<td style="text-align: left;"><strong>High-entropy gibberish:</strong> tail noise injects stray digits, broken pipes, and random capitals</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="why-temperature-zero-locks-into-loops">Why Temperature Zero Locks Into Loops</h3>
+<p>Look closely at the <code>T = 0.0</code> row. Its <code>known_words</code> score (<code>83%</code>) is the highest of all three because <code>argmax</code> clings to safe, frequent phrases. Yet <code>uniq6</code> drops to <code>0.46</code>—over half of all 6-character slices are verbatim duplicates.</p>
+<p>Why does greedy decoding get stuck? Our <code>TinyGPT</code> is a fixed function of its sliding <code>48</code>-character input span (<code>ctx_len = 48</code>). Feed the exact same <code>48</code> characters back into <code>argmax</code>, and you’ll get the exact same next character every single time. Once the output writes <code>[02:00] SOUTH JETY | north wind 12 kt | flat swell | Mei-Ling Zhou: breakwater lamp steady; ...</code> and hits <code>[02:00] SOUTH JETY |</code> again, those <code>48</code> characters match the earlier state. From there, greedy decoding orbits that loop forever.</p>
+<p>Frontier models with much longer input spans hit a close cousin of this trap. Once a phrase repeats twice in the prompt span, attention heads look back at the earlier copy and boost its logit even further. Adding moderate temperature (<code>0.8</code>) with <code>top_p = 0.9</code> adds controlled variety among top candidates, breaking the closed orbit (<code>uniq6</code> jumps from <code>0.46</code> to <code>0.80</code>).</p>
+<h3 id="why-temperature-two-snowballs-into-chaos">Why Temperature Two Snowballs Into Chaos</h3>
+<p>Now look at <code>T = 2.0</code>. The first dozen characters (<code>southwind 19 kt |</code>) still look semi-plausible because our clean prompt anchored the early attention weights.</p>
+<p>Then the flattened distribution samples a junk token (<code>steavy fo: rovkef:</code>). Because autoregressive decoding feeds every chosen letter straight back as the next input, that single slip pollutes the model’s own input span. Now attention reads broken strings (<code>NPIES8 BREAKIGNAKWAL</code>, <code>424 kt HATE</code>, <code>denMei-LIG8</code>) it never saw during training. Weird inputs produce even flatter logits, which trigger worse draws—driving <code>known_words</code> down to <code>23%</code>.</p>
+<p>Both failures follow straight from our central thesis. An LLM is an autoregressive next-token predictor whose own outputs become its next inputs. Extreme decoding errors don’t stay local: <code>T = 0</code> feeds self-reinforcing loops, while <code>T = 2</code> feeds self-reinforcing noise.</p>
+<h3 id="the-production-edge-case-why-t-0-still-varies-on-cloud-apis">The Production Edge Case: Why <code>T = 0</code> Still Varies on Cloud APIs</h3>
+<p>Our laptop <code>T = 0.0</code> script outputs the exact same bytes on every run. That local habit feeds an outdated production myth. Many teams assume setting <code>temperature = 0</code> on a cloud LLM API guarantees bit-identical answers for unit tests, audits, or caching.</p>
+<p>That rule fails on shared cloud servers. In 2025, Thinking Machines Lab showed that production LLM endpoints stay nondeterministic even at <code>temperature = 0</code> <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. The main culprit isn’t random sampling at all. Changing batch sizes across concurrent users shifts floating-point summation order inside GPU kernels <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p>
+<p>You can prove how summation order shifts 32-bit floats with three plain numbers: <code>a = 1.0</code>, <code>b = 5e-8</code>, and <code>c = 5e-8</code>. In basic algebra, <code>(a + b) + c</code> equals <code>a + (b + c)</code>. In <code>float32</code>, grouping changes the answer:</p>
+<ul>
+<li><strong><code>(a + b) + c</code>:</strong> adding <code>5e-8</code> to <code>1.0</code> falls below <code>float32</code>’s rounding step and vanishes back to <code>1.000000000</code>. Adding the second <code>5e-8</code> vanishes too, returning <strong><code>1.000000000</code></strong>.</li>
+<li><strong><code>a + (b + c)</code>:</strong> adding <code>5e-8 + 5e-8</code> first gives <code>1e-7</code>, which survives addition onto <code>1.0</code> and returns <strong><code>1.000000119</code></strong>.</li>
+</ul>
+<p>Now scale that rounding quirk up to a busy inference server. To keep hardware busy, serving engines bundle your prompt with whatever other users’ requests arrive in the same millisecond. At 10:00:01, your request might run inside a batch of <code>4</code> prompts. At 10:00:02, traffic spikes and your exact same prompt runs inside a batch of <code>37</code>.</p>
+<p>Those two batch shapes map differently across parallel compute tiles. Matrix multiplies and LayerNorm reductions split their sums into different groupings. On our laptop <code>float32</code> proof above, rounding drift sits near the seventh decimal place.</p>
+<p>Production GPU endpoints run even coarser formats—typically 16-bit (<code>bf16</code> with ~2–3 decimal digits, <code>fp16</code> with ~3–4 digits) or 8-bit (<code>fp8</code>), casting intermediate results back to low precision between operations. That coarser rounding makes batch-dependent logit drift much larger (often <code>1e-3</code> to <code>1e-2</code> in <code>bf16</code>). As a result, <code>argmax</code> flips happen routinely rather than only on ultra-rare ties.</p>
+<p>Once one token flips to the runner-up, autoregressive decoding feeds it straight into the next step. That single fork sends the two replies down totally separate paths <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.<sup class="fn-ref" id="fnref-ch06-training-generalization-and-the-trut-3"><a href="#fn-ch06-training-generalization-and-the-trut-3" role="doc-noteref">3</a></sup></p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Fragile Exact-Match Tests</div><p>Lock <code>temperature = 0</code> on a shared cloud API and assert <code>response == expected_string</code>. Any batch-size rounding flip breaks CI builds or audit replays at random.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Drift-Resilient Production Checks</div><p>Use structural or schema assertions, measure pass rates across runs, cache exact prompt-response pairs in your app layer, or deploy batch-invariant serving kernels when bitwise replay is required <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</p></div></div>
+
+<p>With <code>train_and_sample.py</code> and <code>wrong_way_temperature.py</code> verified locally, you’ve built, trained, broken, and fixed a complete GPT from scratch. Now we can step back and see what stays the same—and what changes—at frontier scale.</p>
+<h2 id="sec-laptop-to-frontier">6.5 Your Working TinyGPT: From Laptop Checkpoint to Frontier Scale</h2>
+<p>Look at what sits inside <code>companion/outputs/ch06/harborlog_tinygpt_ckpt.npz</code>. That <code>210 KB</code> file holds <code>52,643</code> floating-point weights trained from random noise in 33 seconds on an ordinary CPU. There’s no PyTorch, no hidden autograd, and no GPU cluster. You can inspect every matrix multiply, LayerNorm, causal mask, GELU, AdamW step, and nucleus filter line by line <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p>Compare that archive against Chapter 1’s starting point. Chapter 1’s character bigram table stored <code>67 x 67 = 4,489</code> count cells (<code>89%</code> of them zeros) and stalled at validation loss <code>2.1355</code>. Our 2-layer TinyGPT uses <code>11.7x</code> as many floating-point numbers (<code>52,643</code> versus <code>4,489</code>). Instead of memorizing fixed pairs, those dense arrays compress 48-character syntax, pipes, wind speeds, and keeper names into continuous features. That cuts validation cross-entropy by more than <code>3.5x</code>, down to <code>0.6028</code>.</p>
+<p>Even better, you now recognize how transformers break from the inside out. Across Parts I and II, you built and ran three deliberate Wrong-Way demos. Each one leaves a distinct diagnostic fingerprint that shows up in real production stacks:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Failure Mode</th>
+<th scope="col" style="text-align: left;">Metric Signature</th>
+<th scope="col" style="text-align: left;">Generated Text Symptom</th>
+<th scope="col" style="text-align: left;">Root Cause &amp; Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Exploding learning rate (Ch 3)</td>
+<td style="text-align: left;">Loss jumps (<code>4.201 -&gt; inf</code>); <code>||g||</code> spikes (<code>5.16e+153</code>)</td>
+<td style="text-align: left;">Run halts with <code>NaN</code>/<code>inf</code> weights</td>
+<td style="text-align: left;">Step overshoots valley walls; sweep <code>lr</code>, add <code>clip_norm = 1.0</code>, use AdamW</td>
+</tr>
+<tr>
+<td style="text-align: left;">Missing causal mask (Ch 4; Ch 6 probe)</td>
+<td style="text-align: left;">Train looks fine while causal val spikes (<code>3.001</code> vs. <code>1.644</code>)</td>
+<td style="text-align: left;">Stuttering output (<code>NORTH HAR HOR HARh h hththt...</code>)</td>
+<td style="text-align: left;">Future tokens leak during training; enforce <code>-inf</code> upper mask and zero future gradient</td>
+</tr>
+<tr>
+<td style="text-align: left;">Extreme decoding (<code>T = 0</code> or <code>T = 2</code>, Ch 6)</td>
+<td style="text-align: left;"><code>T = 0</code>: <code>uniq6 = 0.46</code>; <code>T = 2</code>: <code>known_words = 23%</code></td>
+<td style="text-align: left;">Verbatim loops at <code>T = 0</code>; garbled noise at <code>T = 2</code></td>
+<td style="text-align: left;">Sharp die traps loops; flat die floods tail; pair moderate <code>T</code> with <code>top_p</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="the-scratch-transformer-verification-checklist">The Scratch Transformer Verification Checklist</h3>
+<p>Before you scale up a model, swap corpora, or ship a new sampler, walk through six fast systems checks:</p>
+<ol>
+<li><strong>Opening loss check:</strong> Confirm Step <code>0</code> loss opens near <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ln(V)"><mrow><mi mathvariant="normal">ln</mi><mo>(</mo><mi>V</mi><mo>)</mo></mrow></math> (<code>~4.20</code> for 67 chars) so oversized starting weights can’t hide.</li>
+<li><strong>Double-precision slope check:</strong> Run centered finite differences in <code>float64</code> on a batch with repeated tokens (<code>tr[:6] = "[06:00"</code>), sampling active <code>W_tok</code> rows, and assert <code>max_abs_err &lt; 1e-6</code> (<code>1.74e-09</code> here).</li>
+<li><strong>Causality check:</strong> Confirm nudging token <code>t + 1</code> leaves logits at positions <code>0..t</code> unchanged to exact zero, blocking silent future leakage.</li>
+<li><strong>Clean split &amp; baseline beat:</strong> Split train and val at document boundaries (<code>540</code> vs. <code>60</code> dispatches), beat a simple frequency baseline (<code>0.6028</code> vs. <code>2.1355</code>), and save the validation trough.</li>
+<li><strong>AdamW &amp; clipping hygiene:</strong> Clip global L2 gradient norm (<code>clip_norm = 1.0</code>) before updating <code>m</code> and <code>v</code>, and limit weight decay to <code>w.ndim &gt;= 2</code> so LayerNorm gains stay intact.</li>
+<li><strong>Decoding &amp; repeatability audit:</strong> Pair moderate temperature (<code>0.7–0.9</code>) with <code>top_p</code>, check <code>uniq6</code> and word quality on long runs, and don’t treat <code>T = 0</code> as bit-identical on shared cloud APIs <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>.</li>
+</ol>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Nucleus Sampling and Cross-Chapter Failure Diagnostics</div><div class="callout-body"><p>Open <code>companion/exercises/ch06/ex06_top_p_starter.py</code> and finish the two <code># TODO:</code> blocks, tying together Chapters 3, 4, and 5:</p>
+<ol>
+<li>Build <code>top_p_filter(logits, temperature, top_p)</code> using <code>softmax_temp</code>, descending sort, cumulative sum, and renormalization. Confirm it matches our hand-worked <code>[3.0, 2.0, 1.0, 0.0]</code> check (<code>1</code>, <code>2</code>, and <code>3</code> tokens kept at <code>T = 0.5</code>, <code>1.0</code>, and <code>2.0</code>) and trims our live HarborLog logits at <code>T = 0.8, top_p = 0.90</code> to <code>4/67</code> chars.</li>
+<li>Call <code>run_short_probe</code> across three 160-step runs on our 2-layer Pre-LN model (Chapter 5): healthy (<code>lr = 1.5e-2, causal = True</code>), unmasked (<code>causal = False</code>, Chapter 4’s peeking bug), and oversized rate (<code>lr = 1.5e-1</code>, Chapter 3’s instability). Compare training loss, causal validation loss, and the 40-char samples.</li>
+</ol>
+<p>Check your code and printed metrics against <code>companion/solutions/ch06/ex06_top_p_solution.py</code> (<code>Healthy</code>: <code>train=1.450, causal_val=1.644</code>; <code>No Mask</code>: <code>train=1.525, causal_val=3.001</code>; <code>High LR</code>: <code>train=3.359, causal_val=3.385</code>).</p></div></aside>
+
+<h3 id="what-stays-identicaland-what-changes-at-frontier-scale">What Stays Identical—and What Changes at Frontier Scale</h3>
+<p>Now step back from HarborLog and think about the frontier models you use every day: ChatGPT, Gemini, and Claude. It’s easy to assume those giants run on alien math far removed from our <code>52,643</code>-weight laptop build.</p>
+<p>They don’t. The core engine you built across Parts I and II <em>is</em> the engine inside modern foundation models. Frontier transformers still turn tokens into embeddings and track order with position signals. They still stack Pre-LN blocks of causal multi-head self-attention and MLPs along residual highways. They still train with cross-entropy loss and AdamW, and decode text by rescaling and trimming logits <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p>The core mental guardrails carry over too. Neither our <code>210 KB</code> checkpoint nor a multi-hundred-gigabyte giant stores a copy-paste database of web pages. Nor does either hold human awareness. Both pack statistical patterns and internal circuits into floating-point arrays trained by one stubborn game: guess the next token.</p>
+<h3 id="closing-part-ii-what-changes-at-massive-scale">Closing Part II: What Changes at Massive Scale</h3>
+<p>Every tension you just measured on HarborLog grows a millionfold when teams scale from <code>52,643</code> weights on <code>63,917</code> characters to billions of weights on trillions of tokens. You saw our <code>0.82</code> weights-per-character ratio push TinyGPT toward memorization after nine passes. At frontier scale, getting the balance between model size and token count wrong wastes millions of compute dollars.</p>
+<p>You also watched our Step <code>650</code> checkpoint blend real maritime words into plausible nonsense (<code>water ritter near re susecured</code>) whenever its 48-character span ran thin. Scale that same next-token predictor up a millionfold, and you get fluent, confident falsehoods alongside steep memory limits on long prompts.</p>
+<p>Meanwhile, our <code>210 KB</code> <code>float32</code> checkpoint fits easily in laptop cache, yet frontier weight files span hundreds of gigabytes. That forces engineers to compress weights ruthlessly and route routine tasks to compact local models.</p>
+<p>Even after a giant model masters clean grammar, raw next-token prediction still mimics internet prose instead of answering carefully or checking its work step by step. When you take the exact engine you built in 33 seconds out of the harbor and scale it a millionfold, what actually changes—and what stays identical underneath?</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch06-training-generalization-and-the-trut-1" role="doc-footnote">Cranking weight decay too high flips you into underfitting. Over-shrunk weights stay too weak to separate competing next characters, stalling validation loss well above our <code>0.6028</code> best checkpoint. <a class="fn-back" href="#fnref-ch06-training-generalization-and-the-trut-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-training-generalization-and-the-trut-2" role="doc-footnote">Renze &amp; Guven’s null finding covers <em>single-sample</em> accuracy on multiple-choice problem-solving tasks from <code>0.0</code> to <code>1.0</code>, not open-ended writing where <code>T = 0</code> repetition loops hurt fluency [@src-33]. Above <code>1.0</code>, accuracy drops as tail noise takes over. Multi-sample pipelines that score many attempts with a verifier (Chapter 9) still use nonzero temperature for diversity—never to make one roll smarter. <a class="fn-back" href="#fnref-ch06-training-generalization-and-the-trut-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-training-generalization-and-the-trut-3" role="doc-footnote">Passing a <code>seed</code> to a cloud API fixes the random sampler. It still can’t prevent floating-point drift from changing batch sizes unless the serving stack uses batch-invariant math [@src-32]. <a class="fn-back" href="#fnref-ch06-training-generalization-and-the-trut-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch05.html">&larr; Inside the Transformer Block and Tracking Word Order</a><a href="ch07.html">Scaling Laws, Hallucinations, and Context Memory &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

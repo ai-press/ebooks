@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Prediction Games and Why Counting Hits a Wall — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html" class="active">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~26 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch01"><div class="part-divider-card"><div class="part-divider-kicker">Part 1</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Foundations: Turning Text into Learnable Numbers</div><p style="margin:0;color:var(--muted);">Build plain-language foundations from the ground up: start with character counting games, discover why sparse n-grams fail, implement Byte-Pair Encoding and embeddings, and train your first gradient-verified neural model in pure NumPy without calculus prerequisites.</p></div>
+<div class="chapter-kicker">Part 1 · Chapter 1<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="prediction-games-and-why-counting-hits-a-wall">Prediction Games and Why Counting Hits a Wall</h1>
+<div class="chapter-meta">Estimated reading time: ~26 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain how <strong>autoregressive prediction</strong> builds replies one step at a time, rather than looking up saved pages.</li>
+<li>Build a pure-NumPy two-character pair counter on the seeded HarborLog corpus (<code>COMPANION_SEED=42</code>).</li>
+<li>Measure how <strong>sparsity</strong> breaks exact-match tables as history grows from 1 to 5 characters.</li>
+<li>Map our build path from simple counts to a working two-layer GPT on a laptop CPU.</li>
+</ul></div></aside>
+
+<p>Read these two lines from a 600-entry watch log—one in a 26-knot gale, one in 4-knot calm air. Guess the next word before looking down:</p>
+<ol>
+<li><code>[06:00] WEST LIGHTHOUSE | west gale 26 kt | heavy ___</code></li>
+<li><code>[06:15] NORTH PIER | calm air 04 kt | flat ___</code></li>
+</ol>
+<p>You likely picked <em>surf</em> or <em>seas</em> for line 1, and <em>swell</em> or <em>water</em> for line 2, in under two seconds. Now change line 1 to read <code>calm air 04 kt | dense ___</code>. Instantly <em>surf</em> drops off your list and <em>fog</em> jumps to the top. You didn’t search a filing cabinet or query a saved row. You weighed the words on the page and chose the best fit.</p>
+<p>Between pressing Enter in a chat app and watching words appear, a language model runs that exact game. It plays one small text piece at a time.</p>
+<h2 id="sec-prediction-game">1.1 The Prediction Game Behind Every Chat Window</h2>
+<p>When you filled in those blanks, your mind didn’t lock onto one rigid answer. It ranked a shortlist of likely words. You gave most of your confidence to <em>surf</em>, and a smaller slice to <em>chop</em> or <em>rain</em>. Language models make that ranking explicit with numbers.</p>
+<p>Given any stretch of text, the model gives a non-negative score to every symbol it knows. All those scores add up to <code>1.00</code> (or <code>100%</code>). That full list of scores is a <strong><a class="glossary-term" href="glossary.html#term-probability-distribution" data-term="Probability distribution" data-def="A list of non-negative numbers assigned to every possible next choice that sum to 1.0 (100%), showing the model&#x27;s relative odds for each candidate.">probability distribution</a></strong>: a budget of probabilities showing how likely each next symbol is right now. Change a few words in the prompt, and the whole budget shifts.</p>
+<p>Look at an example four-word shortlist scored for our two coastal log lines:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Candidate next word</th>
+<th scope="col" style="text-align: center;">After <code>west gale 26 kt</code>, <code>heavy ___</code></th>
+<th scope="col" style="text-align: center;">After <code>calm air 04 kt</code>, <code>dense ___</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>surf</code></td>
+<td style="text-align: center;"><code>0.62</code> (62%)</td>
+<td style="text-align: center;"><code>0.02</code> (2%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>chop</code></td>
+<td style="text-align: center;"><code>0.21</code> (21%)</td>
+<td style="text-align: center;"><code>0.03</code> (3%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>fog</code></td>
+<td style="text-align: center;"><code>0.05</code> (5%)</td>
+<td style="text-align: center;"><code>0.84</code> (84%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>rain</code></td>
+<td style="text-align: center;"><code>0.12</code> (12%)</td>
+<td style="text-align: center;"><code>0.11</code> (11%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Total</strong></td>
+<td style="text-align: center;"><strong><code>1.00</code> (100%)</strong></td>
+<td style="text-align: center;"><strong><code>1.00</code> (100%)</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Neither prompt forced one sure word. Still, shifting the clues pushed <code>fog</code> from <code>0.05</code> up to <code>0.84</code>, while <code>surf</code> sank from <code>0.62</code> to <code>0.02</code>. Modern chat models score tens to hundreds of thousands of word pieces at each step. Our first prototype will score single keyboard characters instead, with every row still summing to <code>1.00</code>.</p>
+<p>One guess gives you a single symbol. To write a full sentence, the model feeds its own choice back into its input and guesses again. This feedback loop is <strong><a class="glossary-term" href="glossary.html#term-autoregressive-prediction" data-term="Autoregressive prediction" data-def="Generating a sequence one step at a time by predicting the next symbol from all previous symbols and feeding each chosen symbol back as input for the next step.">autoregressive prediction</a></strong>. Each step appends the picked symbol to the running text, then scores the next symbol.</p>
+<figure class="diagram-figure" id="fig-autoregressive-loop"><img src="../assets/diagrams/fig-ch01-prediction-games-and-why-counting-hi-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch01-prediction-games-and-why-counting-hi-01.svg" data-dark-src="../assets/diagrams/fig-ch01-prediction-games-and-why-counting-hi-01-dark.svg" alt="Flowchart showing a cycle from Current Context to Score Every Symbol, to Pick Next Symbol, to an End Marker or Length Cap decision that either loops back to append the symbol or outputs the completed text." /><figcaption>Figure 1.1: The autoregressive loop scores every symbol, picks one, appends it to the context, and repeats until an end marker or length cap stops it.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing a cycle from Current Context to Score Every Symbol, to Pick Next Symbol, to an End Marker or Length Cap decision that either loops back to append the symbol or outputs the completed text.</p></details></figure>
+
+<p>Study the loop in <a class="xref" href="#fig-autoregressive-loop" title="The autoregressive loop scores every symbol, picks one, appends it to the context, and repeats until an end marker or length cap stops it.">Figure 1.1</a>. Inside the raw language model itself, there’s no hidden outline planner and no built-in fact checker running beside it. Every reply from a standalone model comes from repeating that one loop until it emits an end marker or hits a length cap.<sup class="fn-ref" id="fnref-ch01-prediction-games-and-why-counting-hi-1"><a href="#fn-ch01-prediction-games-and-why-counting-hi-1" role="doc-noteref">1</a></sup></p>
+<p>Trace three steps starting from <code>"west "</code> to see why that loop matters so much. At step 1, the model scores every character and picks <code>'g'</code>, updating the running text to <code>"west g"</code>. At step 2, it reads <code>"west g"</code> and picks <code>'a'</code>, yielding <code>"west ga"</code>. At step 3, it reads <code>"west ga"</code> and picks <code>'l'</code>.</p>
+<p>Notice what happens if step 1 rolls a different letter instead—say <code>'i'</code> instead of <code>'g'</code>. Once <code>"west i"</code> enters the context, every later step conditions on that choice. The model steers toward <code>"west inlet"</code> instead of <code>"west gale"</code>. That feedback effect explains why one early slip or a tiny prompt tweak can send an entire answer down a brand-new branch.</p>
+<h3 id="why-a-chat-model-isnt-a-lookup-database">Why a Chat Model Isn’t a Lookup Database</h3>
+<p>An outdated view treats language models as search tools or internet copy-paste machines that fetch saved pages from an internal database. That claim breaks the second you open a real model file on disk. You won’t find web pages, SQL tables, or policy PDFs inside. You’ll find stacks of plain floating-point numbers tuned during training to guess the next symbol well.</p>
+<p>Real failures prove the gap between database lookup and next-symbol guessing. In <em>Moffatt v. Air Canada</em> (decided in February 2024 by British Columbia’s small-claims Civil Resolution Tribunal), an airline chatbot misled a traveler <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. The bot invented a 90-day retroactive bereavement refund policy that clashed with the airline’s real webpage.</p>
+<p>In tribunal hearings, Air Canada argued its chatbot was a separate legal entity responsible for its own misstatements. The tribunal rejected that defense, ruled negligent misrepresentation, and ordered Air Canada to pay roughly 812 CAD covering damages, interest, and fees <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>.</p>
+<p>A database query returning a stored policy row doesn’t invent a 90-day refund rule that contradicts its own site. A statistical predictor can. Its weights are tuned to emit polite, plausible continuations rather than check verified records. Chat models aren’t stored databases, and they don’t think like human minds either. To understand them, we need to see what compressed numbers really do.</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>Tally Notebook vs. Compressed Weather Intuition</div><div class="callout-body"><p>Compare two ways to forecast coastal conditions. A <strong>harbor tally notebook</strong> lists every exact past wind pair ever seen (“after north wind 12 kt, light chop happened 4 times”). Lookups are fast on repeat days, yet a new reading leaves you staring at a blank page.</p>
+<p>A <strong>meteorologist’s intuition</strong> packs years of coastal shifts into compact mental rules that still guide calls on brand-new mornings. Unlike a human forecaster, a neural model has never felt cold spray and holds only numeric weights. Still, it uses the same trick: trading giant exact-match tables for compact numbers that carry across new phrasing.</p></div></aside>
+
+<p>That core idea anchors the rest of this book. A modern model is a next-symbol predictor trained at huge scale. Smooth prose, quick shifts from small wording tweaks, bold fabrications, and gains from extra work steps all grow from that loop plus scale.</p>
+<h3 id="your-workbench-harborlog-tinygpt">Your Workbench: HarborLog TinyGPT</h3>
+<p>You don’t need calculus, black-box frameworks, or cloud GPUs to see how this works. Basic algebra, plain Python, and NumPy let you build a working transformer yourself and inspect every array.</p>
+<p>Throughout the book, we’ll follow two colleagues at a test bench. Tomas Novak is a backend engineer who uses chat tools daily. Mei-Ling Zhou is a machine learning architect mentoring him. Together, they build <strong>HarborLog TinyGPT</strong> on the <strong>HarborLog Corpus</strong> (<code>harborlog.txt</code>). That corpus holds 600 seeded maritime dispatches and lighthouse entries.</p>
+<p>Every script in our companion code reads the fixed seed <code>COMPANION_SEED=42</code>. It uses only the Python standard library, NumPy, and Matplotlib. Each run finishes in under 60 seconds on a normal laptop CPU and reproduces exact outputs on the same environment.<sup class="fn-ref" id="fnref-ch01-prediction-games-and-why-counting-hi-2"><a href="#fn-ch01-prediction-games-and-why-counting-hi-2" role="doc-noteref">2</a></sup> We’ll start with the simplest possible baseline: a plain pair counter in a few dozen lines of code.</p>
+<p>Counting pairs of letters gets you surprisingly readable fragments, so why does a simple frequency table stall the moment you ask for coherent sentences?</p>
+<h2 id="sec-plain-counts">1.2 Building Your First Predictor With Plain Counts</h2>
+<p>Before adding a single neural layer, Tomas and Mei-Ling build a baseline. How much language structure can a 30-line character counter capture on its own?</p>
+<p>They need a dataset small enough to inspect by hand, yet structured enough to test every model from Chapter 1 through Chapter 9. The script <code>companion/data/generate_data.py</code> builds that corpus deterministically under <code>COMPANION_SEED=42</code>. Running it writes 600 single-line watch dispatches into <code>companion/data/harborlog.txt</code>. That gives us 71,041 characters across 67 unique letters, digits, symbols, and newlines. Here are the first three lines:</p>
+<div class="codehilite"><pre><span></span><code>[06:00] HARBOR TOWER | north wind 08 kt | clear tide | R. Patel: tidewater rising near pier 2; seawall dry.
+[06:15] NORTH PIER | north wind 09 kt | light chop | Mei-Ling Zhou: saltwater spray reaching jetty; lantern glass wiped.
+[06:30] WEST LIGHTHOUSE | northwest gust 18 kt | flat swell | Mei-Ling Zhou: breakwater gate logged closed; watch shift quiet.
+</code></pre></div>
+
+<p>Every line follows a clear layout: a 15-minute clock stamp in brackets, an uppercase station name, wind speed in knots, and sea state. A keeper note finishes each line after a pipe bar (<code>|</code>). To test real learning instead of rote memory, <code>generate_data.py</code> splits the 600 lines into two files. Training uses the first 540 dispatches (<code>harborlog_train.txt</code>, 63,917 chars). Validation holds back the final 60 dispatches (<code>harborlog_val.txt</code>, 7,124 chars).</p>
+<p>The script also seeds 18 rare storm or sensor anomalies into training and 6 unseen anomaly combos into validation. Those surprise entries keep our tests honest. Because <code>COMPANION_SEED=42</code> locks every random draw, your laptop writes the exact same 71,041 characters byte for byte.</p>
+<h3 id="counting-pairs-by-hand-your-first-n-gram-model">Counting Pairs by Hand: Your First N-Gram Model</h3>
+<p>The most direct way to turn raw text into next-symbol probabilities is an <strong><a class="glossary-term" href="glossary.html#term-n-gram-model" data-term="N-gram model" data-def="A statistical language model that estimates the probability of the next character or word by counting how often every short fixed-length history of n-1 symbols appeared in training text.">n-gram model</a></strong>. It guesses the next symbol by counting how often each short span of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n - 1"><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></math> prior symbols led to each candidate in training text. When <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 2"><mrow><mi>n</mi><mo>=</mo><mn>2</mn></mrow></math>, the model looks back one single character. That gives us a character bigram model.</p>
+<p>Before running NumPy, work a 10-character snippet by hand: <code>"sea, seas "</code> (ten slots, ending in a space). Sliding a two-character window across those ten slots yields nine adjacent pairs:</p>
+<p><code>s-&gt;e</code>, <code>e-&gt;a</code>, <code>a-&gt;,</code>, <code>,-&gt;' '</code>, <code>' '-&gt;s</code>, <code>s-&gt;e</code>, <code>e-&gt;a</code>, <code>a-&gt;s</code>, <code>s-&gt;' '</code></p>
+<p>Only five unique characters appear here: space (<code>' '</code>), comma (<code>','</code>), <code>'a'</code>, <code>'e'</code>, and <code>'s'</code>. Put the current character on the rows and the next character on the columns. Count all nine pairs, then divide each row by its own sum so every row totals <code>1.00</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Current char</th>
+<th scope="col" style="text-align: center;"><code>' '</code></th>
+<th scope="col" style="text-align: center;"><code>','</code></th>
+<th scope="col" style="text-align: center;"><code>'a'</code></th>
+<th scope="col" style="text-align: center;"><code>'e'</code></th>
+<th scope="col" style="text-align: center;"><code>'s'</code></th>
+<th scope="col" style="text-align: center;" class="num">Row total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>' '</code></td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>1</code> (1.00)</td>
+<td style="text-align: center;" class="num"><code>1</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>','</code></td>
+<td style="text-align: center;"><code>1</code> (1.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;" class="num"><code>1</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>'a'</code></td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>1</code> (0.50)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>1</code> (0.50)</td>
+<td style="text-align: center;" class="num"><code>2</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>'e'</code></td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>2</code> (1.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;" class="num"><code>2</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>'s'</code></td>
+<td style="text-align: center;"><code>1</code> (0.33)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;"><code>2</code> (0.67)</td>
+<td style="text-align: center;"><code>0</code> (0.00)</td>
+<td style="text-align: center;" class="num"><code>3</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Check row <code>'s'</code>. Out of three times <code>'s'</code> appears before another symbol, <code>'e'</code> follows twice (<code>2/3</code>, or <code>0.67</code>) and a space follows once (<code>1/3</code>, or <code>0.33</code>). Every other cell in row <code>'s'</code> stays <code>0.00</code>. Notice the whole grid too: out of <code>5 × 5 = 25</code> slots, 18 are zero. That small 5-by-5 table is the exact math behind a bigram predictor.</p>
+<h3 id="scaling-the-count-matrix-in-pure-numpy">Scaling the Count Matrix in Pure NumPy</h3>
+<p>Before NumPy can count character pairs, we have to turn letters and punctuation into integer indices <code>0</code> through <code>66</code>. Arrays don’t accept string keys like <code>counts['w', 'e']</code>. They expect row and column numbers.</p>
+<p>In <code>companion/ch01/ngram_baseline.py</code>, <code>load_splits()</code> reads both files and builds a single sorted character list:</p>
+<p><strong>Listing 1.1 — <code>ch01/ngram_baseline.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">load_splits</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Load deterministic train/val HarborLog text and vocab."""</span>
+    <span class="n">train_text</span> <span class="o">=</span> <span class="p">(</span><span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"harborlog_train.txt"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span>
+        <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
+    <span class="p">)</span>
+    <span class="n">val_text</span> <span class="o">=</span> <span class="p">(</span><span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"harborlog_val.txt"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span>
+        <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
+    <span class="p">)</span>
+    <span class="n">vocab</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">train_text</span> <span class="o">+</span> <span class="n">val_text</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">train_text</span><span class="p">,</span> <span class="n">val_text</span><span class="p">,</span> <span class="n">vocab</span>
+</code></pre></div>
+
+<p>Sorting <code>set(train_text + val_text)</code> guarantees that every run assigns the exact same integer ID to every character. From that list, <code>stoi</code> (“string to integer”) maps each character to its row number. Then <code>vocab</code> (often called <code>itos</code>, “integer to string”) maps each ID back to a symbol.<sup class="fn-ref" id="fnref-ch01-prediction-games-and-why-counting-hi-3"><a href="#fn-ch01-prediction-games-and-why-counting-hi-3" role="doc-noteref">3</a></sup></p>
+<p>Now we can scale our 5-by-5 grid to the 67 characters of <code>harborlog_train.txt</code>. That gives a <code>67 × 67</code> array of 4,489 cells. On a first try, you might write <code>probs = counts / counts.sum(axis=1, keepdims=True)</code> and move on.</p>
+<p>That shortcut hides a nasty bug. If any character shows up only in validation text—or only as the very last character of training—its training row sums to <code>0</code>. Dividing <code>0 / 0</code> puts <code>NaN</code> (Not a Number) across that row and crashes NumPy’s sampler.</p>
+<p>To guard against that edge case, <code>companion/ch01/ngram_baseline.py</code> spots zero-sum rows before dividing. Using a boolean mask (<code>empty = row_sums[:, 0] == 0</code>), it normalizes only populated rows with <code>counts[~empty] / row_sums[~empty]</code>. For any row that never led to a following character, it assigns a flat uniform fallback (<code>1.0 / vocab_size</code>, about <code>0.0149</code> across 67 characters) so every row sums cleanly to <code>1.00</code> without triggering <code>NaN</code> values or divide-by-zero warnings:</p>
+<p><strong>Listing 1.2 — <code>ch01/ngram_baseline.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">build_bigram_probs</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">stoi</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Count character pairs and normalize rows into probs."""</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">vocab_size</span><span class="p">,</span> <span class="n">vocab_size</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">ch_a</span><span class="p">,</span> <span class="n">ch_b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">text</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">text</span><span class="p">[</span><span class="mi">1</span><span class="p">:]):</span>  <span class="err">①</span>
+        <span class="n">counts</span><span class="p">[</span><span class="n">stoi</span><span class="p">[</span><span class="n">ch_a</span><span class="p">],</span> <span class="n">stoi</span><span class="p">[</span><span class="n">ch_b</span><span class="p">]]</span> <span class="o">+=</span> <span class="mi">1</span>
+
+    <span class="n">row_sums</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">row_sums</span> <span class="o">=</span> <span class="n">row_sums</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">empty</span> <span class="o">=</span> <span class="n">row_sums</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>  <span class="err">③</span>
+    <span class="n">probs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">counts</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">probs</span><span class="p">[</span><span class="o">~</span><span class="n">empty</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span><span class="p">[</span><span class="o">~</span><span class="n">empty</span><span class="p">]</span> <span class="o">/</span> <span class="n">row_sums</span><span class="p">[</span><span class="o">~</span><span class="n">empty</span><span class="p">]</span>
+    <span class="n">probs</span><span class="p">[</span><span class="n">empty</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">vocab_size</span>
+    <span class="k">return</span> <span class="n">counts</span><span class="p">,</span> <span class="n">probs</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>zip(text[:-1], text[1:])</code> scans every adjacent character pair in the 63,917-character training log and adds <code>1</code> to <code>counts[row, col]</code>.</li>
+<li><span class="code-ann-badge">2</span> <code>counts.sum(axis=1, keepdims=True)</code> sums each row while keeping a <code>(67, 1)</code> shape so NumPy divides each row cleanly.</li>
+<li><span class="code-ann-badge">3</span> Checking <code>row_sums[:, 0] == 0</code> catches empty rows and assigns a flat <code>1.0 / vocab_size</code> fallback instead of crashing on <code>0 / 0</code>.<sup class="fn-ref" id="fnref-ch01-prediction-games-and-why-counting-hi-4"><a href="#fn-ch01-prediction-games-and-why-counting-hi-4" role="doc-noteref">4</a></sup></li>
+</ul>
+<p>Once <code>probs</code> is ready, writing the autoregressive sampler takes seven lines of code. It mirrors <a class="xref" href="#fig-autoregressive-loop" title="The autoregressive loop scores every symbol, picks one, appends it to the context, and repeats until an end marker or length cap stops it.">Figure 1.1</a> step for step:</p>
+<p><strong>Listing 1.3 — <code>ch01/ngram_baseline.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">sample_bigram</span><span class="p">(</span>
+    <span class="n">probs</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">stoi</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
+    <span class="n">itos</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">start</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">length</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run autoregressive character sampling from bigram rows."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="n">start</span><span class="p">]</span>
+    <span class="n">idx</span> <span class="o">=</span> <span class="n">stoi</span><span class="p">[</span><span class="n">start</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">length</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>  <span class="err">①</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">itos</span><span class="p">),</span> <span class="n">p</span><span class="o">=</span><span class="n">probs</span><span class="p">[</span><span class="n">idx</span><span class="p">]))</span>  <span class="err">②</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">itos</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>  <span class="err">③</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Each pass adds one character until the string reaches <code>length</code>.</li>
+<li><span class="code-ann-badge">2</span> <code>rng.choice(len(itos), p=probs[idx])</code> picks the next character ID using the probability row for <code>idx</code>.</li>
+<li><span class="code-ann-badge">3</span> Appending <code>itos[idx]</code> grows the text, and the new <code>idx</code> feeds right back into the next pass.</li>
+</ul>
+<p>Running <code>companion/ch01/ngram_baseline.py</code> under <code>COMPANION_SEED=42</code> prints our measured stats, three sample rows, and three 90-character samples starting from <code>'['</code>:</p>
+<div class="codehilite"><pre><span></span><code>Seed=42 | Train=540 dispatches (63,917 chars) | Val=60 (7,124 chars)
+Vocab=67 unique chars | Non-zero bigram cells=492/4489 (11.0%)
+After 'w' -&gt; 'e':0.30, 'a':0.29, 'i':0.26, 'b':0.08
+After '|' -&gt; ' ':1.00
+After '[' -&gt; '1':0.44, '0':0.40, '2':0.16
+Val unseen bigram pairs: 27/7123 (0.38%)
+
+Sampled 90-char HarborLog fragments (bigram):
+  1. [14:1. st florrear werawind.\n[16; clafollerktipall: 0] rope.\n[15] kt 14 cr 3 asthonog BR M
+  2. [10: chon HTosezereadrealiesthingh d g L l; kte | s geved bre wid; p ngh | 15] unsed | 21;
+  3. [27:45:304 sevadl: loldhwe.\n[0: hor thog | brit | kt LIGNouot ESTER. leangoolatid l:300] a
+</code></pre></div>
+
+<h3 id="what-plain-counts-got-rightand-where-they-broke">What Plain Counts Got Right—and Where They Broke</h3>
+<p>Read that output closely. With zero neural networks and fewer than 40 lines of counting code, the bigram table picked up real habits from <code>harborlog_train.txt</code>. Out of 4,489 possible pairs, only 492 (<code>11.0%</code>) ever appear in training.</p>
+<p>Every pipe bar <code>'|'</code> leads to a space <code>100%</code> of the time (<code>' ':1.00</code>). Every left bracket <code>'['</code> leads only to an hour digit: <code>'1'</code> (<code>0.44</code>), <code>'0'</code> (<code>0.40</code>), or <code>'2'</code> (<code>0.16</code>). After <code>'w'</code>, the row tracks real words: <code>'e'</code> (<code>0.30</code>, <em>west</em>), <code>'a'</code> (<code>0.29</code>, <em>breakwater</em> and <em>seawall</em>), <code>'i'</code> (<code>0.26</code>, <em>wind</em>), and <code>'b'</code> (<code>0.08</code>, from <em>strawberry-red</em>).</p>
+<p>Those local habits show up right away in the three samples. Sample 1 opens with <code>[14:1.</code>, includes <code>kt 14</code>, and invents plausible pieces like <code>werawind.</code> and <code>rope.</code>—right beside garbled strings like <code>clafollerktipall</code>. Sample 2 scatters <code>|</code> bars and semicolons in a familiar rhythm.</p>
+<p>Look at Sample 3, and the illusion cracks completely. It starts with <code>[27:45:304</code>—a 27th hour, two colons, and three digits—then drifts into <code>sevadl: loldhwe.</code>, <code>LIGNouot ESTER.</code>, and <code>leangoolatid</code>.</p>
+<p>Why did it write <code>[27:</code>? Because its memory stops one character ago. Once it prints <code>'2'</code>, it forgets <code>'['</code> came right before it. Since <code>'7'</code> often follows <code>'2'</code> in wind speeds like <code>27 kt</code>, the sampler gladly prints <code>'7'</code>.</p>
+<p>Even on a one-character window, 27 of the 7,123 pairs in <code>harborlog_val.txt</code> (<code>0.38%</code>) never showed up in training. Plain counts capture surface flavor while staying blind to everything two steps back.</p>
+<h2 id="sec-sparsity-wall">1.3 Where Counting Breaks: The Sparsity Wall</h2>
+<p>Seeing <code>[27:45:304</code> pop out suggests a tempting fix: look further back. If a one-character memory writes nonsense, why can’t we fix it by looking back six, ten, or twenty characters?</p>
+<p>Run the basic algebra on a small 50-character alphabet first. A bigram table (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 2"><mrow><mi>n</mi><mo>=</mo><mn>2</mn></mrow></math>) needs <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="50^2 = 2{,}500"><mrow><msup><mn>50</mn><mn>2</mn></msup><mo>=</mo><mn>2</mn><mo>,</mo><mn>500</mn></mrow></math> cells, fitting in a few kilobytes. Widen the window by one character at a time, and the table multiplies by 50 at every step:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: center;" class="num">Window (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n"><mrow><mi>n</mi></mrow></math>)</th>
+<th scope="col" style="text-align: center;">History length</th>
+<th scope="col" style="text-align: center;" class="num">Table cells (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="50^n"><mrow><msup><mn>50</mn><mi>n</mi></msup></mrow></math>)</th>
+<th scope="col" style="text-align: center;" class="num">Memory as 8-byte ints (decimal)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;" class="num"><code>2</code></td>
+<td style="text-align: center;">1 char</td>
+<td style="text-align: center;" class="num"><code>2,500</code></td>
+<td style="text-align: center;" class="num"><code>20 KB</code></td>
+</tr>
+<tr>
+<td style="text-align: center;" class="num"><code>3</code></td>
+<td style="text-align: center;">2 chars</td>
+<td style="text-align: center;" class="num"><code>125,000</code></td>
+<td style="text-align: center;" class="num"><code>1.0 MB</code></td>
+</tr>
+<tr>
+<td style="text-align: center;" class="num"><code>4</code></td>
+<td style="text-align: center;">3 chars</td>
+<td style="text-align: center;" class="num"><code>6,250,000</code></td>
+<td style="text-align: center;" class="num"><code>50.0 MB</code></td>
+</tr>
+<tr>
+<td style="text-align: center;" class="num"><code>5</code></td>
+<td style="text-align: center;">4 chars</td>
+<td style="text-align: center;" class="num"><code>312,500,000</code></td>
+<td style="text-align: center;" class="num"><code>2.5 GB</code></td>
+</tr>
+<tr>
+<td style="text-align: center;" class="num"><code>6</code></td>
+<td style="text-align: center;">5 chars</td>
+<td style="text-align: center;" class="num"><code>15,625,000,000</code></td>
+<td style="text-align: center;" class="num"><code>125.0 GB</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>That’s 15.6 billion slots—roughly 125 decimal gigabytes (using <code>1 GB = 10^9 bytes</code>)—before the model can even hold one six-letter word.</p>
+<h3 id="from-memory-crash-to-sparse-dictionaries">From Memory Crash to Sparse Dictionaries</h3>
+<p>On our 67-character alphabet, that wall hits even sooner. Scaling the dense NumPy array from <code>ngram_baseline.py</code> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 5"><mrow><mi>n</mi><mo>=</mo><mn>5</mn></mrow></math> tries to build a <code>(67, 67, 67, 67, 67)</code> grid of <code>1,350,125,107</code> integers. That takes 10.8 gigabytes of RAM to count a 64-kilobyte file. At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 6"><mrow><mi>n</mi><mo>=</mo><mn>6</mn></mrow></math>, the dense grid demands 723.7 gigabytes and crashes a laptop on the spot.</p>
+<p>Tomas’s first profiling fix is clear: stop storing empty zeros. Rather than a dense <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V^n"><mrow><msup><mi>V</mi><mi>n</mi></msup></mrow></math> array, <code>companion/ch01/sparsity_wall.py</code> stores only prefixes seen in <code>harborlog_train.txt</code>. It uses a Python dictionary mapping each <code>(n - 1)</code>-character prefix to a <code>Counter</code> of next characters:</p>
+<p><strong>Listing 1.4 — <code>ch01/sparsity_wall.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">fit_sparse_ngram</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Counter</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Count n-grams in a dict keyed by (n-1)-char context."""</span>
+    <span class="n">table</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Counter</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="n">Counter</span><span class="p">)</span>
+    <span class="n">seen_ngrams</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="n">ctx_len</span> <span class="o">=</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-</span> <span class="n">ctx_len</span><span class="p">):</span>  <span class="err">①</span>
+        <span class="n">ctx</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">ctx_len</span><span class="p">]</span>
+        <span class="n">nxt</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="n">ctx_len</span><span class="p">]</span>
+        <span class="n">table</span><span class="p">[</span><span class="n">ctx</span><span class="p">][</span><span class="n">nxt</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>  <span class="err">②</span>
+        <span class="n">seen_ngrams</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">ctx</span> <span class="o">+</span> <span class="n">nxt</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">table</span><span class="p">,</span> <span class="n">seen_ngrams</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">eval_sparsity</span><span class="p">(</span>
+    <span class="n">val</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">table</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Counter</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+    <span class="n">seen_ngrams</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Measure unseen contexts and unseen n-grams on val text."""</span>
+    <span class="n">ctx_len</span> <span class="o">=</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">val</span><span class="p">)</span> <span class="o">-</span> <span class="n">ctx_len</span>
+    <span class="n">ctx_misses</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">ngram_misses</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">missed_examples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total</span><span class="p">):</span>
+        <span class="n">ctx</span> <span class="o">=</span> <span class="n">val</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">ctx_len</span><span class="p">]</span>
+        <span class="n">nxt</span> <span class="o">=</span> <span class="n">val</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="n">ctx_len</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">ctx</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">table</span><span class="p">:</span>  <span class="err">③</span>
+            <span class="n">ctx_misses</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">missed_examples</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">5</span> <span class="ow">and</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ctx</span><span class="p">:</span>
+                <span class="n">missed_examples</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">ctx</span> <span class="o">+</span> <span class="n">nxt</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen_ngrams</span><span class="p">:</span>
+            <span class="n">ngram_misses</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">total</span><span class="p">,</span> <span class="n">ctx_misses</span><span class="p">,</span> <span class="n">ngram_misses</span><span class="p">,</span> <span class="n">missed_examples</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Sliding a width-<code>n</code> window across <code>text</code> pulls each <code>(n - 1)</code>-character prefix <code>ctx</code> and its target next character <code>nxt</code>.</li>
+<li><span class="code-ann-badge">2</span> <code>table[ctx][nxt] += 1</code> allocates memory strictly for prefixes that actually occurred, cutting RAM from gigabytes down to megabytes.</li>
+<li><span class="code-ann-badge">3</span> Checking <code>if ctx not in table:</code> on <code>harborlog_val.txt</code> counts every validation spot where the exact prefix never appeared during training.</li>
+</ul>
+<p>Running <code>companion/ch01/sparsity_wall.py</code> finishes fast without crashing RAM. Yet it reveals a deeper data barrier that no data structure can solve:</p>
+<div class="codehilite"><pre><span></span><code>HarborLog vocab V=67 | Train=63,917 chars
+n |  Possible V^n | Observed | Ctx miss | N-gram miss
+ 1 |      6.70e+01 |       67 |   0.00%  |   0.00%
+ 2 |      4.49e+03 |      492 |   0.00%  |   0.38%
+ 3 |      3.01e+05 |    1,181 |   0.38%  |   1.88%
+ 4 |      2.02e+07 |    1,730 |   1.88%  |   3.09%
+ 5 |      1.35e+09 |    2,226 |   3.09%  |   3.82%
+ 6 |      9.05e+10 |    2,793 |   3.82%  |   4.48%
+ 8 |      4.06e+14 |    4,645 |   5.11%  |   6.27%
+10 |      1.82e+18 |    6,835 |   7.45%  |   8.69%
+
+Train two-digit wind readings ('XX kt'): 538
+Sample unseen 4-char contexts at n=5:
+  'll 4', 'l 41', ' 41 ', '41 k', 'ed w'
+
+Compositional probe on harborlog_train.txt:
+  wind-slot words: 'west'=87, 'east'=82, 'wind'=196, 'gust'=93
+  'north wind ' -&gt; 97 training matches
+  'south wind ' -&gt; 99 training matches
+  'west gale ' -&gt; 87 training matches
+  'west wind ' -&gt; 0 training matches
+  'east wind ' -&gt; 0 training matches
+  'north gust ' -&gt; 0 training matches
+
+Saved figure: ch01/ngram_sparsity.svg
+</code></pre></div>
+
+<h3 id="watching-sparsity-swallow-the-table">Watching Sparsity Swallow the Table</h3>
+<p>Those measured rows show <strong><a class="glossary-term" href="glossary.html#term-sparsity" data-term="Sparsity" data-def="The rapid collapse of reliable counts in n-gram tables as context length grows, leaving almost every possible sequence of words or characters with zero observations in the training data.">sparsity</a></strong> in action. Sparsity happens when almost every slot in a count table stays zero because possible symbol combos grow vastly faster than any real text can fill.</p>
+<p>Compare possible combinations (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="67^n"><mrow><msup><mn>67</mn><mi>n</mi></msup></mrow></math>) against observed training n-grams and validation misses from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 1"><mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 5"><mrow><mi>n</mi><mo>=</mo><mn>5</mn></mrow></math> on <code>harborlog.txt</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: center;" class="num"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n"><mrow><mi>n</mi></mrow></math></th>
+<th scope="col" style="text-align: center;" class="num">Possible (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="67^n"><mrow><msup><mn>67</mn><mi>n</mi></msup></mrow></math>)</th>
+<th scope="col" style="text-align: center;" class="num">Seen in train</th>
+<th scope="col" style="text-align: center;" class="num">Table filled</th>
+<th scope="col" style="text-align: center;" class="num">Val ctx miss</th>
+<th scope="col" style="text-align: center;" class="num">Val n-gram miss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;" class="num">1</td>
+<td style="text-align: center;" class="num">67</td>
+<td style="text-align: center;" class="num">67</td>
+<td style="text-align: center;" class="num">100.0%</td>
+<td style="text-align: center;" class="num">0.00%</td>
+<td style="text-align: center;" class="num">0.00%</td>
+</tr>
+<tr>
+<td style="text-align: center;" class="num">2</td>
+<td style="text-align: center;" class="num">4,489</td>
+<td style="text-align: center;" class="num">492</td>
+<td style="text-align: center;" class="num">11.0%</td>
+<td style="text-align: center;" class="num">0.00%</td>
+<td style="text-align: center;" class="num">0.38%</td>
+</tr>
+<tr>
+<td style="text-align: center;" class="num">3</td>
+<td style="text-align: center;" class="num">300,763</td>
+<td style="text-align: center;" class="num">1,181</td>
+<td style="text-align: center;" class="num">0.39%</td>
+<td style="text-align: center;" class="num">0.38%</td>
+<td style="text-align: center;" class="num">1.88%</td>
+</tr>
+<tr>
+<td style="text-align: center;" class="num">4</td>
+<td style="text-align: center;" class="num">20,151,121</td>
+<td style="text-align: center;" class="num">1,730</td>
+<td style="text-align: center;" class="num">0.0086%</td>
+<td style="text-align: center;" class="num">1.88%</td>
+<td style="text-align: center;" class="num">3.09%</td>
+</tr>
+<tr>
+<td style="text-align: center;" class="num">5</td>
+<td style="text-align: center;" class="num">1,350,125,107</td>
+<td style="text-align: center;" class="num">2,226</td>
+<td style="text-align: center;" class="num">0.00016%</td>
+<td style="text-align: center;" class="num">3.09%</td>
+<td style="text-align: center;" class="num">3.82%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Watch how fast the table hollows out. Even on a steady, templated 600-line log, going from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 1"><mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 5"><mrow><mi>n</mi><mo>=</mo><mn>5</mn></mrow></math> drops the filled share from <code>100.0%</code> down to <code>0.00016%</code>. That’s fewer than two filled cells per million. Stretch the span to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 10"><mrow><mi>n</mi><mo>=</mo><mn>10</mn></mrow></math> (still shorter than <code>breakwater</code>), and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.82 \times 10^{18}"><mrow><mn>1.82</mn><mo>×</mo><msup><mn>10</mn><mn>18</mn></msup></mrow></math> possible strings leave only <code>6,835</code> observed entries. Meanwhile, <code>7.45%</code> of validation prefixes and <code>8.69%</code> of validation n-grams draw total blanks.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch01-ngram_sparsity.svg" alt="Two-panel chart computed on harborlog.txt showing exponential V^n table growth versus observed training n-grams on a log axis (left) and rising validation context and n-gram miss rates from n=1 to n=10 (right)." /><figcaption>Figure 1.2: Possible n-gram cells explode past 10^18 while observed counts barely climb, driving validation miss rates steadily upward.</figcaption></figure>
+
+<p>Look at the left plot first. On a log scale, each labeled tick jumps by 100x (two powers of ten). The red curve rockets upward while the blue observed curve hugs the floor. Over on the right plot, you can see the real-world fallout.</p>
+<p>Unseen 4-character prefixes—like <code>'ll 4'</code>, <code>'l 41'</code>, <code>' 41 '</code>, and <code>'41 k'</code> from the validation line <code>rogue squall 41 kt</code>—hit a brick wall. Training speeds peak at <code>38 kt</code>, so <code>'41 k'</code> never appeared. Without that key, the table can’t predict <code>'t'</code> for knots even though two-digit wind readings like <code>'38 kt'</code>, <code>'26 kt'</code>, and <code>'14 kt'</code> appear 538 times across the training log.<sup class="fn-ref" id="fnref-ch01-prediction-games-and-why-counting-hi-5"><a href="#fn-ch01-prediction-games-and-why-counting-hi-5" role="doc-noteref">5</a></sup></p>
+<p>What happens when a generator runs into <code>'41 k'</code>? You’re left with three bad choices. First, a strict dictionary lookup raises a <code>KeyError</code> and crashes. Second, rolling uniformly across all 67 characters prints random punctuation like <code>;</code> or <code>|</code> mid-word.</p>
+<p>A third option—backing off to a shorter window like <code>'k'</code> alone—throws away the longer history you wanted to keep. Every workaround either breaks output quality or shrinks memory right back down.</p>
+<h3 id="the-generalization-wall-exact-keys-share-nothing">The Generalization Wall: Exact Keys Share Nothing</h3>
+<p>Memory is only half the problem. Even with infinite RAM and every book ever printed, exact-match tables suffer a deeper flaw: <strong>keys share zero meaning across similar phrases</strong>.</p>
+<p>Check the compositional probe at the bottom of <code>sparsity_wall.py</code> on <code>harborlog_train.txt</code>. Inside the wind-reading slot itself, standalone weather words show up dozens or hundreds of times: <code>'west'</code> (<code>87</code> times), <code>'east'</code> (<code>82</code>), <code>'wind'</code> (<code>196</code>), and <code>'gust'</code> (<code>93</code>).</p>
+<p>Now query exact 10- and 11-character prefixes (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 11"><mrow><mi>n</mi><mo>=</mo><mn>11</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 12"><mrow><mi>n</mi><mo>=</mo><mn>12</mn></mrow></math>):</p>
+<ul>
+<li><code>'north wind '</code> (<code>97</code> matches), <code>'south wind '</code> (<code>99</code> matches), and <code>'west gale '</code> (<code>87</code> matches) all hit rich rows and predict a wind-speed digit right away.</li>
+<li><code>'west wind '</code> scores <strong>0</strong> matches, even though standalone <code>'west'</code> appears 87 times and <code>'wind'</code> appears 196 times in that exact weather slot.</li>
+<li><code>'east wind '</code> and <code>'north gust '</code> also score <strong>0</strong> matches, even though every piece appears repeatedly in that same slot.</li>
+</ul>
+<p>To a count table, <code>'north wind '</code> and <code>'west wind '</code> belong to two separate worlds. Seeing 97 examples of <code>'north wind '</code> and 87 examples of <code>'west gale '</code> teaches the table nothing about <code>'west wind '</code>. As soon as you want enough memory for a full thought, fresh word combos become unseen keys, and exact counting hits a dead end.</p>
+<h2 id="sec-compressed-functions">1.4 From Tallies to Compressed Functions: Mapping the Build Ahead</h2>
+<p>What must replace a giant sparse lookup table if a model is going to handle sentences it has never seen before?</p>
+<p>Look back at <code>'west wind '</code>. An exact-match table keeps isolated keys for <code>"north wind "</code>, <code>"west gale "</code>, and <code>"west wind "</code>. Map <code>"west"</code> and <code>"north"</code> onto nearby coordinates as compass directions, and <code>"gale"</code> and <code>"wind"</code> near each other as weather nouns. Learning from 97 dispatches of <code>"north wind 14 kt"</code> and 87 of <code>"west gale 24 kt"</code> then nudges the model to expect a speed after <code>"west wind "</code>—even if that string never appeared in training.</p>
+<p>That leap is <strong>Next-Symbol Compression</strong>, our first big theme. Instead of storing one count row per string, a model packs patterns into shared numeric weights.</p>
+<p>Suppose a model sees <code>'east wind 12 kt'</code> in training and later meets <code>'west wind '</code>. First, it puts <code>'west'</code> and <code>'east'</code> at nearby coordinates as compass words. Second, <code>'west wind '</code> runs through the exact same multiply-and-add weights tuned on <code>'east wind '</code>. Third, it scales the output scores to sum to <code>1.00</code>. Shared weights let <code>'west wind '</code> reuse the speed-digit pattern learned from <code>'east wind '</code> without its own table row.</p>
+<h3 id="why-pure-numpy-is-enough-to-build-one">Why Pure NumPy Is Enough to Build One</h3>
+<p>Many people assume moving from counts to a real transformer takes huge frameworks or custom GPU code. It doesn’t. Jay Mody’s <em>picoGPT</em> showed that the entire GPT-2 <strong>forward pass</strong> fits in about 40 lines of plain NumPy <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. That pass runs input text through the model’s math layers to score the next symbol. Adding <strong>greedy generation</strong> (always picking the single highest-scoring symbol) brings the full inference script to roughly 60 lines with zero PyTorch or TensorFlow <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.<sup class="fn-ref" id="fnref-ch01-prediction-games-and-why-counting-hi-6"><a href="#fn-ch01-prediction-games-and-why-counting-hi-6" role="doc-noteref">6</a></sup></p>
+<p>How does a modern transformer read <code>[06:00] WEST LIGHTHOUSE | west gale 26 kt | heavy ___</code> better than older neural designs? Earlier recurrent networks (a legacy family often abbreviated RNNs and LSTMs) stepped through text strictly one symbol at a time. They had to squeeze every past clue into one narrow running summary, which slowed training and let early clues like <code>west gale</code> fade over long spans.</p>
+<p>Modern language models replaced those sequential chains with the transformer blueprint shown step by step in Jay Alammar’s <em>The Illustrated GPT-2</em> <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. During training and prompt reading, a transformer processes all earlier word pieces in parallel instead of passing one cramped summary down a chain. It checks directly which past clues (<code>west gale</code>, <code>26 kt</code>) matter most for the blank while hiding text to the right so it can’t peek ahead. When generating a reply, it still appends each chosen symbol one by one through <a class="xref" href="#fig-autoregressive-loop" title="The autoregressive loop scores every symbol, picks one, appends it to the context, and repeats until an end marker or length cap stops it.">Figure 1.1</a> <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<p>Speed is the main constraint on a laptop CPU. Pure-NumPy CPU training time grows sharply with parameter count, context length, and step count. Without GPU-tuned kernels, multi-million-parameter transformers can take tens of minutes to hours. We avoid that wait by keeping <strong>HarborLog TinyGPT</strong> compact: two layers trained on the 63,917-character training split of our 71,041-character HarborLog corpus under <code>COMPANION_SEED=42</code>.</p>
+<p>Every script trains, checks its own math, and finishes in under 60 seconds. That compact design also previews a Part III lesson: the outdated claim that “bigger is always better” breaks down once you measure speed, memory, and cost.</p>
+<h3 id="mapping-the-nine-chapter-build-ahead">Mapping the Nine-Chapter Build Ahead</h3>
+<p>Over the next eight chapters, Tomas and Mei-Ling evolve HarborLog TinyGPT one piece at a time using basic algebra and runnable NumPy code:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Part</th>
+<th scope="col" style="text-align: left;">What You Build on HarborLog TinyGPT</th>
+<th scope="col" style="text-align: left;">Core Engineering Question Answered</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Part I (Ch. 1–3):</strong> From Counting to Learning</td>
+<td style="text-align: left;">Character n-grams, reusable subword pieces, shared number coordinates, a single neuron, prediction error scores, and hand-checked backward slopes</td>
+<td style="text-align: left;">How do raw letters become shared numbers that learn from mistakes?</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Part II (Ch. 4–6):</strong> Building a Working Tiny GPT</td>
+<td style="text-align: left;">Masked layers that link earlier and later symbols (plus a broken peek-ahead demo), full transformer blocks with position cues, CPU training under 60 seconds, and sampling controls</td>
+<td style="text-align: left;">How does a two-layer NumPy GPT track long patterns and write clean dispatches?</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Part III (Ch. 7–9):</strong> Scaling Up and Serving the Giants</td>
+<td style="text-align: left;">Size-vs-data tradeoffs, memory caches for past steps, 4-bit weight shrinking and lightweight adapters, small-model routing, and extra-step answer checking</td>
+<td style="text-align: left;">Why do giant models invent facts, shrink onto laptops, and improve with extra steps?</td>
+</tr>
+</tbody>
+</table></div>
+<p>Before we turn text into reusable pieces and number coordinates, test your own grasp of counting and sparsity with two hands-on exercises.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Hand Counts and the HarborLog Trigram</div><div class="callout-body"><p><strong>Exercise 1 (Recall — Worked Hand Computation):</strong> Take the 12-character maritime snippet <code>"tide, tides "</code> (including the trailing space).</p>
+<ol>
+<li>List all 11 adjacent pairs and compute the exact bigram probability row for every character that precedes another character.</li>
+<li>Now build a 4-gram count table (3-character prefix) from the same snippet. What probability does it assign after <code>"tid"</code>? Why can’t it predict anything after <code>"tie"</code>, even though two of the three letters match?</li>
+</ol>
+<p><strong>Exercise 2 (Apply — Companion Code):</strong> Open <code>companion/exercises/ch01/ex01_trigram_starter.py</code> and finish its three <code># TODO</code> functions: <code>build_trigram_table</code>, <code>measure_val_sparsity</code>, and <code>sample_trigram</code>. You’ll build a character trigram table (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="n = 3"><mrow><mi>n</mi><mo>=</mo><mn>3</mn></mrow></math>, 2-character prefix) on <code>harborlog_train.txt</code> under <code>COMPANION_SEED=42</code>.</p>
+<p>Run your script to count unseen 2-character prefixes and unseen 3-character trigrams on <code>harborlog_val.txt</code>. Compare your stats and 90-character sample against <code>companion/solutions/ch01/ex01_trigram_solution.py</code>.</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check (Exercise 1 &amp; Exercise 2 Targets)</summary><div class="hint-body"><p><strong>Exercise 1 Check:</strong> The 11 adjacent pairs in <code>"tide, tides "</code> give seven rows summing to <code>1.00</code>: <code>' ' -&gt; 't'</code> (<code>1.00</code>), <code>',' -&gt; ' '</code> (<code>1.00</code>), <code>'d' -&gt; 'e'</code> (<code>1.00</code>), <code>'i' -&gt; 'd'</code> (<code>1.00</code>), <code>'s' -&gt; ' '</code> (<code>1.00</code>), <code>'t' -&gt; 'i'</code> (<code>1.00</code>), and <code>'e' -&gt; ','</code> (<code>0.50</code>) or <code>'s'</code> (<code>0.50</code>). For 3-character prefixes, <code>"tid"</code> appears twice and always leads to <code>'e'</code> (<code>1.00</code>), while <code>"tie"</code> appears <code>0</code> times. Because exact-match keys share zero structure, counts can’t borrow probability from <code>"tid"</code> to guess after <code>"tie"</code>.</p>
+<p><strong>Exercise 2 Targets (<code>COMPANION_SEED=42</code>):</strong> Your trigram table should find <code>492</code> distinct 2-character prefixes in <code>harborlog_train.txt</code>, <code>27/7,122</code> (<code>0.38%</code>) unseen 2-character validation prefixes, and <code>134/7,122</code> (<code>1.88%</code>) unseen 3-character trigrams. Watch how one extra character of memory snaps sampled stamps into valid forms like <code>[07:45]</code>, yet still splices keeper names into hybrids like <code>S. Patelamp</code>.</p></div></details>
+
+<p>Counting exact histories collapses under sparsity the moment you ask for real context. In Chapter 2, we leave literal string keys behind. You’ll learn how models slice text into reusable pieces and map them onto shared numbers so unseen phrases can share meaning.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch01-prediction-games-and-why-counting-hi-1" role="doc-footnote">Modern chat <em>applications</em> often wrap this core loop with external software—pausing generation to run a web search, fetch a company document, execute Python code, or check safety filters—then pasting those results back into the prompt before the model resumes predicting. Inside the neural weights themselves, the engine is still the same next-symbol loop. <a class="fn-back" href="#fnref-ch01-prediction-games-and-why-counting-hi-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-prediction-games-and-why-counting-hi-2" role="doc-footnote">Pure integer counts match byte-for-byte across operating systems. Sampling (<code>rng.choice</code> with <code>float64</code> probabilities) and later floating-point matrix multiplications stay repeatable on your machine when math threads are pinned (for example, <code>OMP_NUM_THREADS=1</code>), though multi-threaded libraries or different CPUs can differ in the last decimal bit. <a class="fn-back" href="#fnref-ch01-prediction-games-and-why-counting-hi-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-prediction-games-and-why-counting-hi-3" role="doc-footnote">Combining <code>train_text + val_text</code> to build <code>vocab</code> is a Chapter 1 teaching simplification so our index table stays compact. Production pipelines build vocabularies strictly from training text—mapping unseen validation symbols to an unknown marker or working on raw bytes—so validation never leaks into setup. Even with a training-only vocabulary, you still need a zero-row guard in case a character appears only at the very final position of the training file. <a class="fn-back" href="#fnref-ch01-prediction-games-and-why-counting-hi-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-prediction-games-and-why-counting-hi-4" role="doc-footnote">Two subtle simplifications live here on purpose. First, we leave zero-count cells inside <em>non-empty</em> rows at <code>0.0</code> instead of adding <code>+1</code> (Laplace smoothing), keeping the raw sparsity wall visible for @sec-sparsity-wall. Second, zipping straight across <code>\n</code> lets the end of one watch line touch the <code>[</code> of the next; large production datasets insert explicit end-of-document markers so separate records don’t bleed across boundaries. <a class="fn-back" href="#fnref-ch01-prediction-games-and-why-counting-hi-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-prediction-games-and-why-counting-hi-5" role="doc-footnote">Older language systems patch zero counts with <em>backoff</em> (dropping from a 5-gram to a 4-gram or 3-gram on a miss) and discounted smoothing rules that borrow probability mass from shorter contexts. Those fixes keep probabilities above zero, yet every backoff step discards the longer history you wanted in the first place. <a class="fn-back" href="#fnref-ch01-prediction-games-and-why-counting-hi-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-prediction-games-and-why-counting-hi-6" role="doc-footnote">Mody’s 60-line <em>picoGPT</em> loads already-trained GPT-2 weights to run text generation only; it doesn’t include a training loop. In Chapters 3 through 6, our HarborLog TinyGPT will write <em>both</em> the forward pass and the full CPU training loop from scratch in pure NumPy. <a class="fn-back" href="#fnref-ch01-prediction-games-and-why-counting-hi-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="get-the-code.html">&larr; Get the Code</a><a href="ch02.html">Tokens, Subwords, and Coordinates of Meaning &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

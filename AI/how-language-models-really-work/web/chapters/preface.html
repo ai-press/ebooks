@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Preface — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html" class="active">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="preface"><h1 id="who-this-book-is-for">Who This Book Is For</h1>
+<p>Open the weights file of a modern language model and you will not find a hidden database of web pages or a rulebook written by hand. You will find stacks of floating-point arrays shaped by one persistent game: read a stretch of text and predict what token comes next.</p>
+<p>This book is written for curious builders, engineers, and technical learners who want to understand how that single prediction game produces fluent language—and where it breaks. You do not need calculus, prior machine-learning courses, or a cluster of GPUs. With basic algebra and everyday Python, you will build every moving piece from scratch in pure NumPy.</p>
+<p>Across three parts, you will travel from character-counting baselines to frontier reasoning systems:</p>
+<ul>
+<li><strong>Part I</strong> starts with next-character prediction games, shows why counting tables collapse under sparsity, turns words into subwords and numeric coordinates, and verifies hand-coded slopes with finite-difference checks.</li>
+<li><strong>Part II</strong> assembles <strong>HarborLog TinyGPT</strong>, a working two-layer decoder transformer in pure NumPy, complete with causal self-attention, residual blocks, deterministic CPU training, and runnable <strong>Wrong-Way demos</strong> that expose silent failure modes on purpose.</li>
+<li><strong>Part III</strong> scales your NumPy mental model to giant production systems—unpacking scaling laws, hallucinations, KV caches, 4-bit quantization, LoRA, Mixture-of-Experts, small-model routing, and test-time reasoning.</li>
+</ul>
+<aside class="callout callout-tip" role="doc-tip"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-2 7.5V11h4V9.5A4 4 0 0 0 8 2zm-1.5 10.5h3v1.3h-3z" fill="currentColor"/></svg>How to Read This Book</div><div class="callout-body"><p>Run the companion scripts alongside each chapter rather than reading code passively. Every experiment uses a fixed seed (<code>COMPANION_SEED=42</code>) and finishes in under a minute on a standard laptop CPU. When you reach a <strong>Wrong-Way demo</strong>, break the code intentionally and inspect the failure trace—watching a model fail cleanly is the fastest way to make the working math stick.</p></div></aside>
+<nav class="chapter-nav"><a href="../index.html">&larr; Book Home</a><a href="get-the-code.html">Get the Code &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

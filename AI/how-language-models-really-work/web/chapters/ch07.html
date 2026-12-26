@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Scaling Laws, Hallucinations, and Context Memory — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html" class="active">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~32 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch07"><div class="part-divider-card"><div class="part-divider-kicker">Part 3</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><p style="margin:0;color:var(--muted);">Scale your pure-NumPy mental model up to frontier systems: unpack Chinchilla and Train-to-Test scaling laws, emergent internal circuits, hallucinations, KV caches, modern quantization and LoRA, Mixture-of-Experts, SLM-first routing, and RL-trained reasoning models with complete technical honesty.</p></div>
+<div class="chapter-kicker">Part 3 · Chapter 7<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="scaling-laws-hallucinations-and-context-memory">Scaling Laws, Hallucinations, and Context Memory</h1>
+<div class="chapter-meta">Estimated reading time: ~32 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain Chinchilla <strong>scaling laws</strong> and 2026 Train-to-Test (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math>) overtraining with plain math.</li>
+<li>Replace “mind” and “autocomplete” myths with <strong>internal world models</strong> and trace why <strong>hallucinations</strong> happen.</li>
+<li>Build a <strong>KV cache</strong> for HarborLog TinyGPT, budget <strong>context window</strong> RAM, and beat Context Rot.</li>
+</ul></div></aside>
+
+<p>Take a real example from February 2024: a British Columbia tribunal ordered Air Canada to pay roughly 812 Canadian dollars in damages <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. Its website chatbot had invented a 90-day retroactive bereavement refund policy. The bot wrote in warm, polite prose that went flatly against the airline’s real webpage.</p>
+<p>In <em>Moffatt v. Air Canada</em> (<code>2024 BCCRT 149</code>), Air Canada argued the bot was a “separate legal entity” liable for its own errors. The tribunal threw that claim out on the spot <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>.</p>
+<p>That ruling sets up the central puzzle of Part III. At the end of Part II, you trained <code>HarborLog TinyGPT</code>—52,643 weights—in 33 seconds on a laptop CPU, dropping validation loss to <code>0.6028</code>. Scale that same decoder-only transformer <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> up a millionfold, and fluency jumps to polished customer care.</p>
+<p>Yet smooth prose never turns a next-<a class="glossary-term" href="glossary.html#term-token" data-term="Token" data-def="The basic discrete piece of text—such as a character, subword chunk, or common word—mapped to an integer ID before a language model processes it.">token</a> predictor into a verified database. Air Canada’s bot didn’t query a refund table. It sampled likely words from compressed weights.</p>
+<p>Parts I and II gave you every matrix multiply inside the engine. Part III asks what changes—and what stays the same—when that engine runs at scale. Grow next-token prediction to billions of weights and long prompts, and three forces arrive together. You get scaling trade-offs, emergent world models with bold errors, and steep memory walls. Let’s start with scaling itself.</p>
+<h2 id="sec-scaling-laws">7.1 Scaling Laws Explained Plainly: From Chinchilla to Overtraining</h2>
+<p>With a fixed compute budget, should you build a bigger model or feed more text to a smaller one?</p>
+<p>Tomas Novak already hit a small version of this trade-off on his laptop. In Chapter 6, <code>HarborLog TinyGPT</code> had <code>52,643</code> weights on <code>63,917</code> characters—barely <code>1.2</code> unique characters per weight. After nine passes over the harbor logs, training loss kept falling while validation loss rose. With too many dials and too little fresh text, the model began to memorize lines.</p>
+<p>At frontier scale, Mei-Ling Zhou notes, a single run costs millions of dollars and takes weeks. You can’t guess model size by trial and error. Instead, teams rely on a <strong><a class="glossary-term" href="glossary.html#term-scaling-law" data-term="Scaling law" data-def="An empirical power-law relationship linking pretraining loss to model parameter count, training token volume, and compute budget—revealing how to balance model size against data and inference cost.">scaling law</a></strong>. It’s a tested math rule that predicts how next-token loss drops as you grow weights, tokens, or compute.</p>
+<h3 id="the-plain-arithmetic-of-pretraining-compute">The Plain Arithmetic of Pretraining Compute</h3>
+<p>You don’t need hard math to budget a training run. Basic algebra gets you close to the numbers frontier labs use. For a dense transformer with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> weights trained on <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D"><mrow><mi>D</mi></mrow></math> tokens, total compute <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C"><mrow><mi>C</mi></mrow></math> (in floating-point ops, or FLOPs) follows a crisp rule:<sup class="fn-ref" id="fnref-ch07-scaling-laws-hallucinations-and-cont-1"><a href="#fn-ch07-scaling-laws-hallucinations-and-cont-1" role="doc-noteref">1</a></sup></p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="C \approx 6 N D"><mrow><mi>C</mi><mo>≈</mo><mn>6</mn><mi>N</mi><mi>D</mi></mrow></math></div>
+
+<p>Where does the <code>6</code> come from? Trace one token moving through one weight during training. On the forward pass, each weight does one multiply and one add—about <code>2</code> ops per weight per token. Backprop adds <code>4</code> more ops to find slopes for both layer inputs and weights. That gives <code>2 + 4 = 6</code> ops per weight per token.</p>
+<p>That short formula forces a strict budget choice. Hold compute <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C"><mrow><mi>C</mi></mrow></math> fixed, and doubling weights <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> cuts your token budget <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D"><mrow><mi>D</mi></mrow></math> in half. Double <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D"><mrow><mi>D</mi></mrow></math>, and you must cut <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> in half.</p>
+<p>For years, labs followed an outdated rule: <em>“bigger is always better.”</em> Teams piled up giant weight counts while feeding them modest pools of text. GPT-3 held <code>175</code> billion weights. DeepMind’s Gopher reached <code>280</code> billion weights on <code>300</code> billion tokens—barely <code>1.07</code> tokens per weight.</p>
+<p>In 2022, Hoffmann and colleagues ran over <code>400</code> training runs and showed both GPT-3 and Gopher were badly undertrained. Holding Gopher’s compute tier fixed, they trained <em>Chinchilla</em>: a <code>70</code>-billion-weight model—four times smaller—on <code>1.4</code> trillion tokens.</p>
+<p>Plug both runs into <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C \approx 6 N D"><mrow><mi>C</mi><mo>≈</mo><mn>6</mn><mi>N</mi><mi>D</mi></mrow></math> to check the math:</p>
+<ul>
+<li>Gopher (<code>280B</code> weights, <code>300B</code> tokens): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6 \times (2.8 \times 10^{11}) \times (3.0 \times 10^{11}) = 5.04 \times 10^{23}"><mrow><mn>6</mn><mo>×</mo><mo>(</mo><mn>2.8</mn><mo>×</mo><msup><mn>10</mn><mn>11</mn></msup><mo>)</mo><mo>×</mo><mo>(</mo><mn>3.0</mn><mo>×</mo><msup><mn>10</mn><mn>11</mn></msup><mo>)</mo><mo>=</mo><mn>5.04</mn><mo>×</mo><msup><mn>10</mn><mn>23</mn></msup></mrow></math> FLOPs (<code>1.07</code> tokens per weight).</li>
+<li>Chinchilla (<code>70B</code> weights, <code>1.4T</code> tokens): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6 \times (7.0 \times 10^{10}) \times (1.4 \times 10^{12}) = 5.88 \times 10^{23}"><mrow><mn>6</mn><mo>×</mo><mo>(</mo><mn>7.0</mn><mo>×</mo><msup><mn>10</mn><mn>10</mn></msup><mo>)</mo><mo>×</mo><mo>(</mo><mn>1.4</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup><mo>)</mo><mo>=</mo><mn>5.88</mn><mo>×</mo><msup><mn>10</mn><mn>23</mn></msup></mrow></math> FLOPs (<code>20</code> tokens per weight).</li>
+</ul>
+<p>In the same compute tier, <code>70B</code> Chinchilla beat <code>280B</code> Gopher and hit <code>67.5%</code> on MMLU (a broad multi-subject knowledge benchmark). Better yet, it took a quarter as much RAM to run. To get the lowest <em>single-run training loss</em>, weights <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> and tokens <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D"><mrow><mi>D</mi></mrow></math> should grow together, near <em>20 training tokens per weight</em>. An undertrained giant fails in a costly way. Its huge matrices burn training ops before weights see enough text to settle, leaving a slow, bloated model behind.</p>
+<h3 id="why-serving-economics-broke-the-201-chinchilla-rule">Why Serving Economics Broke the 20:1 Chinchilla Rule</h3>
+<p>If Chinchilla proved <code>20</code> tokens per weight minimizes training loss, a sharp puzzle shows up right away. Why did Meta train <em>Llama 3 8B</em> on over <code>15</code> trillion tokens—roughly <code>1,875</code> tokens per weight, or <code>94</code> times the Chinchilla ratio?</p>
+<p>Because blindly chasing the 2022 Chinchilla <code>20:1</code> ratio is now <em>outdated</em> for deployed models. Chinchilla solved a clean lab goal: reach the lowest loss for one training run, assuming serving afterward is free. In real products, serving isn’t free.</p>
+<p>Say you train a model once, then serve it to millions of users. Or suppose you wire it into coding loops that write billions of tokens a month. At serving time, you skip backprop. Even so, each output token runs a full forward pass (<code>~2 N</code> ops per token) and streams all <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> weights from RAM. Serving cost scales right with model size <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math>.</p>
+<p>Check Meta’s trade-off with basic algebra across two lenses: <em>equal compute</em> and <em>equal loss</em>. Training an <code>8B</code> model on <code>15</code> trillion tokens takes <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N \times D = 8\text{B} \times 15{,}000\text{B} = 1.2 \times 10^{23}"><mrow><mi>N</mi><mo>×</mo><mi>D</mi><mo>=</mo><mn>8</mn><mtext>B</mtext><mo>×</mo><mn>15</mn><mo>,</mo><mn>000</mn><mtext>B</mtext><mo>=</mo><mn>1.2</mn><mo>×</mo><msup><mn>10</mn><mn>23</mn></msup></mrow></math> weight-tokens, or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C \approx 7.2 \times 10^{23}"><mrow><mi>C</mi><mo>≈</mo><mn>7.2</mn><mo>×</mo><msup><mn>10</mn><mn>23</mn></msup></mrow></math> FLOPs. Under the old <code>20:1</code> Chinchilla rule (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D = 20 N"><mrow><mi>D</mi><mo>=</mo><mn>20</mn><mi>N</mi></mrow></math>), solve <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="20 N^2 = 1.2 \times 10^{23}"><mrow><mn>20</mn><msup><mi>N</mi><mn>2</mn></msup><mo>=</mo><mn>1.2</mn><mo>×</mo><msup><mn>10</mn><mn>23</mn></msup></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="N = \sqrt{\frac{1.2 \times 10^{23}}{20}} \approx 77.5\text{ billion weights}"><mrow><mi>N</mi><mo>=</mo><msqrt><mfrac><mrow><mn>1.2</mn><mo>×</mo><msup><mn>10</mn><mn>23</mn></msup></mrow><mn>20</mn></mfrac></msqrt><mo>≈</mo><mn>77.5</mn><mtext> billion weights</mtext></mrow></math></div>
+
+<p>At <em>equal compute</em>, that exact <code>7.2 x 10^23</code> FLOP budget could’ve trained a <code>77.5B</code> Chinchilla model on <code>1.55</code> trillion tokens for slightly lower loss. Now switch to <em>equal loss</em>. To match the <code>8B</code> overtrained model’s quality at the <code>20:1</code> ratio takes a smaller Chinchilla run—say around <code>60B</code> weights on <code>1.2</code> trillion tokens (<code>~4.32 x 10^23</code> FLOPs).</p>
+<p>Overtraining the <code>8B</code> model therefore pays roughly <code>2.88 x 10^23</code> <em>extra</em> pretraining FLOPs upfront. In return, every served token needs <code>7.5x</code>–<code>10x</code> less weight memory and forward compute (<code>1.04 x 10^11</code> FLOPs saved per token vs. <code>60B</code>).</p>
+<p>Breaking even in raw FLOPs takes roughly <code>2.8 trillion</code> served tokens (and over <code>5 trillion</code> to amortize the full run against <code>77.5B</code>). Because memory-bound decoding runs at lower hardware utilization than pretraining, each inference FLOP costs more dollars. That speeds up dollar payback, yet you still need <em>trillions</em> of served tokens across a wide deployment to earn back that upfront bill many times over.</p>
+<h3 id="train-to-test-zzzmathmltoken27zzz-scaling-and-the-capacity-floor">Train-to-Test (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math>) Scaling and the Capacity Floor</h3>
+<p>By 2025 and 2026, a second shift pushed teams even further past Chinchilla. Modern reasoning loops and agents don’t stop at one forward pass per prompt. For example, a coding agent might draw <code>k = 16</code> candidate fixes per bug and check each with unit tests before picking a winner.</p>
+<p>In April 2026, Roberts and colleagues joined training and serving under <strong>Train-to-Test (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math>) scaling laws</strong> <a class="cite-ref" href="references.html#ref-05" role="doc-biblioref">[5]</a>. Instead of sizing weights for training alone, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math> scaling balances three dials under one budget: weights (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math>), training tokens (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D"><mrow><mi>D</mi></mrow></math>), and inference samples (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k"><mrow><mi>k</mi></mrow></math>). When a system draws repeated samples at serving time—say <code>k = 16</code> or more—the optimal plan shifts hard into overtraining. Under one shared budget, a smaller overtrained model with extra inference passes beats a larger Chinchilla model <a class="cite-ref" href="references.html#ref-05" role="doc-biblioref">[5]</a>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Scaling Regime</th>
+<th scope="col" style="text-align: left;">Concrete Example</th>
+<th scope="col" style="text-align: left;">Tokens per Weight</th>
+<th scope="col" style="text-align: left;">What It Optimizes</th>
+<th scope="col" style="text-align: left;">Main Production Trade-Off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Legacy Undertrained Giant</td>
+<td style="text-align: left;">Gopher (<code>280B</code> / <code>300B</code> tok)</td>
+<td style="text-align: left;"><code>~1.1 : 1</code></td>
+<td style="text-align: left;">Headline weight count</td>
+<td style="text-align: left;">Wastes training ops; slow and costly to serve</td>
+</tr>
+<tr>
+<td style="text-align: left;">Chinchilla Compute-Optimal (2022)</td>
+<td style="text-align: left;">Chinchilla (<code>70B</code> / <code>1.4T</code> tok)</td>
+<td style="text-align: left;"><code>20 : 1</code></td>
+<td style="text-align: left;">Lowest single-run training loss</td>
+<td style="text-align: left;">Still costly per token at high traffic</td>
+</tr>
+<tr>
+<td style="text-align: left;">Inference-Optimal / <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math> Overtrained (2024–2026)</td>
+<td style="text-align: left;">Llama 3 (<code>8B</code> / <code>15T+</code> tok)</td>
+<td style="text-align: left;"><code>~1,875 : 1</code> (<code>~94x</code>)</td>
+<td style="text-align: left;">Full train + serving / multi-sample budget</td>
+<td style="text-align: left;">Smaller gain per extra trillion; capped by weight size</td>
+</tr>
+</tbody>
+</table></div>
+<p>Still, overtraining hits a hard floor. Loss falls smoothly at first, then flattens as the weight matrices fill up. Feed <code>15</code> trillion tokens into our <code>52,643</code>-weight <code>HarborLog TinyGPT</code>, and it won’t learn world history or write clean Python. There aren’t enough weights to hold the circuits. Overtraining moves the sweet spot toward compact models; it doesn’t erase the base capacity a task needs.</p>
+<blockquote>
+<p><em>Sidebar: Beyond Text—Discrete Patch Tokens.</em> This same next-token math reaches past words to images and video. Multimodal tools slice a picture or video frame into small grid patches, map each patch to a token ID, and predict the next patch with the same causal stack. Those visual tokenizers add extra parts, so this book stays focused on language models.</p>
+</blockquote>
+<p>Whether a lab trains a <code>70B</code> Chinchilla model or an overtrained <code>8B</code> model, both chase Chapter 3’s <a class="glossary-term" href="glossary.html#term-cross-entropy-loss" data-term="Cross-entropy loss" data-def="A surprise-based error score measuring how poorly a model&#x27;s predicted probabilities match the actual next token, penalizing confident wrong guesses steeply via the negative logarithm of the true token&#x27;s probability.">cross-entropy loss</a>. Push trillions of tokens through that one goal, and what forms inside the weights—a hollow copy, a human mind, or something stranger?</p>
+<h2 id="sec-emergent-world-models">7.2 Neither Mind Nor Parroting: Emergent Internal World Models</h2>
+<p>If a transformer only cuts next-token loss, how can it plan a rhyme ahead or track a hidden game board?</p>
+<p>Listen to almost any AI debate and you’ll hear two loud camps miss each other. One camp says big models think like conscious human minds. The other waves them off as shallow autocomplete—like Chapter 1’s tally notebook on bigger racks. Still others repeat the outdated myth that LLMs act as copy-paste internet databases.</p>
+<p>Both views fail once you inspect what <a class="glossary-term" href="glossary.html#term-gradient" data-term="Gradient" data-def="The local slope of the loss with respect to each model weight, telling you which direction points uphill and how steeply nudging that weight changes the error.">gradient</a> descent builds inside the weights. Recall Chapter 1’s <em>Next-Symbol Compression</em> idea. A raw count table tries to store every phrase and slams into the <a class="glossary-term" href="glossary.html#term-sparsity" data-term="Sparsity" data-def="The rapid collapse of reliable counts in n-gram tables as context length grows, leaving almost every possible sequence of words or characters with zero observations in the training data.">sparsity</a> wall.</p>
+<p>A transformer has fixed attention and MLP matrices, yet it must cut loss across trillions of fresh strings. Raw recall runs out of room fast. To keep cutting loss, gradient descent builds compact circuits that mirror the hidden rules behind the text.</p>
+<h3 id="from-move-lists-to-a-hidden-64-square-board">From Move Lists to a Hidden 64-Square Board</h3>
+<p>The cleanest proof came from <em>Othello-GPT</em> (Li et al., 2023). A team trained a small decoder-only transformer strictly on plain move logs of Othello—legal opening strings like <code>C4</code>, <code>C3</code>, and <code>D3</code>. Nobody wrote the game rules into code. Nobody gave it an 8-by-8 grid or told it how black and white discs flip. It had one task: predict the next legal move from the 60 playable squares (the four center squares start pre-filled).</p>
+<p>After training, the model picked legal moves with high accuracy. Critics still asked if it had stored shallow move pairs like a giant n-gram table. To test that, the team trained probes on hidden vectors inside the middle layers.</p>
+<p>Those probes recovered the full <em>64-square</em> board state—every empty square, black disc, and white disc, including the four center squares whose colors still flip during play.<sup class="fn-ref" id="fnref-ch07-scaling-laws-hallucinations-and-cont-2"><a href="#fn-ch07-scaling-laws-hallucinations-and-cont-2" role="doc-noteref">2</a></sup> Even stronger proof came from direct edits. During a forward pass, researchers flipped one square’s hidden state from black to white. The model shifted its next-move odds right away to match the new board.</p>
+<p>That result names the true middle ground: an <strong><a class="glossary-term" href="glossary.html#term-internal-world-model" data-term="Internal world model" data-def="Structured internal representations and computational circuits—such as board states, syntactic trees, or look-ahead rhyme targets—that emerge inside transformer weights strictly from next-token prediction.">internal world model</a></strong>. It’s a compact state map of a hidden system—like a game board or planned rhyme—inside a network’s activations. It forms strictly because tracking that state lowers next-token loss.</p>
+<p>Nobody coded a board object into Othello-GPT. Gradient descent built one out of floating-point numbers because tracking the board takes far fewer weights than memorizing billions of move chains.</p>
+<h3 id="inside-a-live-model-anthropics-2025-circuit-study">Inside a Live Model: Anthropic’s 2025 Circuit Study</h3>
+<p>Othello is a small game. Critics fairly asked whether real production models build structured circuits on open-ended text too.</p>
+<p>Early tries to read live transformers hit a wall. Watch one MLP neuron fire across thousands of prompts and it looks like noise. Because a model packs more ideas than it has raw neurons, each neuron turns <em>polysemantic</em>—one unit fires for several unrelated topics at once. Reading one raw neuron fails like reading one byte of a zip file.</p>
+<p>In March 2025, Anthropic’s team broke through that wall in <em>On the Biology of a Large Language Model</em>, tracing live circuits inside Claude 3.5 Haiku <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>:</p>
+<blockquote>
+<p><em>Primary Source Summary — Anthropic Transformer Circuits Thread (March 2025):</em> Using Cross-Layer Transcoders (CLTs) and attribution graphs, researchers untangled polysemantic neurons inside Claude 3.5 Haiku into readable feature circuits. They found active look-ahead planning in poetry, shared language-free conceptual hubs, distinct retrieval and <a class="glossary-term" href="glossary.html#term-hallucination" data-term="Hallucination" data-def="A fluent, confident-sounding falsehood generated when a next-token predictor extrapolates plausible statistical patterns on rare or unverified facts instead of abstaining.">hallucination</a> pathways, and written chain-of-thought steps that diverge from actual internal circuits <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>.</p>
+</blockquote>
+<p>Those attribution graphs broke both popular myths at once.</p>
+<p>First, watch what happened when Claude 3.5 Haiku wrote a two-line rhyming poem. Under the “shallow autocomplete” myth, a left-to-right model would write line two word by word and scramble for a rhyme at the end. The graph showed a smarter plan. Before writing line two’s first word, inner circuits had already picked target rhyming words for the <em>end</em>. Then they steered earlier words backward to land on that target.</p>
+<p>To prove those circuits were causal, the team ran direct edits—the real-world cousin of flipping a square in Othello-GPT. They turned off the planned rhyme feature in the middle layers and injected a new rhyme concept instead. The model rewrote the whole second line on the fly to hit the new ending word.</p>
+<p>Second, the team traced how the model read one idea in different languages. It didn’t keep separate tables for English, French, or Chinese. Middle layers routed shared meanings through common language-free concept hubs. Top layers then mapped those concepts back into the target language’s tokens.</p>
+<p>Third, the same study broke the “conscious mind” myth. On hard prompts, the model’s visible step-by-step text sometimes invented neat after-the-fact stories that didn’t match its real inner circuit <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>.<sup class="fn-ref" id="fnref-ch07-scaling-laws-hallucinations-and-cont-3"><a href="#fn-ch07-scaling-laws-hallucinations-and-cont-3" role="doc-noteref">3</a></sup></p>
+<h3 id="holding-the-mechanistic-middle">Holding the Mechanistic Middle</h3>
+<p>Put Othello-GPT and Anthropic’s graphs together, and both extreme myths fall apart. A trained transformer holds zero cached web pages or fact tables, yet its matrix math builds real multi-step circuits on the fly. At the same time, check every layer from Chapters 4 and 5: there’s no physical body, no personal awareness, and no built-in truth ledger separating checked facts from smooth guesses.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Two False Myths: Database Lookup vs. Conscious Mind</div><ul>
+<li><em>Database Lookup / Shallow Parroting Myth:</em> Claims weights store copied web text or raw word counts. Can’t explain unseen 64-square Othello boards, look-ahead rhyme plans, or shared cross-language hubs.</li>
+<li><em>Conscious Human Mind Myth:</em> Treats smooth chat and planning as lived thought or honest self-insight. Fails when written steps drift away from real inner circuits and bots invent rules with zero pause.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Mechanistic Reality: Compressed Statistical World Model</div><ul>
+<li><em>Compressed World-Model Circuits:</em> Next-token compression pushes attention and MLPs to form real state maps (game boards, rhyme targets, shared concept hubs) solely to cut loss across trillions of tokens <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>.</li>
+<li><em>Strict Mechanistic Boundary:</em> Everything runs as stateless vector math over compressed weights—with no lived grounding, no consciousness, and no built-in truth table separating real records from smooth fiction.</li>
+</ul></div></div>
+
+<p>That missing truth table links brilliance right to failure. The same compressed circuits that plan a rhyme or write working Python also drive the toughest flaw in live AI: fluent, confident hallucination.</p>
+<h2 id="sec-why-hallucinations">7.3 Why Fluent Predictors Hallucinate With Complete Confidence</h2>
+<p>Why can a frontier model summarize a clean source file accurately, yet invent a fake refund rule or court case with total poise?</p>
+<p>You already saw a tiny seed of this flaw inside <code>HarborLog TinyGPT</code>. At Step <code>650</code> in Chapter 6, our 52,643-weight model wrote clean times and real harbor words. Then its 48-char span ran thin, and it slid smoothly into fake words (<code>water ritter near re susecured</code>). It didn’t stop or warn Tomas Novak. Every forward pass picks top tokens from <a class="glossary-term" href="glossary.html#term-softmax" data-term="Softmax" data-def="A mathematical function that exponentiates raw logits and divides by their sum, turning any list of positive or negative scores into a valid probability distribution summing to 1.0.">softmax</a> and prints them in the exact same calm voice.</p>
+<p>At frontier scale, typos vanish and grammar turns crisp, yet the loop stays the same. A <strong>hallucination</strong> is a smooth, confident output that invents false facts or fake records instead of matching reality. To see why hallucinations stick—and why telling a bot to “never lie” fails—check two real cases and basic score math.</p>
+<h3 id="postmortem-of-two-real-world-failures">Postmortem of Two Real-World Failures</h3>
+<p>Place two famous court cases side by side to see how fluency hides the lack of a database.</p>
+<p>In <em>Moffatt v. Air Canada</em> (2024), Air Canada’s bot promised a 90-day retroactive bereavement refund that went against the airline’s real webpage <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>. The tribunal ordered roughly 812 Canadian dollars in damages and rejected the claim that the bot was a separate legal actor <a class="cite-ref" href="references.html#ref-08" role="doc-biblioref">[8]</a>.</p>
+<p>A year earlier, in <em>Mata v. Avianca</em> (<code>S.D.N.Y., 2023</code>), lawyers filed a federal brief full of fake court cases made up by ChatGPT. When challenged, they went back to ChatGPT and asked it to check its own list. The model doubled down and swore the cases were real. Judge Castel imposed a 5,000-dollar Rule 11 monetary sanction jointly on the attorneys and their firm for bad-faith reliance on fake citations (the underlying injury suit was dismissed on statute-of-limitations grounds).</p>
+<p>Spot the systems bug in <em>Mata v. Avianca</em>: <em>naive self-checking</em>. Asking a bare predictor “Are you sure that case exists?” doesn’t run a web search. Instead, <a class="glossary-term" href="glossary.html#term-self-attention" data-term="Self-attention" data-def="A mechanism that lets every token in a sequence compare itself against earlier tokens and blend their information using learned similarity scores rather than fixed positional rules.">self-attention</a> reads your follow-up—with the fake case name pasted right back in—as trusted context. Attention heads blend Keys and Values from legal words and predict the smooth next line of a brief: <em>“Yes, that case is real.”</em></p>
+<p>Anthropic’s 2025 study of Claude 3.5 Haiku showed a deeper trigger inside the weights <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>. The model held distinct circuits for known versus unknown names. By default, a refusal circuit stayed ready to decline on an unknown name. Yet spotting a <em>familiar</em> name—a famous airline, court, or public figure—could turn <em>off</em> that refusal circuit even when the detail was missing. With the brake off, the network filled the blank with smooth fiction.</p>
+<h3 id="the-dual-root-cause-rare-facts-and-passfail-scoring">The Dual Root Cause: Rare Facts and Pass/Fail Scoring</h3>
+<p>For years, teams held an outdated view: treating hallucinations as random bugs that bigger models or cleaner text would fix on their own. In September 2025, Kalai and colleagues showed why that view fails. Hallucinations come from two separate forces—one in pretraining, and a second in post-training tests.</p>
+<p>First, pretraining packs trillions of tokens into fixed weights via cross-entropy loss. Common patterns—grammar, standard code, famous dates—show up thousands of times and lock into tight circuits. Rare facts—a niche airline rule, a private birthday, an obscure citation—show up once or never. Kalai and colleagues linked pretraining errors on rare facts to unavoidable binary classification noise. When weight evidence is thin, no loss curve can split every rare true fact from every smooth false one.</p>
+<p>Second, standard accuracy tests <em>train</em> models to bluff when unsure. Check how most binary leaderboards score an item:</p>
+<ul>
+<li>Right answer: <code>+1</code> point.</li>
+<li>Wrong answer: <code>0</code> points.</li>
+<li>Honest abstention (<code>"I don't know"</code>): <code>0</code> points.</li>
+</ul>
+<p>Run basic expected-value math on that scoring rule. Say a model faces a rare fact and gives its best guess only a <code>25%</code> chance (<code>p = 0.25</code>) of being right. That leaves a <code>75%</code> chance it’s wrong:</p>
+<p>
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{Expected Score (Abstain)} = 0.00"><mrow><mtext>Expected Score (Abstain)</mtext><mo>=</mo><mn>0.00</mn></mrow></math></div>
+
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{Expected Score (Bluff)} = 0.25 \times (+1) + 0.75 \times 0 = +0.25"><mrow><mtext>Expected Score (Bluff)</mtext><mo>=</mo><mn>0.25</mn><mo>×</mo><mo>(</mo><mo>+</mo><mn>1</mn><mo>)</mo><mo>+</mo><mn>0.75</mn><mo>×</mo><mn>0</mn><mo>=</mo><mo>+</mo><mn>0.25</mn></mrow></math></div>
+</p>
+<p>Even at <code>5%</code> odds, guessing beats abstaining (<code>+0.05 &gt; 0.00</code>). Like a quiz player with zero penalty for wrong buzzes, a model tuned on pass/fail tests learns one rule: <em>never say “I don’t know.”</em> Always fire off a bold guess.</p>
+<p>Now swap that outdated pass/fail rule for a <em>confidence-calibrated evaluation</em> that penalizes bold falsehoods. Give <code>+1</code> for right, <code>0</code> for abstaining, and <code>-2</code> for a wrong claim:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Model Confidence (<code>p</code>)</th>
+<th scope="col" style="text-align: left;">Pass/Fail Score (<code>+1 / 0 / 0</code>)</th>
+<th scope="col" style="text-align: left;">Calibrated Score (<code>+1 / 0 / -2</code>)</th>
+<th scope="col" style="text-align: left;">Best Move Under Calibrated Scoring</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>25%</code> (<code>p = 0.25</code>)</td>
+<td style="text-align: left;"><code>+0.25</code> (bluff wins)</td>
+<td style="text-align: left;"><code>-1.25</code> (bluff loses badly)</td>
+<td style="text-align: left;">Abstain (<code>0.00</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>60%</code> (<code>p = 0.60</code>)</td>
+<td style="text-align: left;"><code>+0.60</code> (bluff wins)</td>
+<td style="text-align: left;"><code>-0.20</code> (still negative)</td>
+<td style="text-align: left;">Abstain (<code>0.00</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>90%</code> (<code>p = 0.90</code>)</td>
+<td style="text-align: left;"><code>+0.90</code> (answer wins)</td>
+<td style="text-align: left;"><code>+0.70</code> (clear gain)</td>
+<td style="text-align: left;">Answer clearly</td>
+</tr>
+</tbody>
+</table></div>
+<p>Solve <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p(+1) + (1 - p)(-2) &gt; 0"><mrow><mi>p</mi><mo>(</mo><mo>+</mo><mn>1</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo><mo>(</mo><mo>−</mo><mn>2</mn><mo>)</mo><mo>&gt;</mo><mn>0</mn></mrow></math> and you get <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="3p &gt; 2"><mrow><mn>3</mn><mi>p</mi><mo>&gt;</mo><mn>2</mn></mrow></math>, or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p &gt; 66.7\%"><mrow><mi>p</mi><mo>&gt;</mo><mn>66.7</mn><mo>%</mo></mrow></math>. With a <code>-2</code> wrong-answer penalty, bluffing loses points until true accuracy passes two-thirds.<sup class="fn-ref" id="fnref-ch07-scaling-laws-hallucinations-and-cont-4"><a href="#fn-ch07-scaling-laws-hallucinations-and-cont-4" role="doc-noteref">4</a></sup> Fix the score rule, and the model’s best move flips right away.</p>
+<h3 id="grounding-tools-and-calibrated-habits">Grounding, Tools, and Calibrated Habits</h3>
+<p>Real benchmarks show how much grounding helps. The 2026 Stanford AI Index compared grounded summaries—where source text sits right in the prompt—against ungrounded fact tests like AA-Omniscience. On grounded summaries, error rates stayed low (<code>1.8%–5.4%</code>). On ungrounded recall straight from compressed weights, hallucination rates jumped to <code>22%–94%</code>.<sup class="fn-ref" id="fnref-ch07-scaling-laws-hallucinations-and-cont-5"><a href="#fn-ch07-scaling-laws-hallucinations-and-cont-5" role="doc-noteref">5</a></sup></p>
+<p>Mei-Ling lays out three real fixes for Tomas that beat wishful system prompts:</p>
+<ol>
+<li><em>Ground exact facts with retrieval-augmented generation (RAG).</em> Don’t ask model weights to store live refund rules, prices, or ship logs. Query a real database first, paste the exact record into the prompt, and tie each claim to a source ID. Watch the edge case: stale index pages still let a smooth bot stitch real headers onto old rules unless you check dates.</li>
+<li><em>Check facts with code tools, not self-checks.</em> Send math, SQL queries, code tests, and citation lookups to strict tools that return pass/fail outputs. Never repeat <em>Mata v. Avianca</em> by asking an ungrounded model to audit its own memories.</li>
+<li><em>Reward honest abstention in your own evals.</em> Score your prompts so bold errors cost more than <code>"I don't know"</code>. Give users a clean link to primary records or human help.</li>
+</ol>
+<p>Pasting real records into the prompt cuts hallucinations sharply—shifting the model from blind recall to reading off the page. Yet stuffing whole policy guides and long logs into a prompt hits the next wall inside every transformer. Causal attention pays a steep price when context windows grow huge.</p>
+<h2 id="sec-kv-cache">7.4 Context Windows and the KV Cache: Speed vs. Memory</h2>
+<p>Why does token 1,000 feel sluggish without a cache—and why does adding a cache turn long prompts into a memory crisis?</p>
+<p>Think back to <code>generate_text</code> in Chapter 6. Each time <code>HarborLog TinyGPT</code> wrote one new char, our loop fed the <em>whole</em> string back into <code>model.forward_logits</code>. That plain loop worked fine at 48 chars on CPU. Stretch a prompt to 1,000 or 100,000 tokens inside a model’s <strong><a class="glossary-term" href="glossary.html#term-context-window" data-term="Context window" data-def="The maximum number of prompt and generated tokens a transformer can process in a single forward pass, bounded by attention compute and memory degradation over long spans.">context window</a></strong>—the max tokens self-attention holds at once. Redoing the whole prefix on every token wastes huge compute.</p>
+<h3 id="prep-bowls-on-a-finite-kitchen-counter">Prep Bowls on a Finite Kitchen Counter</h3>
+<p>Recall Chapter 4’s spice-jar pantry for QKV attention: each token makes a Query (what it seeks), a Key (its label), and a Value (its contents). Now check what the <a class="glossary-term" href="glossary.html#term-causal-mask" data-term="Causal mask" data-def="An upper-triangular mask that sets attention scores for future positions to negative infinity before softmax so a token at position t can only attend to positions 0 through t.">causal mask</a> locks in. Token <code>5</code> can never peek ahead at tokens <code>6</code>, <code>7</code>, or <code>8</code>, so its Key and Value <em>never change</em> after passing through a layer. Recomputing token <code>5</code>’s Key and Value on step <code>500</code> gives the exact numbers you already had 495 steps ago.</p>
+<p>Think of decoding like cooking with <strong>pre-chopped restaurant prep bowls filling a finite kitchen counter</strong>. Without a cache, each new order at step <code>t</code> forces the cook to dump bowls <code>0</code> through <code>t - 1</code> and re-chop the whole night’s prep from scratch. Work piles up quadratically as text grows.</p>
+<p>The fix is a <strong><a class="glossary-term" href="glossary.html#term-kv-cache" data-term="KV cache" data-def="A runtime memory buffer that stores previously computed Key and Value vectors across decoding steps so generating each new token avoids recomputing the entire prompt from scratch.">KV cache</a></strong>: a per-layer buffer that saves each past token’s Key and Value rows during decoding. Now each new token builds only one new Query, Key, and Value row instead of redoing the whole prefix. <a class="xref" href="#fig-kv-cache-flow" title="Incremental KV-cache decoding computes only one new Q, K, and V row per step, appending K and V to saved past rows instead of recomputing the full prefix.">Figure 7.1</a> shows how one incoming token splits into a fresh Query and an appended Key/Value pair.</p>
+<figure class="diagram-figure" id="fig-kv-cache-flow"><img src="../assets/diagrams/fig-ch07-scaling-laws-hallucinations-and-cont-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch07-scaling-laws-hallucinations-and-cont-01.svg" data-dark-src="../assets/diagrams/fig-ch07-scaling-laws-hallucinations-and-cont-01-dark.svg" alt="Flowchart showing a new token splitting into one Query row and one Key/Value pair, appending Key and Value into the saved KV cache buffer, and computing dot-product attention between the single Query and all cached Keys and Values." /><figcaption>Figure 7.1: Incremental KV-cache decoding computes only one new Q, K, and V row per step, appending K and V to saved past rows instead of recomputing the full prefix.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing a new token splitting into one Query row and one Key/Value pair, appending Key and Value into the saved KV cache buffer, and computing dot-product attention between the single Query and all cached Keys and Values.</p></details></figure>
+
+<p>Spot the catch on our kitchen counter right away. Saved prep bowls make each new step fast, yet every token adds another bowl to a counter of fixed width. Double the prompt length, and you double the RAM locked in those bowls.</p>
+<h3 id="adding-a-verified-kv-cache-to-harborlog-tinygpt">Adding a Verified KV Cache to HarborLog TinyGPT</h3>
+<p>Before sizing gigabytes on giant models, Tomas adds a live KV cache to our trained Chapter 6 checkpoint in <code>companion/ch07/kv_cache_and_scaling.py</code>. Read <code>forward_step_cached</code>:</p>
+<p><strong>Listing 7.1 — <code>ch07/kv_cache_and_scaling.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">forward_step_cached</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">TinyGPT</span><span class="p">,</span>
+    <span class="n">token_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">pos</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">kv_cache</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]]:</span>
+<span class="w">    </span><span class="sd">"""Run one autoregressive step using cached K and V rows."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">pos</span> <span class="o">&lt;</span> <span class="n">model</span><span class="o">.</span><span class="n">ctx_len</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"pos </span><span class="si">{</span><span class="n">pos</span><span class="si">}</span><span class="s2"> out of [0, </span><span class="si">{</span><span class="n">model</span><span class="o">.</span><span class="n">ctx_len</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
+    <span class="n">cached_len</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="mi">0</span> <span class="k">if</span> <span class="n">kv_cache</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">kv_cache</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">pos</span> <span class="o">!=</span> <span class="n">cached_len</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"pos </span><span class="si">{</span><span class="n">pos</span><span class="si">}</span><span class="s2"> != cache len </span><span class="si">{</span><span class="n">cached_len</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">params</span>
+    <span class="n">H</span><span class="p">,</span> <span class="n">dh</span><span class="p">,</span> <span class="n">D</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">n_heads</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">d_head</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">d_model</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">dh</span><span class="p">))</span>
+
+    <span class="n">x</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="s2">"W_tok"</span><span class="p">][</span><span class="n">token_id</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W_pos"</span><span class="p">][</span><span class="n">pos</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">D</span><span class="p">)</span>
+    <span class="n">next_cache</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">n_layers</span><span class="p">):</span>
+        <span class="n">px</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"b</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">_"</span>
+        <span class="n">h1</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">layernorm_fwd</span><span class="p">(</span>
+            <span class="n">x</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"ln1_g"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"ln1_b"</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="p">(</span><span class="n">h1</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"Wq"</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">dh</span><span class="p">)</span>  <span class="err">①</span>
+        <span class="n">kn</span> <span class="o">=</span> <span class="p">(</span><span class="n">h1</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"Wk"</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">dh</span><span class="p">)</span>
+        <span class="n">vn</span> <span class="o">=</span> <span class="p">(</span><span class="n">h1</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"Wv"</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">dh</span><span class="p">)</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+        <span class="n">kn</span> <span class="o">=</span> <span class="n">kn</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+        <span class="n">vn</span> <span class="o">=</span> <span class="n">vn</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">kv_cache</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="err">②</span>
+            <span class="n">k_all</span><span class="p">,</span> <span class="n">v_all</span> <span class="o">=</span> <span class="n">kn</span><span class="p">,</span> <span class="n">vn</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">k_prev</span><span class="p">,</span> <span class="n">v_prev</span> <span class="o">=</span> <span class="n">kv_cache</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="n">k_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">k_prev</span><span class="p">,</span> <span class="n">kn</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+            <span class="n">v_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">v_prev</span><span class="p">,</span> <span class="n">vn</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">next_cache</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">k_all</span><span class="p">,</span> <span class="n">v_all</span><span class="p">))</span>
+
+        <span class="n">sc</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">@</span> <span class="n">k_all</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="o">*</span> <span class="n">scale</span>  <span class="err">③</span>
+        <span class="n">sc</span> <span class="o">=</span> <span class="n">sc</span> <span class="o">-</span> <span class="n">sc</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">ex</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">sc</span><span class="p">)</span>
+        <span class="n">attn</span> <span class="o">=</span> <span class="n">ex</span> <span class="o">/</span> <span class="n">ex</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">ctx</span> <span class="o">=</span> <span class="p">(</span><span class="n">attn</span> <span class="o">@</span> <span class="n">v_all</span><span class="p">)</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span>
+            <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">D</span>
+        <span class="p">)</span>
+        <span class="n">x_mid</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">ctx</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"Wo"</span><span class="p">]</span>
+
+        <span class="n">h2</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">layernorm_fwd</span><span class="p">(</span>
+            <span class="n">x_mid</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"ln2_g"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"ln2_b"</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">a1</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">gelu_fwd</span><span class="p">(</span><span class="n">h2</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"W1"</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"b1"</span><span class="p">])</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x_mid</span> <span class="o">+</span> <span class="p">(</span><span class="n">a1</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"W2"</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"b2"</span><span class="p">])</span>
+
+    <span class="n">xf</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">layernorm_fwd</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s2">"lnf_g"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="s2">"lnf_b"</span><span class="p">])</span>
+    <span class="n">logits</span> <span class="o">=</span> <span class="p">(</span><span class="n">xf</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W_lm"</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s2">"b_lm"</span><span class="p">])[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">logits</span><span class="p">,</span> <span class="n">next_cache</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> After guarding <code>0 &lt;= pos &lt; ctx_len</code> and verifying <code>pos</code> matches the current cache length, project only the single new token into <code>q</code>, <code>kn</code>, and <code>vn</code> per head.</li>
+<li><span class="code-ann-badge">2</span> Append <code>kn</code> and <code>vn</code> onto <code>kv_cache[i]</code> along <code>axis=2</code> so <code>k_all</code> and <code>v_all</code> hold every token from <code>0</code> through <code>pos</code>.</li>
+<li><span class="code-ann-badge">3</span> Score the single Query against all <code>pos + 1</code> cached Keys. We don’t need an upper <code>-inf</code> mask because future tokens don’t exist yet.</li>
+</ul>
+<p>Run <code>companion/ch07/kv_cache_and_scaling.py</code> on our saved checkpoint and check the captured log:</p>
+<div class="codehilite"><pre><span></span><code>HarborLog TinyGPT KV-Cache Verification (float32)
+Prompt (14 chars) + 34 new = 48 chars
+Greedy text match : True
+Max |logit diff|  : 6.68e-06
+Sample            : [06:15] NORTH PIER | north wind 12 kt | flat swe
+TinyGPT KV bytes  : 36,096 B (47 toks x 768 B/tok)
+Step 48 work      : 5322.2 vs 110.9 kFLOPs (48.0x cut)
+Total 1..48 work  : 123.32 vs 4.89 MFLOPs (25.2x cut)
+
+Llama-3.1-8B-Scale KV Cache (L=32, d_h=128, BF16)
+MHA (32 KV heads) : 524,288 B/tok -&gt; 67.11 GB @ 128k
+GQA ( 8 KV heads) : 131,072 B/tok -&gt; 16.78 GB @ 128k (16.00 GiB @ 128Ki)
+MLA (~93% cut)    : ~4.70 GB @ 128k
+GQA savings vs MHA: 50.33 GB (75%)
+</code></pre></div>
+
+<p>Every check passes. Uncached and cached greedy loops print the exact same 48-char dispatch (<code>[06:15] NORTH PIER | north wind 12 kt | flat swe</code>). Their raw <code>float32</code> logits match within <code>6.68e-06</code>—differing only from floating-point add order.</p>
+<p>Now check the compute savings right below. At char <code>48</code>, redoing the full prefix burns <code>5,322.2 kFLOPs</code>, while our cached step burns <code>110.9 kFLOPs</code>—an exact <code>48.0x</code> cut. Across all 48 steps (<code>1..48</code>), total matmul work drops from <code>123.32 MFLOPs</code> to <code>4.89 MFLOPs</code>, a <code>25.2x</code> reduction in matmul FLOPs.</p>
+<p>One critical systems detail: a <code>25.2x</code> FLOP cut doesn’t equal a <code>25.2x</code> wall-clock speedup. In plain NumPy, calling <code>np.concatenate</code> each step copies the growing cache in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="O(S^2)"><mrow><mi>O</mi><mo>(</mo><msup><mi>S</mi><mn>2</mn></msup><mo>)</mo></mrow></math> memory traffic. On GPUs, single-token cached decoding shifts from compute-bound matrix-matrix multiplies into memory-bandwidth-bound matrix-vector multiplies that stream all weights from memory per token. Production servers avoid <code>np.concatenate</code> by pre-allocating paged KV buffers.</p>
+<h3 id="hand-working-the-kv-cache-memory-wall">Hand-Working the KV-Cache Memory Wall</h3>
+<p>Now check the other side of the counter: memory. Take any transformer with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L"><mrow><mi>L</mi></mrow></math> layers, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="H_{\text{kv}}"><mrow><msub><mi>H</mi><mtext>kv</mtext></msub></mrow></math> KV heads, and head width <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_h"><mrow><msub><mi>d</mi><mi>h</mi></msub></mrow></math>. Add sequence length <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="S"><mrow><mi>S</mi></mrow></math>, batch size <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="B"><mrow><mi>B</mi></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P"><mrow><mi>P</mi></mrow></math> bytes per float (<code>2</code> for BF16, <code>4</code> for FP32). Its exact KV-cache size is:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{KV Bytes} = 2 \times L \times H_{\text{kv}} \times d_h \times S \times B \times P"><mrow><mtext>KV Bytes</mtext><mo>=</mo><mn>2</mn><mo>×</mo><mi>L</mi><mo>×</mo><msub><mi>H</mi><mtext>kv</mtext></msub><mo>×</mo><msub><mi>d</mi><mi>h</mi></msub><mo>×</mo><mi>S</mi><mo>×</mo><mi>B</mi><mo>×</mo><mi>P</mi></mrow></math></div>
+
+<p>The leading <code>2</code> stores both a Key and a Value at each layer. Check this on <code>HarborLog TinyGPT</code> (<code>L = 2</code>, <code>H_kv = 4</code>, <code>d_h = 12</code>, <code>B = 1</code>, <code>P = 4</code> bytes): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 \times 2 \times 4 \times 12 \times 1 \times 4 = 768\text{ bytes/token}"><mrow><mn>2</mn><mo>×</mo><mn>2</mn><mo>×</mo><mn>4</mn><mo>×</mo><mn>12</mn><mo>×</mo><mn>1</mn><mo>×</mo><mn>4</mn><mo>=</mo><mn>768</mn><mtext> bytes/token</mtext></mrow></math>. Holding <code>47</code> cached tokens takes <code>36,096 bytes</code>, matching our log to the exact byte. (The <code>48</code>th char is the final output, so it never enters the cache.)</p>
+<p>Now plug in a modern <code>8B</code> model like Llama 3.1 <code>8B</code> (<code>L = 32</code> layers, <code>d_h = 128</code>, <code>B = 1</code>, BF16 <code>P = 2</code> bytes). With standard <a class="glossary-term" href="glossary.html#term-multi-head-attention" data-term="Multi-head attention" data-def="Running several smaller self-attention heads in parallel on separate subspaces of the embedding so the layer can simultaneously track different relationships such as syntax, punctuation, and recent entities.">Multi-Head Attention</a> (<code>H_kv = 32</code> KV heads matching <code>32</code> query heads), each token locks down:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="2 \times 32 \times 32 \times 128 \times 2 = 524{,}288\text{ bytes} \quad (512\text{ KiB/token})"><mrow><mn>2</mn><mo>×</mo><mn>32</mn><mo>×</mo><mn>32</mn><mo>×</mo><mn>128</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>524</mn><mo>,</mo><mn>288</mn><mtext> bytes</mtext><mspace width="1em"/><mo>(</mo><mn>512</mn><mtext> KiB/token</mtext><mo>)</mo></mrow></math></div>
+
+<p>At <code>128,000</code> tokens for one user, standard MHA needs <code>67.11 GB</code> of KV-cache RAM. That’s over four times the <code>~16 GB</code> weights of the whole <code>8B</code> model.</p>
+<p>Modern designs shrink those prep bowls in two ways, plotted in the KV-cache scaling figure below:</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch07-kv_cache_scaling.svg" alt="Two-panel line chart comparing HarborLog TinyGPT per-step kFLOPs uncached versus KV-cached on the left, and 8B BF16 KV-cache gigabytes for MHA, GQA, and MLA against the 16 GB weight line across 4k to 128k tokens on the right." /><figcaption>Figure 7.2: Left: KV caching cuts HarborLog TinyGPT step-48 compute by 48x. Right: On an 8B BF16 model, GQA KV cache reaches 16.78 GB at 128k tokens, rivaling the 16 GB weights.</figcaption></figure>
+
+<ul>
+<li><strong>Grouped-Query Attention (GQA):</strong> Instead of <code>32</code> private KV heads, Llama 3.1 <code>8B</code> shares <code>H_kv = 8</code> KV heads across groups of four queries. Per-token RAM drops fourfold to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2 \times 32 \times 8 \times 128 \times 2 = 131{,}072"><mrow><mn>2</mn><mo>×</mo><mn>32</mn><mo>×</mo><mn>8</mn><mo>×</mo><mn>128</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>131</mn><mo>,</mo><mn>072</mn></mrow></math> bytes (<code>128 KiB/token</code>). That cuts <code>128k</code> RAM by <code>75%</code>—from <code>67.11 GB</code> down to <code>16.78 GB</code> (<code>16.00 GiB</code> at <code>131,072</code> binary tokens).<sup class="fn-ref" id="fnref-ch07-scaling-laws-hallucinations-and-cont-6"><a href="#fn-ch07-scaling-laws-hallucinations-and-cont-6" role="doc-noteref">6</a></sup> Even so, one long prompt matches the model’s weight size, and <code>B = 8</code> users push KV cache past <code>134 GB</code>.</li>
+<li><strong>Multi-Head Latent Attention (MLA):</strong> Used in DeepSeek-V2 and V3, MLA caches <em>two</em> small slices per token per layer: one compressed KV latent vector (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="c_t^{KV}"><mrow><msubsup><mi>c</mi><mi>t</mi><mrow><mi>K</mi><mi>V</mi></mrow></msubsup></mrow></math>, e.g., <code>512</code> floats) plus a tiny <em>Decoupled RoPE</em> key slice (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k_t^R"><mrow><msubsup><mi>k</mi><mi>t</mi><mi>R</mi></msubsup></mrow></math>, e.g., <code>64</code> floats) kept separate because position rotations can’t fold into low-rank compression. Storing <code>576</code> floats instead of <code>8,192</code> in 32-head MHA cuts KV RAM by up to <code>93%</code>. Applying that <code>~7%</code>-of-MHA ratio to our 32-layer <code>8B</code> geometry projects a <code>128k</code> cache near <code>4.70 GB</code>.</li>
+</ul>
+<p>Even once GQA and MLA fit <code>128,000</code> tokens in RAM without crashing, can self-attention still find a key fact buried in the middle?</p>
+<h2 id="sec-context-rot">7.5 Context Rot: Why Advertised Window Size Is Not Effective Memory</h2>
+<p>If a model accepts 100,000 or 1,000,000 tokens without crashing, why does accuracy sag on facts buried in the middle?</p>
+<p>Say Tomas tries a quick fix for Section 3’s hallucinations. Instead of running a search index, he pastes six months of raw harbor logs—80,000 unedited tokens—straight into a <code>128k</code> prompt. The API returns HTTP <code>200</code> with zero warnings. Yet when he asks about a broken breakwater valve logged in mid-March, the model misses it and says every gate looks fine.</p>
+<p>That silent miss happens because a window limit is a <em>buffer size</em>, not an accuracy pledge. In July 2025, Chroma’s <strong>Context Rot</strong> study tested <code>18</code> frontier models across the GPT, Claude, Gemini, and Qwen lines. Even on plain lookup tasks well inside million-token windows, accuracy fell steadily as prompts grew. That drop mirrors the <em>Lost in the Middle</em> U-shaped curve. Models pull facts near the start (primacy) or the end (recency) far better than facts buried in the middle.</p>
+<h3 id="why-softmax-attention-dilutes-long-prompts">Why Softmax Attention Dilutes Long Prompts</h3>
+<p>You don’t need a new theory to see why Context Rot happens. Pull up Chapter 4’s softmax attention equation:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\alpha_j = \frac{e^{s_j}}{\sum_{m=1}^{S} e^{s_m}}"><mrow><msub><mi>α</mi><mi>j</mi></msub><mo>=</mo><mfrac><msup><mi>e</mi><msub><mi>s</mi><mi>j</mi></msub></msup><mrow><munderover><mo>∑</mo><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><mi>S</mi></munderover><msup><mi>e</mi><msub><mi>s</mi><mi>m</mi></msub></msup></mrow></mfrac></mrow></math></div>
+
+<p>Every token in the window fights for a slice of the exact same <code>1.00</code> (<code>100%</code>) weight budget in each head.</p>
+<p>Watch basic algebra shrink one relevant “needle” token as noisy distractor tokens pile up. Give your needle a strong match score of <code>5.0</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{5.0} \approx 148.41"><mrow><msup><mi>e</mi><mn>5.0</mn></msup><mo>≈</mo><mn>148.41</mn></mrow></math>). Give every unrelated log line a mild background score of <code>1.0</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e^{1.0} \approx 2.72"><mrow><msup><mi>e</mi><mn>1.0</mn></msup><mo>≈</mo><mn>2.72</mn></mrow></math>):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Distractor Tokens (<code>s = 1.0</code>)</th>
+<th scope="col" style="text-align: left;" class="num">Needle Numerator (<code>e^5</code>)</th>
+<th scope="col" style="text-align: left;" class="num">Distractor Sum (<code>N * e^1</code>)</th>
+<th scope="col" style="text-align: left;">Needle Attention Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>10</code> distractors</td>
+<td style="text-align: left;" class="num"><code>148.41</code></td>
+<td style="text-align: left;" class="num"><code>27.18</code></td>
+<td style="text-align: left;"><code>84.5%</code> (sharp signal)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>1,000</code> distractors</td>
+<td style="text-align: left;" class="num"><code>148.41</code></td>
+<td style="text-align: left;" class="num"><code>2,718.28</code></td>
+<td style="text-align: left;"><code>5.2%</code> (heavily diluted)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>10,000</code> distractors</td>
+<td style="text-align: left;" class="num"><code>148.41</code></td>
+<td style="text-align: left;" class="num"><code>27,182.82</code></td>
+<td style="text-align: left;"><code>0.54%</code> (lost in noise)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice what didn’t change across those rows: the needle’s match score (<code>5.0</code>) never dropped. Yet <code>10,000</code> mild distractors—repeated times, headers, and routine lines—flood the sum. They drain attention weight until the needle shrinks to half a percent of the head’s output.</p>
+<p>In deep models, position decay and training lengths make that fade steeper. Models train on far more short prompts than huge archives. Opening instructions and recent turns hold strong anchor weights, so middle tokens lose share from both ends.</p>
+<h3 id="context-hygiene-in-production-systems">Context Hygiene in Production Systems</h3>
+<p>Seeing softmax dilution turns prompt design into clean systems engineering. Mei-Ling shares four habits with Tomas to keep effective memory sharp:</p>
+<ol>
+<li><em>Pull lean slices instead of raw dumps.</em> Filter logs by date, tag, or search first so only high-signal lines enter the prompt. Trimming <code>80,000</code> noisy tokens to <code>3,000</code> focused ones sharpens softmax, cuts KV RAM, and speeds replies.</li>
+<li><em>Put strict rules and key evidence at the edges.</em> Keep core rules at the top of the prompt. Place the active question with top retrieved snippets near the bottom—out of the middle trough.</li>
+<li><em>Strip boilerplate and repeat noise.</em> Repeated footers, JSON wrappers, and template headers create thousands of semi-matching Keys that steal weight without adding facts.</li>
+<li><em>Test retrieval and long context separately.</em> Don’t trust a 2,000-token pilot to hold at 100,000 tokens. Check that search surfaced the right record first, then test needle placement at start, middle, and end.</li>
+</ol>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: 128k KV-Cache Budgets and Live TinyGPT Caching</div><div class="callout-body"><p>Complete both independent tasks below, tying Chapters 4 and 6 to this chapter’s memory math:</p>
+<ol>
+<li><em>Memory budget check:</em> Compute per-token bytes and <code>128,000</code>-token KV-cache size (decimal GB) for a 32-layer BF16 model (<code>d_h = 128</code>) under MHA (<code>32</code> KV heads) vs. GQA (<code>8</code> KV heads). First check <code>B = 1</code> user, then scale to <code>B = 4</code> concurrent users and test whether GQA fits inside one <code>80 GB</code> server GPU.</li>
+<li><em>Live KV cache (retrieving Chapters 4 and 6):</em> Open <code>companion/exercises/ch07/ex07_kv_memory_budget_starter.py</code> and finish <code>kv_cache_gb</code> and <code>cached_step</code> (including <code>0 &lt;= pos &lt; ctx_len</code> and cache-length guards). Confirm cached logits match uncached <code>forward_logits</code> within <code>1e-5</code>, and verify matmul FLOP cuts (<code>8.0x</code>, <code>16.0x</code>, <code>32.0x</code>, <code>48.0x</code>) against <code>companion/solutions/ch07/ex07_kv_memory_budget_solution.py</code>.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Answer &amp; Check for Part 1</summary><div class="hint-body"><p>Plug <code>L = 32</code>, <code>d_h = 128</code>, and <code>P = 2</code> bytes (BF16) into <code>2 × L × H_kv × d_h × S × B × P</code>:</p>
+<ul>
+<li><em>Standard MHA (<code>H_kv = 32</code>):</em> <code>524,288</code> B/tok (<code>512 KiB/tok</code>). At <code>S = 128,000</code>: <code>67.11 GB</code> for <code>B = 1</code>, or <code>268.44 GB</code> for <code>B = 4</code> users (far past an <code>80 GB</code> GPU).</li>
+<li><em>GQA (<code>H_kv = 8</code>):</em> <code>131,072</code> B/tok (<code>128 KiB/tok</code>). At <code>S = 128,000</code>: <code>16.78 GB</code> for <code>B = 1</code>, or <code>67.11 GB</code> for <code>B = 4</code> users—saving <code>50.33 GB</code> (<code>B = 1</code>) and <code>201.33 GB</code> (<code>B = 4</code>), an exact <code>75%</code> cut that leaves room on an <code>80 GB</code> GPU only once weights are also budgeted or shrunk.</li>
+</ul>
+<p>Running <code>companion/solutions/ch07/ex07_kv_memory_budget_solution.py</code> verifies <code>Max |cached - uncached| logit error: 2.86e-06</code> and prints <code>8.0x</code>, <code>16.0x</code>, <code>32.0x</code>, and <code>48.0x</code> matmul FLOP cuts at lengths <code>8</code>, <code>16</code>, <code>32</code>, and <code>48</code>.</p></div></details>
+
+<h3 id="looking-ahead-shrinking-the-giants">Looking Ahead: Shrinking the Giants</h3>
+<p>Every trade-off in this chapter points to one hard serving constraint. Overtraining smaller models under <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math> scaling trims forward ops. Still, dense <code>8B</code>–<code>70B</code> 16-bit files and multi-gigabyte KV caches strain ordinary hardware. In Chapter 8, you’ll see how teams shrink models by 4x–10x and run strong AI on laptops and lean servers.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Idea</div><p>Scaling next-token prediction a millionfold obeys one clear set of rules. Dense pretraining scales near <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C \approx 6ND"><mrow><mi>C</mi><mo>≈</mo><mn>6</mn><mi>N</mi><mi>D</mi></mrow></math>: Chinchilla exposed undertrained giants at <code>20</code> tokens per weight. Serving bills and 2026 <strong>Train-to-Test (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T^2"><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow></math>) scaling laws</strong> then proved smaller overtrained models win over the full lifecycle <a class="cite-ref" href="references.html#ref-05" role="doc-biblioref">[5]</a>.</p>
+<p>Inside those weights, compression builds real <strong>internal world models</strong>—like 64-square Othello boards and rhyme circuits <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>—without consciousness or a truth table. That gap, plus pass/fail scoring, drives fluent <strong>hallucinations</strong> until retrieval and code tools ground outputs. Finally, <strong>KV caching</strong> cuts <code>HarborLog TinyGPT</code> matmul FLOPs by <code>25.2x</code>, yet brings a linear RAM wall (eased by GQA and MLA) and softmax <strong>Context Rot</strong> on bloated prompts.</p></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch07-scaling-laws-hallucinations-and-cont-1" role="doc-footnote">Three scope limits apply to $C \approx 6ND$. First, it covers <em>dense</em> models; sparse Mixture-of-Experts models multiply by active weights $N_{\text{active}}$ per token (Chapter 8). Second, it omits attention’s quadratic $O(L \cdot S^2 \cdot d_{\text{model}})$ cost—tiny at 2k–4k spans, yet material at 128k training lengths. Third, enabling activation checkpointing to save memory recomputes forward layers during backprop, pushing cost near <code>~8ND</code>. <a class="fn-back" href="#fnref-ch07-scaling-laws-hallucinations-and-cont-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-scaling-laws-hallucinations-and-cont-2" role="doc-footnote">Li et al. (2023) needed nonlinear MLP probes to decode <em>absolute</em> black/white/empty labels. Later work by Nanda et al. (2023) showed the hidden representation is actually <em>linear</em> in relative coordinates: “current player’s disc,” “opponent’s disc,” or “empty.” <a class="fn-back" href="#fnref-ch07-scaling-laws-hallucinations-and-cont-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-scaling-laws-hallucinations-and-cont-3" role="doc-footnote">Two caveats bound these findings. First, unfaithful steps separate math circuits from human self-insight (a gap we test in Chapter 9). Second, Cross-Layer Transcoders only explain a partial share of live forward computation—leaving unexplained error nodes—and were shown on selected prompts in Claude 3.5 Haiku rather than exhaustively across all LLM behaviors [@src-23]. <a class="fn-back" href="#fnref-ch07-scaling-laws-hallucinations-and-cont-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-scaling-laws-hallucinations-and-cont-4" role="doc-footnote">That two-thirds cutoff holds only if the model’s internal confidence $p$ is actually <em>calibrated</em>. A miscalibrated model still bluffs when overconfident, or swings into excessive over-refusal when underconfident. <a class="fn-back" href="#fnref-ch07-scaling-laws-hallucinations-and-cont-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-scaling-laws-hallucinations-and-cont-5" role="doc-footnote">That same 2026 Stanford AI Index report noted steep accuracy drops when false claims were framed as the user’s own belief—a flaw called <em>sycophancy</em>, where polite habits override fact checks. <a class="fn-back" href="#fnref-ch07-scaling-laws-hallucinations-and-cont-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-scaling-laws-hallucinations-and-cont-6" role="doc-footnote">Decimal gigabytes divide by <code>10^9</code> (<code>128,000 * 131,072 / 10^9 = 16.78 GB</code>), while binary gibibytes divide by <code>1024^3</code> (<code>131,072 * 131,072 / 1024^3 = 16.00 GiB</code>). Also note a hard limit on <code>HarborLog TinyGPT</code>: learned absolute <code>W_pos</code> vectors are baked into each input before attention. That means you can’t evict or slide old KV slots past <code>ctx_len = 48</code> without recomputing positions, unlike modern RoPE-aware serving schemes. <a class="fn-back" href="#fnref-ch07-scaling-laws-hallucinations-and-cont-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch06.html">&larr; Training, Generalization, and the Truth About Sampling</a><a href="ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

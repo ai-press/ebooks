@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Glossary — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html" class="active">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="glossary"><h1 id="glossary">Glossary</h1>
+<ul>
+<li id="term-attention-weights"><strong>Attention weights</strong> <em>(Chapter 4)</em>: The post-softmax normalized percentages (summing to 1.0 per row) that decide how much of each earlier token’s Value vector gets blended into the current token’s output.</li>
+<li id="term-autoregressive-prediction"><strong>Autoregressive prediction</strong> <em>(Chapter 1)</em>: Generating a sequence one step at a time by predicting the next symbol from all previous symbols and feeding each chosen symbol back as input for the next step.</li>
+<li id="term-backpropagation"><strong>Backpropagation</strong> <em>(Chapter 3)</em>: The step-by-step backward pass that multiplies local sensitivities from the final loss back through every operation to compute gradients for all weights in one sweep.</li>
+<li id="term-byte-pair-encoding-bpe"><strong>Byte-Pair Encoding (BPE)</strong> <em>(Chapter 2)</em>: A data-driven tokenization algorithm that starts with raw characters or bytes and repeatedly merges the most frequent adjacent pairs into a fixed-size vocabulary of subword tokens.</li>
+<li id="term-causal-mask"><strong>Causal mask</strong> <em>(Chapter 4)</em>: An upper-triangular mask that sets attention scores for future positions to negative infinity before softmax so a token at position t can only attend to positions 0 through t.</li>
+<li id="term-chain-of-thought-faithfulness"><strong>Chain-of-thought faithfulness</strong> <em>(Chapter 9)</em>: The degree to which a reasoning model’s visible chain-of-thought accurately reflects the internal computations that actually produced its final answer, rather than post-hoc rationalization.</li>
+<li id="term-context-window"><strong>Context window</strong> <em>(Chapter 7)</em>: The maximum number of prompt and generated tokens a transformer can process in a single forward pass, bounded by attention compute and memory degradation over long spans.</li>
+<li id="term-cross-entropy-loss"><strong>Cross-entropy loss</strong> <em>(Chapter 3)</em>: A surprise-based error score measuring how poorly a model’s predicted probabilities match the actual next token, penalizing confident wrong guesses steeply via the negative logarithm of the true token’s probability.</li>
+<li id="term-embedding"><strong>Embedding</strong> <em>(Chapter 2)</em>: A fixed-length list of floating-point numbers (coordinates) assigned to a token so that tokens used in similar contexts land near each other in numeric space.</li>
+<li id="term-feed-forward-network-mlp"><strong>Feed-forward network (MLP)</strong> <em>(Chapter 5)</em>: The position-wise two-layer neural subblock inside every transformer layer that expands, nonlinearly filters, and projects each token vector independently to store and transform learned patterns.</li>
+<li id="term-gradient"><strong>Gradient</strong> <em>(Chapter 3)</em>: The local slope of the loss with respect to each model weight, telling you which direction points uphill and how steeply nudging that weight changes the error.</li>
+<li id="term-group-relative-policy-optimization-grpo"><strong>Group Relative Policy Optimization (GRPO)</strong> <em>(Chapter 9)</em>: A critic-free reinforcement learning algorithm that generates a group of candidate completions per prompt, scores them with verifiable rewards, and updates the model relative to the group’s average score.</li>
+<li id="term-hallucination"><strong>Hallucination</strong> <em>(Chapter 7)</em>: A fluent, confident-sounding falsehood generated when a next-token predictor extrapolates plausible statistical patterns on rare or unverified facts instead of abstaining.</li>
+<li id="term-internal-world-model"><strong>Internal world model</strong> <em>(Chapter 7)</em>: Structured internal representations and computational circuits—such as board states, syntactic trees, or look-ahead rhyme targets—that emerge inside transformer weights strictly from next-token prediction.</li>
+<li id="term-knowledge-distillation"><strong>Knowledge distillation</strong> <em>(Chapter 8)</em>: Training a compact student model to imitate the output distributions or reasoning traces of a larger teacher model, transferring capability at a fraction of serving cost.</li>
+<li id="term-kv-cache"><strong>KV cache</strong> <em>(Chapter 7)</em>: A runtime memory buffer that stores previously computed Key and Value vectors across decoding steps so generating each new token avoids recomputing the entire prompt from scratch.</li>
+<li id="term-layernorm"><strong>LayerNorm</strong> <em>(Chapter 5)</em>: A normalization step that rescales each token’s feature vector to stable mean and variance before entering attention or MLP sublayers, keeping activations and gradients well behaved across depth.</li>
+<li id="term-learning-rate"><strong>Learning rate</strong> <em>(Chapter 3)</em>: A scalar step-size multiplier controlling how far weights move downhill along the negative gradient on each training update; too small stalls learning and too large causes divergence.</li>
+<li id="term-logit"><strong>Logit</strong> <em>(Chapter 2)</em>: An unnormalized raw score produced by a model for each vocabulary token before softmax converts those scores into probabilities.</li>
+<li id="term-low-rank-adaptation-lora"><strong>Low-Rank Adaptation (LoRA)</strong> <em>(Chapter 8)</em>: A parameter-efficient fine-tuning technique that freezes base model weights and trains two tiny low-rank matrices whose product supplies the task update and can merge back with zero inference overhead.</li>
+<li id="term-mixture-of-experts-moe"><strong>Mixture-of-Experts (MoE)</strong> <em>(Chapter 8)</em>: A sparse transformer architecture containing many parallel feed-forward expert networks where a learned router activates only a small subset of experts per token, separating total memory from per-token compute.</li>
+<li id="term-multi-head-attention"><strong>Multi-head attention</strong> <em>(Chapter 4)</em>: Running several smaller self-attention heads in parallel on separate subspaces of the embedding so the layer can simultaneously track different relationships such as syntax, punctuation, and recent entities.</li>
+<li id="term-n-gram-model"><strong>N-gram model</strong> <em>(Chapter 1)</em>: A statistical language model that estimates the probability of the next character or word by counting how often every short fixed-length history of n-1 symbols appeared in training text.</li>
+<li id="term-overfitting"><strong>Overfitting</strong> <em>(Chapter 6)</em>: A failure mode where a model memorizes quirks of its training text—driving training loss down while validation loss climbs on unseen text.</li>
+<li id="term-preference-alignment-rlhf-dpo"><strong>Preference alignment (RLHF/DPO)</strong> <em>(Chapter 9)</em>: Post-training methods such as RLHF and Direct Preference Optimization (DPO) that steer a model toward human-preferred helpful, calibrated responses by comparing winning and losing completions.</li>
+<li id="term-probability-distribution"><strong>Probability distribution</strong> <em>(Chapter 1)</em>: A list of non-negative numbers assigned to every possible next choice that sum to 1.0 (100%), showing the model’s relative odds for each candidate.</li>
+<li id="term-quantization"><strong>Quantization</strong> <em>(Chapter 8)</em>: Storing model weights or activations in lower-precision numeric formats (such as FP8, INT8, 4-bit GGUF/AWQ/GPTQ, or block-microscaled MXFP4) to slash memory footprint and accelerate inference.</li>
+<li id="term-query-key-value-qkv"><strong>Query-Key-Value (QKV)</strong> <em>(Chapter 4)</em>: Three learned linear projections of each token’s vector—Query (what this position looks for), Key (what each position advertises), and Value (the payload blended when matched).</li>
+<li id="term-residual-connection"><strong>Residual connection</strong> <em>(Chapter 5)</em>: An additive shortcut path (x + sublayer(x)) that lets information and backward gradients flow directly across stacked transformer layers without vanishing.</li>
+<li id="term-rotary-position-embedding-rope"><strong>Rotary Position Embedding (RoPE)</strong> <em>(Chapter 5)</em>: A positional encoding method that rotates pairs of Query and Key coordinates by angles proportional to token position so their dot product depends naturally on the relative distance between tokens.</li>
+<li id="term-scaling-law"><strong>Scaling law</strong> <em>(Chapter 7)</em>: An empirical power-law relationship linking pretraining loss to model parameter count, training token volume, and compute budget—revealing how to balance model size against data and inference cost.</li>
+<li id="term-self-attention"><strong>Self-attention</strong> <em>(Chapter 4)</em>: A mechanism that lets every token in a sequence compare itself against earlier tokens and blend their information using learned similarity scores rather than fixed positional rules.</li>
+<li id="term-slm-first-routing"><strong>SLM-first routing</strong> <em>(Chapter 8)</em>: A production serving pattern that handles routine structured prompts on fast Small Language Models (SLMs) and escalates only complex, ambiguous requests to larger frontier or reasoning models.</li>
+<li id="term-softmax"><strong>Softmax</strong> <em>(Chapter 3)</em>: A mathematical function that exponentiates raw logits and divides by their sum, turning any list of positive or negative scores into a valid probability distribution summing to 1.0.</li>
+<li id="term-sparsity"><strong>Sparsity</strong> <em>(Chapter 1)</em>: The rapid collapse of reliable counts in n-gram tables as context length grows, leaving almost every possible sequence of words or characters with zero observations in the training data.</li>
+<li id="term-supervised-fine-tuning-sft"><strong>Supervised fine-tuning (SFT)</strong> <em>(Chapter 9)</em>: Post-training a base next-token model on curated prompt-and-response demonstrations so it learns conversational structure, instruction following, and tool-use formatting.</li>
+<li id="term-temperature"><strong>Temperature</strong> <em>(Chapter 6)</em>: A positive divisor applied to raw logits right before softmax during decoding: lower values sharpen probabilities toward the top token, while higher values flatten odds toward uniform randomness.</li>
+<li id="term-test-time-compute"><strong>Test-time compute</strong> <em>(Chapter 9)</em>: Extra inference-time tokens and computation—such as multi-step scratchpad verification, backtracking, or search—spent after a prompt arrives to improve accuracy on hard problems without changing model weights.</li>
+<li id="term-token"><strong>Token</strong> <em>(Chapter 2)</em>: The basic discrete piece of text—such as a character, subword chunk, or common word—mapped to an integer ID before a language model processes it.</li>
+<li id="term-top-k-sampling"><strong>Top-k sampling</strong> <em>(Chapter 6)</em>: A decoding filter that keeps only the k highest-scoring vocabulary tokens and zeroes out the rest before drawing the next token at random.</li>
+<li id="term-top-p-nucleus-sampling"><strong>Top-p (nucleus) sampling</strong> <em>(Chapter 6)</em>: A dynamic decoding filter that keeps the smallest set of top-ranked tokens whose cumulative probability reaches threshold p, adapting candidate count to model certainty.</li>
+</ul>
+<nav class="chapter-nav"><a href="answers.html">&larr; Answers &amp; Reference Solutions</a><a href="references.html">Further Reading &amp; References &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

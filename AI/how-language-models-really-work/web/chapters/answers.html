@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Answers &amp; Reference Solutions — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html" class="active">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="answers"><h1 id="answers-reference-solutions">Answers &amp; Reference Solutions</h1>
+<p>Each entry below summarizes the key solution logic and verified output. Full runnable scripts live in the book’s <code>companion/solutions/</code> directory.</p>
+<h2 id="chapter-1-prediction-games-and-why-counting-hits-a-wall">Chapter 1: Prediction Games and Why Counting Hits a Wall</h2>
+<h3 id="exercise-1-trigram-solution-solutionsch01ex01_trigram_solutionpy">Exercise 1 — Trigram Solution (<code>solutions/ch01/ex01_trigram_solution.py</code>)</h3>
+<p>Exercise 1 solution: character trigram table on HarborLog.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span><span class="p">,</span> <span class="n">defaultdict</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">SEED</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"COMPANION_SEED"</span><span class="p">,</span> <span class="s2">"42"</span><span class="p">))</span>
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="s2">"data"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_splits</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Load HarborLog train and validation splits."""</span>
+    <span class="n">train</span> <span class="o">=</span> <span class="p">(</span><span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"harborlog_train.txt"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span>
+        <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
+    <span class="p">)</span>
+    <span class="n">val</span> <span class="o">=</span> <span class="p">(</span><span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"harborlog_val.txt"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span>
+        <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">train</span><span class="p">,</span> <span class="n">val</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_trigram_table</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Counter</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Count next characters for every 2-char context."""</span>
+    <span class="n">table</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Counter</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="n">Counter</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-</span> <span class="mi">2</span><span class="p">):</span>
+        <span class="n">ctx</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">]</span>
+        <span class="n">nxt</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">]</span>
+        <span class="n">table</span><span class="p">[</span><span class="n">ctx</span><span class="p">][</span><span class="n">nxt</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">table</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">measure_val_sparsity</span><span class="p">(</span>
+    <span class="n">val</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Counter</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Count unseen 2-char contexts and unseen trigrams."""</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">val</span><span class="p">)</span> <span class="o">-</span> <span class="mi">2</span>
+    <span class="n">ctx_misses</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">tri_misses</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total</span><span class="p">):</span>
+        <span class="n">ctx</span> <span class="o">=</span> <span class="n">val</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">]</span>
+        <span class="n">nxt</span> <span class="o">=</span> <span class="n">val</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">ctx</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">table</span><span class="p">:</span>
+            <span class="n">ctx_misses</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">tri_misses</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">elif</span> <span class="n">nxt</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">table</span><span class="p">[</span><span class="n">ctx</span><span class="p">]:</span>
+            <span class="n">tri_misses</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">total</span><span class="p">,</span> <span class="n">ctx_misses</span><span class="p">,</span> <span class="n">tri_misses</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">sample_trigram</span><span class="p">(</span>
+    <span class="n">table</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Counter</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+    <span class="n">start</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">length</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+    <span class="n">fallback_chars</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Autoregressively sample text from a trigram table."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">start</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">length</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">start</span><span class="p">)):</span>
+        <span class="n">ctx</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:])</span>
+        <span class="k">if</span> <span class="n">ctx</span> <span class="ow">in</span> <span class="n">table</span><span class="p">:</span>
+            <span class="n">items</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="n">ctx</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+            <span class="n">chars</span> <span class="o">=</span> <span class="p">[</span><span class="n">ch</span> <span class="k">for</span> <span class="n">ch</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">items</span><span class="p">]</span>
+            <span class="n">counts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">c</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">items</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+            <span class="n">probs</span> <span class="o">=</span> <span class="n">counts</span> <span class="o">/</span> <span class="n">counts</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+            <span class="n">nxt</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">chars</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="n">probs</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">nxt</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">fallback_chars</span><span class="p">))</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">nxt</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">train_text</span><span class="p">,</span> <span class="n">val_text</span> <span class="o">=</span> <span class="n">load_splits</span><span class="p">()</span>
+    <span class="n">vocab</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">train_text</span> <span class="o">+</span> <span class="n">val_text</span><span class="p">))</span>
+    <span class="n">table</span> <span class="o">=</span> <span class="n">build_trigram_table</span><span class="p">(</span><span class="n">train_text</span><span class="p">)</span>
+    <span class="n">total</span><span class="p">,</span> <span class="n">ctx_misses</span><span class="p">,</span> <span class="n">tri_misses</span> <span class="o">=</span> <span class="n">measure_val_sparsity</span><span class="p">(</span>
+        <span class="n">val_text</span><span class="p">,</span> <span class="n">table</span>
+    <span class="p">)</span>
+
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Seed=</span><span class="si">{</span><span class="n">SEED</span><span class="si">}</span><span class="s2"> | Observed 2-char contexts=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">table</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Val unseen 2-char contexts: </span><span class="si">{</span><span class="n">ctx_misses</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">total</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ctx_misses</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">total</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">%)"</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Val unseen 3-char trigrams: </span><span class="si">{</span><span class="n">tri_misses</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">total</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">tri_misses</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">total</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">%)"</span>
+    <span class="p">)</span>
+<span class="c1"># ... (9 more lines — see full runnable file: companion/solutions/ch01/ex01_trigram_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Seed=42 | Observed 2-char contexts=492
+Val unseen 2-char contexts: 27/7122 (0.38%)
+Val unseen 3-char trigrams: 134/7122 (1.88%)
+Sampled 90-char trigram fragment:
+  [07:45] SOUSE | densecurf | de lit.\n[01:00] SHOUSE S. Patelamp | north west 21 kt | ne 16
+</code></pre></div>
+
+<h2 id="chapter-2-tokens-subwords-and-coordinates-of-meaning">Chapter 2: Tokens, Subwords, and Coordinates of Meaning</h2>
+<h3 id="exercise-2-bpe-merges-solution-solutionsch02ex02_bpe_merges_solutionpy">Exercise 2 — Bpe Merges Solution (<code>solutions/ch02/ex02_bpe_merges_solution.py</code>)</h3>
+<p>Exercise 2 solution: 40 BPE merges and cosine similarity.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span> <span class="o">/</span> <span class="s2">"ch02"</span><span class="p">))</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bpe_and_embeddings</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">CORPUS_PATH</span><span class="p">,</span>
+    <span class="n">cosine_similarity</span><span class="p">,</span>
+    <span class="n">decode_bpe</span><span class="p">,</span>
+    <span class="n">encode_bpe</span><span class="p">,</span>
+    <span class="n">train_bpe</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">CORPUS_PATH</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+    <span class="n">merges</span><span class="p">,</span> <span class="n">vocab</span><span class="p">,</span> <span class="n">lengths</span> <span class="o">=</span> <span class="n">train_bpe</span><span class="p">(</span>
+        <span class="n">text</span><span class="p">,</span> <span class="n">num_merges</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">pretokenize</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"40 merges: </span><span class="si">{</span><span class="n">lengths</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">lengths</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> tokens"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"breakwater"</span><span class="p">,</span> <span class="s2">"tidewater"</span><span class="p">,</span> <span class="s2">"strawberry-red"</span><span class="p">]:</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="n">encode_bpe</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="n">merges</span><span class="p">,</span> <span class="n">pretokenize</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="n">decode_bpe</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">vocab</span><span class="p">)</span> <span class="o">==</span> <span class="n">word</span>
+        <span class="n">pieces</span> <span class="o">=</span> <span class="p">[</span><span class="n">vocab</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">]</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">word</span><span class="si">}</span><span class="s2">' -&gt; </span><span class="si">{</span><span class="n">pieces</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">u</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">])</span>
+    <span class="n">v</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">])</span>
+    <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">])</span>
+    <span class="n">sim_uv</span> <span class="o">=</span> <span class="n">cosine_similarity</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span>
+    <span class="n">sim_uw</span> <span class="o">=</span> <span class="n">cosine_similarity</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">w</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">sim_uv</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-9</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">sim_uw</span> <span class="o">-</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-9</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cos(u, v) = </span><span class="si">{</span><span class="n">sim_uv</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cos(u, w) = </span><span class="si">{</span><span class="n">sim_uw</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>40 merges: 71041 -&gt; 52144 tokens
+'breakwater' -&gt; ['b', 'r', 'ea', 'k', 'w', 'at', 'er']
+'tidewater' -&gt; ['t', 'i', 'de', 'w', 'at', 'er']
+'strawberry-red' -&gt; ['st', 'r', 'a', 'w', 'b', 'er', 'r', 'y', '-', 'r', 'ed']
+cos(u, v) = 1.0000
+cos(u, w) = 0.0000
+</code></pre></div>
+
+<h2 id="chapter-3-slopes-loss-and-learning-by-hand">Chapter 3: Slopes, Loss, and Learning by Hand</h2>
+<h3 id="exercise-3-grad-check-solution-solutionsch03ex03_grad_check_solutionpy">Exercise 3 — Grad Check Solution (<code>solutions/ch03/ex03_grad_check_solution.py</code>)</h3>
+<p>Exercise 3 solution: Finite-diff check &amp; bigram comparison.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">COMP_ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch03.neural_bigram_backprop</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">backward_grads</span><span class="p">,</span>
+    <span class="n">empirical_bigram_baseline</span><span class="p">,</span>
+    <span class="n">forward_loss</span><span class="p">,</span>
+    <span class="n">load_harborlog</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">SEED</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"COMPANION_SEED"</span><span class="p">,</span> <span class="s2">"42"</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">grad_check_param</span><span class="p">(</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">x_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">y_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">analytic_grad</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-5</span><span class="p">,</span>
+    <span class="n">samples</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return worst abs error for `params[name]`."""</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">123</span><span class="p">)</span>
+    <span class="n">arr</span> <span class="o">=</span> <span class="n">params</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="n">idxs</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">arr</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">samples</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">worst</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">flat_i</span> <span class="ow">in</span> <span class="n">idxs</span><span class="p">:</span>
+        <span class="n">coord</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unravel_index</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">flat_i</span><span class="p">),</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">orig</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">])</span>
+        <span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig</span> <span class="o">+</span> <span class="n">eps</span>
+        <span class="n">l_plus</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">forward_loss</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">x_ids</span><span class="p">,</span> <span class="n">y_ids</span><span class="p">)</span>
+        <span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig</span> <span class="o">-</span> <span class="n">eps</span>
+        <span class="n">l_minus</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">forward_loss</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">x_ids</span><span class="p">,</span> <span class="n">y_ids</span><span class="p">)</span>
+        <span class="n">arr</span><span class="p">[</span><span class="n">coord</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig</span>
+        <span class="n">num_slope</span> <span class="o">=</span> <span class="p">(</span><span class="n">l_plus</span> <span class="o">-</span> <span class="n">l_minus</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">eps</span><span class="p">)</span>
+        <span class="n">err</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">num_slope</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">analytic_grad</span><span class="p">[</span><span class="n">coord</span><span class="p">]))</span>
+        <span class="n">worst</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">worst</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">worst</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">vocab</span><span class="p">,</span> <span class="n">tr</span><span class="p">,</span> <span class="n">va</span> <span class="o">=</span> <span class="n">load_harborlog</span><span class="p">()</span>
+    <span class="n">v_size</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">vocab</span><span class="p">),</span> <span class="mi">16</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">SEED</span><span class="p">)</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"E"</span><span class="p">:</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="p">(</span><span class="n">v_size</span><span class="p">,</span> <span class="n">dim</span><span class="p">)),</span>
+        <span class="s2">"W"</span><span class="p">:</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">v_size</span><span class="p">)),</span>
+        <span class="s2">"b"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">v_size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
+    <span class="p">}</span>
+
+    <span class="n">bx</span><span class="p">,</span> <span class="n">by</span> <span class="o">=</span> <span class="n">tr</span><span class="p">[:</span><span class="mi">128</span><span class="p">],</span> <span class="n">tr</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="mi">129</span><span class="p">]</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="n">forward_loss</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">bx</span><span class="p">,</span> <span class="n">by</span><span class="p">)</span>
+    <span class="n">grads</span> <span class="o">=</span> <span class="n">backward_grads</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">cache</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"E"</span><span class="p">,</span> <span class="s2">"W"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">):</span>
+        <span class="n">err</span> <span class="o">=</span> <span class="n">grad_check_param</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">bx</span><span class="p">,</span> <span class="n">by</span><span class="p">,</span> <span class="n">grads</span><span class="p">[</span><span class="n">name</span><span class="p">])</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> max abs error: </span><span class="si">{</span><span class="n">err</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="n">err</span> <span class="o">&lt;</span> <span class="mf">1e-6</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Gradient mismatch in </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">!"</span>
+
+    <span class="n">x_tr</span><span class="p">,</span> <span class="n">y_tr</span> <span class="o">=</span> <span class="n">tr</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">tr</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">300</span><span class="p">):</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">x_tr</span><span class="p">),</span> <span class="n">size</span><span class="o">=</span><span class="mi">512</span><span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">c</span> <span class="o">=</span> <span class="n">forward_loss</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">x_tr</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">y_tr</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">backward_grads</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
+            <span class="n">params</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">-=</span> <span class="mf">2.5</span> <span class="o">*</span> <span class="n">g</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+
+    <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">emp_p</span> <span class="o">=</span> <span class="n">empirical_bigram_baseline</span><span class="p">(</span><span class="n">tr</span><span class="p">,</span> <span class="n">va</span><span class="p">,</span> <span class="n">v_size</span><span class="p">)</span>
+    <span class="n">raw_counts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">v_size</span><span class="p">,</span> <span class="n">v_size</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">raw_counts</span><span class="p">,</span> <span class="p">(</span><span class="n">tr</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">tr</span><span class="p">[</span><span class="mi">1</span><span class="p">:]),</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">a_ch</span><span class="p">,</span> <span class="n">b_ch</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"n"</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"q"</span><span class="p">,</span> <span class="s2">"u"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"w"</span><span class="p">,</span> <span class="s2">"z"</span><span class="p">)]:</span>
+        <span class="n">ai</span><span class="p">,</span> <span class="n">bi</span> <span class="o">=</span> <span class="n">vocab</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">a_ch</span><span class="p">),</span> <span class="n">vocab</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">b_ch</span><span class="p">)</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="n">params</span><span class="p">[</span><span class="s2">"E"</span><span class="p">][</span><span class="n">ai</span><span class="p">]</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"W"</span><span class="p">]</span> <span class="o">+</span> <span class="n">params</span><span class="p">[</span><span class="s2">"b"</span><span class="p">]</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="n">z</span> <span class="o">-</span> <span class="n">z</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+        <span class="n">nn_p</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="n">bi</span><span class="p">])</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+        <span class="n">cnt</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">raw_counts</span><span class="p">[</span><span class="n">ai</span><span class="p">,</span> <span class="n">bi</span><span class="p">])</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Pair </span><span class="si">{</span><span class="n">a_ch</span><span class="si">!r}</span><span class="s2">-&gt;</span><span class="si">{</span><span class="n">b_ch</span><span class="si">!r}</span><span class="s2"> | raw_cnt=</span><span class="si">{</span><span class="n">cnt</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"| smoothed=</span><span class="si">{</span><span class="n">emp_p</span><span class="p">[</span><span class="n">ai</span><span class="p">,</span><span class="w"> </span><span class="n">bi</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> | neural=</span><span class="si">{</span><span class="n">nn_p</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+
+<span class="c1"># ... (3 more lines — see full runnable file: companion/solutions/ch03/ex03_grad_check_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>E max abs error: 2.23e-11
+W max abs error: 4.14e-11
+b max abs error: 8.91e-11
+Pair 'n'-&gt;'d' | raw_cnt= 463 | smoothed=0.2462 | neural=0.2172
+Pair 'q'-&gt;'u' | raw_cnt=  60 | smoothed=0.4803 | neural=0.1617
+Pair 'w'-&gt;'z' | raw_cnt=   0 | smoothed=0.0008 | neural=0.0004
+</code></pre></div>
+
+<h2 id="chapter-4-self-attention-as-soft-lookup">Chapter 4: Self-Attention as Soft Lookup</h2>
+<h3 id="exercise-4-head-split-solution-solutionsch04ex04_head_split_solutionpy">Exercise 4 — Head Split Solution (<code>solutions/ch04/ex04_head_split_solution.py</code>)</h3>
+<p>Exercise 4 solution: Head splitting, grad check, causality.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">COMP_ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch02.bpe_and_embeddings</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">CharTokenizer</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch04.causal_mha</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">check_input_causality</span><span class="p">,</span>
+    <span class="n">init_mha_params</span><span class="p">,</span>
+    <span class="n">mha_backward</span><span class="p">,</span>
+    <span class="n">mha_forward</span><span class="p">,</span>
+    <span class="n">softmax_last</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">SEED</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"COMPANION_SEED"</span><span class="p">,</span> <span class="s2">"42"</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">split_heads_student</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Reshape (B, T, C) -&gt; (B, H, T, d_k)."""</span>
+    <span class="n">b_sz</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">c_dim</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">if</span> <span class="n">c_dim</span> <span class="o">%</span> <span class="n">n_heads</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"C=</span><span class="si">{</span><span class="n">c_dim</span><span class="si">}</span><span class="s2"> not divisible by n_heads=</span><span class="si">{</span><span class="n">n_heads</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">d_k</span> <span class="o">=</span> <span class="n">c_dim</span> <span class="o">//</span> <span class="n">n_heads</span>
+    <span class="k">return</span> <span class="n">x</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">b_sz</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">,</span> <span class="n">d_k</span><span class="p">)</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span>
+        <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">merge_heads_student</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Reshape (B, H, T, d_k) -&gt; (B, T, C)."""</span>
+    <span class="n">b_sz</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">d_k</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">return</span> <span class="n">x</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span>
+        <span class="n">b_sz</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">n_heads</span> <span class="o">*</span> <span class="n">d_k</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">student_mha_forward</span><span class="p">(</span>
+    <span class="n">X</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">n_heads</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">causal</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run causal MHA using your split/merge implementations."""</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">t_len</span><span class="p">,</span> <span class="n">c_dim</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">d_k</span> <span class="o">=</span> <span class="n">c_dim</span> <span class="o">//</span> <span class="n">n_heads</span>
+    <span class="n">Q</span> <span class="o">=</span> <span class="n">split_heads_student</span><span class="p">(</span><span class="n">X</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wq"</span><span class="p">],</span> <span class="n">n_heads</span><span class="p">)</span>
+    <span class="n">K</span> <span class="o">=</span> <span class="n">split_heads_student</span><span class="p">(</span><span class="n">X</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wk"</span><span class="p">],</span> <span class="n">n_heads</span><span class="p">)</span>
+    <span class="n">V</span> <span class="o">=</span> <span class="n">split_heads_student</span><span class="p">(</span><span class="n">X</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wv"</span><span class="p">],</span> <span class="n">n_heads</span><span class="p">)</span>
+    <span class="n">scores</span> <span class="o">=</span> <span class="p">(</span><span class="n">Q</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d_k</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">causal</span><span class="p">:</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">triu</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">t_len</span><span class="p">,</span> <span class="n">t_len</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">scores</span><span class="p">)</span>
+    <span class="n">ctx</span> <span class="o">=</span> <span class="n">softmax_last</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span> <span class="o">@</span> <span class="n">V</span>
+    <span class="k">return</span> <span class="n">merge_heads_student</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wo"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">student_grad_check</span><span class="p">(</span>
+    <span class="n">X</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">n_heads</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-5</span><span class="p">,</span>
+    <span class="n">samples</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Check student_mha_forward directly via finite diff."""</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">99</span><span class="p">)</span>
+    <span class="n">probe</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="n">mha_forward</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">n_heads</span><span class="p">,</span> <span class="n">causal</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">dX</span><span class="p">,</span> <span class="n">grads</span> <span class="o">=</span> <span class="n">mha_backward</span><span class="p">(</span><span class="n">probe</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">cache</span><span class="p">)</span>
+    <span class="n">targets</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"X"</span><span class="p">:</span> <span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">dX</span><span class="p">)}</span>
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Wq"</span><span class="p">,</span> <span class="s2">"Wk"</span><span class="p">,</span> <span class="s2">"Wv"</span><span class="p">,</span> <span class="s2">"Wo"</span><span class="p">):</span>
+        <span class="n">targets</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">grads</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+
+    <span class="n">errors</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">analytic</span><span class="p">)</span> <span class="ow">in</span> <span class="n">targets</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">idxs</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span>
+            <span class="n">arr</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="n">arr</span><span class="o">.</span><span class="n">size</span><span class="p">),</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)</span>
+        <span class="n">worst</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">flat_i</span> <span class="ow">in</span> <span class="n">idxs</span><span class="p">:</span>
+<span class="c1"># ... (62 more lines — see full runnable file: companion/solutions/ch04/ex04_head_split_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Output shape: (1, 10, 16)
+Max diff vs reference MHA       : 0.00e+00
+Forward future-perturbation diff: 0.00e+00
+Backward input-gradient leak    : 0.00e+00
+  X   finite-diff max err: 7.67e-11
+  Wq  finite-diff max err: 2.99e-11
+  Wk  finite-diff max err: 3.54e-11
+  Wv  finite-diff max err: 3.78e-11
+  Wo  finite-diff max err: 1.17e-11
+</code></pre></div>
+
+<h2 id="chapter-5-inside-the-transformer-block-and-tracking-word-order">Chapter 5: Inside the Transformer Block and Tracking Word Order</h2>
+<h3 id="exercise-5-rope-and-residual-solution-solutionsch05ex05_rope_and_residual_solutionpy">Exercise 5 — Rope And Residual Solution (<code>solutions/ch05/ex05_rope_and_residual_solution.py</code>)</h3>
+<p>Exercise 5 solution: Pre-LN residual wiring &amp; GELU backward.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">COMP_ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch05.tinygpt_model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">TinyGPT</span><span class="p">,</span>
+    <span class="n">check_causality</span><span class="p">,</span>
+    <span class="n">gelu_fwd</span><span class="p">,</span>
+    <span class="n">layernorm_fwd</span><span class="p">,</span>
+    <span class="n">load_harborlog</span><span class="p">,</span>
+    <span class="n">numerical_grad_check</span><span class="p">,</span>
+    <span class="n">rope_rotate_2d</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">SEED</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"COMPANION_SEED"</span><span class="p">,</span> <span class="s2">"42"</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">pre_ln_residual_step</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">ln_g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">ln_b</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">sublayer_fn</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Apply Pre-LN residual wiring: x + sublayer(LN(x))."""</span>
+    <span class="n">h</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">layernorm_fwd</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">ln_g</span><span class="p">,</span> <span class="n">ln_b</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">x</span> <span class="o">+</span> <span class="n">sublayer_fn</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">mlp_gelu_backward</span><span class="p">(</span>
+    <span class="n">dout</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">z</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compute backward pass through tanh-approximated GELU."""</span>
+    <span class="n">c</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>
+    <span class="n">du</span> <span class="o">=</span> <span class="n">c</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="mf">3.0</span> <span class="o">*</span> <span class="mf">0.044715</span> <span class="o">*</span> <span class="n">z</span> <span class="o">*</span> <span class="n">z</span><span class="p">)</span>
+    <span class="n">dgelu</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">t</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">z</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">t</span> <span class="o">*</span> <span class="n">t</span><span class="p">)</span> <span class="o">*</span> <span class="n">du</span>
+    <span class="k">return</span> <span class="n">dout</span> <span class="o">*</span> <span class="n">dgelu</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="c1"># Part 1: Verify RoPE invariance for (2, 5) vs (7, 10)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">])</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.8</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.6</span><span class="p">])</span>
+    <span class="n">d_2_5</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span>
+            <span class="n">rope_rotate_2d</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="mi">30</span><span class="p">),</span> <span class="n">rope_rotate_2d</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="mi">5</span> <span class="o">*</span> <span class="mi">30</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">d_7_10</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span>
+            <span class="n">rope_rotate_2d</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="mi">7</span> <span class="o">*</span> <span class="mi">30</span><span class="p">),</span> <span class="n">rope_rotate_2d</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="mi">10</span> <span class="o">*</span> <span class="mi">30</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"RoPE (2,5)=</span><span class="si">{</span><span class="n">d_2_5</span><span class="si">:</span><span class="s2">+.6f</span><span class="si">}</span><span class="s2"> vs (7,10)=</span><span class="si">{</span><span class="n">d_7_10</span><span class="si">:</span><span class="s2">+.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">d_2_5</span> <span class="o">-</span> <span class="n">d_7_10</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+
+    <span class="c1"># Part 2: Test Pre-LN wiring and GELU backward</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">SEED</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span>
+    <span class="n">g</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
+    <span class="n">W</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">pre_ln_residual_step</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">h</span><span class="p">:</span> <span class="n">h</span> <span class="o">@</span> <span class="n">W</span><span class="p">)</span>
+    <span class="n">expected</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">layernorm_fwd</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">b</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">@</span> <span class="n">W</span>
+    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">expected</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Pre-LN residual wiring check passed."</span><span class="p">)</span>
+
+    <span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.7</span><span class="p">,</span> <span class="mf">1.8</span><span class="p">])</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">t</span> <span class="o">=</span> <span class="n">gelu_fwd</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+    <span class="n">dout</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.4</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.8</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.3</span><span class="p">])</span>
+    <span class="n">dz</span> <span class="o">=</span> <span class="n">mlp_gelu_backward</span><span class="p">(</span><span class="n">dout</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+    <span class="n">eps</span> <span class="o">=</span> <span class="mf">1e-6</span>
+    <span class="n">num</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">)):</span>
+        <span class="n">zp</span><span class="p">,</span> <span class="n">zm</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span> <span class="n">z</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">zp</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+=</span> <span class="n">eps</span>
+        <span class="n">zm</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">-=</span> <span class="n">eps</span>
+        <span class="n">num</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span>
+            <span class="n">gelu_fwd</span><span class="p">(</span><span class="n">zp</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">gelu_fwd</span><span class="p">(</span><span class="n">zm</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dout</span>
+        <span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">eps</span><span class="p">)</span>
+    <span class="n">gelu_err</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">dz</span> <span class="o">-</span> <span class="n">num</span><span class="p">)))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"GELU backward max abs err: </span><span class="si">{</span><span class="n">gelu_err</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">gelu_err</span> <span class="o">&lt;</span> <span class="mf">1e-6</span>
+
+    <span class="c1"># Part 3: Full 2-layer TinyGPT grad check + causality check</span>
+    <span class="n">vocab</span><span class="p">,</span> <span class="n">tr</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">load_harborlog</span><span class="p">()</span>
+<span class="c1"># ... (18 more lines — see full runnable file: companion/solutions/ch05/ex05_rope_and_residual_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>RoPE (2,5)=+0.600000 vs (7,10)=+0.600000
+Pre-LN residual wiring check passed.
+GELU backward max abs err: 3.11e-11
+2-layer TinyGPT worst grad err: 5.58e-09
+2-layer causality: fwd=0.0e+00, bwd=0.0e+00
+Exercise 5 complete.
+</code></pre></div>
+
+<h2 id="chapter-6-training-generalization-and-the-truth-about-sampling">Chapter 6: Training, Generalization, and the Truth About Sampling</h2>
+<h3 id="exercise-6-top-p-solution-solutionsch06ex06_top_p_solutionpy">Exercise 6 — Top P Solution (<code>solutions/ch06/ex06_top_p_solution.py</code>)</h3>
+<p>Exercise 6 solution: Top-p sampling &amp; failure diagnostics.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">COMP_ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch06.train_and_sample</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">AdamW</span><span class="p">,</span>
+    <span class="n">CKPT_PATH</span><span class="p">,</span>
+    <span class="n">TinyGPT</span><span class="p">,</span>
+    <span class="n">eval_split</span><span class="p">,</span>
+    <span class="n">generate_text</span><span class="p">,</span>
+    <span class="n">load_harborlog</span><span class="p">,</span>
+    <span class="n">main</span> <span class="k">as</span> <span class="n">train_main</span><span class="p">,</span>
+    <span class="n">sample_batch</span><span class="p">,</span>
+    <span class="n">softmax_temp</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">SEED</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"COMPANION_SEED"</span><span class="p">,</span> <span class="s2">"42"</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">top_p_filter</span><span class="p">(</span>
+    <span class="n">logits</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">temperature</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">top_p</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.80</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return renormalized probs keeping top-p nucleus mass."""</span>
+    <span class="k">if</span> <span class="n">temperature</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">logits</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">out</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">logits</span><span class="p">))]</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="k">return</span> <span class="n">out</span>
+    <span class="n">probs</span> <span class="o">=</span> <span class="n">softmax_temp</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">temperature</span><span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">probs</span><span class="p">)[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">cum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">probs</span><span class="p">[</span><span class="n">order</span><span class="p">])</span>
+    <span class="n">cutoff</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">cum</span><span class="p">,</span> <span class="n">top_p</span><span class="p">))</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="n">cutoff</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">cutoff</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">probs</span><span class="p">))</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">[</span><span class="n">order</span><span class="p">[:</span><span class="n">cutoff</span><span class="p">]]</span> <span class="o">=</span> <span class="n">probs</span><span class="p">[</span><span class="n">order</span><span class="p">[:</span><span class="n">cutoff</span><span class="p">]]</span>
+    <span class="k">return</span> <span class="n">out</span> <span class="o">/</span> <span class="n">out</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run_short_probe</span><span class="p">(</span>
+    <span class="n">vocab</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">tr</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">va</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">lr</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">causal</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">160</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Train a tiny probe to contrast causal mask and LR bugs."""</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">TinyGPT</span><span class="p">(</span>
+        <span class="n">vocab_size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">vocab</span><span class="p">),</span>
+        <span class="n">d_model</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span>
+        <span class="n">n_heads</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+        <span class="n">n_layers</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="n">d_ff</span><span class="o">=</span><span class="mi">48</span><span class="p">,</span>
+        <span class="n">ctx_len</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span>
+        <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
+        <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">opt</span> <span class="o">=</span> <span class="n">AdamW</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">lr</span><span class="o">=</span><span class="n">lr</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">SEED</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">steps</span><span class="p">):</span>
+        <span class="n">xb</span><span class="p">,</span> <span class="n">yb</span> <span class="o">=</span> <span class="n">sample_batch</span><span class="p">(</span><span class="n">tr</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">ctx_len</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">forward_loss</span><span class="p">(</span><span class="n">xb</span><span class="p">,</span> <span class="n">yb</span><span class="p">,</span> <span class="n">causal</span><span class="o">=</span><span class="n">causal</span><span class="p">)</span>
+        <span class="n">grads</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="n">cache</span><span class="p">)</span>
+        <span class="n">opt</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">grads</span><span class="p">)</span>
+    <span class="n">tr_rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">101</span><span class="p">)</span>
+    <span class="n">tr_loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">forward_loss</span><span class="p">(</span>
+            <span class="o">*</span><span class="n">sample_batch</span><span class="p">(</span><span class="n">tr</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">ctx_len</span><span class="p">,</span> <span class="n">tr_rng</span><span class="p">),</span>
+            <span class="n">causal</span><span class="o">=</span><span class="n">causal</span><span class="p">,</span>
+        <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+    <span class="p">]))</span>
+    <span class="c1"># Always evaluate validation CAUSALLY (matching generation)</span>
+    <span class="n">va_causal</span> <span class="o">=</span> <span class="n">eval_split</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">va</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">n_batches</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">sample</span> <span class="o">=</span> <span class="n">generate_text</span><span class="p">(</span>
+        <span class="n">model</span><span class="p">,</span> <span class="n">vocab</span><span class="p">,</span> <span class="s2">"[06:15] NORTH "</span><span class="p">,</span> <span class="n">n_chars</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span>
+        <span class="n">temperature</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">top_p</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">n"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">tr_loss</span><span class="p">,</span> <span class="n">va_causal</span><span class="p">,</span> <span class="n">sample</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">toy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="c1"># ... (42 more lines — see full runnable file: companion/solutions/ch06/ex06_top_p_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Toy T=0.5 | raw=[0.865  0.1171 0.0158 0.0021] | top-p(0.80) kept=1: [1. 0. 0. 0.]
+Toy T=1.0 | raw=[0.6439 0.2369 0.0871 0.0321] | top-p(0.80) kept=2: [0.7311 0.2689 0.     0.    ]
+Toy T=2.0 | raw=[0.4551 0.276  0.1674 0.1015] | top-p(0.80) kept=3: [0.5065 0.3072 0.1863 0.    ]
+HarborLog top-p=0.90 kept 4/67 chars
+
+160-step failure-mode probe:
+  Healthy (lr=1.5e-2, causal=True)     | train=1.450 | causal_val=1.644 | [06:15] NORTH | norwest gust 12 kt | st n clit 1
+  No Mask (lr=1.5e-2, causal=False)    | train=1.525 | causal_val=3.001 | [06:15] NORTH HAR HOR HARh h hthththththschsthes
+  High LR (lr=1.5e-1, causal=True)     | train=3.359 | causal_val=3.385 | [06:15] NORTH h1WO |SS :3lLo0 H TOR0]oe 5  OO|
+</code></pre></div>
+
+<h2 id="chapter-7-scaling-laws-hallucinations-and-context-memory">Chapter 7: Scaling Laws, Hallucinations, and Context Memory</h2>
+<h3 id="exercise-7-kv-memory-budget-solution-solutionsch07ex07_kv_memory_budget_solutionpy">Exercise 7 — Kv Memory Budget Solution (<code>solutions/ch07/ex07_kv_memory_budget_solution.py</code>)</h3>
+<p>Exercise 7 solution: KV-cache budget &amp; TinyGPT cache.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">COMP_ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch06.train_and_sample</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">CKPT_PATH</span><span class="p">,</span>
+    <span class="n">TinyGPT</span><span class="p">,</span>
+    <span class="n">gelu_fwd</span><span class="p">,</span>
+    <span class="n">layernorm_fwd</span><span class="p">,</span>
+    <span class="n">load_harborlog</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch07.kv_cache_and_scaling</span><span class="w"> </span><span class="kn">import</span> <span class="n">step_flops</span>  <span class="c1"># noqa: E402</span>
+
+<span class="n">SEED</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"COMPANION_SEED"</span><span class="p">,</span> <span class="s2">"42"</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">kv_cache_gb</span><span class="p">(</span>
+    <span class="n">n_layers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">n_kv_heads</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">d_head</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">seq_len</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">bytes_per_elem</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return KV-cache size in decimal gigabytes (bytes / 1e9)."""</span>
+    <span class="n">total_bytes</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="mi">2</span>
+        <span class="o">*</span> <span class="n">n_layers</span>
+        <span class="o">*</span> <span class="n">n_kv_heads</span>
+        <span class="o">*</span> <span class="n">d_head</span>
+        <span class="o">*</span> <span class="n">seq_len</span>
+        <span class="o">*</span> <span class="n">batch_size</span>
+        <span class="o">*</span> <span class="n">bytes_per_elem</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">total_bytes</span> <span class="o">/</span> <span class="mf">1e9</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">cached_step</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">TinyGPT</span><span class="p">,</span>
+    <span class="n">token_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">pos</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">kv_cache</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]]:</span>
+<span class="w">    </span><span class="sd">"""Advance HarborLog TinyGPT by one token using KV cache."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">pos</span> <span class="o">&lt;</span> <span class="n">model</span><span class="o">.</span><span class="n">ctx_len</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"pos </span><span class="si">{</span><span class="n">pos</span><span class="si">}</span><span class="s2"> out of [0, </span><span class="si">{</span><span class="n">model</span><span class="o">.</span><span class="n">ctx_len</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
+    <span class="n">cached_len</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="mi">0</span> <span class="k">if</span> <span class="n">kv_cache</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">kv_cache</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">pos</span> <span class="o">!=</span> <span class="n">cached_len</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"pos </span><span class="si">{</span><span class="n">pos</span><span class="si">}</span><span class="s2"> != cache len </span><span class="si">{</span><span class="n">cached_len</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">params</span>
+    <span class="n">H</span><span class="p">,</span> <span class="n">dh</span><span class="p">,</span> <span class="n">D</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">n_heads</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">d_head</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">d_model</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">dh</span><span class="p">))</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="s2">"W_tok"</span><span class="p">][</span><span class="n">token_id</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W_pos"</span><span class="p">][</span><span class="n">pos</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">D</span><span class="p">)</span>
+    <span class="n">next_cache</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">n_layers</span><span class="p">):</span>
+        <span class="n">px</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"b</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">_"</span>
+        <span class="n">h1</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">layernorm_fwd</span><span class="p">(</span>
+            <span class="n">x</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"ln1_g"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"ln1_b"</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="p">(</span><span class="n">h1</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"Wq"</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">dh</span><span class="p">)</span>
+        <span class="n">kn</span> <span class="o">=</span> <span class="p">(</span><span class="n">h1</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"Wk"</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">dh</span><span class="p">)</span>
+        <span class="n">vn</span> <span class="o">=</span> <span class="p">(</span><span class="n">h1</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="n">px</span> <span class="o">+</span> <span class="s2">"Wv"</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">dh</span><span class="p">)</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+        <span class="n">kn</span> <span class="o">=</span> <span class="n">kn</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+        <span class="n">vn</span> <span class="o">=</span> <span class="n">vn</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">kv_cache</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">k_all</span><span class="p">,</span> <span class="n">v_all</span> <span class="o">=</span> <span class="n">kn</span><span class="p">,</span> <span class="n">vn</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">kp</span><span class="p">,</span> <span class="n">vp</span> <span class="o">=</span> <span class="n">kv_cache</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="n">k_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">kp</span><span class="p">,</span> <span class="n">kn</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+            <span class="n">v_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">vp</span><span class="p">,</span> <span class="n">vn</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">next_cache</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">k_all</span><span class="p">,</span> <span class="n">v_all</span><span class="p">))</span>
+
+        <span class="n">sc</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">@</span> <span class="n">k_all</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="o">*</span> <span class="n">scale</span>
+        <span class="n">sc</span> <span class="o">=</span> <span class="n">sc</span> <span class="o">-</span> <span class="n">sc</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">ex</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">sc</span><span class="p">)</span>
+        <span class="n">attn</span> <span class="o">=</span> <span class="n">ex</span> <span class="o">/</span> <span class="n">ex</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="c1"># ... (64 more lines — see full runnable file: companion/solutions/ch07/ex07_kv_memory_budget_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>B=1 MHA: 67.11 GB | GQA: 16.78 GB (saved 50.33 GB, 75%)
+B=4 MHA: 268.44 GB | GQA: 67.11 GB (saved 201.33 GB, 75%)
+Max |cached - uncached| logit error: 2.86e-06
+Len  8: uncached= 764.2k, cached= 95.5k ( 8.0x FLOP cut)
+Len 16: uncached=1577.5k, cached= 98.6k (16.0x FLOP cut)
+Len 32: uncached=3351.6k, cached=104.7k (32.0x FLOP cut)
+Len 48: uncached=5322.2k, cached=110.9k (48.0x FLOP cut)
+</code></pre></div>
+
+<h2 id="chapter-8-making-giants-small-and-fast-quantization-lora-moe-and-slm-first-routing">Chapter 8: Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</h2>
+<h3 id="exercise-8-block-quant-solution-solutionsch08ex08_block_quant_solutionpy">Exercise 8 — Block Quant Solution (<code>solutions/ch08/ex08_block_quant_solution.py</code>)</h3>
+<p>Solution 8: 32-Weight Block 4-Bit Quantization &amp; LoRA Merge.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">COMP_ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch06.train_and_sample</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">CKPT_PATH</span><span class="p">,</span>
+    <span class="n">TinyGPT</span><span class="p">,</span>
+    <span class="n">eval_split</span><span class="p">,</span>
+    <span class="n">load_harborlog</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">SEED</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"COMPANION_SEED"</span><span class="p">,</span> <span class="s2">"42"</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">quantize_block_4bit</span><span class="p">(</span>
+    <span class="n">w</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">block_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">32</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Pack weights into 32-element INT4 blocks + FP16 scales."""</span>
+    <span class="n">flat</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">pad</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">flat</span><span class="p">))</span> <span class="o">%</span> <span class="n">block_size</span>
+    <span class="k">if</span> <span class="n">pad</span><span class="p">:</span>
+        <span class="n">flat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">flat</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">pad</span><span class="p">))</span>
+    <span class="n">blocks</span> <span class="o">=</span> <span class="n">flat</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">block_size</span><span class="p">)</span>
+    <span class="n">scales</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">blocks</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">/</span> <span class="mf">7.0</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+    <span class="n">s32</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">scales</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="mf">1e-12</span><span class="p">)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">blocks</span> <span class="o">/</span> <span class="n">s32</span><span class="p">),</span> <span class="o">-</span><span class="mi">7</span><span class="p">,</span> <span class="mi">7</span><span class="p">)</span>
+    <span class="n">deq</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">*</span> <span class="n">s32</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)[:</span> <span class="n">w</span><span class="o">.</span><span class="n">size</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="n">n_bytes</span> <span class="o">=</span> <span class="n">blocks</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">block_size</span> <span class="o">//</span> <span class="mi">2</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">deq</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">n_bytes</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">merge_lora</span><span class="p">(</span>
+    <span class="n">w0</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">mat_b</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">mat_a</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">scale</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return W_0 + scale * (B @ A) with matching dtype."""</span>
+    <span class="n">dt</span> <span class="o">=</span> <span class="n">w0</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">w0</span> <span class="o">+</span> <span class="n">dt</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">mat_b</span> <span class="o">@</span> <span class="n">mat_a</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">w0</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">vocab</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">va</span> <span class="o">=</span> <span class="n">load_harborlog</span><span class="p">()</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">TinyGPT</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">vocab</span><span class="p">),</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">load_checkpoint</span><span class="p">(</span><span class="n">CKPT_PATH</span><span class="p">)</span>
+    <span class="n">orig</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+
+    <span class="n">fp32_bytes</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">param_count</span><span class="p">()</span> <span class="o">*</span> <span class="mi">4</span>
+    <span class="n">fp32_val</span> <span class="o">=</span> <span class="n">eval_split</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">va</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">202</span><span class="p">)</span>
+
+    <span class="n">q_bytes</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">q_params</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">orig</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">v</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">deq</span><span class="p">,</span> <span class="n">nb</span> <span class="o">=</span> <span class="n">quantize_block_4bit</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">block_size</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span>
+            <span class="n">q_params</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">deq</span>
+            <span class="n">q_bytes</span> <span class="o">+=</span> <span class="n">nb</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">q_params</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">q_bytes</span> <span class="o">+=</span> <span class="n">v</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="mi">4</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">params</span> <span class="o">=</span> <span class="n">q_params</span>
+    <span class="n">q_val</span> <span class="o">=</span> <span class="n">eval_split</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">va</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">202</span><span class="p">)</span>
+
+    <span class="c1"># Verify rank-4 LoRA merge equivalence on b0_Wq</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">SEED</span><span class="p">)</span>
+    <span class="n">w0</span> <span class="o">=</span> <span class="n">orig</span><span class="p">[</span><span class="s2">"b0_Wq"</span><span class="p">]</span>
+    <span class="n">mb</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+        <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">,</span> <span class="p">(</span><span class="n">w0</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">4</span><span class="p">)</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">ma</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+        <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="n">w0</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+        <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="n">w0</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="mf">2.0</span>
+    <span class="n">y_split</span> <span class="o">=</span> <span class="n">x</span> <span class="o">@</span> <span class="n">w0</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span> <span class="o">*</span> <span class="p">((</span><span class="n">x</span> <span class="o">@</span> <span class="n">mb</span><span class="p">)</span> <span class="o">@</span> <span class="n">ma</span><span class="p">)</span>
+    <span class="n">w_merged</span> <span class="o">=</span> <span class="n">merge_lora</span><span class="p">(</span><span class="n">w0</span><span class="p">,</span> <span class="n">mb</span><span class="p">,</span> <span class="n">ma</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+    <span class="n">y_merged</span> <span class="o">=</span> <span class="n">x</span> <span class="o">@</span> <span class="n">w_merged</span>
+    <span class="n">err</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">y_split</span> <span class="o">-</span> <span class="n">y_merged</span><span class="p">)))</span>
+
+<span class="c1"># ... (18 more lines — see full runnable file: companion/solutions/ch08/ex08_block_quant_solution.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>FP32: 210,572 B | val=0.6028
+Blk4: 32,720 B (6.44x smaller) | val=0.6767 (+0.0739)
+LoRA merge max error: 1.43e-06
+ALL EXERCISE 8 CHECKS PASSED.
+</code></pre></div>
+
+<h2 id="chapter-9-from-base-predictors-to-thinking-models-post-training-and-test-time-compute">Chapter 9: From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</h2>
+<h3 id="exercise-9-grpo-group-advantage-solution-solutionsch09ex09_grpo_group_advantage_solutionpy">Exercise 9 — Grpo Group Advantage Solution (<code>solutions/ch09/ex09_grpo_group_advantage_solution.py</code>)</h3>
+<p>Exercise 9 solution: GRPO advantages &amp; Best-of-N reranking.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">COMP_ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">COMP_ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch06.train_and_sample</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">CKPT_PATH</span><span class="p">,</span>
+    <span class="n">TinyGPT</span><span class="p">,</span>
+    <span class="n">load_harborlog</span><span class="p">,</span>
+    <span class="n">main</span> <span class="k">as</span> <span class="n">train_ch06_main</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch09.post_training_and_test_time</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">sample_rollouts_batch</span><span class="p">,</span>
+    <span class="n">verify_dispatch</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">SEED</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"COMPANION_SEED"</span><span class="p">,</span> <span class="s2">"42"</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_grpo_advantages</span><span class="p">(</span>
+    <span class="n">rewards</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-8</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return critic-free group-relative advantages."""</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rewards</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">mean_r</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+    <span class="n">std_r</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">std</span><span class="p">())</span>
+    <span class="k">if</span> <span class="n">std_r</span> <span class="o">&lt;</span> <span class="n">eps</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">r</span> <span class="o">-</span> <span class="n">mean_r</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">std_r</span> <span class="o">+</span> <span class="n">eps</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">best_of_n_rerank</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Score N candidates with verify_dispatch; pick best."""</span>
+    <span class="n">scores</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">verify_dispatch</span><span class="p">(</span><span class="n">c</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
+    <span class="n">best_idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">scores</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">candidates</span><span class="p">[</span><span class="n">best_idx</span><span class="p">],</span> <span class="n">scores</span><span class="p">[</span><span class="n">best_idx</span><span class="p">],</span> <span class="n">scores</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">CKPT_PATH</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="n">train_ch06_main</span><span class="p">()</span>
+
+    <span class="n">toy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">])</span>
+    <span class="n">adv</span> <span class="o">=</span> <span class="n">compute_grpo_advantages</span><span class="p">(</span><span class="n">toy</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Toy GRPO advantages:"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">adv</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">adv</span><span class="p">,</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">],</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">)</span>
+
+    <span class="n">flat</span> <span class="o">=</span> <span class="n">compute_grpo_advantages</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">])</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Zero-variance advantages:"</span><span class="p">,</span> <span class="n">flat</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">flat</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">])</span>
+
+    <span class="n">vocab</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">load_harborlog</span><span class="p">()</span>
+    <span class="n">stoi</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">vocab</span><span class="p">)}</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">TinyGPT</span><span class="p">(</span>
+        <span class="n">vocab_size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">vocab</span><span class="p">),</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span>
+    <span class="p">)</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">load_checkpoint</span><span class="p">(</span><span class="n">CKPT_PATH</span><span class="p">)</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">SEED</span><span class="p">)</span>
+
+    <span class="n">prompt</span> <span class="o">=</span> <span class="s2">"[06:15] NORTH PIER | "</span>
+    <span class="n">comps</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">sample_rollouts_batch</span><span class="p">(</span>
+        <span class="n">model</span><span class="p">,</span> <span class="n">vocab</span><span class="p">,</span> <span class="n">stoi</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">n_rollouts</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">,</span>
+        <span class="n">max_chars</span><span class="o">=</span><span class="mi">54</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.90</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">best_txt</span><span class="p">,</span> <span class="n">best_r</span><span class="p">,</span> <span class="n">scores</span> <span class="o">=</span> <span class="n">best_of_n_rerank</span><span class="p">(</span><span class="n">comps</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Candidate rewards (N=8):"</span><span class="p">,</span> <span class="n">scores</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Selected (reward=</span><span class="si">{</span><span class="n">best_r</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">best_txt</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Toy GRPO advantages: [1.0, -1.0, 1.0, -1.0]
+Zero-variance advantages: [0.0, 0.0, 0.0, 0.0]
+Candidate rewards (N=8): [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+Selected (reward=1.0): south wind 12 kt | dense fog | Mei-Ling Zhou:
+</code></pre></div>
+<nav class="chapter-nav"><a href="ch09.html">&larr; From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a><a href="glossary.html">Glossary &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

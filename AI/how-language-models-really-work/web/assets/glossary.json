@@ -1,0 +1,207 @@
+[
+  {
+    "term": "Attention weights",
+    "slug": "term-attention-weights",
+    "definition": "The post-softmax normalized percentages (summing to 1.0 per row) that decide how much of each earlier token's Value vector gets blended into the current token's output."
+  },
+  {
+    "term": "Autoregressive prediction",
+    "slug": "term-autoregressive-prediction",
+    "definition": "Generating a sequence one step at a time by predicting the next symbol from all previous symbols and feeding each chosen symbol back as input for the next step."
+  },
+  {
+    "term": "Backpropagation",
+    "slug": "term-backpropagation",
+    "definition": "The step-by-step backward pass that multiplies local sensitivities from the final loss back through every operation to compute gradients for all weights in one sweep."
+  },
+  {
+    "term": "Byte-Pair Encoding (BPE)",
+    "slug": "term-byte-pair-encoding-bpe",
+    "definition": "A data-driven tokenization algorithm that starts with raw characters or bytes and repeatedly merges the most frequent adjacent pairs into a fixed-size vocabulary of subword tokens."
+  },
+  {
+    "term": "Causal mask",
+    "slug": "term-causal-mask",
+    "definition": "An upper-triangular mask that sets attention scores for future positions to negative infinity before softmax so a token at position t can only attend to positions 0 through t."
+  },
+  {
+    "term": "Chain-of-thought faithfulness",
+    "slug": "term-chain-of-thought-faithfulness",
+    "definition": "The degree to which a reasoning model's visible chain-of-thought accurately reflects the internal computations that actually produced its final answer, rather than post-hoc rationalization."
+  },
+  {
+    "term": "Context window",
+    "slug": "term-context-window",
+    "definition": "The maximum number of prompt and generated tokens a transformer can process in a single forward pass, bounded by attention compute and memory degradation over long spans."
+  },
+  {
+    "term": "Cross-entropy loss",
+    "slug": "term-cross-entropy-loss",
+    "definition": "A surprise-based error score measuring how poorly a model's predicted probabilities match the actual next token, penalizing confident wrong guesses steeply via the negative logarithm of the true token's probability."
+  },
+  {
+    "term": "Embedding",
+    "slug": "term-embedding",
+    "definition": "A fixed-length list of floating-point numbers (coordinates) assigned to a token so that tokens used in similar contexts land near each other in numeric space."
+  },
+  {
+    "term": "Feed-forward network (MLP)",
+    "slug": "term-feed-forward-network-mlp",
+    "definition": "The position-wise two-layer neural subblock inside every transformer layer that expands, nonlinearly filters, and projects each token vector independently to store and transform learned patterns."
+  },
+  {
+    "term": "Gradient",
+    "slug": "term-gradient",
+    "definition": "The local slope of the loss with respect to each model weight, telling you which direction points uphill and how steeply nudging that weight changes the error."
+  },
+  {
+    "term": "Group Relative Policy Optimization (GRPO)",
+    "slug": "term-group-relative-policy-optimization-grpo",
+    "definition": "A critic-free reinforcement learning algorithm that generates a group of candidate completions per prompt, scores them with verifiable rewards, and updates the model relative to the group's average score."
+  },
+  {
+    "term": "Hallucination",
+    "slug": "term-hallucination",
+    "definition": "A fluent, confident-sounding falsehood generated when a next-token predictor extrapolates plausible statistical patterns on rare or unverified facts instead of abstaining."
+  },
+  {
+    "term": "Internal world model",
+    "slug": "term-internal-world-model",
+    "definition": "Structured internal representations and computational circuits—such as board states, syntactic trees, or look-ahead rhyme targets—that emerge inside transformer weights strictly from next-token prediction."
+  },
+  {
+    "term": "Knowledge distillation",
+    "slug": "term-knowledge-distillation",
+    "definition": "Training a compact student model to imitate the output distributions or reasoning traces of a larger teacher model, transferring capability at a fraction of serving cost."
+  },
+  {
+    "term": "KV cache",
+    "slug": "term-kv-cache",
+    "definition": "A runtime memory buffer that stores previously computed Key and Value vectors across decoding steps so generating each new token avoids recomputing the entire prompt from scratch."
+  },
+  {
+    "term": "LayerNorm",
+    "slug": "term-layernorm",
+    "definition": "A normalization step that rescales each token's feature vector to stable mean and variance before entering attention or MLP sublayers, keeping activations and gradients well behaved across depth."
+  },
+  {
+    "term": "Learning rate",
+    "slug": "term-learning-rate",
+    "definition": "A scalar step-size multiplier controlling how far weights move downhill along the negative gradient on each training update; too small stalls learning and too large causes divergence."
+  },
+  {
+    "term": "Logit",
+    "slug": "term-logit",
+    "definition": "An unnormalized raw score produced by a model for each vocabulary token before softmax converts those scores into probabilities."
+  },
+  {
+    "term": "Low-Rank Adaptation (LoRA)",
+    "slug": "term-low-rank-adaptation-lora",
+    "definition": "A parameter-efficient fine-tuning technique that freezes base model weights and trains two tiny low-rank matrices whose product supplies the task update and can merge back with zero inference overhead."
+  },
+  {
+    "term": "Mixture-of-Experts (MoE)",
+    "slug": "term-mixture-of-experts-moe",
+    "definition": "A sparse transformer architecture containing many parallel feed-forward expert networks where a learned router activates only a small subset of experts per token, separating total memory from per-token compute."
+  },
+  {
+    "term": "Multi-head attention",
+    "slug": "term-multi-head-attention",
+    "definition": "Running several smaller self-attention heads in parallel on separate subspaces of the embedding so the layer can simultaneously track different relationships such as syntax, punctuation, and recent entities."
+  },
+  {
+    "term": "N-gram model",
+    "slug": "term-n-gram-model",
+    "definition": "A statistical language model that estimates the probability of the next character or word by counting how often every short fixed-length history of n-1 symbols appeared in training text."
+  },
+  {
+    "term": "Overfitting",
+    "slug": "term-overfitting",
+    "definition": "A failure mode where a model memorizes quirks of its training text—driving training loss down while validation loss climbs on unseen text."
+  },
+  {
+    "term": "Preference alignment (RLHF/DPO)",
+    "slug": "term-preference-alignment-rlhf-dpo",
+    "definition": "Post-training methods such as RLHF and Direct Preference Optimization (DPO) that steer a model toward human-preferred helpful, calibrated responses by comparing winning and losing completions."
+  },
+  {
+    "term": "Probability distribution",
+    "slug": "term-probability-distribution",
+    "definition": "A list of non-negative numbers assigned to every possible next choice that sum to 1.0 (100%), showing the model's relative odds for each candidate."
+  },
+  {
+    "term": "Quantization",
+    "slug": "term-quantization",
+    "definition": "Storing model weights or activations in lower-precision numeric formats (such as FP8, INT8, 4-bit GGUF/AWQ/GPTQ, or block-microscaled MXFP4) to slash memory footprint and accelerate inference."
+  },
+  {
+    "term": "Query-Key-Value (QKV)",
+    "slug": "term-query-key-value-qkv",
+    "definition": "Three learned linear projections of each token's vector—Query (what this position looks for), Key (what each position advertises), and Value (the payload blended when matched)."
+  },
+  {
+    "term": "Residual connection",
+    "slug": "term-residual-connection",
+    "definition": "An additive shortcut path (x + sublayer(x)) that lets information and backward gradients flow directly across stacked transformer layers without vanishing."
+  },
+  {
+    "term": "Rotary Position Embedding (RoPE)",
+    "slug": "term-rotary-position-embedding-rope",
+    "definition": "A positional encoding method that rotates pairs of Query and Key coordinates by angles proportional to token position so their dot product depends naturally on the relative distance between tokens."
+  },
+  {
+    "term": "Scaling law",
+    "slug": "term-scaling-law",
+    "definition": "An empirical power-law relationship linking pretraining loss to model parameter count, training token volume, and compute budget—revealing how to balance model size against data and inference cost."
+  },
+  {
+    "term": "Self-attention",
+    "slug": "term-self-attention",
+    "definition": "A mechanism that lets every token in a sequence compare itself against earlier tokens and blend their information using learned similarity scores rather than fixed positional rules."
+  },
+  {
+    "term": "SLM-first routing",
+    "slug": "term-slm-first-routing",
+    "definition": "A production serving pattern that handles routine structured prompts on fast Small Language Models (SLMs) and escalates only complex, ambiguous requests to larger frontier or reasoning models."
+  },
+  {
+    "term": "Softmax",
+    "slug": "term-softmax",
+    "definition": "A mathematical function that exponentiates raw logits and divides by their sum, turning any list of positive or negative scores into a valid probability distribution summing to 1.0."
+  },
+  {
+    "term": "Sparsity",
+    "slug": "term-sparsity",
+    "definition": "The rapid collapse of reliable counts in n-gram tables as context length grows, leaving almost every possible sequence of words or characters with zero observations in the training data."
+  },
+  {
+    "term": "Supervised fine-tuning (SFT)",
+    "slug": "term-supervised-fine-tuning-sft",
+    "definition": "Post-training a base next-token model on curated prompt-and-response demonstrations so it learns conversational structure, instruction following, and tool-use formatting."
+  },
+  {
+    "term": "Temperature",
+    "slug": "term-temperature",
+    "definition": "A positive divisor applied to raw logits right before softmax during decoding: lower values sharpen probabilities toward the top token, while higher values flatten odds toward uniform randomness."
+  },
+  {
+    "term": "Test-time compute",
+    "slug": "term-test-time-compute",
+    "definition": "Extra inference-time tokens and computation—such as multi-step scratchpad verification, backtracking, or search—spent after a prompt arrives to improve accuracy on hard problems without changing model weights."
+  },
+  {
+    "term": "Token",
+    "slug": "term-token",
+    "definition": "The basic discrete piece of text—such as a character, subword chunk, or common word—mapped to an integer ID before a language model processes it."
+  },
+  {
+    "term": "Top-k sampling",
+    "slug": "term-top-k-sampling",
+    "definition": "A decoding filter that keeps only the k highest-scoring vocabulary tokens and zeroes out the rest before drawing the next token at random."
+  },
+  {
+    "term": "Top-p (nucleus) sampling",
+    "slug": "term-top-p-nucleus-sampling",
+    "definition": "A dynamic decoding filter that keeps the smallest set of top-ranked tokens whose cumulative probability reaches threshold p, adapting candidate count to model certainty."
+  }
+]

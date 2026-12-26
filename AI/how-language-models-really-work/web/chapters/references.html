@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Further Reading &amp; References — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html" class="active">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="references"><h1 id="further-reading-sources">Further Reading &amp; Sources</h1>
+<p>The following primary articles, technical papers, and documented cases ground the concepts, benchmarks, and real-world failure analyses explored throughout this book.</p>
+<h2 id="transformer-foundations-from-scratch-implementations">Transformer Foundations &amp; From-Scratch Implementations</h2>
+<ul>
+<li id="ref-01" role="doc-biblioentry"><strong>[1]</strong> Alammar, J. (2019). <a href="https://jalammar.github.io/illustrated-gpt2/">The Illustrated GPT-2 (Visualizing Transformer Language Models)</a>. Visual walkthrough of decoder-only transformers, masked self-attention, and autoregressive next-token generation.</li>
+<li id="ref-02" role="doc-biblioentry"><strong>[2]</strong> Mody, J. (2023). <a href="https://jaykmody.com/blog/gpt-from-scratch/">picoGPT: GPT in 60 Lines of NumPy</a>. Minimalist NumPy implementation of GPT-2 inference demonstrating embeddings, LayerNorm, causal multi-head attention, and MLP blocks without deep-learning frameworks.</li>
+</ul>
+<h2 id="mechanistic-interpretability-scaling-laws-efficient-adaptation">Mechanistic Interpretability, Scaling Laws &amp; Efficient Adaptation</h2>
+<ul>
+<li id="ref-03" role="doc-biblioentry"><strong>[3]</strong> Anthropic, Transformer Circuits Thread (2025). <a href="https://transformer-circuits.pub/2025/attribution-graphs/biology.html">On the Biology of a Large Language Model</a>. Attribution-graph analysis of Claude 3.5 Haiku uncovering multi-step look-ahead planning, hallucination circuits, and unfaithful post-hoc chain-of-thought rationalizations.</li>
+<li id="ref-04" role="doc-biblioentry"><strong>[4]</strong> Manzoni (2026). <a href="https://arxiv.org/abs/2603.24044">MoE-Sieve: Routing-Guided LoRA for Efficient MoE Fine-Tuning</a>. Shows how skewed Mixture-of-Experts routing enables selective LoRA adaptation on the top 25% of experts per layer with sharp reductions in parameters and training time.</li>
+<li id="ref-05" role="doc-biblioentry"><strong>[5]</strong> Roberts et al. (2026). <a href="https://arxiv.org/abs/2604.01411">Test-Time Scaling Makes Overtraining Compute-Optimal (T^2 Scaling)</a>. Introduces Train-to-Test scaling laws unifying pretraining compute and multi-sample inference compute, proving why smaller overtrained base models outperform larger Chinchilla-optimal models under test-time scaling.</li>
+</ul>
+<h2 id="decoding-reproducibility-real-world-reliability">Decoding, Reproducibility &amp; Real-World Reliability</h2>
+<ul>
+<li id="ref-06" role="doc-biblioentry"><strong>[6]</strong> Thinking Machines Lab (2025). <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">Defeating Nondeterminism in LLM Inference</a>. Explains why setting temperature to zero does not guarantee bitwise reproducibility in batched GPU inference and how batch-invariant kernels restore determinism.</li>
+<li id="ref-07" role="doc-biblioentry"><strong>[7]</strong> Renze, M., &amp; Guven, E. (2024). <a href="https://arxiv.org/abs/2402.05201">The Effect of Sampling Temperature on Problem Solving in Large Language Models</a>. Empirical evaluation across nine language models showing no statistically significant problem-solving gain from varying temperature between 0.0 and 1.0.</li>
+<li id="ref-08" role="doc-biblioentry"><strong>[8]</strong> Civil Resolution Tribunal of British Columbia (2024). <a href="https://en.wikipedia.org/wiki/Moffatt_v._Air_Canada">Moffatt v. Air Canada (2024 BCCRT 149)</a>. Landmark consumer-liability ruling holding Air Canada responsible for negligent misrepresentation after its support chatbot hallucinated a nonexistent bereavement discount policy.</li>
+</ul>
+<nav class="chapter-nav"><a href="glossary.html">&larr; Glossary</a><span>End of Book</span></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

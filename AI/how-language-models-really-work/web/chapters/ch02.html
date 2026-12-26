@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Tokens, Subwords, and Coordinates of Meaning — How Language Models Really Work</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">How Language Models Really Work</a></div>
+<div class="book-subtitle">Build a Tiny GPT from Scratch and Understand the Giants</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Turning Text into Learnable Numbers</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Prediction Games and Why Counting Hits a Wall</a></li>
+<li><a href="../chapters/ch02.html" class="active">Tokens, Subwords, and Coordinates of Meaning</a></li>
+<li><a href="../chapters/ch03.html">Slopes, Loss, and Learning by Hand</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Building and Training a Tiny GPT in Pure NumPy</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Self-Attention as Soft Lookup</a></li>
+<li><a href="../chapters/ch05.html">Inside the Transformer Block and Tracking Word Order</a></li>
+<li><a href="../chapters/ch06.html">Training, Generalization, and the Truth About Sampling</a></li>
+</ul>
+<div class="toc-part">Part 3: Understanding the Giants: Scale, Truth, Efficiency, and Reasoning</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Scaling Laws, Hallucinations, and Context Memory</a></li>
+<li><a href="../chapters/ch08.html">Making Giants Small and Fast: Quantization, LoRA, MoE, and SLM-First Routing</a></li>
+<li><a href="../chapters/ch09.html">From Base Predictors to Thinking Models: Post-Training and Test-Time Compute</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~26 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/how-language-models-really-work-build-a-tiny-gpt-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch02"><div class="chapter-kicker">Part 1 · Chapter 2<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="tokens-subwords-and-coordinates-of-meaning">Tokens, Subwords, and Coordinates of Meaning</h1>
+<div class="chapter-meta">Estimated reading time: ~26 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>See why subword Byte-Pair Encoding balances vocabulary size against sequence length, and why it hides individual letters inside common words.</li>
+<li>Hand-trace BPE merges, run a pure-Python BPE trainer on <code>harborlog.txt</code>, and wire up a pure-NumPy embedding table.</li>
+<li>Learn why raw integer token IDs break arithmetic, and how dense coordinate vectors multiply into raw output scores called logits.</li>
+</ul></div></aside>
+
+<p>Ask a modern chat model to write a SQL query, and it delivers clean code in 3 seconds. Ask that same model to count the letter <code>r</code> in <code>strawberry</code>, and it has famously answered “2” instead of 3. The mistake looks absurd until you peek behind the chat box. The model never saw the 10 letters <code>s-t-r-a-w-b-e-r-r-y</code> at all.</p>
+<p>In Chapter 1, you saw how <a class="glossary-term" href="glossary.html#term-autoregressive-prediction" data-term="Autoregressive prediction" data-def="Generating a sequence one step at a time by predicting the next symbol from all previous symbols and feeding each chosen symbol back as input for the next step.">autoregressive prediction</a> works <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. A model reads past symbols, outputs a <a class="glossary-term" href="glossary.html#term-probability-distribution" data-term="Probability distribution" data-def="A list of non-negative numbers assigned to every possible next choice that sum to 1.0 (100%), showing the model&#x27;s relative odds for each candidate.">probability distribution</a> over what comes next, picks one symbol, and feeds it right back in. Our harbor tally notebook counted raw letters one by one. Production models can’t afford to read one letter at a time, and the shortcut they use before any neural math begins explains the whole mystery.</p>
+<h2 id="sec-strawberry-mystery">2.1 Why Giant Models Struggle to Count Letters in Strawberry</h2>
+<p>Say Tomas Novak opens <code>harborlog.txt</code> and checks line 6: <code>strawberry-red beacon checked on east breakwater.</code> Your eyes spot 10 letters and 3 <code>r</code>s in <code>strawberry</code> right away. A large language model receives something completely different.</p>
+<p>Before a single neural weight runs on your prompt, a separate prep step slices your text into chunks and swaps each chunk for an integer ID. Each discrete piece—a single letter, a common cluster of letters, or a whole word—is called a <strong><a class="glossary-term" href="glossary.html#term-token" data-term="Token" data-def="The basic discrete piece of text—such as a character, subword chunk, or common word—mapped to an integer ID before a language model processes it.">token</a></strong>. When a standard tokenizer reads <code>strawberry</code>, it doesn’t hand the model 10 letter IDs. Instead, it splits the word into two or three subword pieces, such as <code>straw</code> plus <code>berry</code>.</p>
+<p>Once those pieces turn into opaque IDs, say <code>[41, 88]</code>, the raw spelling disappears from view. Counting the <code>r</code>s in <code>strawberry</code> isn’t a visual scan of 10 letters anymore. The model has to rely on patterns it learned during training about what letters sit inside ID <code>41</code> and ID <code>88</code>. When you ask it to reverse a word or check a rhyme, it’s working through that same frosted glass.</p>
+<p>Why would engineers blind a giant model to individual letters? The reason comes down to a sharp trade-off between vocabulary size and sequence length.</p>
+<p>At one extreme, you can use a <em>character-level</em> vocabulary. Every letter, digit, space, and symbol in your corpus gets an ID. A corpus-derived table stays tiny (50 to 100 entries) and spells typos made from known characters. Yet it fails (<code>KeyError</code> or <code>&lt;UNK&gt;</code>) on unseen accents, symbols, or emojis.</p>
+<p>A raw 256-entry <em>byte-level</em> table prevents <code>&lt;UNK&gt;</code> failures on any UTF-8 text, though non-ASCII characters expand into 2 to 4 byte tokens. Either way, sequences grow long. A 200-word report balloons past 1,000 tokens, burning far more compute later on.</p>
+<p>At the other extreme, try <em>whole-word</em> tokenization. Every distinct word gets one ID, keeping a 200-word report near 200 tokens. The vocabulary, though, explodes past hundreds of thousands of entries. Worse, <code>tide</code>, <code>tides</code>, <code>tidewater</code>, and <code>tidewter</code> look unrelated, or drop into a generic <code>&lt;UNK&gt;</code> (“unknown”) bucket. You hit the same <a class="glossary-term" href="glossary.html#term-sparsity" data-term="Sparsity" data-def="The rapid collapse of reliable counts in n-gram tables as context length grows, leaving almost every possible sequence of words or characters with zero observations in the training data.">sparsity</a> wall from Chapter 1.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Dimension</th>
+<th scope="col" style="text-align: left;">Character / Byte-Level</th>
+<th scope="col" style="text-align: left;">Whole-Word</th>
+<th scope="col" style="text-align: left;">Subword BPE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Vocabulary size</td>
+<td style="text-align: left;">Tiny (~50–100 corpus chars, or 256 raw bytes)</td>
+<td style="text-align: left;">Huge (hundreds of thousands+)</td>
+<td style="text-align: left;">Balanced (50k–200k entries)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Sequence length</td>
+<td style="text-align: left;">Very long (1/char, or 1–4/Unicode char for bytes)</td>
+<td style="text-align: left;">Short (~1 token per word)</td>
+<td style="text-align: left;">Compact (~1.33 tokens/word in English prose)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Unseen words &amp; typos</td>
+<td style="text-align: left;">Corpus chars fail on unseen Unicode; 256 bytes have zero <code>&lt;UNK&gt;</code></td>
+<td style="text-align: left;">Fails or drops to <code>&lt;UNK&gt;</code></td>
+<td style="text-align: left;">Splits cleanly into known subwords or raw bytes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Letter-level visibility</td>
+<td style="text-align: left;">Full for ASCII (byte-level splits multi-byte chars)</td>
+<td style="text-align: left;">Blind inside whole words</td>
+<td style="text-align: left;">Partially blind inside merged chunks</td>
+</tr>
+</tbody>
+</table></div>
+<p>To escape both traps, modern models use <strong>Byte-Pair Encoding (BPE)</strong>. This data-driven method starts from raw bytes and repeatedly merges the most frequent adjacent pairs into a fixed subword vocabulary.</p>
+<p>Think of BPE like a grocery store that uses <em>pre-packed meal-kit barcodes</em>. Staples that shoppers buy every day (like <code>harbor</code>, <code>wind</code>, or <code>the</code>) get a single barcode. Compound or rarer words split into standard combo packs: <code>strawberry</code> scans as <code>straw</code> plus <code>berry</code>, and <code>tidewater</code> scans as <code>tide</code> plus <code>water</code>. If a shopper types a strange typo or serial number, the scanner doesn’t crash. It falls back to scanning individual ingredient barcodes, right down to raw bytes.</p>
+<p>That middle ground reveals a core fact: compression starts before the neural network even runs. In Chapter 1, we compared a bulky harbor tally notebook against a meteorologist’s compressed weather sense. BPE runs the first compression pass on raw text by packing frequent runs of bytes into reusable IDs.</p>
+<p>That trade-off explains why production vocabularies keep growing. OpenAI’s GPT-2 tokenizer (<code>r50k_base</code>) used 50,257 tokens. GPT-4’s <code>cl100k_base</code> doubled that table to 100,277 tokens, and <code>o200k_base</code> (used in GPT-4o, o1, and o3) doubled it again to 200,019 tokens.<sup class="fn-ref" id="fnref-ch02-tokens-subwords-and-coordinates-of-m-1"><a href="#fn-ch02-tokens-subwords-and-coordinates-of-m-1" role="doc-noteref">1</a></sup> Bigger tables add rows to the input and output weights, yet pack more text into each token slot. That shrinks sequence length and speeds up text generation. It also helps non-English scripts that used to pay a steep multi-token tax per character.</p>
+<p>Even with 200,000 tokens, not all text packs the same way. In standard English prose, 1 token averages about 0.75 words (roughly 1.33 tokens per word, or 4.0 to 4.5 bytes per token). Switch to source code or JSON, and packing drops to 3.0 to 3.5 bytes per token, often taking 2 to 3 tokens per word.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · English Prose (~4.0–4.5 bytes/token)</div><p>Common words like <code>harbor</code> or <code>weather</code> match full subword merges and often take one token each. Plain English reads in roughly 1.33 tokens per word, stretching your prompt budget and API spend further.</p></div><div class="compare-col compare-right"><div class="compare-title">B · Source Code &amp; JSON (~3.0–3.5 bytes/token)</div><p>Brackets, quotes, indentation spaces, <code>snake_case</code>, and <code>camelCase</code> names rarely match prose chunks. A payload like <code>{"buoy_id": 8, "tide_m": 2.4}</code> fractures into punctuation and short fragments, burning 2 to 3 tokens per word.</p></div></div>
+
+<p>Token boundaries also cause three everyday quirks when you build with language models. Ask a model to reverse a word or count characters in a password, and BPE hides the raw letters behind chunks. Adding two 9-digit numbers without spacing is doubly hard. BPE scrambles place values into uneven chunks. Left-to-right single-pass prediction also can’t carry digits right-to-left without intermediate scratchpad tokens (covered in Chapter 9). Non-English scripts can split into extra tokens per word too, making identical prompts slower and costlier across languages.</p>
+<p>If a model can’t even see the individual letters inside a common word, what exactly is it reading when you paste a paragraph into the prompt box?</p>
+<h2 id="sec-bpe-from-scratch">2.2 Building Byte-Pair Encoding From Scratch</h2>
+<p>How does a tokenizer decide which chunks of letters earn their own token ID? Nobody hand-writes 200,000 subword rules. Instead, a short greedy loop scans a training corpus and counts every adjacent symbol pair. It fuses the top pair into a new ID and repeats until the table hits its target size.</p>
+<p>Before writing Python, let’s trace 4 BPE merge steps by hand on a 28-byte HarborLog phrase: <code>foghorn horn log fog fog fog</code>. We’ll mark each space (ASCII byte <code>32</code>) with a middle dot <code>·</code>. Starting from raw UTF-8 bytes (<code>0</code> through <code>255</code>), every character starts as its own token, giving 28 tokens total.</p>
+<ol>
+<li>Merge 1 (<code>ID 256</code>): Count every adjacent pair in <code>f o g h o r n · h o r n · l o g · f o g · f o g · f o g</code>. The pair <code>(o, g)</code> appears 5 times (in <code>foghorn</code>, <code>log</code>, and all three <code>fog</code>s), beating <code>(f, o)</code> at 4. Swap every <code>(o, g)</code> for <code>256</code> (<code>og</code>). Length drops from 28 to 23 tokens: <code>f og h o r n · h o r n · l og · f og · f og · f og</code>.</li>
+<li>Merge 2 (<code>ID 257</code>): Recount pairs. Now <code>(f, og)</code> appears 4 times, beating <code>(og, ·)</code> at 3. Fuse <code>(f, og)</code> into <code>257</code> (<code>fog</code>). Length drops from 23 to 19 tokens: <code>fog h o r n · h o r n · l og · fog · fog · fog</code>.</li>
+<li>Merge 3 (<code>ID 258</code>): Recount again. The pair <code>(·, fog)</code> appears 3 times, beating five pairs tied at 2—including <code>(h, o)</code>, <code>(n, ·)</code>, and <code>(fog, ·)</code>. Fuse <code>(·, fog)</code> into <code>258</code> (<code>·fog</code>). Length drops from 19 to 16 tokens: <code>fog h o r n · h o r n · l og ·fog ·fog ·fog</code>.</li>
+<li>Merge 4 (<code>ID 259</code>): Five pairs tie at count 2: <code>(h, o)</code>, <code>(o, r)</code>, <code>(r, n)</code>, <code>(n, ·)</code>, and <code>(·fog, ·fog)</code>. Our tie-breaker picks the lowest byte IDs, so <code>(h, o)</code> = <code>(104, 111)</code> beats <code>(n, ·)</code> = <code>(110, 32)</code> and merges into <code>259</code> (<code>ho</code>). Length drops from 16 to 14 tokens: <code>['fog', 'ho', 'r', 'n', ' ', 'ho', 'r', 'n', ' ', 'l', 'og', ' fog', ' fog', ' fog']</code>.</li>
+</ol>
+<p>Notice one subtle counting detail in Step 4: <code>(·fog, ·fog)</code> scores 2 because <code>count_pairs</code> counts overlapping neighbors across <code>·fog ·fog ·fog</code>, even though non-overlapping <code>merge_pair</code> would only fuse one pair. Four merges cut our 28-byte string in half. Look at Merge 3 (<code>·fog</code>): BPE glued the leading space straight onto <code>fog</code>. That small twist explains a quirk that catches many builders off guard. In real BPE tokenizers, <code>"fog"</code> at the start of a line and <code>" fog"</code> inside a sentence get two totally different token IDs.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Trace Three BPE Merges</div><div class="callout-body"><p>Work through 3 BPE merges by hand on the 16-byte phrase <code>foggy harbor fog</code> (using UTF-8 bytes <code>0</code>–<code>255</code> and breaking ties by lowest byte-pair tuple). What are the three new tokens (<code>256</code>, <code>257</code>, <code>258</code>), and what is the final 11-token ID list?</p>
+<p>::: {.hint title="Show Hint &amp; Check"}
+Start from the 16 raw bytes <code>[102, 111, 103, 103, 121, 32, 104, 97, 114, 98, 111, 114, 32, 102, 111, 103]</code>. In Merge 1, <code>(f, o)</code> = <code>(102, 111)</code> ties <code>(o, g)</code> at count 2. The lowest first byte <code>102</code> wins, creating <code>256</code> (<code>'fo'</code>) and cutting length from 16 to 14. In Merge 2, <code>(fo, g)</code> = <code>(256, 103)</code> appears twice and wins outright, creating <code>257</code> (<code>'fog'</code>) and cutting length to 12.</p>
+<p>In Merge 3, every remaining pair appears only once. Breaking the tie by lowest byte tuple picks <code>(' ', 'h')</code> = <code>(32, 104)</code>, creating <code>258</code> (<code>' h'</code>) and dropping length to 11. The final pieces are <code>['fog', 'g', 'y', ' h', 'a', 'r', 'b', 'o', 'r', ' ', 'fog']</code>, with IDs <code>[257, 103, 121, 258, 97, 114, 98, 111, 114, 32, 257]</code>. Real trainers stop once top pair frequency falls to 1 so they don’t memorize one-off noise.</p></div></aside>
+
+<p>:::</p>
+<p>Turning our hand trace into working Python takes about 50 lines. You count adjacent pairs, merge the top pair left-to-right without overlap, and save each rule so you can replay it on new text later. Here is <code>train_bpe</code> and <code>encode_bpe</code> from <code>companion/ch02/bpe_and_embeddings.py</code>:</p>
+<p><strong>Listing 2.1 — <code>ch02/bpe_and_embeddings.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_bpe</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">num_merges</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">120</span><span class="p">,</span>
+    <span class="n">pretokenize</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Train byte-level BPE and log token counts per merge."""</span>
+    <span class="n">pieces</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">WORD_SPLIT_RE</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">pretokenize</span> <span class="k">else</span> <span class="p">[</span><span class="n">text</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">chunks</span> <span class="o">=</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">pieces</span><span class="p">]</span>
+    <span class="n">vocab</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">([</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">256</span><span class="p">)}</span>
+    <span class="n">merges</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">lengths</span> <span class="o">=</span> <span class="p">[</span><span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">)]</span>
+
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_merges</span><span class="p">):</span>
+        <span class="n">counts</span> <span class="o">=</span> <span class="n">count_pairs</span><span class="p">(</span><span class="n">chunks</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">counts</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
+            <span class="n">counts</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span>
+            <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="p">(</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="o">-</span><span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="o">-</span><span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]),</span>
+        <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">new_id</span> <span class="o">=</span> <span class="mi">256</span> <span class="o">+</span> <span class="n">step</span>
+        <span class="n">chunks</span> <span class="o">=</span> <span class="n">merge_pair</span><span class="p">(</span><span class="n">chunks</span><span class="p">,</span> <span class="n">best</span><span class="p">,</span> <span class="n">new_id</span><span class="p">)</span>
+        <span class="n">merges</span><span class="p">[</span><span class="n">best</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_id</span>
+        <span class="n">vocab</span><span class="p">[</span><span class="n">new_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">vocab</span><span class="p">[</span><span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">+</span> <span class="n">vocab</span><span class="p">[</span><span class="n">best</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span>
+        <span class="n">lengths</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">merges</span><span class="p">,</span> <span class="n">vocab</span><span class="p">,</span> <span class="n">lengths</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">encode_bpe</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">merges</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">int</span><span class="p">],</span>
+    <span class="n">pretokenize</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Encode UTF-8 text by replaying learned BPE merges."""</span>
+    <span class="n">pieces</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">WORD_SPLIT_RE</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">pretokenize</span> <span class="k">else</span> <span class="p">[</span><span class="n">text</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">ids_out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">piece</span> <span class="ow">in</span> <span class="n">pieces</span><span class="p">:</span>
+        <span class="n">seq</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">piece</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
+        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">seq</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">pairs</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">seq</span><span class="p">[</span><span class="mi">1</span><span class="p">:]))</span>
+            <span class="n">best</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
+                <span class="n">pairs</span><span class="p">,</span>
+                <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">merges</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">)),</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">best</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">merges</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">seq</span> <span class="o">=</span> <span class="n">merge_pair</span><span class="p">([</span><span class="n">seq</span><span class="p">],</span> <span class="n">best</span><span class="p">,</span> <span class="n">merges</span><span class="p">[</span><span class="n">best</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
+
+<p>When Tomas runs this naive prototype on all 71,041 characters of <code>harborlog.txt</code> (<code>pretokenize=False</code>, 120 merges), the headline count looks great. The corpus drops from 71,041 bytes down to 35,139 tokens, packing 2.02 characters per token.</p>
+<p>Then Mei-Ling prints the first five learned merges: <code>' |'</code>, <code>' | '</code>, <code>'ea'</code>, <code>'t '</code>, <code>'in'</code>. A real bug jumps right out. Because the naive loop treats the whole file as one long byte ribbon, it glues trailing letters onto spaces (<code>'t '</code>) and fuses pipe separators into surrounding spaces (<code>' | '</code>). In real text, that bug spawns separate IDs for <code>water.</code>, <code>water,</code>, and <code>water;</code>. One word’s statistics get scattered across unrelated IDs, wasting vocabulary slots on punctuation noise.</p>
+<p>The fix follows the same idea as production GPT-2 and GPT-4 tokenizers: add a <em>pre-tokenization</em> split before counting pairs. Our refactored path (<code>pretokenize=True</code>) uses an ASCII-simplified educational regex (<code>r" ?[A-Za-z]+| ?[0-9]+| ?[^\sA-Za-z0-9]+|\s+"</code>) built for <code>harborlog.txt</code>. On English harbor logs, letters (with an optional leading space), digits, and symbols stay in separate chunks, so merges grow inside words without crossing into commas or pipes.<sup class="fn-ref" id="fnref-ch02-tokens-subwords-and-coordinates-of-m-2"><a href="#fn-ch02-tokens-subwords-and-coordinates-of-m-2" role="doc-noteref">2</a></sup></p>
+<p>Running 120 merges with <code>pretokenize=True</code> shrinks <code>harborlog.txt</code> from 71,041 bytes to 39,097 tokens (1.82 characters per token). The first five merges stay clean: <code>' |'</code>, <code>'ea'</code>, <code>' s'</code>, <code>'in'</code>, <code>' c'</code>. Look at how <code>encode_bpe</code> slices four compound maritime words after 120 merges:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Probe Word</th>
+<th scope="col" style="text-align: left;">Learned Subword Pieces</th>
+<th scope="col" style="text-align: center;" class="num">Token Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>strawberry-red</code></td>
+<td style="text-align: left;"><code>['st', 'raw', 'b', 'erry', '-', 'red']</code></td>
+<td style="text-align: center;" class="num">6</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tidewater</code></td>
+<td style="text-align: left;"><code>['ti', 'de', 'water']</code></td>
+<td style="text-align: center;" class="num">3</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>breakwater</code></td>
+<td style="text-align: left;"><code>['b', 'r', 'eak', 'water']</code></td>
+<td style="text-align: center;" class="num">4</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>lighthouse</code></td>
+<td style="text-align: left;"><code>['l', 'ight', 'hou', 'se']</code></td>
+<td style="text-align: center;" class="num">4</td>
+</tr>
+</tbody>
+</table></div>
+<p>Even at 120 merges, BPE discovers the shared root <code>'water'</code> across both <code>tidewater</code> and <code>breakwater</code>. It also hides the 3 <code>r</code>s of <code>strawberry-red</code> inside merged chunks (<code>raw</code> and <code>erry</code>). The chart below tracks how token count and compression ratio evolve across all 120 merges.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch02-bpe_compression.svg" alt="Two-panel line chart comparing pre-tokenized BPE and naive BPE token counts and characters per token across 0 to 120 merges on harborlog.txt" /><figcaption>Figure 2.2: Pre-tokenized BPE cuts harborlog.txt from 71,041 bytes to 39,097 tokens in 120 merges while keeping word boundaries clean.</figcaption></figure>
+
+<p>Check <code>encode_bpe</code> closely, because it guards against a sneaky production edge case. When encoding new text, don’t scan left-to-right and apply the first merge you spot. Pick the pair with the <em>lowest merge rank</em> (earliest ID in <code>merges</code>) and replay merges in training order. Otherwise, a later merge can swallow a letter needed by an earlier root.</p>
+<p>Notice one shortcut in our minimal <code>train_bpe</code>: it skips a <code>min_frequency &gt;= 2</code> stop check so small examples trace cleanly. Real trainers halt once top pair frequency drops below 2. They also keep control tokens like <code>&lt;|endoftext|&gt;</code> outside the BPE loop so user prompts can’t forge stop signals.<sup class="fn-ref" id="fnref-ch02-tokens-subwords-and-coordinates-of-m-3"><a href="#fn-ch02-tokens-subwords-and-coordinates-of-m-3" role="doc-noteref">3</a></sup></p>
+<p>Now we make a deliberate engineering choice for HarborLog TinyGPT. Even though we wrote a working BPE trainer above, our core GPT scripts in Chapters 3 through 6 use the compact <code>CharTokenizer</code> from <code>companion/ch02/bpe_and_embeddings.py</code>:</p>
+<p><strong>Listing 2.2 — <code>ch02/bpe_and_embeddings.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">CharTokenizer</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compact deterministic character tokenizer for TinyGPT."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">chars</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">stoi</span> <span class="o">=</span> <span class="p">{</span><span class="n">ch</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ch</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">chars</span><span class="p">)}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">itos</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="p">:</span> <span class="n">ch</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">ch</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">chars</span><span class="p">)}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">vocab_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">chars</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">stoi</span><span class="p">[</span><span class="n">ch</span><span class="p">]</span> <span class="k">for</span> <span class="n">ch</span> <span class="ow">in</span> <span class="n">text</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">decode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">itos</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Why use characters after building BPE? Look at the laptop CPU math. On <code>harborlog.txt</code>, <code>CharTokenizer</code> gives a vocabulary of 67 tokens (<code>strawberry-red beacon</code> encodes to 21 IDs). Every token ID needs its own row in the input <a class="glossary-term" href="glossary.html#term-embedding" data-term="Embedding" data-def="A fixed-length list of floating-point numbers (coordinates) assigned to a token so that tokens used in similar contexts land near each other in numeric space.">embedding</a> table and its own column in the output layer. As Jay Mody’s picoGPT showed, a full GPT-2 forward pass fits in ~60 lines of NumPy <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>, yet training millions of weights on a CPU can still take an hour or more.</p>
+<p>Keeping HarborLog TinyGPT at 67 character tokens keeps every matrix small. Our 2-layer pure-NumPy transformer will train with <code>COMPANION_SEED=42</code> in under 60 seconds on a laptop CPU, and you can print all 67 scores on one screen. Best of all, the transformer math doesn’t care if its IDs come from 67 characters or 200,019 BPE chunks. Every layer you build next plays the exact same next-token prediction game and scales unchanged to frontier vocabularies.</p>
+<p>We now have a clean path from raw text to integer IDs. Feeding those raw integers straight into neural math, though, springs an immediate trap.</p>
+<h2 id="sec-embeddings">2.3 Embeddings: Turning Opaque IDs Into Coordinates of Meaning</h2>
+<p>Why can’t we plug token ID <code>42</code> straight into a formula, and how does a table of coordinates turn IDs into meaning? Suppose Tomas tries the fastest shortcut in Python: pass the raw integer ID from <code>CharTokenizer</code> directly into a rule like <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="y = w \cdot \text{id} + b"><mrow><mi>y</mi><mo>=</mo><mi>w</mi><mo>·</mo><mtext>id</mtext><mo>+</mo><mi>b</mi></mrow></math>. The code runs without errors, yet the math makes no sense.</p>
+<p>Raw token IDs are arbitrary roster numbers, like postal codes. In <code>harborlog.txt</code>, token ID <code>42</code> isn’t twice as strong as token ID <code>21</code>. Averaging the ID for <code>gale</code> with the ID for <code>calm</code> won’t land on <code>breeze</code>. Multiplying raw IDs forces the model to treat neighboring integers as neighboring meanings, injecting fake order from step one.</p>
+<p>A second naive attempt removes that fake order: <em>one-hot encoding</em>. For a 67-character vocabulary, token ID <code>3</code> becomes a list of 67 numbers with a single <code>1</code> at slot 3 and sixty-six <code>0</code>s elsewhere. Now ID <code>42</code> isn’t “bigger” than ID <code>21</code>.</p>
+<p>Yet one-hot vectors create two new headaches. First, every pair of distinct tokens sits at a stiff 90-degree angle with zero overlap. That leaves <code>gale</code> mathematically no closer to <code>squall</code> than to a semicolon. Second, on a 200,000-token table, every token balloons into 200,000 numbers filled with 199,999 zeros.</p>
+<p>Language models fix both issues with an <strong>embedding</strong>. An embedding is a fixed-length list of floating-point coordinates assigned to each token so tokens used in similar contexts land near each other in numeric space.</p>
+<p>Think of the embedding table as placing every token onto a <em>city neighborhood block</em> with a numeric street address. Storm words like <code>gale</code> and <code>squall</code> move onto neighboring blocks on the same side of town. <code>calm</code> lives across the river, and <code>buoy</code> sits in the harbor-gear district. Compression strikes a second time here. Instead of 200,000 sparse zeros, the model packs each token’s behavior into a compact row of coordinates, as shown in <a class="xref" href="#fig-text-to-embeddings" title="Raw text passes through BPE rules (falling back to raw bytes for unseen text) to produce integer IDs, which index dense coordinate rows inside embedding table E.">Figure 2.2</a>.</p>
+<figure class="diagram-figure" id="fig-text-to-embeddings"><img src="../assets/diagrams/fig-ch02-tokens-subwords-and-coordinates-of-m-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch02-tokens-subwords-and-coordinates-of-m-01.svg" data-dark-src="../assets/diagrams/fig-ch02-tokens-subwords-and-coordinates-of-m-01-dark.svg" alt="Flowchart showing raw text entering pre-tokenize and BPE rules, branching into merged subword IDs or raw byte fallback IDs, both indexing rows of embedding table E to yield dense coordinate vectors." /><figcaption>Figure 2.1: Raw text passes through BPE rules (falling back to raw bytes for unseen text) to produce integer IDs, which index dense coordinate rows inside embedding table E.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing raw text entering pre-tokenize and BPE rules, branching into merged subword IDs or raw byte fallback IDs, both indexing rows of embedding table E to yield dense coordinate vectors.</p></details></figure>
+
+<p>To see how coordinates measure closeness with basic algebra, let’s hand-work four 2D vectors: <code>gale = [0.9, 0.8]</code>, <code>squall = [0.8, 0.9]</code>, <code>calm = [-0.8, 0.2]</code>, and <code>buoy = [0.2, -0.4]</code>.</p>
+<p>Our basic similarity tool is the <strong>dot product</strong>: multiply matching coordinates and add the products up.</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{gale} \cdot \text{squall} = (0.9 \times 0.8) + (0.8 \times 0.9) = 0.72 + 0.72 = 1.44"><mrow><mtext>gale</mtext><mo>·</mo><mtext>squall</mtext><mo>=</mo><mo>(</mo><mn>0.9</mn><mo>×</mo><mn>0.8</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.8</mn><mo>×</mo><mn>0.9</mn><mo>)</mo><mo>=</mo><mn>0.72</mn><mo>+</mo><mn>0.72</mn><mo>=</mo><mn>1.44</mn></mrow></math></div>
+
+<p>Do the same for <code>gale</code> paired with <code>calm</code> and <code>buoy</code>:</p>
+<ul>
+<li><code>gale · calm</code> = <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.9 \times -0.8) + (0.8 \times 0.2) = -0.72 + 0.16 = -0.56"><mrow><mo>(</mo><mn>0.9</mn><mo>×</mo><mo>−</mo><mn>0.8</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.8</mn><mo>×</mo><mn>0.2</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>0.72</mn><mo>+</mo><mn>0.16</mn><mo>=</mo><mo>−</mo><mn>0.56</mn></mrow></math></li>
+<li><code>gale · buoy</code> = <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.9 \times 0.2) + (0.8 \times -0.4) = 0.18 - 0.32 = -0.14"><mrow><mo>(</mo><mn>0.9</mn><mo>×</mo><mn>0.2</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>0.8</mn><mo>×</mo><mo>−</mo><mn>0.4</mn><mo>)</mo><mo>=</mo><mn>0.18</mn><mo>−</mo><mn>0.32</mn><mo>=</mo><mo>−</mo><mn>0.14</mn></mrow></math></li>
+</ul>
+<p>Raw dot products grow larger when arrows get longer. To compare pure direction, builders divide the dot product by both arrow lengths to get <strong>cosine similarity</strong>. That puts every pair on a clean <code>-1</code> to <code>+1</code> dial: <code>+1</code> means the same direction, <code>0</code> means perpendicular, and <code>-1</code> means opposite ways. Because a zero vector <code>[0.0, 0.0]</code> has no direction, cosine similarity is undefined there, so our code explicitly raises a <code>ValueError</code> if either length is zero. Because <code>gale</code> and <code>squall</code> each have length <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{0.9^2 + 0.8^2} = \sqrt{1.45} \approx 1.2042"><mrow><msqrt><mrow><msup><mn>0.9</mn><mn>2</mn></msup><mo>+</mo><msup><mn>0.8</mn><mn>2</mn></msup></mrow></msqrt><mo>=</mo><msqrt><mn>1.45</mn></msqrt><mo>≈</mo><mn>1.2042</mn></mrow></math>, their cosine similarity is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.44 / 1.45 = 0.9931"><mrow><mn>1.44</mn><mo>/</mo><mn>1.45</mn><mo>=</mo><mn>0.9931</mn></mrow></math>. Meanwhile <code>cos(gale, calm)</code> drops to <code>-0.5640</code>, and <code>cos(gale, buoy)</code> is <code>-0.2600</code>.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch02-embedding_geometry.svg" alt="2D coordinate plot showing four labeled arrows from the origin for gale, squall, calm, and buoy" /><figcaption>Figure 2.3: Direction captures similarity: gale and squall point nearly along the same ray (cosine 0.9931), while calm points away (-0.5640).</figcaption></figure>
+
+<p>Writing this lookup in pure NumPy takes barely 25 lines. An embedding layer is a 2D array <code>weight</code> of shape <code>(vocab_size, d_model)</code> where each row holds one token’s coordinates. Looking up <code>T</code> token IDs is a single index <code>self.weight[token_ids]</code> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Fetching row <code>k</code> matches multiplying a one-hot vector by the full table, yet runs thousands of times faster by skipping zeros.</p>
+<p>Keep one NumPy gotcha in mind for production code. Fancy indexing silently wraps negative IDs (like <code>-1</code>) to the end of the vocabulary instead of raising <code>IndexError</code>. Real pipelines validate <code>0 &lt;= id &lt; vocab_size</code> up front.</p>
+<p><strong>Listing 2.3 — <code>ch02/bpe_and_embeddings.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">cosine_similarity</span><span class="p">(</span><span class="n">u</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">v</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compute cosine similarity between two 1D vectors."""</span>
+    <span class="n">denom</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">u</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">v</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">denom</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Undefined for zero vectors."</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="o">/</span> <span class="n">denom</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">EmbeddingTable</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Pure-NumPy token embedding lookup table E[token_id]."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">d_model</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d_model</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+            <span class="mf">0.0</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">,</span> <span class="n">d_model</span><span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">lookup</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">token_ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fetch one dense row vector per integer token ID."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">token_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)]</span>
+</code></pre></div>
+
+<p>When <code>companion/ch02/bpe_and_embeddings.py</code> looks up <code>'north wind'</code> (<code>vocab_size=67</code>, <code>d_model=16</code>), it returns shape <code>(10, 16)</code>: 10 positions, 16 coordinates each. Those <code>67 x 16 = 1,072</code> weights default to 64-bit floats (<code>float64</code>, 8 bytes each) in NumPy’s <code>rng.normal()</code>, taking 8.6 kilobytes. Casting to <code>np.float32</code> halves that to 4.3 kilobytes.</p>
+<p>Now scale up to 200,000 BPE tokens and 4,096 coordinates: <code>819.2</code> million parameters in the embedding table alone. That’s over 3.2 gigabytes in 32-bit floats, or roughly 1.6 gigabytes in modern 16-bit BF16/FP16 serving—before 8-bit (FP8) or 4-bit (MXFP4) compression shrinks it further in Chapter 8. Notice also that <code>__init__</code> scales random weights by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1 / \sqrt{d_{\text{model}}}"><mrow><mn>1</mn><mo>/</mo><msqrt><msub><mi>d</mi><mtext>model</mtext></msub></msqrt></mrow></math> (<code>0.25</code> here) so initial dot products don’t blow up at larger widths.<sup class="fn-ref" id="fnref-ch02-tokens-subwords-and-coordinates-of-m-4"><a href="#fn-ch02-tokens-subwords-and-coordinates-of-m-4" role="doc-noteref">4</a></sup></p>
+<p>One guardrail keeps 2D plots from misleading you: real models don’t assign neat single-word labels to individual axes. You won’t find a “storminess column” inside a trained embedding table. Real spaces span hundreds or thousands of coordinates <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>, and meaning lives in <em>combined directions</em> across many dimensions.</p>
+<p>In March 2025, Anthropic’s researchers used wiring-tracer probes (Cross-Layer Transcoders and attribution graphs) to inspect Claude 3.5 Haiku <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>. When writing a rhyming poem, the model activated a direction for a future rhyming word <em>before</em> writing the line leading up to it. Across different languages, the same shared conceptual direction fired regardless of which tongue the prompt used. Next-token prediction organized those geometric directions on its own, without a dictionary or database.</p>
+<p>At the start of training, our HarborLog TinyGPT embedding table still holds random numbers. Next, we’ll build the exit bridge back out to the 67-token vocabulary.</p>
+<h2 id="sec-logits">2.4 From Coordinates Back to Scores: Meeting Logits</h2>
+<p>How does a coordinate vector turn back into a score for every possible next token? So far we’ve traveled one way: text became integer IDs, and <code>EmbeddingTable</code> fetched a dense row of coordinates for each ID. To predict the next token, the model must travel in reverse and score every token in the vocabulary.</p>
+<p>Let’s shrink this step to basic algebra on a tiny model with 2-number embeddings (<code>d_model = 2</code>) and 3 vocabulary tokens (<code>'a'</code>, <code>'e'</code>, <code>' '</code>). Take two input positions (<code>T = 2</code>), stored in a <code>2 x 2</code> coordinate table <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="X"><mrow><mi>X</mi></mrow></math>:</p>
+<ul>
+<li>Position 0 (<code>'n'</code>): <code>[1.0, 2.0]</code></li>
+<li>Position 1 (<code>'o'</code>): <code>[0.5, -1.0]</code></li>
+</ul>
+<p>To score all three candidates, we keep an output projection table <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_{\text{out}}"><mrow><msub><mi>W</mi><mtext>out</mtext></msub></mrow></math> of shape <code>(2, 3)</code>. It holds one 2-number column for each candidate token:</p>
+<ul>
+<li>Column 0 (<code>'a'</code>): <code>[0.4, -0.2]</code></li>
+<li>Column 1 (<code>'e'</code>): <code>[0.8, 0.5]</code></li>
+<li>Column 2 (<code>' '</code>): <code>[-0.6, 0.3]</code></li>
+</ul>
+<p>A naive Python prototype computes each score with nested <code>for</code> loops. It grabs one row from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="X"><mrow><mi>X</mi></mrow></math> and one column from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W_{\text{out}}"><mrow><msub><mi>W</mi><mtext>out</mtext></msub></mrow></math>, multiplies matching numbers, and sums the products. That loop reads nicely on a 2-by-3 grid, yet crawls when scaled up. On a 1,024-token prompt over 200,000 tokens, Python loops run hundreds of millions of scalar steps per pass and stall for minutes.</p>
+<p><em>Matrix multiplication</em> (<code>X @ W_out</code> in NumPy) runs that exact same grid of row-by-column dot products. Compiled low-level vector routines execute it thousands of times faster. Here are all six entries of <code>(2, 2) @ (2, 3) -&gt; (2, 3)</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Input Row</th>
+<th scope="col" style="text-align: center;">Candidate <code>'a'</code> <code>[0.4, -0.2]</code></th>
+<th scope="col" style="text-align: center;">Candidate <code>'e'</code> <code>[0.8, 0.5]</code></th>
+<th scope="col" style="text-align: center;">Candidate <code>' '</code> <code>[-0.6, 0.3]</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Pos 0: <code>[1.0, 2.0]</code></td>
+<td style="text-align: center;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.0(0.4) + 2.0(-0.2) = 0.0"><mrow><mn>1.0</mn><mo>(</mo><mn>0.4</mn><mo>)</mo><mo>+</mo><mn>2.0</mn><mo>(</mo><mo>−</mo><mn>0.2</mn><mo>)</mo><mo>=</mo><mn>0.0</mn></mrow></math></td>
+<td style="text-align: center;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.0(0.8) + 2.0(0.5) = 1.8"><mrow><mn>1.0</mn><mo>(</mo><mn>0.8</mn><mo>)</mo><mo>+</mo><mn>2.0</mn><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>=</mo><mn>1.8</mn></mrow></math></td>
+<td style="text-align: center;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.0(-0.6) + 2.0(0.3) = 0.0"><mrow><mn>1.0</mn><mo>(</mo><mo>−</mo><mn>0.6</mn><mo>)</mo><mo>+</mo><mn>2.0</mn><mo>(</mo><mn>0.3</mn><mo>)</mo><mo>=</mo><mn>0.0</mn></mrow></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Pos 1: <code>[0.5, -1.0]</code></td>
+<td style="text-align: center;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.5(0.4) + (-1.0)(-0.2) = 0.4"><mrow><mn>0.5</mn><mo>(</mo><mn>0.4</mn><mo>)</mo><mo>+</mo><mo>(</mo><mo>−</mo><mn>1.0</mn><mo>)</mo><mo>(</mo><mo>−</mo><mn>0.2</mn><mo>)</mo><mo>=</mo><mn>0.4</mn></mrow></math></td>
+<td style="text-align: center;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.5(0.8) + (-1.0)(0.5) = -0.1"><mrow><mn>0.5</mn><mo>(</mo><mn>0.8</mn><mo>)</mo><mo>+</mo><mo>(</mo><mo>−</mo><mn>1.0</mn><mo>)</mo><mo>(</mo><mn>0.5</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>0.1</mn></mrow></math></td>
+<td style="text-align: center;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.5(-0.6) + (-1.0)(0.3) = -0.6"><mrow><mn>0.5</mn><mo>(</mo><mo>−</mo><mn>0.6</mn><mo>)</mo><mo>+</mo><mo>(</mo><mo>−</mo><mn>1.0</mn><mo>)</mo><mo>(</mo><mn>0.3</mn><mo>)</mo><mo>=</mo><mo>−</mo><mn>0.6</mn></mrow></math></td>
+</tr>
+</tbody>
+</table></div>
+<p>Look closely at those two output rows: <code>[0.0, 1.8, 0.0]</code> at Position 0 and <code>[0.4, -0.1, -0.6]</code> at Position 1. These numbers are <em>not</em> probabilities. Two are negative (<code>-0.1</code>, <code>-0.6</code>), one is above <code>1.0</code> (<code>1.8</code>), and neither row sums to <code>1.0</code>.</p>
+<p>Each raw, unnormalized score produced for a vocabulary token is called a <strong><a class="glossary-term" href="glossary.html#term-logit" data-term="Logit" data-def="An unnormalized raw score produced by a model for each vocabulary token before softmax converts those scores into probabilities.">logit</a></strong>. Unlike a probability distribution from Chapter 1 (where every odds entry sits between <code>0.0</code> and <code>1.0</code> and sums to <code>100%</code>), a logit has no bounds. It can be positive, zero, or negative. A higher logit means the model favors that token more strongly than lower-scoring tokens in the same row.</p>
+<p>Why let the final matrix output raw logits instead of valid percentages? Unbounded scores let training nudge weights freely up or down without hitting hard <code>0</code> or <code>1</code> walls. After the matrix multiply finishes, one clean step (<code>softmax</code>) turns any row of logits into a valid probability distribution summing to <code>1.0</code>. We’ll build and verify that step in Chapter 3.</p>
+<p>In pure NumPy, the logit projection layer is one line in <code>companion/ch02/bpe_and_embeddings.py</code> <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>:</p>
+<p><strong>Listing 2.4 — <code>ch02/bpe_and_embeddings.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">project_logits</span><span class="p">(</span>
+    <span class="n">embeddings</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">w_out</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Project (T, d_model) embeddings to (T, vocab) logits."""</span>
+    <span class="k">return</span> <span class="n">embeddings</span> <span class="o">@</span> <span class="n">w_out</span>
+</code></pre></div>
+
+<p>Watch the array shapes closely, because transposed weights cause endless bugs in hand-written models. Multiply <code>embeddings</code> of shape <code>(T, d_model)</code> by <code>w_out</code> of shape <code>(d_model, vocab_size)</code>, and the inner <code>d_model</code> dimensions cancel out. You get a <code>(T, vocab_size)</code> matrix of logits, scoring every candidate at every position at once.<sup class="fn-ref" id="fnref-ch02-tokens-subwords-and-coordinates-of-m-5"><a href="#fn-ch02-tokens-subwords-and-coordinates-of-m-5" role="doc-noteref">5</a></sup> Pass a <code>(vocab_size, d_model)</code> table without transposing it, and NumPy stops immediately with a <code>ValueError</code> shape mismatch.</p>
+<p>Now let’s run the full Chapter 2 pipeline on <code>harborlog.txt</code> with <code>COMPANION_SEED=42</code>. Here is the exact captured output of <code>companion/ch02/bpe_and_embeddings.py</code>:</p>
+<div class="codehilite"><pre><span></span><code>HarborLog chars: 71041
+CharTokenizer vocab_size: 67
+Char tokens for 'strawberry-red beacon': 21
+Naive BPE (120 merges): 71041 -&gt; 35139 tokens (2.02 chars/tok)
+Pre-tok BPE (120 merges): 71041 -&gt; 39097 tokens (1.82 chars/tok)
+First 5 naive merges: ' |', ' | ', 'ea', 't ', 'in'
+First 5 pre-tok merges: ' |', 'ea', ' s', 'in', ' c'
+BPE 'strawberry-red' -&gt; ['st', 'raw', 'b', 'erry', '-', 'red'] (6 tokens)
+BPE 'tidewater' -&gt; ['ti', 'de', 'water'] (3 tokens)
+BPE 'breakwater' -&gt; ['b', 'r', 'eak', 'water'] (4 tokens)
+BPE 'lighthouse' -&gt; ['l', 'ight', 'hou', 'se'] (4 tokens)
+cos(gale, squall) = 0.9931
+cos(gale, calm)   = -0.5640
+cos(gale, buoy)   = -0.2600
+Embedding lookup 'north wind': shape=(10, 16)
+Logits matrix shape=(10, 67)
+Last-token logits min=-0.486, max=0.534
+First 5 raw logits: [-0.027, 0.025, -0.332, 0.043, 0.24]
+Untrained argmax next char after 'north wind': id=28 ('N')
+</code></pre></div>
+
+<p>Trace the last five lines of that run. Tomas feeds the 10-character snippet <code>'north wind'</code> into <code>CharTokenizer</code> and fetches its <code>(10, 16)</code> coordinates from <code>EmbeddingTable</code>. Multiplying by our seeded <code>(16, 67)</code> matrix <code>w_out</code> outputs a <code>(10, 67)</code> logit matrix. At the final position (right after <code>'d'</code>), the 67 raw logits range from <code>-0.486</code> to <code>0.534</code>, starting with <code>[-0.027, 0.025, -0.332, 0.043, 0.24]</code>. Picking the highest-scoring slot (<code>argmax</code>) predicts ID <code>28</code>, the capital letter <code>'N'</code>.</p>
+<p>That clumsy <code>'N'</code> guess exposes two vital truths. First, neither <code>EmbeddingTable</code> nor <code>w_out</code> has learned a single pattern from <code>harborlog.txt</code> yet; both tables hold untouched random weights. Second, <code>embeddings @ w_out</code> scores each position <em>independently</em> using only that single token’s row. Right now, the guess after <code>'north wind'</code> sees only <code>'d'</code> and ignores <code>'north win'</code>. It’s a low-rank bigram predictor until we insert attention layers (to mix earlier tokens) and positional cues in Chapters 4 and 5.</p>
+<p>Still, both ends of a modern decoder-only language model now run cleanly on your laptop in pure NumPy <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Nothing here queries a database or copies web pages. Raw bytes become subword IDs, IDs index geometric coordinates, and coordinates multiply into raw logits. Every ability in a frontier model grows out of turning text into arrays and training them to predict the next token.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: 40 BPE Merges and Cosine Similarity</div><div class="callout-body"><p>Open <code>companion/exercises/ch02/ex02_bpe_merges_starter.py</code> and complete both <code># TODO</code> sections:</p>
+<ol>
+<li>Train pre-tokenized BPE on <code>harborlog.txt</code> for 40 merges (instead of 120) and print how many tokens the corpus shrinks to.</li>
+<li>Encode <code>'breakwater'</code>, <code>'tidewater'</code>, and <code>'strawberry-red'</code> using <code>encode_bpe</code> to see how fewer merges split those words into smaller pieces. Then check with <code>cosine_similarity</code> that parallel vectors <code>u = [1.0, 2.0]</code> and <code>v = [2.0, 4.0]</code> score <code>1.0000</code>, while perpendicular <code>w = [-2.0, 1.0]</code> scores <code>0.0000</code>.</li>
+</ol>
+<p>Check your results against <code>companion/solutions/ch02/ex02_bpe_merges_solution.py</code>.</p></div></aside>
+
+<p>We’ve built the full two-way bridge between text and numeric scores, yet our model still guesses <code>'north windN'</code> because its weights are random. In Chapter 3, we’ll attach the learning engine to these exact NumPy arrays. You’ll measure prediction error, walk downhill using local slopes, and check every hand-written backward pass until these random numbers reshape themselves into real HarborLog text.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Idea</div><ul>
+<li>Subword BPE compresses text before the network runs. It balances vocabulary size against sequence length and falls back to raw bytes on unseen words, yet hides letters inside merged chunks like <code>straw</code> + <code>berry</code>.</li>
+<li>Embeddings turn arbitrary token IDs into dense coordinate vectors (<code>E[id]</code>). Geometric direction captures shared predictive context rather than neat single-word axis labels.</li>
+<li>Matrix multiplication (<code>embeddings @ w_out</code>) maps <code>(T, d_model)</code> coordinates back to <code>(T, vocab_size)</code> raw unbounded logits, ready to turn into probabilities and train in Chapter 3.</li>
+</ul></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch02-tokens-subwords-and-coordinates-of-m-1" role="doc-footnote">Larger vocabularies shrink sequence length at the cost of bigger embedding and output tables. Recent work such as Meta’s Byte Latent Transformer (BLT) tests bypassing fixed tokenizers by grouping raw bytes into dynamic patches based on prediction entropy (how unpredictable the next byte is). It matches BPE scaling up to 8B parameters while handling typos and non-English text more smoothly. <a class="fn-back" href="#fnref-ch02-tokens-subwords-and-coordinates-of-m-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-tokens-subwords-and-coordinates-of-m-2" role="doc-footnote">Production GPT-2 and GPT-4 (<code>tiktoken</code>) pre-tokenizers go well beyond ASCII <code>[A-Za-z]</code>. They use Unicode letter and number classes (<code>\p{L}</code>, <code>\p{N}</code>), contraction rules, multi-space lookahead (<code>\s+(?!\S)</code>), and 1-to-3 digit chunks. That keeps accented words (<code>café,</code>), non-Latin scripts, and code indentation cleanly separate from punctuation. <a class="fn-back" href="#fnref-ch02-tokens-subwords-and-coordinates-of-m-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-tokens-subwords-and-coordinates-of-m-3" role="doc-footnote">Byte-level BPE starts with all 256 raw UTF-8 bytes (<code>0</code>–<code>255</code>), preventing <code>&lt;UNK&gt;</code> errors on emojis, symbols, or unfamiliar scripts. Multi-byte UTF-8 characters can split across byte tokens until decoding reassembles the full byte stream. <a class="fn-back" href="#fnref-ch02-tokens-subwords-and-coordinates-of-m-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-tokens-subwords-and-coordinates-of-m-4" role="doc-footnote">Some models tie the input embedding matrix and output projection matrix (<em>weight tying</em>). That cuts the vocabulary embedding and output-head memory in half. Smaller models often tie those weights, while many large production models keep them separate. We keep them separate here so every matrix shape stays clear. <a class="fn-back" href="#fnref-ch02-tokens-subwords-and-coordinates-of-m-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-tokens-subwords-and-coordinates-of-m-5" role="doc-footnote">Causal language models predict the next token at <em>every</em> position during training. Computing the full <code>(T, vocab_size)</code> matrix scores all <code>T</code> training targets in one pass rather than looping token by token. <a class="fn-back" href="#fnref-ch02-tokens-subwords-and-coordinates-of-m-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch01.html">&larr; Prediction Games and Why Counting Hits a Wall</a><a href="ch03.html">Slopes, Loss, and Learning by Hand &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

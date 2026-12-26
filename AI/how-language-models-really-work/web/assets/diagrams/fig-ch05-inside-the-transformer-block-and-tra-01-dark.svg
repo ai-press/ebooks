@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diag-title diag-desc" viewBox="0 0 476 558" width="476" height="558">
+<title id="diag-title">One complete Pre-LN Transformer Block showing the open residual shortcut around Causal Multi-Head Attention and the GELU MLP (canonically 4x wide; compact 2.67x / d_ff = 128 in HarborLog TinyGPT), stacked two layers deep before the final LayerNorm.</title>
+<desc id="diag-desc">Flowchart of a Pre-LN Transformer Block showing Token plus Position embeddings entering a residual path that branches through Pre-LayerNorm 1 into Causal Multi-Head Attention and merges at Residual Add 1, then branches through Pre-LayerNorm 2 into a 4x GELU MLP and merges at Residual Add 2 before repeating in Block 2 and entering Final LayerNorm.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+</marker>
+</defs>
+<rect x="2" y="2" width="472" height="554" rx="12" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+<line x1="238" y1="94" x2="123" y2="140" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="238" y1="94" x2="353" y2="140" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="123" y1="202" x2="238" y2="248" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="202" x2="238" y2="248" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="238" y1="310" x2="123" y2="356" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="238" y1="310" x2="353" y2="356" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="123" y1="418" x2="238" y2="464" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="418" x2="238" y2="464" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="147" y="32" width="182" height="62" rx="10" fill="#172554" stroke="#60A5FA" stroke-width="2"/><text x="238" y="67" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Token + Pos Embeddings</text>
+<rect x="32" y="140" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="123" y="168" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Pre-LN 1 -&gt; Causal MHA</text><text x="123" y="183" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">(Across Tokens)</text>
+<rect x="262" y="140" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="353" y="175" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Residual bypass (+x)</text>
+<ellipse cx="238" cy="279" rx="91" ry="33" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="238" y="283" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">+ Residual Add 1</text>
+<rect x="32" y="356" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="123" y="384" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Pre-LN 2 -&gt; 4x GELU</text><text x="123" y="399" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">MLP (Inside Token)</text>
+<rect x="262" y="356" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="353" y="384" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Residual bypass</text><text x="353" y="399" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">(+x_mid)</text>
+<ellipse cx="238" cy="495" rx="91" ry="33" fill="#064E3B" stroke="#34D399" stroke-width="2"/><text x="238" y="492" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">+ Residual Add 2 -&gt;</text><text x="238" y="507" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">Block 2 -&gt; Final LN</text>
+</svg>
