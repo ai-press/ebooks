@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diag-title diag-desc" viewBox="0 0 476 450" width="476" height="450">
+<title id="diag-title">Current from the drive splits into shaft torque scaled by air-gap radius and copper waste heat flowing slowly to the housing.</title>
+<desc id="diag-desc">Flowchart showing a 48 V battery and electronic drive feeding current I into stator copper coils, splitting into magnetic pull at air-gap radius r_g producing shaft torque K_T times I, and resistive heating through resistance R flowing slowly into the aluminum housing.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+</marker>
+</defs>
+<rect x="2" y="2" width="472" height="446" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+<line x1="123" y1="94" x2="238" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="94" x2="238" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="238" y1="202" x2="123" y2="248" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="238" y1="202" x2="353" y2="248" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="310" x2="238" y2="356" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="32" y="32" width="182" height="62" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/><text x="123" y="67" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">B</text>
+<rect x="262" y="32" width="182" height="62" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/><text x="353" y="67" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Drive</text>
+<rect x="147" y="140" width="182" height="62" rx="10" fill="#F5F3FF" stroke="#6366F1" stroke-width="2"/><text x="238" y="168" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Stator Copper Coils</text><text x="238" y="183" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">(Current I)</text>
+<rect x="32" y="248" width="182" height="62" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/><text x="123" y="283" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Shaft Torque (K_T * I)</text>
+<rect x="262" y="248" width="182" height="62" rx="10" fill="#F5F3FF" stroke="#6366F1" stroke-width="2"/><text x="353" y="283" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Copper Waste Heat</text>
+<rect x="147" y="356" width="182" height="62" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/><text x="238" y="391" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Aluminum Housing</text>
+<rect x="102" y="215" width="156" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/><text x="180" y="228" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">Magnetic pull at radiu…</text>
+<rect x="315" y="215" width="131" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/><text x="380" y="228" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">Copper resistance R</text>
+<rect x="236" y="323" width="119" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/><text x="295" y="336" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">Slow thermal path</text>
+</svg>

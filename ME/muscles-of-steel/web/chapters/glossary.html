@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Glossary — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html" class="active">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="glossary"><h1 id="master-glossary">Master Glossary</h1>
+<ul>
+<li id="term-actuator-bandwidth"><strong>Actuator bandwidth</strong> <em>(Chapter 12)</em>: The highest frequency at which an actuator can accurately track commanded torque or motion changes before rotor inertia, inductance, compliance, or bus delay cause lag.</li>
+<li id="term-artificial-muscle"><strong>Artificial muscle</strong> <em>(Chapter 6)</em>: A soft or non-electromagnetic actuator—such as a pneumatic braided sleeve or electrostatic pouch—that contracts like biological tissue, currently limited by efficiency or high-voltage needs.</li>
+<li id="term-backdrivability"><strong>Backdrivability</strong> <em>(Chapter 4)</em>: The ease with which an external force pushing on a robot limb can spin the transmission and motor rotor backward without locking up or damaging gear teeth.</li>
+<li id="term-backlash"><strong>Backlash</strong> <em>(Chapter 4)</em>: The small mechanical dead-zone or free play between meshing gear teeth that causes lost motion whenever a joint reverses direction.</li>
+<li id="term-bill-of-materials"><strong>Bill of materials</strong> <em>(Chapter 11)</em>: The complete itemized list of parts, raw materials, electronics, and subassemblies—and their unit costs—required to build one robot.</li>
+<li id="term-center-of-mass"><strong>Center of mass</strong> <em>(Chapter 9)</em>: The single balance point where a robot’s entire mass can be treated as concentrated for analyzing gravity stability and whole-body tipping.</li>
+<li id="term-collaborative-application"><strong>Collaborative application</strong> <em>(Chapter 10)</em>: Under ISO 10218-2:2025, the complete integrated system—robot, gripper, payload, motion speeds, and workspace geometry—that must be risk-assessed together for safe human proximity.</li>
+<li id="term-continuous-torque"><strong>Continuous torque</strong> <em>(Chapter 3)</em>: The maximum torque an electric motor can sustain indefinitely without exceeding its stator winding insulation or magnet temperature limits.</li>
+<li id="term-cost-of-transport"><strong>Cost of transport</strong> <em>(Chapter 9)</em>: A dimensionless measure of locomotion energy efficiency equal to energy consumed divided by robot weight times distance traveled.</li>
+<li id="term-crossed-roller-bearing"><strong>Crossed-roller bearing</strong> <em>(Chapter 7)</em>: A compact joint bearing with cylindrical rollers oriented at alternating 90-degree angles in a V-raceway to resist radial, axial, and tilting loads in a single slim ring.</li>
+<li id="term-degree-of-freedom"><strong>Degree of freedom</strong> <em>(Chapter 1)</em>: An independent direction of motion—rotation or translation—that a robot mechanism can move along or around.</li>
+<li id="term-design-for-manufacturing"><strong>Design for manufacturing</strong> <em>(Chapter 11)</em>: Engineering parts and assemblies so they can be cast, machined, assembled, and serviced reliably at low cost across thousands of units rather than one hand-built prototype.</li>
+<li id="term-distal-mass"><strong>Distal mass</strong> <em>(Chapter 2)</em>: Weight located far from the base pivot—such as wrist motors, grippers, or payloads—that heavily inflates upstream gravity torque and rotational inertia.</li>
+<li id="term-fatigue-life"><strong>Fatigue life</strong> <em>(Chapter 7)</em>: The number of repeated load cycles a metal housing, gear tooth, or cable conductor can survive before microscopic cracks grow into structural fracture.</li>
+<li id="term-gear-ratio"><strong>Gear ratio</strong> <em>(Chapter 4)</em>: The ratio (N) of input motor rotations to one output joint rotation, multiplying output torque roughly by N while dividing output speed by N.</li>
+<li id="term-hollow-shaft-routing"><strong>Hollow-shaft routing</strong> <em>(Chapter 7)</em>: Passing power and data cables straight through the open center bore of a joint motor and bearing so wires twist gently rather than bending tightly outside the arm.</li>
+<li id="term-hydraulic-actuation"><strong>Hydraulic actuation</strong> <em>(Chapter 6)</em>: Powering robot joints with pressurized oil pumped through hoses and servo valves—historically used for high force density, now largely replaced in commercial humanoids by electric drives.</li>
+<li id="term-impact-load"><strong>Impact load</strong> <em>(Chapter 9)</em>: A sharp, millisecond-scale force spike transmitted through feet, legs, and gear teeth when a walking or running robot strikes the ground.</li>
+<li id="term-impact-mitigation-factor"><strong>Impact mitigation factor</strong> <em>(Chapter 5)</em>: A dimensionless metric comparing how much a joint’s reflected rotor inertia contributes to collision impulse relative to the bare link mass alone.</li>
+<li id="term-modular-joint"><strong>Modular joint</strong> <em>(Chapter 11)</em>: A self-contained actuator unit combining frameless motor, reducer, bearings, encoders, and driver electronics so one standardized design can serve multiple joints across a robot fleet.</li>
+<li id="term-motor-constant"><strong>Motor constant</strong> <em>(Chapter 3)</em>: A geometry-and-winding efficiency metric (Km = Kt / √R, in N·m/√W) that measures how much torque a motor produces per square root of resistive heat loss.</li>
+<li id="term-parallel-mechanism"><strong>Parallel mechanism</strong> <em>(Chapter 1)</em>: A closed-loop linkage where multiple actuators share load paths to move a single platform, trading workspace size for higher stiffness and lower moving mass.</li>
+<li id="term-parasitic-pump-loss"><strong>Parasitic pump loss</strong> <em>(Chapter 6)</em>: Continuous electrical or fuel power wasted keeping a hydraulic pump pressurized and overcoming valve pressure drops even when robot joints are barely moving.</li>
+<li id="term-physical-control-envelope"><strong>Physical control envelope</strong> <em>(Chapter 12)</em>: The combined mechanical boundary of continuous torque, speed, bandwidth, stiffness, thermal headroom, and safety limits inside which any AI or control policy must operate.</li>
+<li id="term-power-and-force-limiting"><strong>Power and force limiting</strong> <em>(Chapter 10)</em>: A safety method that caps robot speed, effective mass, motor force, and contact pressure so incidental human contact stays below biomechanical pain and injury thresholds.</li>
+<li id="term-proprioceptive-actuation"><strong>Proprioceptive actuation</strong> <em>(Chapter 5)</em>: Using a transparent, low-friction drivetrain to sense and control external contact forces directly from motor electrical current without dedicated wrist force sensors.</li>
+<li id="term-proximal-actuation"><strong>Proximal actuation</strong> <em>(Chapter 8)</em>: Relocating heavy drive motors up toward the forearm, shoulder, or torso to keep distal wrists and fingers light and agile.</li>
+<li id="term-quasi-direct-drive"><strong>Quasi-direct drive</strong> <em>(Chapter 5)</em>: An actuator pairing a high-torque-density pancake electric motor with a low-ratio (typically 5:1 to 15:1) transparent gearbox to keep reflected inertia low and backdrivability high.</li>
+<li id="term-quasi-static-clamping"><strong>Quasi-static clamping</strong> <em>(Chapter 10)</em>: A constrained pinch or crush hazard where a robot presses a person’s body part against a rigid fixture such as a table or wall, often far more dangerous than free impact.</li>
+<li id="term-reflected-inertia"><strong>Reflected inertia</strong> <em>(Chapter 4)</em>: The apparent rotational inertia of a motor rotor as felt at the joint output shaft, magnified by the square of the gear ratio (N² × Jm).</li>
+<li id="term-rotational-inertia"><strong>Rotational inertia</strong> <em>(Chapter 2)</em>: A body’s resistance to angular acceleration around a pivot, scaling with mass times the square of its distance from the joint axis (m × r²).</li>
+<li id="term-serial-mechanism"><strong>Serial mechanism</strong> <em>(Chapter 1)</em>: An open-chain robot linkage where joints and links connect end-to-end like a human arm, so each upstream joint carries the weight of every downstream joint.</li>
+<li id="term-series-elastic-actuator"><strong>Series elastic actuator</strong> <em>(Chapter 5)</em>: An actuator that places a deliberate mechanical spring between the gearhead and the output link so impacts are cushioned and joint force can be inferred from spring deflection.</li>
+<li id="term-sim-to-real-gap"><strong>Sim-to-real gap</strong> <em>(Chapter 12)</em>: The mismatch between how a robot behaves inside a physics simulator and how real hardware behaves under friction, thermal drift, backlash, and latency.</li>
+<li id="term-specific-power"><strong>Specific power</strong> <em>(Chapter 6)</em>: The continuous mechanical power output an actuator or power system delivers per kilogram of its own mass (W/kg).</li>
+<li id="term-specific-stiffness"><strong>Specific stiffness</strong> <em>(Chapter 7)</em>: A material’s elastic modulus divided by its density (E / ρ), governing how light a robot link can be while resisting bending deflection under load.</li>
+<li id="term-static-torque"><strong>Static torque</strong> <em>(Chapter 2)</em>: The twisting force required at a joint simply to hold a payload and arm links stationary against gravity, equal to force times perpendicular lever arm.</li>
+<li id="term-tendon-drive"><strong>Tendon drive</strong> <em>(Chapter 8)</em>: A transmission that pulls flexible steel cables or polymer fibers over pulleys to transmit motion from remote motors into compact fingers or joints.</li>
+<li id="term-thermal-time-constant"><strong>Thermal time constant</strong> <em>(Chapter 3)</em>: The characteristic duration (in seconds) it takes for a motor’s copper windings or housing to cover about 63% of their temperature rise toward steady state under constant heat load.</li>
+<li id="term-tolerance-stackup"><strong>Tolerance stackup</strong> <em>(Chapter 11)</em>: The cumulative dimensional error that builds up when multiple machined parts bolt together, potentially causing bearing bind, gear misalignment, or extra friction.</li>
+<li id="term-torque-budget"><strong>Torque budget</strong> <em>(Chapter 2)</em>: An itemized accounting of every static gravity load, acceleration load, and friction allowance a joint actuator must supply across its worst-case pose and trajectory.</li>
+<li id="term-torque-constant"><strong>Torque constant</strong> <em>(Chapter 3)</em>: The electromagnetic proportionality factor (Kt, in N·m/A) that relates motor phase current to output shaft torque.</li>
+<li id="term-torque-saturation"><strong>Torque saturation</strong> <em>(Chapter 12)</em>: The hard physical ceiling reached when a controller asks for more torque than current limits, bus voltage, or thermal foldback allow the actuator to produce.</li>
+<li id="term-transient-impact"><strong>Transient impact</strong> <em>(Chapter 10)</em>: A brief, unconstrained collision (typically under 50 milliseconds) where a struck body part can recoil freely away from the moving robot.</li>
+<li id="term-underactuation"><strong>Underactuation</strong> <em>(Chapter 8)</em>: Designing a gripper or mechanism with fewer motors than degrees of freedom so passive linkages or springs let fingers wrap naturally around varied object shapes.</li>
+<li id="term-workspace"><strong>Workspace</strong> <em>(Chapter 1)</em>: The three-dimensional volume of points that a robot’s end-effector can physically reach given its link lengths and joint limits.</li>
+<li id="term-wrist-crosstalk"><strong>Wrist crosstalk</strong> <em>(Chapter 8)</em>: Unintended motion coupling where flexing a wrist pulls or slackens finger tendons that cross the wrist joint, requiring mechanical compensation or control offsets.</li>
+<li id="term-zero-moment-point"><strong>Zero moment point</strong> <em>(Chapter 9)</em>: The point on the ground where net horizontal tipping moments from gravity and motion cancel to zero; keeping it inside the foot support polygon prevents tipping.</li>
+</ul>
+<nav class="chapter-nav"><a href="answers.html">&larr; Answers &amp; Reference Solutions</a><a href="references.html">Further Reading &amp; References &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

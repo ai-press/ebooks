@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diag-title diag-desc" viewBox="0 0 460 558" width="460" height="558">
+<title id="diag-title">Hardware-to-policy feedback stack showing where latency, inductance, backlash, compliance, and thermal foldback sit between AI commands and real motion.</title>
+<desc id="diag-desc">Vertical flowchart with five hardware-to-policy stages (AI Policy 50 Hz, Bus and 48 V Drive, Stator and Rotor, Gearbox, Link and Load) showing forward torque command delays (bus lag, thermal foldback, stator inductance, 1.17 mm backlash dead-zone, structural flex) alongside a sub-20 ms collision return path where reflected inertia resists impact before stale joint state reaches the policy.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+</marker>
+</defs>
+<rect x="2" y="2" width="456" height="554" rx="12" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+<line x1="230" y1="94" x2="230" y2="140" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="230" y1="202" x2="230" y2="248" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="230" y1="310" x2="230" y2="356" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="230" y1="418" x2="230" y2="464" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 230 464 Q 347 387 230 310" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<path d="M 230 140 Q 347 117 230 94" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<rect x="139" y="32" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="230" y="60" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">1. AI Policy (50 Hz /</text><text x="230" y="75" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">20 ms)</text>
+<rect x="139" y="140" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="230" y="168" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">2. Bus + 48 V Drive</text><text x="230" y="183" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">(FOC)</text>
+<rect x="139" y="248" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="230" y="283" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">3. Stator + Rotor</text>
+<rect x="139" y="356" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="230" y="391" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">4. Gearbox</text>
+<rect x="139" y="464" width="182" height="62" rx="10" fill="#2E1065" stroke="#818CF8" stroke-width="2"/><text x="230" y="499" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC">5. Link + 5 kg Load</text>
+<rect x="168" y="107" width="125" height="18" rx="4" fill="#0F172A" stroke="#334155" stroke-width="1"/><text x="230" y="120" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#CBD5E1">Bus lag + foldback</text>
+<rect x="180" y="215" width="100" height="18" rx="4" fill="#0F172A" stroke="#334155" stroke-width="1"/><text x="230" y="228" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#CBD5E1">Inductance lag</text>
+<rect x="171" y="323" width="119" height="18" rx="4" fill="#0F172A" stroke="#334155" stroke-width="1"/><text x="230" y="336" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#CBD5E1">1.17 mm dead-zone</text>
+<rect x="177" y="431" width="107" height="18" rx="4" fill="#0F172A" stroke="#334155" stroke-width="1"/><text x="230" y="444" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#CBD5E1">Structural flex</text>
+<rect x="342" y="377" width="113" height="18" rx="4" fill="#0F172A" stroke="#334155" stroke-width="1"/><text x="398" y="390" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#CBD5E1">Sub-20 ms impact</text>
+<rect x="308" y="107" width="107" height="18" rx="4" fill="#0F172A" stroke="#334155" stroke-width="1"/><text x="361" y="120" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#CBD5E1">Stale next tick</text>
+</svg>

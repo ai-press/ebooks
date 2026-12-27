@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Answers &amp; Reference Solutions — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html" class="active">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="answers"><h1 id="answers-reference-solutions">Answers &amp; Reference Solutions</h1>
+<p>Each entry below summarizes the key solution logic and verified output. Full runnable scripts live in the book’s <code>companion/solutions/</code> directory.</p>
+<h2 id="chapter-1-the-skeleton-beneath-the-skin-links-joints-and-honest-kinematics">Chapter 1: The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</h2>
+<h3 id="ch01-sol-workspace-solutionsch01ch01_sol_workspacepy">Ch01 Sol Workspace (<code>solutions/ch01/ch01_sol_workspace.py</code>)</h3>
+<p>Solution 1.2: compare 0.70 m vs 0.55 m reach &amp; joint stops.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch01.ch01_workspace_envelope</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate_workspace</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">compare_arm_geometries</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compare baseline 0.70 m arm, 0.55 m arm, &amp; tight stops."""</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">evaluate_workspace</span><span class="p">(</span>
+        <span class="n">l1</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span>
+        <span class="n">l2</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span>
+        <span class="n">t1_bounds</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">20.0</span><span class="p">,</span> <span class="mf">135.0</span><span class="p">),</span>
+        <span class="n">t2_bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">135.0</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">short</span> <span class="o">=</span> <span class="n">evaluate_workspace</span><span class="p">(</span>
+        <span class="n">l1</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span>
+        <span class="n">l2</span><span class="o">=</span><span class="mf">0.20</span><span class="p">,</span>
+        <span class="n">t1_bounds</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">20.0</span><span class="p">,</span> <span class="mf">135.0</span><span class="p">),</span>
+        <span class="n">t2_bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">135.0</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">tight</span> <span class="o">=</span> <span class="n">evaluate_workspace</span><span class="p">(</span>
+        <span class="n">l1</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span>
+        <span class="n">l2</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span>
+        <span class="n">t1_bounds</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">20.0</span><span class="p">,</span> <span class="mf">135.0</span><span class="p">),</span>
+        <span class="n">t2_bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">20.0</span><span class="p">,</span> <span class="mf">110.0</span><span class="p">),</span>
+    <span class="p">)</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Exercise 1.2: Arm Reach &amp; Joint-Limit Comparison"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">res</span> <span class="ow">in</span> <span class="p">[</span>
+        <span class="p">(</span><span class="s2">"Baseline 0.70 m (L2=0.35 m)"</span><span class="p">,</span> <span class="n">base</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Short    0.55 m (L2=0.20 m)"</span><span class="p">,</span> <span class="n">short</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Tight stops (elbow 20-110 )"</span><span class="p">,</span> <span class="n">tight</span><span class="p">),</span>
+    <span class="p">]:</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> -&gt; "</span>
+            <span class="sa">f</span><span class="s2">"area=</span><span class="si">{</span><span class="n">res</span><span class="p">[</span><span class="s1">'honest_area_m2'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> m^2, "</span>
+            <span class="sa">f</span><span class="s2">"max_x=</span><span class="si">{</span><span class="n">res</span><span class="p">[</span><span class="s1">'max_safe_x_m'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> m, "</span>
+            <span class="sa">f</span><span class="s2">"counter=</span><span class="si">{</span><span class="n">res</span><span class="p">[</span><span class="s1">'counter_pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%"</span>
+        <span class="p">)</span>
+
+    <span class="n">drop_short</span> <span class="o">=</span> <span class="n">base</span><span class="p">[</span><span class="s2">"counter_pct"</span><span class="p">]</span> <span class="o">-</span> <span class="n">short</span><span class="p">[</span><span class="s2">"counter_pct"</span><span class="p">]</span>
+    <span class="n">drop_tight</span> <span class="o">=</span> <span class="n">base</span><span class="p">[</span><span class="s2">"counter_pct"</span><span class="p">]</span> <span class="o">-</span> <span class="n">tight</span><span class="p">[</span><span class="s2">"counter_pct"</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Lost access (0.55 m arm) : </span><span class="si">{</span><span class="n">drop_short</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> pp"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Lost access (tight stops): </span><span class="si">{</span><span class="n">drop_tight</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> pp"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">compare_arm_geometries</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Exercise 1.2: Arm Reach &amp; Joint-Limit Comparison
+  Baseline 0.70 m (L2=0.35 m) -&gt; area=0.512 m^2, max_x=0.697 m, counter=95.1%
+  Short    0.55 m (L2=0.20 m) -&gt; area=0.294 m^2, max_x=0.548 m, counter=81.7%
+  Tight stops (elbow 20-110 ) -&gt; area=0.389 m^2, max_x=0.689 m, counter=63.5%
+  Lost access (0.55 m arm) : 13.4 pp
+  Lost access (tight stops): 31.6 pp
+</code></pre></div>
+
+<h2 id="chapter-2-why-every-gram-at-the-wrist-costs-you-twice-statics-inertia-and-the-torque-budget">Chapter 2: Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</h2>
+<h3 id="ch02-sol-torque-solutionsch02ch02_sol_torquepy">Ch02 Sol Torque (<code>solutions/ch02/ch02_sol_torque.py</code>)</h3>
+<p>Solution: shift 1.2 kg from wrist to shoulder housing.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="s2">"data"</span>
+
+<span class="n">SHIFTED_MASS_KG</span> <span class="o">=</span> <span class="mf">1.2</span>
+<span class="n">PROTOTYPE_WRIST_KG</span> <span class="o">=</span> <span class="mf">1.95</span>
+<span class="n">ALPHA_LIFT</span> <span class="o">=</span> <span class="mf">3.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_constants</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">arm</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))[</span>
+        <span class="s2">"hearthhand_mk1"</span>
+    <span class="p">]</span>
+    <span class="n">csv_path</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="n">m_elbow</span> <span class="o">=</span> <span class="mf">0.874</span>
+    <span class="k">with</span> <span class="n">csv_path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"QDD-E08"</span><span class="p">:</span>
+                <span class="n">m_elbow</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">])</span>
+                <span class="k">break</span>
+    <span class="k">return</span> <span class="n">arm</span><span class="p">,</span> <span class="n">m_elbow</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">shoulder_metrics</span><span class="p">(</span>
+    <span class="n">arm</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">m_elbow</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">m_wrist</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">]</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">]</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">]</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="n">arm</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">],</span> <span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">m_elbow</span><span class="p">,</span> <span class="n">l1</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">arm</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">],</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">m_wrist</span><span class="p">,</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">arm</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">],</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="n">tau_static</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">)</span>
+    <span class="n">inertia</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">r</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">)</span>
+    <span class="n">tau_lift</span> <span class="o">=</span> <span class="n">tau_static</span> <span class="o">+</span> <span class="n">inertia</span> <span class="o">*</span> <span class="n">ALPHA_LIFT</span>
+    <span class="k">return</span> <span class="n">tau_static</span><span class="p">,</span> <span class="n">inertia</span><span class="p">,</span> <span class="n">tau_lift</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">arm</span><span class="p">,</span> <span class="n">m_elbow</span> <span class="o">=</span> <span class="n">load_constants</span><span class="p">()</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">shoulder_metrics</span><span class="p">(</span><span class="n">arm</span><span class="p">,</span> <span class="n">m_elbow</span><span class="p">,</span> <span class="n">PROTOTYPE_WRIST_KG</span><span class="p">)</span>
+    <span class="n">new_wrist</span> <span class="o">=</span> <span class="n">PROTOTYPE_WRIST_KG</span> <span class="o">-</span> <span class="n">SHIFTED_MASS_KG</span>
+    <span class="n">after</span> <span class="o">=</span> <span class="n">shoulder_metrics</span><span class="p">(</span><span class="n">arm</span><span class="p">,</span> <span class="n">m_elbow</span><span class="p">,</span> <span class="n">new_wrist</span><span class="p">)</span>
+
+    <span class="n">d_stat</span> <span class="o">=</span> <span class="n">before</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">after</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">d_iner</span> <span class="o">=</span> <span class="n">before</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">after</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">d_lift</span> <span class="o">=</span> <span class="n">before</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="n">after</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Before (wrist=</span><span class="si">{</span><span class="n">PROTOTYPE_WRIST_KG</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> kg): "</span>
+        <span class="sa">f</span><span class="s2">"static=</span><span class="si">{</span><span class="n">before</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> Nm, I=</span><span class="si">{</span><span class="n">before</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> kg*m^2, "</span>
+        <span class="sa">f</span><span class="s2">"lift=</span><span class="si">{</span><span class="n">before</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> Nm"</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"After  (wrist=</span><span class="si">{</span><span class="n">new_wrist</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> kg): "</span>
+        <span class="sa">f</span><span class="s2">"static=</span><span class="si">{</span><span class="n">after</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> Nm, I=</span><span class="si">{</span><span class="n">after</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> kg*m^2, "</span>
+        <span class="sa">f</span><span class="s2">"lift=</span><span class="si">{</span><span class="n">after</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> Nm"</span>
+    <span class="p">)</span>
+    <span class="n">p_stat</span> <span class="o">=</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="n">d_stat</span> <span class="o">/</span> <span class="n">before</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">p_iner</span> <span class="o">=</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="n">d_iner</span> <span class="o">/</span> <span class="n">before</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">p_lift</span> <span class="o">=</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="n">d_lift</span> <span class="o">/</span> <span class="n">before</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Savings (0 g removed total): "</span>
+        <span class="sa">f</span><span class="s2">"-</span><span class="si">{</span><span class="n">d_stat</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> Nm static (</span><span class="si">{</span><span class="n">p_stat</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%), "</span>
+        <span class="sa">f</span><span class="s2">"-</span><span class="si">{</span><span class="n">d_iner</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> kg*m^2 inertia (</span><span class="si">{</span><span class="n">p_iner</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%), "</span>
+        <span class="sa">f</span><span class="s2">"-</span><span class="si">{</span><span class="n">d_lift</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> Nm lift (</span><span class="si">{</span><span class="n">p_lift</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%)"</span>
+    <span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Before (wrist=1.95 kg): static=55.62 Nm, I=3.719 kg*m^2, lift=66.78 Nm
+After  (wrist=0.75 kg): static=47.38 Nm, I=3.131 kg*m^2, lift=56.77 Nm
+Savings (0 g removed total): -8.24 Nm static (14.8%), -0.588 kg*m^2 inertia (15.8%), -10.00 Nm lift (15.0%)
+</code></pre></div>
+
+<h2 id="chapter-3-torque-is-cheap-heat-is-expensive-inside-brushless-electric-motors">Chapter 3: Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</h2>
+<h3 id="ch03-sol-thermal-solutionsch03ch03_sol_thermalpy">Ch03 Sol Thermal (<code>solutions/ch03/ch03_sol_thermal.py</code>)</h3>
+<p>Solution: shaving 0.8 kg off the wrist clears 130 C at 60 s.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+<span class="n">T_REF_C</span> <span class="o">=</span> <span class="mf">25.0</span>
+
+<span class="n">WRIST_REDUCTION_KG</span> <span class="o">=</span> <span class="mf">0.8</span>
+<span class="n">HEAVY_WRIST_KG</span> <span class="o">=</span> <span class="mf">2.75</span>
+<span class="n">HOLD_SECONDS</span> <span class="o">=</span> <span class="mf">60.0</span>
+<span class="n">CANDIDATE_ID</span> <span class="o">=</span> <span class="s2">"QDD-E10"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_inputs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">const</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">catalog</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">csv_path</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">csv_path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">catalog</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="n">const</span><span class="p">,</span> <span class="n">catalog</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">shoulder_static_torque</span><span class="p">(</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">catalog</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+    <span class="n">wrist_kg</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">m_el</span> <span class="o">=</span> <span class="n">catalog</span><span class="p">[</span><span class="n">const</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"elbow"</span><span class="p">]][</span>
+        <span class="s2">"mass_kg"</span>
+    <span class="p">]</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">]),</span> <span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">m_el</span><span class="p">,</span> <span class="n">l1</span><span class="p">),</span>
+        <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">]),</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">wrist_kg</span><span class="p">,</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">),</span>
+        <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">]),</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">winding_temp_after_hold</span><span class="p">(</span>
+    <span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">tau_nm</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">hold_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">60.0</span><span class="p">,</span>
+    <span class="n">dt</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return (winding_temp_c, housing_temp_c) after hold_s."""</span>
+    <span class="n">t_amb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">][</span><span class="s2">"ambient_temp_c"</span><span class="p">])</span>
+    <span class="n">th</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"thermal_model"</span><span class="p">]</span>
+    <span class="n">t_rated</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"rated_continuous_winding_temp_c"</span><span class="p">])</span>
+    <span class="n">f_wh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"winding_to_housing_delta_fraction"</span><span class="p">])</span>
+    <span class="n">f_ha</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"housing_to_ambient_delta_fraction"</span><span class="p">])</span>
+    <span class="n">alpha</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"copper_temp_coeff_per_c"</span><span class="p">]</span>
+
+    <span class="n">n_eta</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">*</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"efficiency"</span><span class="p">]</span>
+    <span class="n">i_cont</span> <span class="o">=</span> <span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"continuous_torque_nm"</span><span class="p">]</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">spec</span><span class="p">[</span>
+        <span class="s2">"kt_nm_per_a"</span>
+    <span class="p">]</span>
+    <span class="n">r_25</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"phase_resistance_ohm"</span><span class="p">]</span>
+    <span class="n">p_cont</span> <span class="o">=</span> <span class="p">(</span><span class="n">i_cont</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r_25</span> <span class="o">*</span> <span class="p">(</span>
+        <span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_rated</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">dt_rated</span> <span class="o">=</span> <span class="n">t_rated</span> <span class="o">-</span> <span class="n">T_REF_C</span>
+    <span class="n">r_wh</span> <span class="o">=</span> <span class="p">(</span><span class="n">f_wh</span> <span class="o">*</span> <span class="n">dt_rated</span><span class="p">)</span> <span class="o">/</span> <span class="n">p_cont</span>
+    <span class="n">r_ha</span> <span class="o">=</span> <span class="p">(</span><span class="n">f_ha</span> <span class="o">*</span> <span class="n">dt_rated</span><span class="p">)</span> <span class="o">/</span> <span class="n">p_cont</span>
+    <span class="n">c_w</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"thermal_tau_s"</span><span class="p">]</span> <span class="o">/</span> <span class="n">r_wh</span>
+    <span class="n">c_h</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"housing_thermal_tau_s"</span><span class="p">]</span> <span class="o">/</span> <span class="n">r_ha</span>
+
+    <span class="n">i_load</span> <span class="o">=</span> <span class="p">(</span><span class="n">tau_nm</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"kt_nm_per_a"</span><span class="p">]</span>
+<span class="c1"># ... (49 more lines — see full runnable file: companion/solutions/ch03/ch03_sol_thermal.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Before (2.75 kg wrist): tau=61.11 N*m, Tw=138.6 C (housing 41.1 C) -&gt; FAIL
+After  (1.95 kg wrist): tau=55.62 N*m, Tw=114.9 C (housing 38.0 C) -&gt; PASS
+Delta: -5.49 N*m torque (-9.0%), -23.7 C winding temp (headroom 15.1 C)
+</code></pre></div>
+
+<h2 id="chapter-4-the-gearbox-bargain-transmissions-backlash-and-the-n-squared-inertia-trap">Chapter 4: The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</h2>
+<h3 id="ch04-sol-reflected-inertia-solutionsch04ch04_sol_reflected_inertiapy">Ch04 Sol Reflected Inertia (<code>solutions/ch04/ch04_sol_reflected_inertia.py</code>)</h3>
+<p>Solution: sweep 6:1 to 100:1 on QDD-S10 stator &amp; plot.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">DATA_DIR</span><span class="p">))</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">plot_style</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">EDITORIAL_PALETTE</span><span class="p">,</span>
+    <span class="n">apply_editorial_style</span><span class="p">,</span>
+    <span class="n">editorial_figsize</span><span class="p">,</span>
+    <span class="n">save_figure</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">T_REF_C</span> <span class="o">=</span> <span class="mf">25.0</span>
+<span class="n">T_HOT_C</span> <span class="o">=</span> <span class="mf">120.0</span>
+<span class="n">SAMPLE_RATIOS</span> <span class="o">=</span> <span class="p">[</span><span class="mi">6</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">100</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">stage_efficiency</span><span class="p">(</span><span class="n">ratio</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Smooth gearbox efficiency curve from catalog anchors."""</span>
+    <span class="k">if</span> <span class="n">ratio</span> <span class="o">&lt;=</span> <span class="mf">10.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">0.895</span>
+    <span class="k">if</span> <span class="n">ratio</span> <span class="o">&lt;=</span> <span class="mf">25.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">0.895</span> <span class="o">-</span> <span class="p">(</span><span class="mf">0.895</span> <span class="o">-</span> <span class="mf">0.858</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">ratio</span> <span class="o">-</span> <span class="mf">10.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">15.0</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="n">ratio</span> <span class="o">-</span> <span class="mf">25.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">75.0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="mf">0.858</span> <span class="o">-</span> <span class="p">(</span><span class="mf">0.858</span> <span class="o">-</span> <span class="mf">0.750</span><span class="p">)</span> <span class="o">*</span> <span class="n">t</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_inputs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">const</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">catalog</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">csv_path</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">csv_path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">catalog</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="n">const</span><span class="p">,</span> <span class="n">catalog</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">arm_shoulder_baseline</span><span class="p">(</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">catalog</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Ch 2 lumped-mass shoulder torque and bare arm inertia."""</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">m_el</span> <span class="o">=</span> <span class="n">catalog</span><span class="p">[</span><span class="n">const</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"elbow"</span><span class="p">]][</span>
+        <span class="s2">"mass_kg"</span>
+    <span class="p">]</span>
+    <span class="n">hw_parts</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">]),</span> <span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">m_el</span><span class="p">,</span> <span class="n">l1</span><span class="p">),</span>
+        <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">]),</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">]),</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="n">i_arm</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="p">(</span><span class="n">r</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">hw_parts</span><span class="p">)</span>
+    <span class="n">tau_sh</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">hw_parts</span><span class="p">)</span>
+        <span class="o">+</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">tau_sh</span><span class="p">,</span> <span class="n">i_arm</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">plot_crossover</span><span class="p">(</span>
+    <span class="n">tau_sh</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">i_arm</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">km_hot</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">j_m</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">n_cross</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="c1"># ... (82 more lines — see full runnable file: companion/solutions/ch04/ch04_sol_reflected_inertia.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>QDD-S10 stator | tau=47.38 N*m | I_arm=0.6813 kg*m^2 | Km120=0.651
+Ratio   Eta  P_cu(W)   I_ref   Share   w_max
+    6  0.90   183.82  0.0075    1.1%  43.01
+   10  0.90    66.18  0.0209    3.1%  25.81
+   20  0.87    17.49  0.0836   12.3%  12.90
+   40  0.84     4.74  0.3342   49.1%   6.45
+   60  0.81     2.26  0.7520  110.4%   4.30
+  100  0.75     0.94  2.0890  306.6%   2.58
+Arm-inertia crossover: N = 57.1:1 (I_ref = 0.6813 kg*m^2; w_max=48V no-load rad/s)
+</code></pre></div>
+
+<h2 id="chapter-5-muscles-that-can-feel-quasi-direct-drives-and-series-elastic-actuators">Chapter 5: Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</h2>
+<h3 id="ch05-sol-qdd-sizing-solutionsch05ch05_sol_qdd_sizingpy">Ch05 Sol Qdd Sizing (<code>solutions/ch05/ch05_sol_qdd_sizing.py</code>)</h3>
+<p>Solution: compare a 9:1 QDD vs soft SEA over 10 lift cycles.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">T_REF_C</span> <span class="o">=</span> <span class="mf">25.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+<span class="n">QDD_RATIO</span> <span class="o">=</span> <span class="mf">9.0</span>
+<span class="n">SEA_SPRING_K</span> <span class="o">=</span> <span class="mf">2700.0</span>  <span class="c1"># Torsional spring stiffness (N*m/rad)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_inputs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">const</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">catalog</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">csv_path</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">csv_path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">catalog</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="n">const</span><span class="p">,</span> <span class="n">catalog</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">thermal_rise_cycles</span><span class="p">(</span>
+    <span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">ratio_override</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">eta_override</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return (60 s transient Tw, steady-state cyclic Tw)."""</span>
+    <span class="n">t_amb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">][</span><span class="s2">"ambient_temp_c"</span><span class="p">])</span>
+    <span class="n">th</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"thermal_model"</span><span class="p">]</span>
+    <span class="n">t_rated</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"rated_continuous_winding_temp_c"</span><span class="p">])</span>
+    <span class="n">f_wh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"winding_to_housing_delta_fraction"</span><span class="p">])</span>
+    <span class="n">f_ha</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"housing_to_ambient_delta_fraction"</span><span class="p">])</span>
+    <span class="n">alpha</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"copper_temp_coeff_per_c"</span><span class="p">]</span>
+    <span class="n">r_25</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"phase_resistance_ohm"</span><span class="p">]</span>
+
+    <span class="n">n_base</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">*</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"efficiency"</span><span class="p">]</span>
+    <span class="n">i_cont</span> <span class="o">=</span> <span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"continuous_torque_nm"</span><span class="p">]</span> <span class="o">/</span> <span class="n">n_base</span><span class="p">)</span> <span class="o">/</span> <span class="n">spec</span><span class="p">[</span>
+        <span class="s2">"kt_nm_per_a"</span>
+    <span class="p">]</span>
+    <span class="n">p_cont</span> <span class="o">=</span> <span class="p">(</span><span class="n">i_cont</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r_25</span> <span class="o">*</span> <span class="p">(</span>
+        <span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_rated</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">dt_rated</span> <span class="o">=</span> <span class="n">t_rated</span> <span class="o">-</span> <span class="n">T_REF_C</span>
+    <span class="n">r_wh</span> <span class="o">=</span> <span class="p">(</span><span class="n">f_wh</span> <span class="o">*</span> <span class="n">dt_rated</span><span class="p">)</span> <span class="o">/</span> <span class="n">p_cont</span>
+    <span class="n">r_ha</span> <span class="o">=</span> <span class="p">(</span><span class="n">f_ha</span> <span class="o">*</span> <span class="n">dt_rated</span><span class="p">)</span> <span class="o">/</span> <span class="n">p_cont</span>
+    <span class="n">c_w</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"thermal_tau_s"</span><span class="p">]</span> <span class="o">/</span> <span class="n">r_wh</span>
+    <span class="n">c_h</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"housing_thermal_tau_s"</span><span class="p">]</span> <span class="o">/</span> <span class="n">r_ha</span>
+
+    <span class="n">n_use</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">spec</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">ratio_override</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">ratio_override</span>
+    <span class="p">)</span>
+    <span class="n">eta_use</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">spec</span><span class="p">[</span><span class="s2">"efficiency"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">eta_override</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">eta_override</span>
+    <span class="p">)</span>
+    <span class="n">n_eta</span> <span class="o">=</span> <span class="n">n_use</span> <span class="o">*</span> <span class="n">eta_use</span>
+
+    <span class="n">dt</span> <span class="o">=</span> <span class="mf">0.05</span>
+    <span class="n">cycle</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mf">47.38</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mf">8.50</span><span class="p">)]</span>
+    <span class="p">)</span>
+    <span class="n">tau_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">cycle</span><span class="p">,</span> <span class="mi">400</span><span class="p">)</span>  <span class="c1"># 2400 s &gt; 5x tau_housing</span>
+    <span class="n">tw</span><span class="p">,</span> <span class="n">th_now</span> <span class="o">=</span> <span class="n">t_amb</span><span class="p">,</span> <span class="n">t_amb</span>
+    <span class="n">tw_60</span> <span class="o">=</span> <span class="n">t_amb</span>
+    <span class="n">idx_60</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="mf">60.0</span> <span class="o">/</span> <span class="n">dt</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">step</span><span class="p">,</span> <span class="n">tau</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">tau_all</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="n">i_m</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">tau</span><span class="p">)</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"kt_nm_per_a"</span><span class="p">]</span>
+        <span class="n">r_now</span> <span class="o">=</span> <span class="n">r_25</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">tw</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">))</span>
+<span class="c1"># ... (50 more lines — see full runnable file: companion/solutions/ch05/ch05_sol_qdd_sizing.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>9:1 QDD:  IMF=0.976 | BW=&gt;100 Hz | 60s=33.7 C | SS=64.0 C (headroom 66.0 C)
+Soft SEA: IMF=0.998 | BW=9.0 Hz | 60s=31.6 C | SS=51.8 C (headroom 78.2 C)
+Trade-off: 9:1 QDD gives &gt;11x bandwidth for +12.2 C steady-state rise (+2.0 C at 60 s).
+</code></pre></div>
+
+<h2 id="chapter-6-why-atlas-went-electric-hydraulics-pneumatics-and-artificial-muscles">Chapter 6: Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</h2>
+<h3 id="ch06-sol-power-source-solutionsch06ch06_sol_power_sourcepy">Ch06 Sol Power Source (<code>solutions/ch06/ch06_sol_power_source.py</code>)</h3>
+<p>Solution: compare electric QDD vs. hydraulic shift battery.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">PSI_TO_PA</span> <span class="o">=</span> <span class="mf">6894.757</span>
+<span class="n">T_REF_C</span> <span class="o">=</span> <span class="mf">25.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+
+<span class="n">HYDRAULIC_IDLE_LPM</span> <span class="o">=</span> <span class="mf">4.5</span>
+<span class="n">HYDRAULIC_ACTIVE_EFF</span> <span class="o">=</span> <span class="mf">0.48</span>
+<span class="n">PRESSURE_PSI</span> <span class="o">=</span> <span class="mf">3000.0</span>
+<span class="n">PUMP_EFF</span> <span class="o">=</span> <span class="mf">0.72</span>
+<span class="n">SHIFT_HOURS</span> <span class="o">=</span> <span class="mf">4.0</span>
+<span class="n">PACK_KWH</span> <span class="o">=</span> <span class="mf">2.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_inputs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">const</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="n">p_csv</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="k">with</span> <span class="n">p_csv</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">cat</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="n">const</span><span class="p">,</span> <span class="n">cat</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">arm_hold_copper_watts</span><span class="p">(</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+    <span class="n">temp_c</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">100.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compute conservative Ch 3/4 I^2*R heat for QDD arm hold."""</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">m_ua</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_fa</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_wr</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_pl</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+
+    <span class="n">sh</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="n">const</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"shoulder"</span><span class="p">]]</span>
+    <span class="n">el</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="n">const</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"elbow"</span><span class="p">]]</span>
+    <span class="n">tau_el</span> <span class="o">=</span> <span class="p">(</span><span class="n">m_fa</span> <span class="o">*</span> <span class="p">(</span><span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">m_wr</span> <span class="o">+</span> <span class="n">m_pl</span><span class="p">)</span> <span class="o">*</span> <span class="n">l2</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+    <span class="n">tau_sh</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">m_ua</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">*</span> <span class="n">l1</span>
+        <span class="o">+</span> <span class="n">m_fa</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">m_wr</span> <span class="o">+</span> <span class="n">m_pl</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">)</span>
+    <span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+
+    <span class="n">watts</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">tau</span><span class="p">,</span> <span class="n">sp</span> <span class="ow">in</span> <span class="p">((</span><span class="n">tau_sh</span><span class="p">,</span> <span class="n">sh</span><span class="p">),</span> <span class="p">(</span><span class="n">tau_el</span><span class="p">,</span> <span class="n">el</span><span class="p">)):</span>
+        <span class="n">n_eta</span> <span class="o">=</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">*</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"efficiency"</span><span class="p">]</span>
+        <span class="n">amps</span> <span class="o">=</span> <span class="p">(</span><span class="n">tau</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"kt_nm_per_a"</span><span class="p">]</span>
+        <span class="n">alpha</span> <span class="o">=</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"copper_temp_coeff_per_c"</span><span class="p">]</span>
+        <span class="n">r_hot</span> <span class="o">=</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"phase_resistance_ohm"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span>
+            <span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">temp_c</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">watts</span> <span class="o">+=</span> <span class="p">(</span><span class="n">amps</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r_hot</span>
+    <span class="k">return</span> <span class="n">watts</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">const</span><span class="p">,</span> <span class="n">cat</span> <span class="o">=</span> <span class="n">load_inputs</span><span class="p">()</span>
+    <span class="n">p_cu</span> <span class="o">=</span> <span class="n">arm_hold_copper_watts</span><span class="p">(</span><span class="n">const</span><span class="p">,</span> <span class="n">cat</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">)</span>
+
+    <span class="n">f_act</span><span class="p">,</span> <span class="n">f_hold</span><span class="p">,</span> <span class="n">f_idle</span> <span class="o">=</span> <span class="mf">10.0</span> <span class="o">/</span> <span class="mf">60.0</span><span class="p">,</span> <span class="mf">10.0</span> <span class="o">/</span> <span class="mf">60.0</span><span class="p">,</span> <span class="mf">40.0</span> <span class="o">/</span> <span class="mf">60.0</span>
+    <span class="n">p_mech</span> <span class="o">=</span> <span class="mf">45.0</span>
+    <span class="n">p_base</span> <span class="o">=</span> <span class="mf">180.0</span>
+    <span class="n">eta_elec</span> <span class="o">=</span> <span class="mf">0.78</span>
+
+    <span class="n">avg_elec_w</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">f_act</span> <span class="o">*</span> <span class="p">(</span><span class="n">p_base</span> <span class="o">+</span> <span class="n">p_cu</span> <span class="o">+</span> <span class="n">p_mech</span> <span class="o">/</span> <span class="n">eta_elec</span><span class="p">)</span>
+<span class="c1"># ... (35 more lines — see full runnable file: companion/solutions/ch06/ch06_sol_power_source.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Hydraulic idle flow: 4.5 L/min | Active eff: 0.48
+Pump idle power: 2154.6 W
+4-hr energy -&gt; Electric: 0.89 kWh | Hydraulic: 8.97 kWh
+2.0 kWh run -&gt; Electric: 9.01 h | Hydraulic: 0.89 h
+</code></pre></div>
+
+<h2 id="chapter-7-stiffness-beats-strength-structures-bearings-cables-and-fatigue">Chapter 7: Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</h2>
+<h3 id="ch07-sol-bearing-loads-solutionsch07ch07_sol_bearing_loadspy">Ch07 Sol Bearing Loads (<code>solutions/ch07/ch07_sol_bearing_loads.py</code>)</h3>
+<p>Solution: size HearthHand Mk1 shoulder bearing.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+
+<span class="c1"># 2-axis abducted shoulder load case: arm extends 0.70 m along</span>
+<span class="c1"># the torso-mounted bearing axis, so overhanging gravity and</span>
+<span class="c1"># orthogonal downstream vertical impacts act as radial shear</span>
+<span class="c1"># (Fr) and overturning moment (M). (On a vertical-axis turret,</span>
+<span class="c1"># vertical loads act as axial Fa with the 0.44 factor.)</span>
+<span class="c1"># THK catalog Dp/C0 for RB6013 and RB3010; tilt stiffness</span>
+<span class="c1"># values are assumed teaching numbers (check maker charts).</span>
+<span class="n">SHOCK_FORCE_N</span> <span class="o">=</span> <span class="mf">283.2</span>
+<span class="n">TRAP_SHOCK_FORCE_N</span> <span class="o">=</span> <span class="mf">787.3</span>
+<span class="n">BEARING_PITCH_D_M</span> <span class="o">=</span> <span class="mf">0.074</span>
+<span class="n">BEARING_C0_N</span> <span class="o">=</span> <span class="mf">24300.0</span>
+<span class="n">TILT_STIFF_NM_RAD</span> <span class="o">=</span> <span class="mf">85000.0</span>
+<span class="n">SMALL_PITCH_D_M</span> <span class="o">=</span> <span class="mf">0.0415</span>
+<span class="n">SMALL_C0_N</span> <span class="o">=</span> <span class="mf">8360.0</span>
+<span class="n">SMALL_TILT_STIFF_NM_RAD</span> <span class="o">=</span> <span class="mf">22000.0</span>
+<span class="n">AXIAL_LOAD_N</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="n">BONUS_AXIAL_N</span> <span class="o">=</span> <span class="mf">100.0</span>
+<span class="n">MIN_SHOCK_SF</span> <span class="o">=</span> <span class="mf">3.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_arm_loads</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compute Ch 2 shoulder static moment, weight, and reach."""</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">const</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="n">p_csv</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="k">with</span> <span class="n">p_csv</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">cat</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+
+    <span class="n">el</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="n">const</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"elbow"</span><span class="p">]]</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">reach</span> <span class="o">=</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+
+    <span class="n">m_ua</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_el</span> <span class="o">=</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span>
+    <span class="n">m_fa</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_tip</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">])</span>
+        <span class="o">+</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+    <span class="p">)</span>
+
+    <span class="n">f_weight</span> <span class="o">=</span> <span class="p">(</span><span class="n">m_ua</span> <span class="o">+</span> <span class="n">m_el</span> <span class="o">+</span> <span class="n">m_fa</span> <span class="o">+</span> <span class="n">m_tip</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+    <span class="n">m_static</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">m_ua</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">m_el</span> <span class="o">*</span> <span class="n">l1</span>
+        <span class="o">+</span> <span class="n">m_fa</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">m_tip</span> <span class="o">*</span> <span class="n">reach</span>
+    <span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+    <span class="k">return</span> <span class="n">m_static</span><span class="p">,</span> <span class="n">f_weight</span><span class="p">,</span> <span class="n">reach</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">equiv_static_load</span><span class="p">(</span>
+    <span class="n">f_radial</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">moment_nm</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">d_pitch_m</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">f_axial</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Standard crossed-roller static equivalent load P0."""</span>
+    <span class="k">if</span> <span class="n">d_pitch_m</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"d_pitch_m must be positive"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="nb">abs</span><span class="p">(</span><span class="n">f_radial</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="nb">abs</span><span class="p">(</span><span class="n">moment_nm</span><span class="p">))</span> <span class="o">/</span> <span class="n">d_pitch_m</span>
+        <span class="o">+</span> <span class="mf">0.44</span> <span class="o">*</span> <span class="nb">abs</span><span class="p">(</span><span class="n">f_axial</span><span class="p">)</span>
+    <span class="p">)</span>
+<span class="c1"># ... (76 more lines — see full runnable file: companion/solutions/ch07/ch07_sol_bearing_loads.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Bearing Dp=74.0 mm | C0=24300 N | Shock F=283.2 N
+Moments -&gt; Static: 47.38 Nm | Shock: 198.24 Nm | Peak: 245.62 Nm
+RB6013 QDD -&gt; P0_static=1360.7 N (SF 17.86x) | P0_peak=7001.7 N (SF 3.47x) [PASS]
+Bonus: +100 N axial bump -&gt; P0_peak=7045.7 N (SF 3.45x)
+Small RB3010 (Dp=41.5 mm, C0=8360 N) under QDD shock: P0=12200.4 N (SF 0.69x) [FAIL]
+RB6013 under 100:1 trap (787.3 N): M=598.49 Nm | P0=17042.9 N (SF 1.43x) [FAIL]
+Static tilt sag @ 0.70 m -&gt; RB6013: 0.39 mm vs RB3010: 1.51 mm (3.9x stiffer)
+</code></pre></div>
+
+<h2 id="chapter-8-clever-fingers-without-heavy-wrists-hands-tendons-and-underactuation">Chapter 8: Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</h2>
+<h3 id="ch08-sol-wrist-mass-budget-solutionsch08ch08_sol_wrist_mass_budgetpy">Ch08 Sol Wrist Mass Budget (<code>solutions/ch08/ch08_sol_wrist_mass_budget.py</code>)</h3>
+<p>Solution: 0.65 kg vs 1.80 kg wrist-hand assembly audit.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">T_REF_C</span> <span class="o">=</span> <span class="mf">25.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+
+<span class="n">UNDERACTUATED_DISTAL_KG</span> <span class="o">=</span> <span class="mf">0.65</span>
+<span class="n">DEXTEROUS_DISTAL_KG</span> <span class="o">=</span> <span class="mf">1.80</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_inputs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">const</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="n">p_csv</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="k">with</span> <span class="n">p_csv</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">cat</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="n">const</span><span class="p">,</span> <span class="n">cat</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluate_hand</span><span class="p">(</span>
+    <span class="n">distal_mass_kg</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compute Ch 2 arm loads and Ch 5 QDD-S10 steady heat."""</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">th</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"thermal_model"</span><span class="p">]</span>
+    <span class="n">sh</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="n">const</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"shoulder"</span><span class="p">]]</span>
+    <span class="n">el</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="n">const</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"elbow"</span><span class="p">]]</span>
+
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">m_ua</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_fa</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_pl</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+
+    <span class="n">tau_sh</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">m_ua</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">*</span> <span class="n">l1</span>
+        <span class="o">+</span> <span class="n">m_fa</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">distal_mass_kg</span> <span class="o">+</span> <span class="n">m_pl</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">)</span>
+    <span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+    <span class="n">tau_el</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">m_fa</span> <span class="o">*</span> <span class="p">(</span><span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">distal_mass_kg</span> <span class="o">+</span> <span class="n">m_pl</span><span class="p">)</span> <span class="o">*</span> <span class="n">l2</span>
+    <span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+    <span class="n">i_hw</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">m_ua</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
+        <span class="o">+</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">*</span> <span class="n">l1</span><span class="o">**</span><span class="mi">2</span>
+        <span class="o">+</span> <span class="n">m_fa</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
+        <span class="o">+</span> <span class="n">distal_mass_kg</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
+    <span class="p">)</span>
+
+    <span class="n">t_amb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"ambient_temp_c"</span><span class="p">])</span>
+    <span class="n">t_rated</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"rated_continuous_winding_temp_c"</span><span class="p">])</span>
+    <span class="n">t_lim</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"winding_temp_limit_c"</span><span class="p">])</span>
+    <span class="n">alpha</span> <span class="o">=</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"copper_temp_coeff_per_c"</span><span class="p">]</span>
+    <span class="n">r25</span> <span class="o">=</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"phase_resistance_ohm"</span><span class="p">]</span>
+    <span class="n">n_eta</span> <span class="o">=</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">*</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"efficiency"</span><span class="p">]</span>
+
+    <span class="n">i_cont</span> <span class="o">=</span> <span class="p">(</span><span class="n">sh</span><span class="p">[</span><span class="s2">"continuous_torque_nm"</span><span class="p">]</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">sh</span><span class="p">[</span>
+        <span class="s2">"kt_nm_per_a"</span>
+    <span class="p">]</span>
+    <span class="n">p_cont</span> <span class="o">=</span> <span class="p">(</span><span class="n">i_cont</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r25</span> <span class="o">*</span> <span class="p">(</span>
+        <span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_rated</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">r_th</span> <span class="o">=</span> <span class="p">(</span><span class="n">t_rated</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">)</span> <span class="o">/</span> <span class="n">p_cont</span>
+
+    <span class="c1"># Conservative lifting-mode torque bound (tau_sh / (N * eta)):</span>
+    <span class="c1"># in a purely static hold, gearbox friction assists holding against gravity.</span>
+    <span class="n">i_m</span> <span class="o">=</span> <span class="p">(</span><span class="n">tau_sh</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"kt_nm_per_a"</span><span class="p">]</span>
+    <span class="n">p25</span> <span class="o">=</span> <span class="p">(</span><span class="n">i_m</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r25</span>
+<span class="c1"># ... (53 more lines — see full runnable file: companion/solutions/ch08/ch08_sol_wrist_mass_budget.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Distal Mass &amp; QDD-S10 Thermal Audit
+--------------------------------------------------------------
+Underactuated wrist+hand (0.65 kg) [PASS]
+  Shoulder: 46.69 N*m (margin +7.43 N*m) | Elbow: 20.52 N*m
+  Bare inertia: 0.6323 kg*m^2 | QDD-S10 Tw_ss: 92.5 C (vs 125 C: +32.5 C, P_hot: 59.2 W)
+Heavy 20-DoF wrist+hand (1.80 kg) [FAIL]
+  Shoulder: 54.59 N*m (margin -0.47 N*m) | Elbow: 24.46 N*m
+  Bare inertia: 1.1958 kg*m^2 | QDD-S10 Tw_ss: 127.5 C (vs 125 C: -2.5 C, P_hot: 89.7 W)
+</code></pre></div>
+
+<h2 id="chapter-9-falling-forward-on-purpose-legged-locomotion-impact-loads-and-battery-reality">Chapter 9: Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</h2>
+<h3 id="ch09-sol-battery-mission-solutionsch09ch09_sol_battery_missionpy">Ch09 Sol Battery Mission (<code>solutions/ch09/ch09_sol_battery_mission.py</code>)</h3>
+<p>Solution: 100 m grocery-carry energy on legs vs. wheels.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">T_REF_C</span> <span class="o">=</span> <span class="mf">25.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+
+<span class="n">INCLUDE_ARM_COPPER</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="n">COMPUTE_W</span> <span class="o">=</span> <span class="mf">120.0</span>
+<span class="n">BIPEDAL_COT_NET</span> <span class="o">=</span> <span class="mf">0.60</span>
+<span class="n">WHEELED_COT</span> <span class="o">=</span> <span class="mf">0.05</span>
+<span class="n">ROBOT_MASS_KG</span> <span class="o">=</span> <span class="mf">60.0</span>
+<span class="n">CARRY_DIST_M</span> <span class="o">=</span> <span class="mf">100.0</span>
+<span class="n">WALK_SPEED_M_S</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="n">PACK_WH</span> <span class="o">=</span> <span class="mf">2300.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_inputs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">cfg</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="n">p_csv</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="k">with</span> <span class="n">p_csv</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">cat</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">cat</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">arm_extended_copper_w</span><span class="p">(</span>
+    <span class="n">cfg</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+    <span class="n">temp_c</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">100.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Hot 100 C I^2*R heat for HearthHand Mk1 at 0.70 m reach."""</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">m_ua</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_fa</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_wr</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_pl</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+
+    <span class="n">sh</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="n">cfg</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"shoulder"</span><span class="p">]]</span>
+    <span class="n">el</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="n">cfg</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"elbow"</span><span class="p">]]</span>
+    <span class="n">tau_el</span> <span class="o">=</span> <span class="p">(</span><span class="n">m_fa</span> <span class="o">*</span> <span class="p">(</span><span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">m_wr</span> <span class="o">+</span> <span class="n">m_pl</span><span class="p">)</span> <span class="o">*</span> <span class="n">l2</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+    <span class="n">tau_sh</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">m_ua</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">*</span> <span class="n">l1</span>
+        <span class="o">+</span> <span class="n">m_fa</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">m_wr</span> <span class="o">+</span> <span class="n">m_pl</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">)</span>
+    <span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+
+    <span class="n">watts</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">tau</span><span class="p">,</span> <span class="n">sp</span> <span class="ow">in</span> <span class="p">((</span><span class="n">tau_sh</span><span class="p">,</span> <span class="n">sh</span><span class="p">),</span> <span class="p">(</span><span class="n">tau_el</span><span class="p">,</span> <span class="n">el</span><span class="p">)):</span>
+        <span class="n">n_eta</span> <span class="o">=</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">*</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"efficiency"</span><span class="p">]</span>
+        <span class="n">amps</span> <span class="o">=</span> <span class="p">(</span><span class="n">tau</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"kt_nm_per_a"</span><span class="p">]</span>
+        <span class="n">alpha</span> <span class="o">=</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"copper_temp_coeff_per_c"</span><span class="p">]</span>
+        <span class="n">r_hot</span> <span class="o">=</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"phase_resistance_ohm"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span>
+            <span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">temp_c</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">watts</span> <span class="o">+=</span> <span class="p">(</span><span class="n">amps</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r_hot</span>
+    <span class="k">return</span> <span class="n">watts</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">cfg</span><span class="p">,</span> <span class="n">cat</span> <span class="o">=</span> <span class="n">load_inputs</span><span class="p">()</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cfg</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">][</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">m_pl</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cfg</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">][</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_tot</span> <span class="o">=</span> <span class="n">ROBOT_MASS_KG</span> <span class="o">+</span> <span class="n">m_pl</span>
+
+    <span class="n">p_arm</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">arm_extended_copper_w</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">cat</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">INCLUDE_ARM_COPPER</span>
+        <span class="k">else</span> <span class="mf">0.0</span>
+<span class="c1"># ... (28 more lines — see full runnable file: companion/solutions/ch09/ch09_sol_battery_mission.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Arm copper=96.8 W | Compute=120.0 W | Biped CoT=0.60
+100 m carry -&gt; Bipedal: 16.65 Wh (599.4 W) | Wheeled: 6.91 Wh (248.7 W)
+2.3 kWh trips -&gt; Bipedal: 138 | Wheeled: 333
+</code></pre></div>
+
+<h2 id="chapter-10-safe-enough-to-bump-into-iso-102182025-impact-physics-and-real-risk-assessment">Chapter 10: Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</h2>
+<h3 id="ch10-sol-clamping-audit-solutionsch10ch10_sol_clamping_auditpy">Ch10 Sol Clamping Audit (<code>solutions/ch10/ch10_sol_clamping_audit.py</code>)</h3>
+<p>Solution: HearthHand Mk1 blunt-bag vs. sharp-pan PFL audit.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+
+<span class="n">INCLUDE_LINK_INERTIA</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="n">INCLUDE_REFLECTED_INERTIA</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="n">ENFORCE_PRESSURE_RULE</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="n">BLUNT_BAG_AREA_CM2</span> <span class="o">=</span> <span class="mf">2.50</span>
+<span class="n">SHARP_PAN_AREA_CM2</span> <span class="o">=</span> <span class="mf">0.20</span>
+<span class="n">PAYLOAD_KG</span> <span class="o">=</span> <span class="mf">5.0</span>
+
+<span class="n">REGIONS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"chest_sternum"</span><span class="p">:</span> <span class="p">(</span><span class="mf">140.0</span><span class="p">,</span> <span class="mf">280.0</span><span class="p">,</span> <span class="mf">120.0</span><span class="p">,</span> <span class="mf">240.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="mf">25_000.0</span><span class="p">),</span>
+    <span class="s2">"hand_back"</span><span class="p">:</span> <span class="p">(</span><span class="mf">140.0</span><span class="p">,</span> <span class="mf">280.0</span><span class="p">,</span> <span class="mf">200.0</span><span class="p">,</span> <span class="mf">400.0</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">,</span> <span class="mf">75_000.0</span><span class="p">),</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_inputs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">cfg</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="n">p_csv</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="k">with</span> <span class="n">p_csv</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">cat</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">cat</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">effective_tip_mass</span><span class="p">(</span>
+    <span class="n">cfg</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+    <span class="n">shoulder_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">reach</span> <span class="o">=</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span>
+    <span class="n">m_eff</span> <span class="o">=</span> <span class="n">PAYLOAD_KG</span>
+    <span class="k">if</span> <span class="n">INCLUDE_LINK_INERTIA</span><span class="p">:</span>
+        <span class="n">m_ua</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">])</span>
+        <span class="n">m_fa</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">])</span>
+        <span class="n">m_wr</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">])</span>
+        <span class="n">el</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="n">cfg</span><span class="p">[</span><span class="s2">"recommended_baseline_ids"</span><span class="p">][</span><span class="s2">"elbow"</span><span class="p">]]</span>
+        <span class="n">i_links</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">3.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">m_ua</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+            <span class="o">+</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+            <span class="o">+</span> <span class="n">m_fa</span> <span class="o">*</span> <span class="p">((</span><span class="n">l2</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">/</span> <span class="mf">12.0</span> <span class="o">+</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+            <span class="o">+</span> <span class="n">m_wr</span> <span class="o">*</span> <span class="p">(</span><span class="n">reach</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">m_eff</span> <span class="o">+=</span> <span class="n">i_links</span> <span class="o">/</span> <span class="p">(</span><span class="n">reach</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">INCLUDE_REFLECTED_INERTIA</span><span class="p">:</span>
+        <span class="n">sh</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="n">shoulder_id</span><span class="p">]</span>
+        <span class="n">i_ref</span> <span class="o">=</span> <span class="p">(</span><span class="n">sh</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">sh</span><span class="p">[</span>
+            <span class="s2">"rotor_inertia_kg_m2"</span>
+        <span class="p">]</span>
+        <span class="n">m_eff</span> <span class="o">+=</span> <span class="n">i_ref</span> <span class="o">/</span> <span class="p">(</span><span class="n">reach</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">m_eff</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">max_safe_speed</span><span class="p">(</span>
+    <span class="n">m_eff</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">region</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">area_cm2</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">f_tr</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">p_tr</span><span class="p">,</span> <span class="n">m_h</span><span class="p">,</span> <span class="n">k_n_m</span> <span class="o">=</span> <span class="n">REGIONS</span><span class="p">[</span><span class="n">region</span><span class="p">]</span>
+    <span class="n">mu</span> <span class="o">=</span> <span class="p">(</span><span class="n">m_eff</span> <span class="o">*</span> <span class="n">m_h</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">m_eff</span> <span class="o">+</span> <span class="n">m_h</span><span class="p">)</span>
+    <span class="n">v_force</span> <span class="o">=</span> <span class="n">f_tr</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">k_n_m</span> <span class="o">*</span> <span class="n">mu</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">ENFORCE_PRESSURE_RULE</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">v_force</span><span class="p">,</span> <span class="s2">"force-only"</span>
+    <span class="n">v_press</span> <span class="o">=</span> <span class="p">(</span><span class="n">p_tr</span> <span class="o">*</span> <span class="n">area_cm2</span><span class="p">)</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">k_n_m</span> <span class="o">*</span> <span class="n">mu</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">v_press</span> <span class="o">&lt;</span> <span class="n">v_force</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">v_press</span><span class="p">,</span> <span class="s2">"pressure"</span>
+    <span class="k">return</span> <span class="n">v_force</span><span class="p">,</span> <span class="s2">"force"</span>
+
+
+<span class="c1"># ... (28 more lines — see full runnable file: companion/solutions/ch10/ch10_sol_clamping_audit.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Clamping &amp; Speed Audit (Solution)
+m_eff: QDD-S10=6.47 kg | HARM-S100-TRAP=8.16 kg
+Blunt grocery bag (2.50 cm2): chest=0.75 m/s (force) | hand=1.38 m/s (force) | static_grav_p=19.6 N/cm2
+Sharp metal pan (0.20 cm2): chest=0.13 m/s (pressure) | hand=0.39 m/s (pressure) | static_grav_p=245.2 N/cm2
+</code></pre></div>
+
+<h2 id="chapter-11-from-prototype-to-ten-thousand-units-design-for-manufacturing-and-fleet-cost">Chapter 11: From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</h2>
+<h3 id="ch11-sol-module-consolidation-solutionsch11ch11_sol_module_consolidationpy">Ch11 Sol Module Consolidation (<code>solutions/ch11/ch11_sol_module_consolidation.py</code>)</h3>
+<p>Solution: 6 bespoke vs 2 &amp; 3 modular arm SKUs at 5k units.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">FLEET_UNITS</span> <span class="o">=</span> <span class="mi">5_000</span>
+<span class="n">LEARN_B</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="mf">0.87</span><span class="p">)</span>
+<span class="n">CNC_B</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="mf">0.95</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+
+<span class="n">BESPOKE_SKUS</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"QDD-S10"</span><span class="p">,</span>
+    <span class="s2">"QDD-S10"</span><span class="p">,</span>
+    <span class="s2">"QDD-E10"</span><span class="p">,</span>
+    <span class="s2">"QDD-E08"</span><span class="p">,</span>
+    <span class="s2">"QDD-M09"</span><span class="p">,</span>
+    <span class="s2">"QDD-W06"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="n">CONSOLIDATED_2_SKUS</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"QDD-S10"</span><span class="p">,</span>  <span class="c1"># Shoulder Pitch</span>
+    <span class="s2">"QDD-S10"</span><span class="p">,</span>  <span class="c1"># Shoulder Roll</span>
+    <span class="s2">"QDD-E10"</span><span class="p">,</span>  <span class="c1"># Shoulder Yaw (zero downgrade)</span>
+    <span class="s2">"QDD-E10"</span><span class="p">,</span>  <span class="c1"># Elbow Pitch (+104 g)</span>
+    <span class="s2">"QDD-E10"</span><span class="p">,</span>  <span class="c1"># Forearm Roll (+458 g distal hit!)</span>
+    <span class="s2">"QDD-E10"</span><span class="p">,</span>  <span class="c1"># Wrist Pitch (+596 g distal hit!)</span>
+<span class="p">]</span>
+
+<span class="n">BALANCED_3_SKUS</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"QDD-S10"</span><span class="p">,</span>  <span class="c1"># Shoulder Pitch</span>
+    <span class="s2">"QDD-S10"</span><span class="p">,</span>  <span class="c1"># Shoulder Roll</span>
+    <span class="s2">"QDD-E10"</span><span class="p">,</span>  <span class="c1"># Shoulder Yaw</span>
+    <span class="s2">"QDD-E10"</span><span class="p">,</span>  <span class="c1"># Elbow Pitch (+104 g)</span>
+    <span class="s2">"QDD-M09"</span><span class="p">,</span>  <span class="c1"># Forearm Roll (keeps 9.29 N*m rating)</span>
+    <span class="s2">"QDD-M09"</span><span class="p">,</span>  <span class="c1"># Wrist Pitch (+138 g, zero downgrades)</span>
+<span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_inputs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">const</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="n">p_csv</span> <span class="o">=</span> <span class="n">DATA_DIR</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="k">with</span> <span class="n">p_csv</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">cat</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="n">const</span><span class="p">,</span> <span class="n">cat</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">eval_arm_plan</span><span class="p">(</span>
+    <span class="n">skus</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">unique_count</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+    <span class="n">die_cast</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compute 5,000-unit BOM, Ch 2 torque &amp; Ch 7 droop."""</span>
+    <span class="k">if</span> <span class="n">unique_count</span> <span class="o">&lt;</span> <span class="mi">6</span> <span class="ow">and</span> <span class="n">unique_count</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">skus</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"unique_count=</span><span class="si">{</span><span class="n">unique_count</span><span class="si">}</span><span class="s2"> does not match "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">skus</span><span class="p">))</span><span class="si">}</span><span class="s2"> distinct SKUs in skus"</span>
+        <span class="p">)</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">m_ua_base</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_fa_base</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_pl</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+
+    <span class="n">counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">unique_count</span> <span class="o">==</span> <span class="mi">6</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">aid</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">skus</span><span class="p">):</span>
+            <span class="n">counts</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">idx</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">aid</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="k">else</span><span class="p">:</span>
+<span class="c1"># ... (116 more lines — see full runnable file: companion/solutions/ch11/ch11_sol_module_consolidation.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>5,000-Unit Dual-Arm Consolidation Audit:
+  Bespoke 6-SKU (CNC)    $4,915/bot ($24.57M) | tau_sh=48.51 N*m (margin +5.61) | droop=0.235 mm | J_wr=0.00088
+  Bespoke 6-SKU (DC)     $4,226/bot ($21.13M) | tau_sh=48.51 N*m (margin +5.61) | droop=0.235 mm | J_wr=0.00088
+  Aggressive 2-SKU (DC)  $3,811/bot ($19.06M) | tau_sh=55.32 N*m (margin -1.20) | droop=0.263 mm | J_wr=0.00953
+  Balanced 3-SKU (DC)    $3,803/bot ($19.02M) | tau_sh=49.82 N*m (margin +4.30) | droop=0.240 mm | J_wr=0.00309
+  2-SKU vs 6-CNC/6-DC: $-1,103 / $-415/bot, +6.81 N*m shoulder
+  3-SKU vs 2-SKU:      $-8/bot with wrist 0.89 kg &amp; margin +4.30 N*m
+</code></pre></div>
+
+<h2 id="chapter-12-where-the-code-hits-steel-how-mechanics-constrains-learned-control-and-ai-policies">Chapter 12: Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</h2>
+<h3 id="ch12-sol-policy-feasibility-solutionsch12ch12_sol_policy_feasibilitypy">Ch12 Sol Policy Feasibility (<code>solutions/ch12/ch12_sol_policy_feasibility.py</code>)</h3>
+<p>Solution: Find which HearthHand Mk1 constraint fails first.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">FOREARM_MASS_KG</span> <span class="o">=</span> <span class="mf">2.0</span>
+<span class="n">FOREARM_STIFFNESS_N_M</span> <span class="o">=</span> <span class="mf">40_000.0</span>
+<span class="n">SH_FRICTION_NM</span> <span class="o">=</span> <span class="mf">1.50</span>
+<span class="n">T_MIDSHIFT_C</span> <span class="o">=</span> <span class="mf">120.0</span>
+<span class="n">FOLDBACK_START_C</span> <span class="o">=</span> <span class="mf">100.0</span>
+<span class="n">DUTY_CYCLE</span> <span class="o">=</span> <span class="mf">0.50</span>  <span class="c1"># 50% active-lift shift duty (matches capstone audit)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_data_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="s2">"data"</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">cand</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">cand</span>
+    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="s2">"Could not locate companion/data"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_inputs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]:</span>
+    <span class="n">data_dir</span> <span class="o">=</span> <span class="n">find_data_dir</span><span class="p">()</span>
+    <span class="n">p_const</span> <span class="o">=</span> <span class="n">data_dir</span> <span class="o">/</span> <span class="s2">"actuator_physics_constants.json"</span>
+    <span class="n">const</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p_const</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">skip</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"actuator_id"</span><span class="p">,</span> <span class="s2">"architecture"</span><span class="p">,</span> <span class="s2">"catalog_role"</span><span class="p">)</span>
+    <span class="n">p_csv</span> <span class="o">=</span> <span class="n">data_dir</span> <span class="o">/</span> <span class="s2">"actuator_trade_study_catalog.csv"</span>
+    <span class="k">with</span> <span class="n">p_csv</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">fh</span><span class="p">):</span>
+            <span class="n">cat</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"actuator_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="n">const</span><span class="p">,</span> <span class="n">cat</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">audit_duration</span><span class="p">(</span>
+    <span class="n">duration_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Run all four physical walls on a 90-deg lift duration."""</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">pfl</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"iso_10218_2025_pfl_reference"</span><span class="p">]</span>
+    <span class="n">sh</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="s2">"QDD-S10"</span><span class="p">]</span>
+    <span class="n">el</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="s2">"QDD-E08"</span><span class="p">]</span>
+
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">reach</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"total_reach_m"</span><span class="p">])</span>
+    <span class="n">m1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">])</span>
+    <span class="n">mw</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">])</span>
+    <span class="n">mp</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">v_bus</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"bus_voltage_v"</span><span class="p">])</span>
+
+    <span class="n">tau_grav</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">m1</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">*</span> <span class="n">l1</span>
+        <span class="o">+</span> <span class="n">m2</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">mw</span> <span class="o">+</span> <span class="n">mp</span><span class="p">)</span> <span class="o">*</span> <span class="n">reach</span>
+    <span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+    <span class="n">i_tot</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">3.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">m1</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">12.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">m2</span> <span class="o">*</span> <span class="p">(</span><span class="n">l2</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">m2</span> <span class="o">*</span> <span class="p">((</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">mw</span> <span class="o">+</span> <span class="n">mp</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">reach</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">sh</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"rotor_inertia_kg_m2"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">m_eff</span> <span class="o">=</span> <span class="n">i_tot</span> <span class="o">/</span> <span class="p">(</span><span class="n">reach</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">mu</span> <span class="o">=</span> <span class="p">(</span><span class="n">m_eff</span> <span class="o">*</span> <span class="n">FOREARM_MASS_KG</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">m_eff</span> <span class="o">+</span> <span class="n">FOREARM_MASS_KG</span><span class="p">)</span>
+    <span class="n">f_lim</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">pfl</span><span class="p">[</span><span class="s2">"forearm_transient_force_n"</span><span class="p">])</span>
+    <span class="n">w_iso</span> <span class="o">=</span> <span class="p">(</span><span class="n">f_lim</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">FOREARM_STIFFNESS_N_M</span> <span class="o">*</span> <span class="n">mu</span><span class="p">))</span> <span class="o">/</span> <span class="n">reach</span>
+
+    <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">duration_s</span><span class="p">,</span> <span class="mi">250</span><span class="p">)</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">t</span> <span class="o">/</span> <span class="n">duration_s</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">10.0</span> <span class="o">*</span> <span class="n">s</span><span class="o">**</span><span class="mi">3</span> <span class="o">-</span> <span class="mf">15.0</span> <span class="o">*</span> <span class="n">s</span><span class="o">**</span><span class="mi">4</span> <span class="o">+</span> <span class="mf">6.0</span> <span class="o">*</span> <span class="n">s</span><span class="o">**</span><span class="mi">5</span><span class="p">)</span>
+    <span class="n">qd</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">*</span> <span class="p">(</span><span class="mf">30.0</span> <span class="o">*</span> <span class="n">s</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mf">60.0</span> <span class="o">*</span> <span class="n">s</span><span class="o">**</span><span class="mi">3</span> <span class="o">+</span> <span class="mf">30.0</span> <span class="o">*</span> <span class="n">s</span><span class="o">**</span><span class="mi">4</span><span class="p">)</span>
+        <span class="o">/</span> <span class="n">duration_s</span>
+    <span class="p">)</span>
+    <span class="n">qdd</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+<span class="c1"># ... (84 more lines — see full runnable file: companion/solutions/ch12/ch12_sol_policy_feasibility.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Solution: HearthHand Mk1 Policy Feasibility Sweep (50% Shift Duty)
+T=2.00s | w=1.47/1.85 | |pk|= 48.9 | 50%rms=23.0 | PASS
+T=1.60s | w=1.84/1.85 | |pk|= 48.9 | 50%rms=22.4 | PASS
+T=1.50s | w=1.96/1.85 | |pk|= 48.9 | 50%rms=22.2 | ISO_SPEED
+T=1.10s | w=2.68/1.85 | |pk|= 48.9 | 50%rms=21.5 | ISO_SPEED
+T=0.70s | w=4.21/1.85 | |pk|= 66.3 | 50%rms=27.9 | ISO_SPEED
+T=0.55s | w=5.35/1.85 | |pk|=102.1 | 50%rms=42.1 | ISO_SPEED,120C_FOLDBACK
+T=0.48s | w=6.14/1.85 | |pk|=131.6 | 50%rms=55.6 | ISO_SPEED,SHIFT_RMS_50PCT,120C_FOLDBACK
+T=0.40s | w=7.36/1.85 | |pk|=186.4 | 50%rms=81.9 | ISO_SPEED,SHIFT_RMS_50PCT,120C_FOLDBACK,48V_COLD_PEAK
+------------------------------------------------------------
+Failure onset order as lift speeds up (longest T first):
+  ISO_SPEED      fails at T &lt;= 1.59 s
+  120C_FOLDBACK  fails at T &lt;= 0.58 s
+  SHIFT_RMS_50PCT fails at T &lt;= 0.48 s
+  48V_COLD_PEAK  fails at T &lt;= 0.42 s
+Backlash dead-zone (unobservable on motor encoder): 1.17 mm
+</code></pre></div>
+<nav class="chapter-nav"><a href="ch12.html">&larr; Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a><a href="glossary.html">Glossary &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html" class="active">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~41 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch04"><div class="part-divider-card"><div class="part-divider-kicker">Part 2</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Core Mechanics: Transmissions, Compliance, and Power Sources</div><p style="margin:0;color:var(--muted);">Master transmission tradeoffs, N^2 reflected inertia, proprioceptive QDD vs. SEA contact physics, and why electric actuation replaced legacy hydraulics across modern humanoids.</p></div>
+<div class="chapter-kicker">Part 2 · Chapter 4<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="the-gearbox-bargain-transmissions-backlash-and-the-n-squared-inertia-trap">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</h1>
+<div class="chapter-meta">Estimated reading time: ~41 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain how a gearbox trades motor speed for torque, cuts copper heat quadratically, and boosts reflected rotor inertia by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math>.</li>
+<li>Compare planetary, harmonic (strain-wave), cycloidal, ball/roller screw, and belt/cable drives across ratio, efficiency, backlash, backdrivability, and shock survival.</li>
+<li>Run a slow arm collision in Python to see why legacy 100:1 non-backdrivable gearboxes spike impact force faster than software can brake.</li>
+<li>Build a deterministic actuator trade-study table across our 24-unit catalog for HearthHand Mk1’s shoulder and elbow.</li>
+</ul></div></aside>
+
+<p>A bare rotor from a mid-sized robot motor weighs roughly 200 grams—about as much as a softball—and fits in your palm. When you spin it between your fingers, a gentle tap stops it cold. Bolt that exact same rotor behind a 100:1 gearbox inside a slow arm. Let the elbow bump a kitchen table at walking speed, and the housing cracks like an eggshell.</p>
+<p>How does a softball-sized piece of steel hit a wooden table like an iron flywheel? That riddle sits at the heart of every joint you’ll size. Our wide <code>QDD-S10</code> pancake motor makes only 6.05 N·m continuously on its own. That’s nearly eight times short of HearthHand Mk1’s 47.38 N·m shoulder load.</p>
+<p>Adding a gearbox bridges that gap without a giant motor, yet it strikes a harsh bargain. Every click of reduction cools your copper coils while turning your spinning rotor into a battering ram.</p>
+<h2 id="sec-n-squared-tax">4.1 The N-Squared Tax: Why Gear Ratio Multiplies Momentum Faster Than Torque</h2>
+<p>Watch an illustrative test on Cedar &amp; Gear Bench Rig 4. Kenji Sato clamps two compact shoulder actuators side by side in front of Hannah Kowalski. Both units hold HearthHand Mk1’s 5.0 kg grocery bag at full 0.70 m reach without overheating. Outside, both housings look nearly identical.</p>
+<p>Kenji unplugs the 48 V supply so neither motor has power. He asks Hannah to push each output arm by hand. The first arm swings aside with a light fingertip nudge, feeling almost weightless.</p>
+<p>When she leans into the second arm, it won’t budge. Pushing harder only makes the aluminum test frame groan.</p>
+<p>What splits two unpowered joints that look so similar? Their <strong><a class="glossary-term" href="glossary.html#term-gear-ratio" data-term="Gear ratio" data-def="The ratio (N) of input motor rotations to one output joint rotation, multiplying output torque roughly by N while dividing output speed by N.">gear ratio</a></strong>—the number of input motor turns needed for one full turn of the output joint, written as <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> (such as 10:1 or 100:1). A gearbox with ratio <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> slows output speed by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> and boosts motor torque by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N \eta"><mrow><mi>N</mi><mi>η</mi></mrow></math>. Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta"><mrow><mi>η</mi></mrow></math> is forward efficiency, the share of power that gets past gear friction.</p>
+<p>To feel why ratio cuts both ways, think of trying to spin a mountain bike’s rear wheel backward in its lowest granny gear. Climbing a steep dirt trail in granny gear feels easy. Your legs spin fast while the tire crawls forward with huge pushing force.</p>
+<p>Now flip the bike upside down and grab the rear tire. Try to shove it so the pedals whip in reverse (ignoring the freewheel, as if the chain stayed locked). The tire fights you like wet concrete. Every tiny twitch of the wheel tries to whip the pedals around at wild speed.</p>
+<p>Robot builders call that backward yield <strong><a class="glossary-term" href="glossary.html#term-backdrivability" data-term="Backdrivability" data-def="The ease with which an external force pushing on a robot limb can spin the transmission and motor rotor backward without locking up or damaging gear teeth.">backdrivability</a></strong>—how easily an outside push spins the gears and rotor backward without locking up or snapping teeth. On Bench Rig 4, the first joint was backdrivable. The second acted like that locked granny gear.</p>
+<h3 id="why-gearboxes-save-your-copper-windings">Why Gearboxes Save Your Copper Windings</h3>
+<p>Before tracing why high ratios get violent in crashes, look at why teams love them. A gearbox is a thermal lifesaver for electric motors.</p>
+<p>Recall how a thin lamp cord overheats when you plug in a toaster oven. Stator copper heat rises with current squared (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P_{\text{loss}} = I^2 R = \tau_m^2 / K_m^2"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi><mo>=</mo><msubsup><mi>τ</mi><mi>m</mi><mn>2</mn></msubsup><mo>/</mo><msubsup><mi>K</mi><mi>m</mi><mn>2</mn></msubsup></mrow></math>). Our bare <code>QDD-S10</code> stator has hot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m = 0.651\text{ N}\cdot\text{m}/\sqrt{\text{W}}"><mrow><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><mn>0.651</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext><mo>/</mo><msqrt><mtext>W</mtext></msqrt></mrow></math> at 120 °C and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T = 0.186\text{ N}\cdot\text{m/A}"><mrow><msub><mi>K</mi><mi>T</mi></msub><mo>=</mo><mn>0.186</mn><mtext> N</mtext><mo>·</mo><mtext>m/A</mtext></mrow></math>. Holding HearthHand Mk1’s 47.38 N·m shoulder <a class="glossary-term" href="glossary.html#term-static-torque" data-term="Static torque" data-def="The twisting force required at a joint simply to hold a payload and arm links stationary against gravity, equal to force times perpendicular lever arm.">static torque</a> with no gearbox takes 254.7 A. That turns the stator into a 5,301 W space heater, melting wire enamel in seconds.</p>
+<p>Now add <code>QDD-S10</code>’s 10:1 gearbox (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta = 0.895"><mrow><mi>η</mi><mo>=</mo><mn>0.895</mn></mrow></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N\eta = 8.95"><mrow><mi>N</mi><mi>η</mi><mo>=</mo><mn>8.95</mn></mrow></math>). For conservative lifting sizing, the motor fights both gravity and gear drag: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="47.38 / 8.95 = 5.29\text{ N}\cdot\text{m}"><mrow><mn>47.38</mn><mo>/</mo><mn>8.95</mn><mo>=</mo><mn>5.29</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math>.<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-1"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-1" role="doc-noteref">1</a></sup> Current drops nearly ninefold to 28.5 A, well inside its <a class="glossary-term" href="glossary.html#term-continuous-torque" data-term="Continuous torque" data-def="The maximum torque an electric motor can sustain indefinitely without exceeding its stator winding insulation or magnet temperature limits.">continuous torque</a> rating. Because copper heat scales with motor torque squared, waste heat drops by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 \eta^2 = 10^2 \times 0.895^2 = 80.1\times"><mrow><msup><mi>N</mi><mn>2</mn></msup><msup><mi>η</mi><mn>2</mn></msup><mo>=</mo><msup><mn>10</mn><mn>2</mn></msup><mo>×</mo><msup><mn>0.895</mn><mn>2</mn></msup><mo>=</mo><mn>80.1</mn><mo>×</mo></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P_{\text{geared}} = \frac{P_{\text{bare}}}{N^2 \eta^2} = \frac{5{,}301\text{ W}}{80.1} = 66.2\text{ W}"><mrow><msub><mi>P</mi><mtext>geared</mtext></msub><mo>=</mo><mfrac><msub><mi>P</mi><mtext>bare</mtext></msub><mrow><msup><mi>N</mi><mn>2</mn></msup><msup><mi>η</mi><mn>2</mn></msup></mrow></mfrac><mo>=</mo><mfrac><mrow><mn>5</mn><mo>,</mo><mn>301</mn><mtext> W</mtext></mrow><mn>80.1</mn></mfrac><mo>=</mo><mn>66.2</mn><mtext> W</mtext></mrow></math></div>
+
+<p>That <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math> in the denominator explains why nearly every electric humanoid uses mechanical reduction <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Stepping from 1:1 to 10:1 turns a 5.3-kilowatt meltdown into a calm 66-watt warm-up. Raise the ratio higher, and you can shrink the motor down to a tiny core that still holds heavy loads coolly.</p>
+<p>It looks like a free lunch. It isn’t. The exact same <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math> math hits you in reverse the instant the arm swings or bumps an obstacle.</p>
+<h3 id="kinetic-energy-reveals-the-n-squared-penalty">Kinetic Energy Reveals the N-Squared Penalty</h3>
+<p>A moving robot arm stores spin momentum in two places: the metal links outside, and the spinning rotor inside the joint. From the joint’s view, that rotor feels far heavier than its scale weight. Engineers call this apparent sluggishness <strong><a class="glossary-term" href="glossary.html#term-reflected-inertia" data-term="Reflected inertia" data-def="The apparent rotational inertia of a motor rotor as felt at the joint output shaft, magnified by the square of the gear ratio (N² × Jm).">reflected inertia</a></strong>. It’s the effective <a class="glossary-term" href="glossary.html#term-rotational-inertia" data-term="Rotational inertia" data-def="A body&#x27;s resistance to angular acceleration around a pivot, scaling with mass times the square of its distance from the joint axis (m × r²).">rotational inertia</a> of a motor rotor felt at the output shaft, scaled by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math>.</p>
+<p>You don’t need calculus to see where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math> comes from. Energy balance proves it in three short steps. Suppose the arm swings at output speed <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\omega_{\text{out}}"><mrow><msub><mi>ω</mi><mtext>out</mtext></msub></mrow></math> (in radians per second). A gearbox of ratio <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> forces the rotor inside to spin <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> times faster:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\omega_m = N \, \omega_{\text{out}}"><mrow><msub><mi>ω</mi><mi>m</mi></msub><mo>=</mo><mi>N</mi><mspace width="0.2em"/><msub><mi>ω</mi><mtext>out</mtext></msub></mrow></math></div>
+
+<p>Any spinning ring stores kinetic energy equal to half its rotational inertia times its speed squared. With bare rotor inertia <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="J_m"><mrow><msub><mi>J</mi><mi>m</mi></msub></mrow></math>, the spinning rotor stores:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="E_k = \frac{1}{2} J_m \, \omega_m^2"><mrow><msub><mi>E</mi><mi>k</mi></msub><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msub><mi>J</mi><mi>m</mi></msub><mspace width="0.2em"/><msubsup><mi>ω</mi><mi>m</mi><mn>2</mn></msubsup></mrow></math></div>
+
+<p>Plug <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\omega_m = N \omega_{\text{out}}"><mrow><msub><mi>ω</mi><mi>m</mi></msub><mo>=</mo><mi>N</mi><msub><mi>ω</mi><mtext>out</mtext></msub></mrow></math> straight into that energy line:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="E_k = \frac{1}{2} J_m \left(N \, \omega_{\text{out}}\right)^2 = \frac{1}{2} \left(N^2 J_m\right) \omega_{\text{out}}^2"><mrow><msub><mi>E</mi><mi>k</mi></msub><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msub><mi>J</mi><mi>m</mi></msub><mo stretchy="true">(</mo><mi>N</mi><mspace width="0.2em"/><msub><mi>ω</mi><mtext>out</mtext></msub><msup><mo stretchy="true">)</mo><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo stretchy="true">(</mo><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub><mo stretchy="true">)</mo><msubsup><mi>ω</mi><mtext>out</mtext><mn>2</mn></msubsup></mrow></math></div>
+
+<p>Read the term inside the parentheses from the output shaft’s side. At arm speed <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\omega_{\text{out}}"><mrow><msub><mi>ω</mi><mtext>out</mtext></msub></mrow></math>, that small rotor packs the same kinetic energy as a giant flywheel bolted straight onto the elbow with inertia:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="I_{\text{reflected}} = N^2 J_m"><mrow><msub><mi>I</mi><mtext>reflected</mtext></msub><mo>=</mo><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math></div>
+
+<p>No extra steel appeared inside the joint. Speed creates the penalty. Because the rotor spins <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> times faster than the arm, a sudden stop has to brake a fast ring right away. In real crashes, impact force also pushes backward through greasy teeth, fighting reverse friction on top of rotor inertia.<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-2"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-2" role="doc-noteref">2</a></sup></p>
+<h3 id="the-278x-gap-a-worked-check-on-hearthhand-mk1">The 278x Gap: A Worked Check on HearthHand Mk1</h3>
+<p>Let’s plug our 200-gram rotor into <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{reflected}} = N^2 J_m"><mrow><msub><mi>I</mi><mtext>reflected</mtext></msub><mo>=</mo><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> and watch the numbers jump. Take a hollow rotor ring weighing <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m_r = 0.20\text{ kg}"><mrow><msub><mi>m</mi><mi>r</mi></msub><mo>=</mo><mn>0.20</mn><mtext> kg</mtext></mrow></math> at radius <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_r = 0.025\text{ m}"><mrow><msub><mi>r</mi><mi>r</mi></msub><mo>=</mo><mn>0.025</mn><mtext> m</mtext></mrow></math> (25 mm). Its bare rotational inertia is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="J_m = m_r r_r^2 = 0.20 \times 0.025^2 = 1.25 \times 10^{-4}\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>J</mi><mi>m</mi></msub><mo>=</mo><msub><mi>m</mi><mi>r</mi></msub><msubsup><mi>r</mi><mi>r</mi><mn>2</mn></msubsup><mo>=</mo><mn>0.20</mn><mo>×</mo><msup><mn>0.025</mn><mn>2</mn></msup><mo>=</mo><mn>1.25</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>.</p>
+<p>Now put that same 200-gram rotor behind three ratios: 6:1, 10:1, and 100:1. To make each number feel real, turn <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{reflected}}"><mrow><msub><mi>I</mi><mtext>reflected</mtext></msub></mrow></math> into an equivalent tip mass on HearthHand Mk1’s 0.35 m forearm. Divide by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L^2 = 0.1225\text{ m}^2"><mrow><msup><mi>L</mi><mn>2</mn></msup><mo>=</mo><mn>0.1225</mn><msup><mtext> m</mtext><mn>2</mn></msup></mrow></math> using <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m_{\text{eq}} = I_{\text{reflected}} / L^2"><mrow><msub><mi>m</mi><mtext>eq</mtext></msub><mo>=</mo><msub><mi>I</mi><mtext>reflected</mtext></msub><mo>/</mo><msup><mi>L</mi><mn>2</mn></msup></mrow></math>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Gear Ratio <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math></th>
+<th scope="col" style="text-align: right;" class="num">Inertia Multiplier (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math>)</th>
+<th scope="col" style="text-align: right;">Reflected Inertia (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math>)</th>
+<th scope="col" style="text-align: right;">Equivalent Mass at 0.35 m Tip</th>
+<th scope="col">Feel on a Light Tap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6:1 (low-ratio stage)</td>
+<td style="text-align: right;" class="num">36×</td>
+<td style="text-align: right;">0.0045 kg·m²</td>
+<td style="text-align: right;">0.037 kg (37 g)</td>
+<td>Yields like a light baton</td>
+</tr>
+<tr>
+<td>10:1 (shoulder planetary)</td>
+<td style="text-align: right;" class="num">100×</td>
+<td style="text-align: right;">0.0125 kg·m²</td>
+<td style="text-align: right;">0.102 kg (102 g)</td>
+<td>Yields smoothly; feels like an apple</td>
+</tr>
+<tr>
+<td>100:1 (high-ratio reducer)</td>
+<td style="text-align: right;" class="num">10,000×</td>
+<td style="text-align: right;">1.2500 kg·m²</td>
+<td style="text-align: right;">10.20 kg (10,200 g)</td>
+<td>Hits like two bags of iron</td>
+</tr>
+</tbody>
+</table></div>
+<p>Compare the top row to the bottom row. Jumping from 6:1 (36×) to 100:1 (10,000×) doesn’t raise impact inertia by 16.7×. It inflates reflected inertia by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="10{,}000 / 36 \approx 278\times"><mrow><mn>10</mn><mo>,</mo><mn>000</mn><mo>/</mo><mn>36</mn><mo>≈</mo><mn>278</mn><mo>×</mo></mrow></math>. That 278× gap decides whether a table bump yields gently or snaps gear teeth.</p>
+<p>Shrinking the motor inside a high-ratio drive can’t save you from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math>. Check two real shoulder units from our catalog. <code>QDD-S10</code> pairs a wide pancake rotor (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="J_m = 2.089 \times 10^{-4}\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>J</mi><mi>m</mi></msub><mo>=</mo><mn>2.089</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>) with a 10:1 drive, giving <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{reflected}} = 0.0209\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>I</mi><mtext>reflected</mtext></msub><mo>=</mo><mn>0.0209</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>.</p>
+<p><code>HARM-S100-TRAP</code> hides a lighter rotor (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="J_m = 8.50 \times 10^{-5}\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>J</mi><mi>m</mi></msub><mo>=</mo><mn>8.50</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>, nearly 2.5× less bare inertia) behind a 100:1 drive. Multiply by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="100^2"><mrow><msup><mn>100</mn><mn>2</mn></msup></mrow></math>, and it lands at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.850\text{ kg}\cdot\text{m}^2"><mrow><mn>0.850</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>. That’s still 40.7× higher reflected inertia than the bigger pancake motor.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · 6:1 Low-Ratio Planetary Stage</div><p>Reflected multiplier: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="6^2 = 36\times"><mrow><msup><mn>6</mn><mn>2</mn></msup><mo>=</mo><mn>36</mn><mo>×</mo></mrow></math> bare rotor inertia; the spinning rotor barely adds to bare arm mass.</p>
+<p>Crash feel: Outside bumps backdrive the rotor cleanly across the gears, keeping impact spikes low and teeth intact.</p>
+<p>Motor demand: Needs a wider, higher-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> pancake stator to hold heavy gravity loads coolly.</p>
+<p>Best fit: Walking legs and human-contact arms where safe yield matters more than sub-millimeter hold.</p></div><div class="compare-col compare-right"><div class="compare-title">B · 100:1 High-Ratio Harmonic Drive</div><p>Reflected multiplier: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="100^2 = 10{,}000\times"><mrow><msup><mn>100</mn><mn>2</mn></msup><mo>=</mo><mn>10</mn><mo>,</mo><mn>000</mn><mo>×</mo></mrow></math> bare rotor inertia (~278× higher than a 6:1 stage on the same rotor).</p>
+<p>Crash feel: High inertia and mesh friction fight backdriving; sudden stops dump sharp shocks into thin teeth and whatever got hit.</p>
+<p>Motor demand: Lets a tiny, fast motor hold heavy static loads with very low copper heat.</p>
+<p>Best fit: Slow, stiff factory arms and precision wrists where collisions are avoided rather than absorbed.</p></div></div>
+
+<p>That contrast extends our subtractive rule from stripping extra joints out of a <a class="glossary-term" href="glossary.html#term-serial-mechanism" data-term="Serial mechanism" data-def="An open-chain robot linkage where joints and links connect end-to-end like a human arm, so each upstream joint carries the weight of every downstream joint.">serial mechanism</a> straight into the gearbox. You don’t build a gentler actuator by hiding a tiny motor behind a steep ratio. You build a wider, higher-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> motor so you can trim away every click of gear ratio you don’t need.</p>
+<p>Knowing how <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math> punishes excess ratio gives you half the story. The other half lives inside the steel teeth, rolling pins, and thin cups carrying the load.</p>
+<h2 id="sec-rotary-gearboxes">4.2 Inside Rotary Gearboxes: Planetary, Harmonic, and Cycloidal Realities</h2>
+<p>Crack open three robot joints on Cedar &amp; Gear Bench Rig 4. You’ll find three wildly different steel mechanisms inside matching outer shells. In an illustrative teardown, Kenji lays three open shoulder drives on an oiled rag beside Hannah. There’s a chunky planetary ring, a thin harmonic steel cup with two snapped teeth, and a twin-lobed cycloidal disc ringed by pins.</p>
+<p>Kenji points to the chipped rim on the harmonic cup. Which tooth breaks first when a robot trips or hits a counter? The answer comes down to how each gearbox shares force across steel surfaces. Every rotary reducer trades efficiency, precision, shock survival, and cost <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<h3 id="planetary-gearboxes-high-efficiency-honest-backlash">Planetary Gearboxes: High Efficiency, Honest Backlash</h3>
+<p>Start with electric robotics’ everyday workhorse: the planetary stage. Inside the drum, the motor turns a central sun gear. Three or four orbiting planet gears mesh around the sun and roll inside a fixed toothed outer ring gear. An output carrier links those planet axles together, spinning slowly in the same direction as the motor while boosting torque.</p>
+<p>Because three or four planets split the load at once, forces balance cleanly around the center shaft. Teeth roll with low sliding drag, so single-stage planetaries stay cool, highly efficient, and smoothly backdrivable.</p>
+<p>That smooth rolling needs a tiny clearance gap. Machinists cut a hair of space between meshing teeth so steel won’t bind when warm and grease can flow. That small mechanical dead-zone or free play—called <strong><a class="glossary-term" href="glossary.html#term-backlash" data-term="Backlash" data-def="The small mechanical dead-zone or free play between meshing gear teeth that causes lost motion whenever a joint reverses direction.">backlash</a></strong>—creates lost motion whenever a joint reverses direction.</p>
+<p>Engineers rate <strong>backlash</strong> in arcminutes, where 60 arcminutes make one degree. Single-stage planetary drives typically sit around 3 to 10 arcminutes. On HearthHand Mk1’s <code>QDD-S10</code> shoulder (3.73 arcminutes), reversing direction gives roughly 0.76 mm of free play at the 0.70 m fingertip. You won’t notice that handing over groceries, though it’s too loose for microchip placement.</p>
+<p>Planetary geometry also hits a ratio cap. One stage tops out near 3:1 to 10:1 because steeper ratios shrink the central sun gear into a skinny pinion that strips easily. In humanoid drives, stacking two stages commonly spans roughly 10:1 to 25:1 (industrial two-stage units reach 50:1–100:1), yet each stage adds parts, backlash, and drag.<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-3"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-3" role="doc-noteref">3</a></sup></p>
+<h3 id="harmonic-strain-wave-drives-zero-play-precision-fragile-cup">Harmonic (Strain-Wave) Drives: Zero-Play Precision, Fragile Cup</h3>
+<p>Factory teams often want 50:1 to 160:1 reduction inside one slim ring with almost zero play. For that job, they pick the harmonic drive (or strain-wave gear). It uses just three parts: an oval wave generator spun by the motor, a thin flexible steel cup called the <strong>flexspline</strong>, and a rigid outer circular spline.</p>
+<p>Here’s the trick. The oval wave generator stretches the thin <strong>flexspline</strong> slightly out of round. Its outer teeth press tightly into the rigid outer ring at two opposite spots. The outer ring has two more teeth than the cup.</p>
+<p>Every full turn of the motor shaft walks the flexspline backward by two teeth. With 200 teeth on the cup, one output turn takes 100 motor turns—a 100:1 drive in one tiny ring.</p>
+<p>Because roughly a third of the teeth stay wedged into tight elastic contact at once, <strong>backlash</strong> falls below 1 arcminute—virtually zero. That near-zero tooth play explains why factory arms rely on harmonic drives. The Universal Robots UR5e (a 20.6 kg arm with 5 kg payload and 850 mm reach) holds ±0.03 mm repeatability using ~101:1 harmonic drives.<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-4"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-4" role="doc-noteref">4</a></sup></p>
+<p>Look at the hidden bill inside that thin steel cup. At ~101:1, reflected rotor inertia explodes by roughly <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="101^2 = 10{,}201\times"><mrow><msup><mn>101</mn><mn>2</mn></msup><mo>=</mo><mn>10</mn><mo>,</mo><mn>201</mn><mo>×</mo></mrow></math>. Flexing metal and sliding teeth drag efficiency down into the seventies and make backdriving stiff.</p>
+<p>Now trace a sudden collision or hard emergency stop. That massive reflected momentum slams straight into the thin flexspline. Under high shock torque, the cup flexes inward. Its tiny teeth suffer ratcheting—skipping violently over the outer ring—plus root cracking or sheared teeth. Once a flexspline ratchets, accuracy is gone and metal fatigue speeds toward total failure.</p>
+<h3 id="cycloidal-reducers-rolling-pins-built-for-punishment">Cycloidal Reducers: Rolling Pins Built for Punishment</h3>
+<p>What if you need 15:1 to 45:1 reduction without betting your robot’s survival on a paper-thin cup? Cycloidal drives ditch sharp bending teeth completely.</p>
+<p>Inside a cycloidal joint, an off-center cam wobbles a thick, scalloped steel cycloidal disc inside a fixed circle of hardened roller pins. Output pins riding through holes in the disc cancel the wobble and pass only slow, strong rotation to the arm. Production units stack two discs 180° out of phase so their wobbles balance out vibration.</p>
+<p>Because forces push through thick curved lobes rolling against steel pins in pure compression, shock survival jumps far ahead of harmonic drives. Efficiency stays solid in the eighties, and backlash stays tight (roughly 1 to 3 arcminutes) without fragile cup teeth.</p>
+<p>Still, you don’t get shock strength for free. Pour a cup of coffee slowly with a raw cycloidal arm, and you’ll feel a faint pulsing tug as each steel lobe rolls past a pin. Engineers call that rhythmic hitch torque ripple. Tight eccentric machining also adds weight and cost. Compact 10:1 cycloidal and planetary-cycloidal drives hit ~69+ N·m/kg <em>peak</em> torque density with rugged shock survival. Sustained continuous ratings sit much lower (just as catalog <code>CYC-S25</code> delivers 33.7 N·m/kg continuous versus 109 N·m/kg peak) <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. To cancel out that pulsing friction during delicate handoffs, teams often train small neural torque estimators like GRU networks.<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-5"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-5" role="doc-noteref">5</a></sup></p>
+<p>Line up three shoulder units from our HearthHand Mk1 catalog. All three clear our 47.38 N·m static hold, yet they split every other metric:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Catalog Module</th>
+<th scope="col">Rotary Family</th>
+<th scope="col" style="text-align: right;">Gear Ratio</th>
+<th scope="col" style="text-align: right;" class="num">Efficiency</th>
+<th scope="col" style="text-align: right;" class="num">Backlash (arcmin)</th>
+<th scope="col" style="text-align: right;" class="num">Reflected Inertia (kg·m²)</th>
+<th scope="col" style="text-align: right;" class="num">Cont. Torque (N·m)</th>
+<th scope="col" style="text-align: right;" class="num">Mass (kg)</th>
+<th scope="col" style="text-align: right;" class="num">Est. 10k Cost (USD)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>QDD-S10</code></td>
+<td>Planetary</td>
+<td style="text-align: right;">10:1</td>
+<td style="text-align: right;" class="num">89.5%</td>
+<td style="text-align: right;" class="num">3.73</td>
+<td style="text-align: right;" class="num">0.0209</td>
+<td style="text-align: right;" class="num">54.1</td>
+<td style="text-align: right;" class="num">1.55</td>
+<td style="text-align: right;" class="num">421</td>
+</tr>
+<tr>
+<td><code>CYC-S25</code></td>
+<td>Cycloidal</td>
+<td style="text-align: right;">25:1</td>
+<td style="text-align: right;" class="num">85.8%</td>
+<td style="text-align: right;" class="num">1.56</td>
+<td style="text-align: right;" class="num">0.0916</td>
+<td style="text-align: right;" class="num">56.1</td>
+<td style="text-align: right;" class="num">1.67</td>
+<td style="text-align: right;" class="num">539</td>
+</tr>
+<tr>
+<td><code>HARM-S100-TRAP</code></td>
+<td>Harmonic</td>
+<td style="text-align: right;">100:1</td>
+<td style="text-align: right;" class="num">75.0%</td>
+<td style="text-align: right;" class="num">0.60</td>
+<td style="text-align: right;" class="num">0.8500</td>
+<td style="text-align: right;" class="num">58.0</td>
+<td style="text-align: right;" class="num">1.36</td>
+<td style="text-align: right;" class="num">795</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read across each row. <code>HARM-S100-TRAP</code> wins on bare weight (1.36 kg) and tight precision (0.60 arcmin, just 0.12 mm play at 0.70 m). Yet it costs nearly twice <code>QDD-S10</code> (USD 795 versus USD 421) and wastes a quarter of input power as gear heat. It also packs 40.7× higher reflected inertia (0.8500 versus 0.0209 kg·m²). <code>CYC-S25</code> splits the gap cleanly: 4.4× higher reflected inertia than <code>QDD-S10</code>, yet nearly 10× gentler than the harmonic while keeping tip play near 0.32 mm.</p>
+<h3 id="why-20252026-humanoids-split-into-three-camps">Why 2025–2026 Humanoids Split Into Three Camps</h3>
+<p>That four-way trade explains why humanoid makers didn’t pick one rotary winner <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Actuators make up 40%–60% of a humanoid’s total hardware cost—and up to 70% once hands are counted. Gearbox choice sets both capability and fleet price.</p>
+<p>Three 2025–2026 platforms show how cleanly the field split by joint job. First, the Unitree G1 (35 kg overall, 2–3 kg arm payload) bets on planetary drives. It uses two-stage 7:1–15:1 units across most joints and ~22.5:1 at the knee for 90–120 N·m peak torque. Its low-level control loop streams motor heat telemetry at 400 Hz (even though winding heat shifts over tens of seconds). That architecture trades sub-arcminute stiffness for backdrivability, fall survival, and low cost.</p>
+<p>Second, Tesla Optimus (~28 structural actuators) places 14 rotary harmonic drives (50:1–160:1) in high-range rotary joints across its shoulders, torso, and hips. It pairs them with 14 linear screws across its knees, ankles, select hip axes, elbows, and wrists. Third, Agility Digit 5 (late 2026, lifting 22.7 kg totes on a 90-minute run / 9-minute charge 10:1 cycle) upgrades its legs and hips to rugged cycloidal drives. Keeping heavy drive mass proximal—close to the torso—cuts distal limb weight out at the wrist or ankle and shrugs off warehouse shocks.</p>
+<p>That hardware split proves our central thesis in steel. A robot’s intelligence is capped by its body. No software update can stop a thin 100:1 flexspline from ratcheting in a hard crash. Nor can code erase friction ripple inside a cycloidal cam without trade-offs. The metal inside the joint shell already picks which jobs the robot survives.</p>
+<p>Rotary drums aren’t the only way to multiply motor force, though. When teams want massive leg thrust inside a slim shin, they switch to threaded steel rods, belts, and cables.</p>
+<h2 id="sec-linear-remote-transmissions">4.3 Linear Muscle and Remote Pulls: Roller Screws, Belts, and Cables</h2>
+<p>Look at your own leg. Your heaviest muscle sits high in your thigh, while a slim tendon pulls across a narrow knee. Modern humanoid legs copy that layout for a blunt physical reason. A rotary gearbox strong enough to lift a full body from a squat would bulge sideways like a dinner plate. It would bang against the opposite knee and dump heavy distal weight right where the leg swings fastest.</p>
+<p>To keep knees and ankles narrow while pushing thousands of newtons, engineers turn motor spin into straight-line push-and-pull motion. Two families lead that work: threaded linear screws for brute thrust, and flexible belts or cables for light remote drives <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<h3 id="from-sliding-threads-to-inverted-planetary-roller-screws">From Sliding Threads to Inverted Planetary Roller Screws</h3>
+<p>Start with the simplest linear drive on a hardware shelf: a standard lead screw, like the one in a bench vise. You hit a wall fast. Metal threads grind directly against metal threads under load. Sliding drag wastes more than half your motor power as heat and locks backward motion solid. You get zero backdrivability and poor battery life.</p>
+<p>The first upgrade swaps sliding threads for rolling steel balls: a ball screw. Hardened balls roll inside helical grooves between shaft and nut, cycling back through return tubes. Efficiency climbs steeply, backlash drops near 1–2 arcminutes equivalent, and a coarse-pitch ball screw backdrives smoothly enough to feel light pushes.</p>
+<p>Ball screws still hit a hard limit in walking legs. Each tiny steel ball meets the groove at one sharp point. Hard heel strikes on concrete dent those steel raceways (called brinelling), while return tubes add bulk and jam on grit.</p>
+<p>That failure mode pushed heavy humanoids toward <strong>inverted planetary roller screws</strong> (IPRS). Instead of loose balls, threaded satellite rollers orbit inside a hollow threaded nut driven straight by a compact rotor. Slightly crowned roller ridges spread force across dozens of elongated contact patches instead of tiny ball points. Thrust capacity and shock survival jump inside a slim tube. That’s why Tesla Optimus pairs 14 linear planetary roller screws in its legs and arms with 14 rotary harmonic drives <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<h3 id="turning-straight-line-thrust-into-rotary-joint-ratio">Turning Straight-Line Thrust Into Rotary Joint Ratio</h3>
+<p>You can treat any linear screw pushing a short crank as an equivalent rotary gearbox. Say a screw advances by lead <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p"><mrow><mi>p</mi></mrow></math> (meters per turn) and pushes a crank lever of perpendicular length <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\text{lever}}"><mrow><msub><mi>r</mi><mtext>lever</mtext></msub></mrow></math>.<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-6"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-6" role="doc-noteref">6</a></sup> One motor turn (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2\pi"><mrow><mn>2</mn><mi>π</mi></mrow></math> radians) moves the lever tip by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p"><mrow><mi>p</mi></mrow></math>, turning the joint by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p / r_{\text{lever}}"><mrow><mi>p</mi><mo>/</mo><msub><mi>r</mi><mtext>lever</mtext></msub></mrow></math> radians. Dividing motor angle by joint angle gives the effective <strong>gear ratio</strong>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="N_{\text{eq}} = \frac{2\pi \, r_{\text{lever}}}{p}"><mrow><msub><mi>N</mi><mtext>eq</mtext></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>π</mi><mspace width="0.2em"/><msub><mi>r</mi><mtext>lever</mtext></msub></mrow><mi>p</mi></mfrac></mrow></math></div>
+
+<p>Plug in real numbers to see how a slim tube matches a bulky gearhead. Take a screw with lead <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p = 4\text{ mm}"><mrow><mi>p</mi><mo>=</mo><mn>4</mn><mtext> mm</mtext></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.004\text{ m}"><mrow><mn>0.004</mn><mtext> m</mtext></mrow></math>) pushing a compact <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\text{lever}} = 35\text{ mm}"><mrow><msub><mi>r</mi><mtext>lever</mtext></msub><mo>=</mo><mn>35</mn><mtext> mm</mtext></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.035\text{ m}"><mrow><mn>0.035</mn><mtext> m</mtext></mrow></math>) crank:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="N_{\text{eq}} = \frac{2\pi \times 0.035\text{ m}}{0.004\text{ m}} \approx 55:1"><mrow><msub><mi>N</mi><mtext>eq</mtext></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>π</mi><mo>×</mo><mn>0.035</mn><mtext> m</mtext></mrow><mrow><mn>0.004</mn><mtext> m</mtext></mrow></mfrac><mo>≈</mo><mn>55</mn><mo>:</mo><mn>1</mn></mrow></math></div>
+
+<p>That narrow cylinder matches <code>PRS-S55</code> in our catalog (55:1 equivalent ratio, 87.6 N·m continuous torque at 0.866 efficiency). Tucking motor mass up inside the thigh or upper arm cuts distal inertia sharply. Pairing two parallel pushrods at an ankle also drives pitch and roll in a stiff closed-loop linkage while keeping the ankle slim.</p>
+<p>Check two tough limits before putting roller screws in a home arm like HearthHand Mk1. First, grinding multi-start internal threads costs a fortune. <code>PRS-S55</code> runs USD 780 at 10k scale, while knee and hip units (<code>PRS-K65</code>, <code>PRS-H75</code>) hit USD 916 and USD 1,024.</p>
+<p>Second, a crank’s perpendicular lever arm shrinks near full bend or stretch. If that 35 mm lever swings down to a 20 mm effective arm, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N_{\text{eq}}"><mrow><msub><mi>N</mi><mtext>eq</mtext></msub></mrow></math> falls from 55:1 to 31.4:1. Available torque drops nearly in half, reflected rotor inertia shifts across the stroke as <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\text{lever}}(\theta)^2"><mrow><msub><mi>r</mi><mtext>lever</mtext></msub><mo>(</mo><mi>θ</mi><msup><mo>)</mo><mn>2</mn></msup></mrow></math>, and crank lockout caps sweep near 110°–140°.</p>
+<h3 id="belts-and-capstan-cables-featherlight-remote-pulls">Belts and Capstan Cables: Featherlight Remote Pulls</h3>
+<p>What if you want to pull an elbow from a shoulder motor without spending USD 800 on a ground screw? Flexible tension drives—timing belts and capstan cables—solve that layout at far lower cost.</p>
+<p>A timing belt loops a fiber-reinforced rubber band with molded teeth over two grooved pulleys. Pulley diameters set the ratio directly (often 2:1 to 6:1 per stage). Belts run dry without oil, stay efficient, and move elbow mass up near the shoulder. Under heavy load, though, rubber stretches elastically and softens joint stiffness. Belts also need tensioners and can skip teeth under sudden shocks if tension sags.</p>
+<p>Capstan cable drives swap rubber teeth for thin braided stainless-steel wire rope. The cable wraps several turns around a grooved motor drum and anchors to a larger curved output drum. Pretension keeps steel strands tight, cutting <strong>backlash</strong> near zero and keeping backdriving silky smooth.</p>
+<p>Cable drives bring three tough field headaches. Tight bending around a small motor capstan causes steel strand fatigue, so pulleys can’t shrink too far. Cables slowly creep over thousands of cycles and need periodic re-tensioning. Finally, a cable only pulls, never pushes, so each joint needs opposing cables and travel stops (Chapter 8 scales miniature cables down into hands).</p>
+<h3 id="comparing-all-five-transmission-families-side-by-side">Comparing All Five Transmission Families Side by Side</h3>
+<p>With all five transmission families open on the bench, compare them side by side across the six metrics that rule real robot hardware <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Transmission Family</th>
+<th scope="col">Typical Ratio Range</th>
+<th scope="col">Forward Efficiency</th>
+<th scope="col">Typical Backlash</th>
+<th scope="col">Backdrivability</th>
+<th scope="col">Shock Tolerance</th>
+<th scope="col">2025–2026 Humanoid Usage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Planetary</td>
+<td>3:1–10:1 (1-stage); 10:1–25:1 (2-stage low-ratio; up to 100:1 industrial)</td>
+<td>85%–92%</td>
+<td>3–10 arcmin</td>
+<td>High (1-stage) to Moderate</td>
+<td>High</td>
+<td>Unitree G1 hips, knees (~22.5:1), and arms (7:1–15:1)</td>
+</tr>
+<tr>
+<td>Harmonic (Strain-Wave)</td>
+<td>50:1–160:1</td>
+<td>72%–80%</td>
+<td>&lt;1 arcmin</td>
+<td>Very Low</td>
+<td>Low (flexspline ratcheting)</td>
+<td>Tesla Optimus shoulders, torso, and hip rotary joints (14 units); UR5e arm</td>
+</tr>
+<tr>
+<td>Cycloidal</td>
+<td>10:1–80:1</td>
+<td>80%–88%</td>
+<td>1–3 arcmin</td>
+<td>Low to Moderate</td>
+<td>Very High (rolling pins)</td>
+<td>Agility Digit 5 industrial legs and torso joints</td>
+</tr>
+<tr>
+<td>Ball / Roller Screw</td>
+<td>20:1–80:1 (linkage equiv.)</td>
+<td>82%–90%</td>
+<td>0.5–2 arcmin equiv.</td>
+<td>Moderate (coarse lead) to Low</td>
+<td>Very High (IPRS line contact)</td>
+<td>Tesla Optimus knees, ankles, select hip axes, and elbows/wrists (14 IPRS)</td>
+</tr>
+<tr>
+<td>Timing Belt / Capstan Cable</td>
+<td>2:1–10:1 (per stage)</td>
+<td>92%–98%</td>
+<td>0–3 arcmin (cable near 0)</td>
+<td>Very High</td>
+<td>Moderate (slip/stretch risk)</td>
+<td>Remote forearm/wrist drives and light research arms</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read that matrix closely. No single family wins every column, because each layout locks in a hard physical ceiling long before control code runs. An inverted planetary roller screw packs huge thrust inside a leg, yet costs too much and clips elbow sweep on a home arm. Belts and cables feel transparent, yet stretch or wear out under steady 50 N·m shoulder holds.</p>
+<p>Every drive in that table still obeys the same <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math> inertia law once ratio climbs too high. Next, we put HearthHand Mk1’s 100:1 harmonic candidate onto Cedar &amp; Gear Bench Rig 4 in Python to measure the first 20 milliseconds of a slow collision.</p>
+<h2 id="sec-wrong-way-reflected-inertia">4.4 Wrong Way: Ignoring Reflected Inertia and Why Legacy High-Ratio Contact Arms Fail</h2>
+<p>Look back at our rotary benchmark table on Bench Rig 4. It’s easy to see why smart teams still walk into the high-ratio trap. In an illustrative design review, Hannah taps the <code>HARM-S100-TRAP</code> row on the whiteboard. At 1.36 kg, that 100:1 harmonic is lighter than <code>QDD-S10</code>. It holds 58.0 N·m continuously and keeps backlash down to 0.60 arcminutes.</p>
+<p>“Why pay the extra weight and backlash of a 10:1 planetary drive?” Hannah asks. “Our servo loop runs at 1,000 Hz. If the arm bumps someone’s forearm in the kitchen, software can sense the current spike and stop the motor fast.”</p>
+<p>Kenji doesn’t argue—he pulls up a collision script on the bench screen. Software can’t stop a 10,000× flywheel in ten milliseconds. To see what unfolds in the first 20 milliseconds of a slow kitchen bump, we run Mandatory Wrong-Way Demo #2.</p>
+<h3 id="modeling-the-first-twenty-milliseconds-of-contact">Modeling the First Twenty Milliseconds of Contact</h3>
+<p>Set up HearthHand Mk1’s unloaded elbow swinging at a modest kitchen speed of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v_{\text{rel}} = 1.4\text{ m/s}"><mrow><msub><mi>v</mi><mtext>rel</mtext></msub><mo>=</mo><mn>1.4</mn><mtext> m/s</mtext></mrow></math> (4.0 rad/s along our 0.35 m forearm). Treat the 0.65 kg forearm as a uniform rod about one end (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{1}{3} m L_2^2"><mrow><mfrac><mn>1</mn><mn>3</mn></mfrac><mi>m</mi><msubsup><mi>L</mi><mn>2</mn><mn>2</mn></msubsup></mrow></math>). Add our 0.75 kg baseline wrist, and bare link inertia equals <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{link}} = 0.1184\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>I</mi><mtext>link</mtext></msub><mo>=</mo><mn>0.1184</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>. Divided by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L_2^2"><mrow><msubsup><mi>L</mi><mn>2</mn><mn>2</mn></msubsup></mrow></math>, the bare forearm and wrist feel like 0.97 kg of mass at the tip.</p>
+<p>Now bolt an actuator onto that elbow. Reflected rotor inertia <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> adds straight onto <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{link}}"><mrow><msub><mi>I</mi><mtext>link</mtext></msub></mrow></math>. That lifts effective colliding mass to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m_R = (I_{\text{link}} + N^2 J_m) / L_2^2"><mrow><msub><mi>m</mi><mi>R</mi></msub><mo>=</mo><mo>(</mo><msub><mi>I</mi><mtext>link</mtext></msub><mo>+</mo><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub><mo>)</mo><mo>/</mo><msubsup><mi>L</mi><mn>2</mn><mn>2</mn></msubsup></mrow></math>. Say that arm taps a free human forearm, modeled with reference values absorbed from <strong>ISO/TS 15066</strong> into <strong>ISO 10218-2:2025</strong> <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Using <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m_H = 2.0\text{ kg}"><mrow><msub><mi>m</mi><mi>H</mi></msub><mo>=</mo><mn>2.0</mn><mtext> kg</mtext></mrow></math> forearm mass and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="k = 40{,}000\text{ N/m}"><mrow><mi>k</mi><mo>=</mo><mn>40</mn><mo>,</mo><mn>000</mn><mtext> N/m</mtext></mrow></math> soft-tissue stiffness, both bodies compress like a mass-spring pair.<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-7"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-7" role="doc-noteref">7</a></sup></p>
+<p>The reduced two-body mass <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu = (m_R m_H)/(m_R + m_H)"><mrow><mi>μ</mi><mo>=</mo><mo>(</mo><msub><mi>m</mi><mi>R</mi></msub><msub><mi>m</mi><mi>H</mi></msub><mo>)</mo><mo>/</mo><mo>(</mo><msub><mi>m</mi><mi>R</mi></msub><mo>+</mo><msub><mi>m</mi><mi>H</mi></msub><mo>)</mo></mrow></math> sets both peak force and pulse length:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="F_{\text{peak}} = v_{\text{rel}} \sqrt{k \, \mu}, \qquad t_{\text{contact}} = \pi \sqrt{\frac{\mu}{k}}"><mrow><msub><mi>F</mi><mtext>peak</mtext></msub><mo>=</mo><msub><mi>v</mi><mtext>rel</mtext></msub><msqrt><mrow><mi>k</mi><mspace width="0.2em"/><mi>μ</mi></mrow></msqrt><mo>,</mo><mspace width="2em"/><msub><mi>t</mi><mtext>contact</mtext></msub><mo>=</mo><mi>π</mi><msqrt><mfrac><mi>μ</mi><mi>k</mi></mfrac></msqrt></mrow></math></div>
+
+<p>Open <code>companion/ch04/ch04_wrong_reflected_inertia_impact.py</code> to trace <code>bare_forearm_inertia</code> and <code>impact_metrics</code>. Both test the exact same rotor (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="J_m = 8.5 \times 10^{-5}\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>J</mi><mi>m</mi></msub><mo>=</mo><mn>8.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>) behind a 9:1 planetary stage versus <code>HARM-S100-TRAP</code>’s 100:1 harmonic drive:</p>
+<p><strong>Listing 4.1 — <code>ch04/ch04_wrong_reflected_inertia_impact.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">bare_forearm_inertia</span><span class="p">(</span><span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Forearm + baseline wrist inertia about elbow axis."""</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">m_fore</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_wrist</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">])</span>
+    <span class="n">i_link</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">3.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">m_fore</span> <span class="o">*</span> <span class="p">(</span><span class="n">l2</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="n">m_wrist</span> <span class="o">*</span> <span class="p">(</span><span class="n">l2</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">i_link</span><span class="p">,</span> <span class="n">l2</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">impact_metrics</span><span class="p">(</span>
+    <span class="n">gear_ratio</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">j_rotor</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">i_link</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">lever_m</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">v_rel</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">CONTACT_SPEED_M_S</span><span class="p">,</span>
+    <span class="n">m_human</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">FOREARM_MASS_KG</span><span class="p">,</span>
+    <span class="n">k_contact</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">FOREARM_STIFFNESS_N_M</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Single-DoF spring-mass collision model."""</span>
+    <span class="n">i_ref</span> <span class="o">=</span> <span class="p">(</span><span class="n">gear_ratio</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">j_rotor</span>  <span class="err">①</span>
+    <span class="n">i_total</span> <span class="o">=</span> <span class="n">i_link</span> <span class="o">+</span> <span class="n">i_ref</span>
+    <span class="n">m_robot</span> <span class="o">=</span> <span class="n">i_total</span> <span class="o">/</span> <span class="p">(</span><span class="n">lever_m</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="k">if</span> <span class="n">m_human</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">mu</span> <span class="o">=</span> <span class="n">m_robot</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">mu</span> <span class="o">=</span> <span class="p">(</span><span class="n">m_robot</span> <span class="o">*</span> <span class="n">m_human</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">m_robot</span> <span class="o">+</span> <span class="n">m_human</span><span class="p">)</span>  <span class="err">③</span>
+    <span class="n">f_peak</span> <span class="o">=</span> <span class="n">v_rel</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">k_contact</span> <span class="o">*</span> <span class="n">mu</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="n">t_contact_ms</span> <span class="o">=</span> <span class="mf">1000.0</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">mu</span> <span class="o">/</span> <span class="n">k_contact</span><span class="p">)</span>
+    <span class="n">ext_torque</span> <span class="o">=</span> <span class="n">f_peak</span> <span class="o">*</span> <span class="n">lever_m</span>
+    <span class="n">gbx_torque</span> <span class="o">=</span> <span class="n">ext_torque</span> <span class="o">*</span> <span class="p">(</span><span class="n">i_ref</span> <span class="o">/</span> <span class="n">i_total</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"i_ref"</span><span class="p">:</span> <span class="n">i_ref</span><span class="p">,</span>
+        <span class="s2">"i_total"</span><span class="p">:</span> <span class="n">i_total</span><span class="p">,</span>
+        <span class="s2">"m_robot"</span><span class="p">:</span> <span class="n">m_robot</span><span class="p">,</span>
+        <span class="s2">"mu"</span><span class="p">:</span> <span class="n">mu</span><span class="p">,</span>
+        <span class="s2">"f_peak"</span><span class="p">:</span> <span class="n">f_peak</span><span class="p">,</span>
+        <span class="s2">"t_contact_ms"</span><span class="p">:</span> <span class="n">t_contact_ms</span><span class="p">,</span>
+        <span class="s2">"t_peak_ms"</span><span class="p">:</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">t_contact_ms</span><span class="p">,</span>
+        <span class="s2">"external_impact_torque_nm"</span><span class="p">:</span> <span class="n">ext_torque</span><span class="p">,</span>
+        <span class="s2">"gearbox_shock_torque_nm"</span><span class="p">:</span> <span class="n">gbx_torque</span><span class="p">,</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Multiplies bare motor rotor inertia by the square of the gear ratio (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math>).</li>
+<li><span class="code-ann-badge">2</span> Converts total elbow inertia (bare arm plus reflected rotor) into effective robot mass <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m_R"><mrow><msub><mi>m</mi><mi>R</mi></msub></mrow></math> at the 0.35 m contact point.</li>
+<li><span class="code-ann-badge">3</span> Computes reduced colliding mass <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu"><mrow><mi>μ</mi></mrow></math> for a free recoiling forearm, or sets <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu = m_R"><mrow><mi>μ</mi><mo>=</mo><msub><mi>m</mi><mi>R</mi></msub></mrow></math> when a forearm rests braced against a rigid kitchen counter.</li>
+<li><span class="code-ann-badge">4</span> Computes peak contact force <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_{\text{peak}}"><mrow><msub><mi>F</mi><mtext>peak</mtext></msub></mrow></math> and half-sine pulse duration <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="t_{\text{contact}}"><mrow><msub><mi>t</mi><mtext>contact</mtext></msub></mrow></math> before software braking finishes.</li>
+</ul>
+<p>Running <code>ch04_wrong_reflected_inertia_impact.py</code> prints the exact failure trace and intentionally raises <code>ImpactForceLimitExceededError</code>:</p>
+<div class="codehilite"><pre><span></span><code>Wrong-Way Demo #2: Reflected-Inertia Forearm Impact
+Arm bare inertia: 0.1184 kg*m^2 at L2=0.35 m (crossover N=37.3:1)
+9:1 planetary | I_ref=0.0069 kg*m^2 | m_R=1.02 kg | F=230.3 N @ 6.5 ms
+100:1 HARM-S100-TRAP | I_ref=0.8500 kg*m^2 | m_R=7.91 kg | F=353.8 N @ 9.9 ms
+Braced (160 N) | 9:1=283.2 N (gbx=5.45 N*m, safe v&lt;0.79 m/s)
+Braced 100:1 | F=787.3 N | tip=275.5 N*m | flexspline=241.8 N*m
+Loaded 5 kg free hit (9:1) | F=343.1 N (&gt; 320 N without speed cap)
+Traceback (most recent call last):
+  File "ch04\ch04_wrong_reflected_inertia_impact.py", line 266, in &lt;module&gt;
+    main()
+  File "ch04\ch04_wrong_reflected_inertia_impact.py", line 258, in main
+    raise ImpactForceLimitExceededError(
+__main__.ImpactForceLimitExceededError: HARM-S100-TRAP (100:1) peaks at 353.8 N in 9.9 ms, above the 320 N forearm reference limit.
+</code></pre></div>
+
+<p>Trace those outputs onto the reflected-inertia impact plot above. On the left panel, the dashed green line marks HearthHand Mk1’s bare forearm inertia (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.1184\text{ kg}\cdot\text{m}^2"><mrow><mn>0.1184</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>). Below a crossover of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N = 37.3:1"><mrow><mi>N</mi><mo>=</mo><mn>37.3</mn><mo>:</mo><mn>1</mn></mrow></math>, the metal arm dominates the hit. Past $37.3:1$, the tiny motor rotor overtakes the whole link. At 100:1, <code>HARM-S100-TRAP</code> adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.8500\text{ kg}\cdot\text{m}^2"><mrow><mn>0.8500</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>—over seven times the bare arm’s inertia. That lifts effective robot mass from 1.02 kg (at 9:1) all the way up to 7.91 kg.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch04-reflected_inertia_impact.svg" alt="Two-panel plot: left panel shows reflected rotor inertia rising quadratically from 5:1 to 120:1 and crossing bare forearm inertia at 37.3:1; right panel shows collision force pulses over 24 milliseconds where 9:1 planetary peaks safely at 230 N at 6.5 ms while 100:1 harmonic spikes to 354 N at 9.9 ms, breaching the 320 N reference limit." /><figcaption>Figure 4.1: Reflected rotor inertia scaling as N^2 from 5:1 to 120:1 (left) and first-24 ms forearm collision force contrasting 9:1 planetary against 100:1 harmonic gearing (right).</figcaption></figure>
+
+<p>Now look at the right panel. At 1.4 m/s, the 9:1 planetary drive peaks at 230.3 N at 6.5 ms. That clears the 320 N educational forearm limit with nearly 90 N to spare. Swap in the 100:1 <code>HARM-S100-TRAP</code> without changing arm mass or speed, and peak force breaches the ceiling at 353.8 N in just 9.9 ms. The whole pulse ends in under 20 ms.</p>
+<p>That 9.9 ms clock wrecks the myth that software can fix a stiff high-ratio gearbox. Even with a 1 kHz (1 ms) loop, firmware needs several milliseconds to filter current noise and confirm a real hit. Then it still has to ramp braking current against electrical lag from coil inductance. Before software finishes reacting, the 9.9 ms spike has already landed in full. Worse, a stiff position loop often keeps pushing forward torque before collision detection trips. That drives extra shock into the person and teeth, while high reverse friction blocks passive yield on rebound or stationary hits.</p>
+<h3 id="production-edge-cases-braced-counters-payloads-and-flexspline-shear">Production Edge Cases: Braced Counters, Payloads, and Flexspline Shear</h3>
+<p>A free unloaded forearm bump is actually the <em>gentle</em> case. Check the braced-forearm line from <code>ch04_wrong_reflected_inertia_impact.py</code>. It models a person’s forearm resting on a solid kitchen counter so it can’t recoil away (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m_H \to \infty"><mrow><msub><mi>m</mi><mi>H</mi></msub><mo>→</mo><mo>∞</mo></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu = m_R"><mrow><mi>μ</mi><mo>=</mo><msub><mi>m</mi><mi>R</mi></msub></mrow></math>).</p>
+<p>Under <strong>ISO 10218-2:2025</strong>, a braced contact against a rigid surface follows the strict 160 N sustained forearm limit—with zero 2× brief-contact allowance <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Watch what happens to <em>both</em> gearboxes at 1.4 m/s. The 9:1 planetary hits 283.2 N, failing that 160 N ceiling by 77% (even bare arm inertia alone hits 275.3 N). Staying safe near clamping surfaces requires slowing below 0.79 m/s.</p>
+<p>The 100:1 harmonic is far worse, shooting to 787.3 N—nearly five times the 160 N ceiling. During any sudden stop, whichever side holds the larger share of inertia absorbs the larger share of the stopping blow. By rotational Newton’s second law, the forearm takes <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{link}} / (I_{\text{link}} + I_{\text{ref}})"><mrow><msub><mi>I</mi><mtext>link</mtext></msub><mo>/</mo><mo>(</mo><msub><mi>I</mi><mtext>link</mtext></msub><mo>+</mo><msub><mi>I</mi><mtext>ref</mtext></msub><mo>)</mo></mrow></math> of the 275.5 N·m external tip torque, while the gearbox absorbs <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{ref}} / (I_{\text{link}} + I_{\text{ref}})"><mrow><msub><mi>I</mi><mtext>ref</mtext></msub><mo>/</mo><mo>(</mo><msub><mi>I</mi><mtext>link</mtext></msub><mo>+</mo><msub><mi>I</mi><mtext>ref</mtext></msub><mo>)</mo></mrow></math>.</p>
+<p>Compare how that inertia split treats the gear teeth. On the 9:1 stage, the forearm absorbs over 94% of the blow, leaving just 5.45 N·m on the planetary teeth. On the 100:1 harmonic, the thin flexspline absorbs 241.8 N·m—36% above <code>HARM-S100-TRAP</code>’s 178.0 N·m repeated peak rating before un-cut forward drive torque adds even more load.<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-8"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-8" role="doc-noteref">8</a></sup></p>
+<h3 id="pass-both-safety-limits-under-iso-10218-22025">Pass-Both Safety Limits Under ISO 10218-2:2025</h3>
+<p>Two more checks matter just as much in real kitchens. First, carrying HearthHand Mk1’s 5.0 kg grocery bag adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="5.0 \times 0.35^2 = 0.6125\text{ kg}\cdot\text{m}^2"><mrow><mn>5.0</mn><mo>×</mo><msup><mn>0.35</mn><mn>2</mn></msup><mo>=</mo><mn>0.6125</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math> to the forearm. That pushes even the 9:1 free-forearm hit to 343.1 N (&gt;320 N) unless speed slows while loaded.</p>
+<p>Second, <strong>ISO 10218-1:2025</strong> and <strong>ISO 10218-2:2025</strong> (published February 2025, absorbing <strong>ISO/TS 15066</strong>) enforce a pass-both rule across 29 body areas <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Every contact must pass both total force (N) and peak localized pressure (N/cm²). Even a 230.3 N bump on a sharp 0.5 cm² edge averages 460.6 N/cm² (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F / A"><mrow><mi>F</mi><mo>/</mo><mi>A</mi></mrow></math>). Under biofidelic film testing, that uniform average is only a lower bound because sharp edges concentrate local stress even higher.</p>
+<p>The 2025 standard sets strict limits across every region <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Foreseeable skull or forehead contact is generally not permitted (and capped at 130 N with zero 2× brief allowance). Back-of-hand contact caps at 140 N sustained or 280 N brief, while sternum pressure caps at 120 N/cm². The 2025 revision also dropped the casual label “collaborative robot.” No arm is inherently safe outside its full gripper, payload, speed, and task.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Outdated Practice: High-Ratio Non-Backdrivable Gearing for Human-Contact Arms</div><div class="callout-body"><p>Defaulting to rigid 100:1+ non-backdrivable gearing on human-contact arms or walking legs is an <strong>outdated, deprecated habit</strong>. Reflected inertia grows as <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math>, while reverse gear drag blocks passive yield. Together, they turn slow bumps into sub-20 ms collision spikes and flexspline failures faster than software can brake. Modern designs use low-ratio backdrivable drives (typically 5:1–20:1), compliant decoupling springs, or rugged cycloidals checked inside a formal <strong>ISO 10218-2:2025</strong> risk assessment.</p></div></aside>
+
+<blockquote>
+<p>Educational Safety Disclaimer: All collision models, force checks, and Python scripts in this chapter are educational tools, never certified safety sign-offs. Real robots working near people need qualified safety review and physical impact testing with biofidelic gauges (instruments built to mimic human skin and tissue stiffness). They also require a formal risk assessment under <strong>ISO 10218-1:2025</strong>, <strong>ISO 10218-2:2025</strong> (absorbing <strong>ISO/TS 15066</strong>), and <strong>ISO 12100</strong> (covered in Chapter 10).</p>
+</blockquote>
+<p>How do you design around this collision wall? You can slow a 100:1 arm to a crawl, though halving speed cuts productivity in half. You can add costly joint torque sensors and springs, or subtract gear ratio upfront so the joint yields on its own.</p>
+<p>If a 100:1 non-backdrivable gearbox spikes collision force before software can even blink, how do we design an actuator that stays transparent on impact?</p>
+<h2 id="sec-actuator-trade-study">4.5 Building the Actuator Selection Trade-Study Table in Python</h2>
+<p>Picking a robot transmission isn’t about hunting for a magic gearbox with zero flaws. Every family in our 24-unit catalog wins one column and loses another <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Good engineering means writing your hard physical limits into code first, then letting deterministic screening cut every candidate that fails them.</p>
+<p>On Bench Rig 4, Kenji and Hannah test a naive prototype script before writing the real filter. Say you screen all 24 catalog units for HearthHand Mk1’s shoulder (47.38 N·m) and elbow (20.86 N·m). You ask for a 10% thermal margin above static hold so the arm can lift the 5.0 kg bag in warm air. Then you simply grab the lightest unit for each joint.</p>
+<p>That naive lightest-unit filter falls into two traps right away. At the shoulder, it picks <code>HARM-S100-TRAP</code> (1.36 kg). Even though full 0.70 m reach drops its free-forearm strike to 309.2 N, its <code>0.8500 kg·m²</code> reflected rotor outweighs HearthHand Mk1’s entire <code>0.6813 kg·m²</code> bare arm! At the elbow, it grabs <code>PRS-A40</code> (0.83 kg)—a 40:1 linear roller screw costing USD 544 whose crank lever caps elbow swing near 110°–140°. Sorting by weight alone hides impact inertia and stroke limits.</p>
+<h3 id="refactoring-into-a-multi-objective-actuator-screen">Refactoring Into a Multi-Objective Actuator Screen</h3>
+<p>To run an honest screen, <code>companion/ch04/ch04_transmission_trade_study.py</code> tests each joint with its own bare inertia and lever arm (<code>0.6813 kg·m²</code> at <code>0.70 m</code> for the shoulder; <code>0.1184 kg·m²</code> at <code>0.35 m</code> for the elbow). Each unit clears a <code>1.10×</code> static margin, mass cap (<code>&lt;= 2.00 kg</code> shoulder, <code>&lt;= 1.15 kg</code> elbow), and the 320 N free forearm ceiling. It also caps reflected inertia at <code>0.10 kg·m²</code> (shoulder) and <code>0.06 kg·m²</code> (elbow).<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-9"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-9" role="doc-noteref">9</a></sup></p>
+<p><strong>Listing 4.2 — <code>ch04/ch04_transmission_trade_study.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">joint_collision_force</span><span class="p">(</span>
+    <span class="n">i_ref</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">i_link</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">lever_m</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Free-forearm collision peak force for a specific joint."""</span>
+    <span class="n">m_rob</span> <span class="o">=</span> <span class="p">(</span><span class="n">i_link</span> <span class="o">+</span> <span class="n">i_ref</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">lever_m</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">mu</span> <span class="o">=</span> <span class="p">(</span><span class="n">m_rob</span> <span class="o">*</span> <span class="n">FOREARM_MASS_KG</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">m_rob</span> <span class="o">+</span> <span class="n">FOREARM_MASS_KG</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">CONTACT_SPEED_M_S</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span>
+        <span class="n">FOREARM_STIFFNESS_N_M</span> <span class="o">*</span> <span class="n">mu</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">screen_joint</span><span class="p">(</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span>
+    <span class="n">tau_req</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">max_mass_kg</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">i_link</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">lever_m</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">max_iref</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">min_margin</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.10</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Screen catalog with joint-specific impact &amp; backlash."""</span>
+    <span class="n">f_lim</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+        <span class="n">const</span><span class="p">[</span><span class="s2">"iso_10218_2025_pfl_reference"</span><span class="p">][</span>
+            <span class="s2">"forearm_transient_force_n"</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">evaluated</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="n">i_ref</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r</span><span class="p">[</span>
+            <span class="s2">"rotor_inertia_kg_m2"</span>
+        <span class="p">]</span>  <span class="err">①</span>
+        <span class="n">f_imp</span> <span class="o">=</span> <span class="n">joint_collision_force</span><span class="p">(</span>
+            <span class="n">i_ref</span><span class="p">,</span> <span class="n">i_link</span><span class="p">,</span> <span class="n">lever_m</span>
+        <span class="p">)</span>  <span class="err">②</span>
+        <span class="n">rad</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"backlash_arcmin"</span><span class="p">]</span> <span class="o">/</span> <span class="mf">60.0</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mf">180.0</span><span class="p">)</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
+        <span class="n">rec</span><span class="p">[</span><span class="s2">"i_ref"</span><span class="p">]</span> <span class="o">=</span> <span class="n">i_ref</span>
+        <span class="n">rec</span><span class="p">[</span><span class="s2">"f_imp"</span><span class="p">]</span> <span class="o">=</span> <span class="n">f_imp</span>
+        <span class="n">rec</span><span class="p">[</span><span class="s2">"wobble_mm"</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1000.0</span> <span class="o">*</span> <span class="n">lever_m</span> <span class="o">*</span> <span class="n">rad</span>
+        <span class="n">rec</span><span class="p">[</span><span class="s2">"transparent"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">f_imp</span> <span class="o">&lt;=</span> <span class="n">f_lim</span> <span class="ow">and</span> <span class="n">i_ref</span> <span class="o">&lt;=</span> <span class="n">max_iref</span>
+        <span class="p">)</span>  <span class="err">③</span>
+        <span class="n">evaluated</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+
+    <span class="n">thermal_ok</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">x</span>
+        <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">evaluated</span>
+        <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="s2">"continuous_torque_nm"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">tau_req</span> <span class="o">*</span> <span class="n">min_margin</span>
+        <span class="ow">and</span> <span class="n">x</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">max_mass_kg</span>
+    <span class="p">]</span>
+    <span class="n">naive_pick</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">thermal_ok</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">])</span>
+    <span class="n">rotary</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">x</span>
+        <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">thermal_ok</span>
+        <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="s2">"architecture"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"planetary_roller_screw"</span>
+    <span class="p">]</span>
+    <span class="n">survivors</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">rotary</span> <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="s2">"transparent"</span><span class="p">]],</span>
+        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="s2">"i_ref"</span><span class="p">],</span> <span class="n">x</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]),</span>
+    <span class="p">)</span>  <span class="err">④</span>
+    <span class="k">return</span> <span class="n">naive_pick</span><span class="p">,</span> <span class="n">survivors</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Computes exact <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> reflected rotor inertia for each of the 24 catalog units.</li>
+<li><span class="code-ann-badge">2</span> Evaluates joint-specific peak forearm impact force at 1.4 m/s and backlash tip play using that joint’s own bare inertia and lever arm.</li>
+<li><span class="code-ann-badge">3</span> Marks a drive transparent only if it clears both the 320 N free forearm limit and that joint’s reflected-inertia cap (<code>0.10</code> shoulder, <code>0.06</code> elbow).</li>
+<li><span class="code-ann-badge">4</span> Filters out linear screws (for full rotary arm sweep) and ranks surviving rotary units by lowest reflected inertia, then lowest mass.</li>
+</ul>
+<p>Running <code>ch04_transmission_trade_study.py</code> prints both naive traps alongside the surviving shoulder and elbow tables:</p>
+<div class="codehilite"><pre><span></span><code>Catalog evaluated: 24 actuators | Shoulder=47.38 N*m (L=0.70 m) | Elbow=20.86 N*m (L=0.35 m)
+Naive lightest shoulder: HARM-S100-TRAP (1.36 kg, I_ref=0.8500 &gt; 0.10 cap; F_0.70m=309.2 N)
+Naive lightest elbow:    PRS-A40 (0.83 kg, I_ref=0.0848 &gt; 0.06 cap; linear crank limit)
+
+Shoulder Rotary Survivors (L=0.70 m, Play in mm) (req &gt;= 47.38 N*m)
+ID          Arch   N  Mass  Cont  I_ref F_imp  Play Cost
+QDD-S10     PLAN  10  1.55  54.1 0.0209 255.8  0.76  421
+QDD-H12     PLAN  12  1.95  78.7 0.0406 257.9  0.90  502
+CYC-S25     CYC   25  1.67  56.1 0.0916 262.9  0.32  539
+
+Elbow Rotary Survivors (L=0.35 m, Play in mm) (req &gt;= 20.86 N*m)
+ID          Arch   N  Mass  Cont  I_ref F_imp  Play Cost
+QDD-E08     PLAN   8  0.87  24.9 0.0056 229.5  0.41  286
+QDD-E10     PLAN  10  0.98  29.1 0.0095 231.9  0.46  305
+CYC-E20     CYC   20  1.06  31.0 0.0317 244.1  0.19  406
+
+Selected pair: Shoulder=QDD-S10 + Elbow=QDD-E08 (runner-up: CYC-S25; CYC-E20 elbow raises shoulder load to 48.02 N*m)
+</code></pre></div>
+
+<p>Look at the actuator trade-study plot below. It plots all 24 units across two core axes: continuous torque on the vertical axis versus log-scale reflected inertia on the horizontal axis.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch04-actuator_trade_study.svg" alt="Scatter plot of continuous output torque versus logarithmic reflected rotor inertia for 24 actuators grouped into planetary, cycloidal, roller screw, and harmonic families, with horizontal shoulder (47.4 N*m) and elbow (20.9 N*m) lines and vertical 0.10 kg*m^2 shoulder and 0.06 kg*m^2 elbow transparency caps isolating QDD-S10, CYC-S25, and QDD-E08 on the left while HARM-S100-TRAP sits far to the right." /><figcaption>Figure 4.2: All 24 catalog actuators mapped by continuous torque versus log-scale reflected inertia, with joint-specific 0.10 and 0.06 kg*m^2 transparency caps isolating HearthHand Mk1&#x27;s survivors.</figcaption></figure>
+
+<p>That plot splits the catalog cleanly. Every harmonic drive lands far right of the <code>0.10 kg·m²</code> dashed shoulder cap—some more than 10× past it. Every roller screw also exceeds the joint caps or limits rotary stroke, built for straight-line leg thrust rather than gentle rotary arms.</p>
+<h3 id="reading-the-survivors-why-no-single-gearbox-wins-every-metric">Reading the Survivors: Why No Single Gearbox Wins Every Metric</h3>
+<p>Out of 24 units, only three rotary shoulders and three rotary elbows clear every gate. Notice how our 10% thermal margin also drops <code>QDD-TRAP-82P</code> from the elbow list. Its 21.8 N·m rating sits less than 1 N·m above the 20.86 N·m static hold, leaving almost zero torque to lift the bag upward.</p>
+<p>Two real architectures remain standing in those tables. Our baseline planetary pair (<code>QDD-S10</code> shoulder + <code>QDD-E08</code> elbow) keeps combined mass at 2.43 kg (1.553 kg + 0.874 kg) and 10k unit cost at USD 707. At 1.4 m/s, free-forearm impact stays well below 320 N on both axes: 255.8 N at 0.70 m shoulder reach and 229.5 N at 0.35 m elbow reach. (If the 0.35 m mid-arm itself moves at 1.4 m/s—meaning 2.8 m/s at the tip—impact nears ~341 N. Capping tip speed at 1.4 m/s keeps that midpoint at 0.7 m/s and ~170.5 N.) You accept 0.76 mm shoulder play and 0.41 mm elbow play, plenty crisp for kitchen chores.</p>
+<p>Our cycloidal runner-up pair (<code>CYC-S25</code> + <code>CYC-E20</code>) trades weight and budget for precision and shock ruggedness. Swapping in the heavier <code>CYC-E20</code> elbow (1.062 kg vs 0.874 kg) lifts shoulder load by 0.65 N·m to 48.02 N·m, which <code>CYC-S25</code> clears easily. That pair cuts play to 0.32 mm (shoulder) and 0.19 mm (elbow). The trade-off is +0.30 kg mass, +USD 238, 4.4× to 5.7× higher reflected inertia, and torque ripple in code.</p>
+<p>Before running our ratio sweep, test your transmission instincts on two classic joints at opposite ends of this plot.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Precision Wrist Versus Dynamic Walking Leg</div><div class="callout-body"><p>A 101:1 harmonic drive fits a slow, high-precision robot wrist well, yet suffers rapid flexspline ratcheting on a dynamic walking leg. Using Chapter 3’s <strong>continuous torque</strong> rules and Chapter 4’s <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math> <strong>reflected inertia</strong>, explain why the same gearbox works in one joint and breaks in the other.</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>Start at the slow precision wrist. A wrist holds light distal tools at tight angles without sagging. A 101:1 ratio lets a tiny motor supply steady <strong>continuous torque</strong> with minimal copper heat (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1/N^2"><mrow><mn>1</mn><mo>/</mo><msup><mi>N</mi><mn>2</mn></msup></mrow></math> scaling). That keeps wrist weight low and <strong>backlash</strong> under 1 arcminute. Because the wrist moves gently and avoids hard impacts, its thin flexspline rarely sees big reverse shocks.</p>
+<p>Now switch to a dynamic walking leg. Every foot strike slams the leg into concrete in milliseconds, firing reverse shock torque into the joint. At 101:1, <strong>reflected inertia</strong> jumps by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="101^2 = 10{,}201\times"><mrow><msup><mn>101</mn><mn>2</mn></msup><mo>=</mo><mn>10</mn><mo>,</mo><mn>201</mn><mo>×</mo></mrow></math>, locking the rotor against quick yield. That kinetic spike dumps straight into the thin steel flexspline cup. The cup bends inward until teeth ratchet over the outer ring, crack at the root, or shear off.</p></div></details>
+
+<p>Now combine HearthHand Mk1’s Chapter 2 bare-arm inertia with Chapter 3’s <code>QDD-S10</code> stator to map the exact crossover where heat savings flatten out while inertia explodes and top speed collapses.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Sweeping Gear Ratio From 6:1 to 100:1</div><div class="callout-body"><p>Open <code>companion/exercises/ch04/ch04_ex_reflected_inertia.py</code> (mirrored at <code>companion/ch04/ch04_ex_reflected_inertia.py</code>). It loads HearthHand Mk1’s Chapter 2 shoulder torque (<code>47.38 N·m</code>) and lumped-mass arm inertia (<code>0.6813 kg·m²</code>).<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-10"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-10" role="doc-noteref">10</a></sup> It pairs them with Chapter 3’s hot 120 °C <code>QDD-S10</code> stator (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m = 0.651\text{ N}\cdot\text{m}/\sqrt{\text{W}}"><mrow><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><mn>0.651</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext><mo>/</mo><msqrt><mtext>W</mtext></msqrt></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="J_m = 2.089 \times 10^{-4}\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>J</mi><mi>m</mi></msub><mo>=</mo><mn>2.089</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>). Smoothly interpolated gearbox efficiency (anchored at 0.895 at 10:1, 0.858 at 25:1, and 0.750 at 100:1) tracks real ratio regimes, sweeping only <code>[6, 10, 20]</code> to start.</p>
+<p>Extend <code>SAMPLE_RATIOS</code> to <code>[6, 10, 20, 40, 60, 100]</code> and compute the arm-inertia crossover <code>math.sqrt(i_arm / j_m)</code>. Then check your table against the tested solution (<code>companion/solutions/ch04/ch04_sol_reflected_inertia.py</code>):</p>
+<div class="codehilite"><pre><span></span><code>QDD-S10 stator | tau=47.38 N*m | I_arm=0.6813 kg*m^2 | Km120=0.651
+Ratio   Eta  P_cu(W)   I_ref   Share   w_max
+    6  0.90   183.82  0.0075    1.1%  43.01
+   10  0.90    66.18  0.0209    3.1%  25.81
+   20  0.87    17.49  0.0836   12.3%  12.90
+   40  0.84     4.74  0.3342   49.1%   6.45
+   60  0.81     2.26  0.7520  110.4%   4.30
+  100  0.75     0.94  2.0890  306.6%   2.58
+Arm-inertia crossover: N = 57.1:1 (I_ref = 0.6813 kg*m^2; w_max=48V no-load rad/s)
+</code></pre></div>
+
+<p>Trace the ratio-sweep plot below from the solution run. Between 6:1 and 20:1, steady copper heat drops from 183.82 W to 17.49 W while reflected inertia stays near one-eighth of the bare arm (12.3%). Push onward to 100:1, and lower harmonic efficiency leaves 0.94 W of copper heat (plus extra gear friction heat in motion). Meanwhile, reflected inertia jumps 25-fold—crossing the bare arm at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N = 57.1:1"><mrow><mi>N</mi><mo>=</mo><mn>57.1</mn><mo>:</mo><mn>1</mn></mrow></math> and hitting 306.6% at 100:1. Worse, 48 V bus top speed falls from 25.81 rad/s (10:1) to 2.58 rad/s theoretical peak. Real three-phase sinusoidal motor drive drops that near ~2.2–2.4 rad/s after modulation headroom and dead-time.<sup class="fn-ref" id="fnref-ch04-the-gearbox-bargain-transmissions-ba-11"><a href="#fn-ch04-the-gearbox-bargain-transmissions-ba-11" role="doc-noteref">11</a></sup></p></div></aside>
+
+<figure class="image-figure"><img src="../assets/images/companion-ch04-ratio_heat_inertia_sweep.svg" alt="Dual-axis line chart across gear ratios 6:1 to 100:1 showing 120 C copper heat loss dropping smoothly from 184 W at 6:1 to 17.5 W at 20:1 and 0.94 W at 100:1, while reflected rotor inertia rises quadratically, crossing HearthHand Mk1&#x27;s 0.6813 kg*m^2 bare arm inertia at 57.1:1 and reaching 2.09 kg*m^2 at 100:1." /><figcaption>Figure 4.3: Gear ratio sweep on HearthHand Mk1&#x27;s QDD-S10 stator: copper heating falls steeply by 20:1 while reflected inertia explodes past bare-arm inertia at 57.1:1.</figcaption></figure>
+
+<p>That crossover curve sums up mechanical transmission design. Subtracting extra gear ratio past the knee of the thermal curve buys back huge crash safety at almost zero thermal cost.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Chapter 4 Engineering Takeaways</div><ul>
+<li>Raising gear ratio <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> cuts motor current by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math> and copper heat by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 \eta^2"><mrow><msup><mi>N</mi><mn>2</mn></msup><msup><mi>η</mi><mn>2</mn></msup></mrow></math>, while boosting reflected rotor inertia by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math>.</li>
+<li>Match each drive to its job: planetaries win on efficiency, cost, and backdrivability; harmonics trade shock tolerance for &lt;1 arcmin play; cycloidals and roller screws handle harsh shocks; belts and cables move motors remotely.</li>
+<li>Reject rigid 100:1+ non-backdrivable gearheads as a human-contact default. They spike forearm impact past 320 N in under 10 ms—faster than firmware can brake—and risk flexspline ratcheting.</li>
+<li>Multi-objective screening selects <code>QDD-S10</code> (10:1 planetary) for HearthHand Mk1’s shoulder and <code>QDD-E08</code> (8:1 planetary) for its elbow, with <code>CYC-S25</code> + <code>CYC-E20</code> as our cycloidal runner-up.</li>
+</ul></aside>
+
+<p>We’ve narrowed HearthHand Mk1 down to low-ratio transparent planetary drives so the rotor stays light during unexpected bumps. In Chapter 5, we compare those low-ratio planetary drives against spring-cushioned joints. You’ll see how an arm stays strong enough to lift 5 kg while feeling gentle contact straight through motor current.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-1" role="doc-footnote">Dividing by $N\eta$ gives conservative sizing for upward lifting against friction. At true rest, gear friction helps hold the load ($\tau_m = \tau_{\text{out}}\eta_{\text{rev}} / N$, dropping to zero if self-locking). As in Chapter 3, $P = I^2 R$ treats <code>phase_resistance_ohm</code> as DC-equivalent line-to-line resistance with matching $K_T$. Raw single-phase resistance carries a $\frac{3}{2}$ or $3 I_{\text{rms}}^2$ factor in three-phase drives. <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-2" role="doc-footnote">Under external backdriving with reverse efficiency $\eta_{\text{rev}} \in (0, 1)$, effective reflected inertia climbs to $N^2 J_m / \eta_{\text{rev}}$. As a gear nears self-locking ($\eta_{\text{rev}} \to 0$), that term blows up toward infinity. Low-reverse-efficiency drives hit even harder than $N^2 J_m$ alone predicts. Intermediate gears add smaller terms, though the fast motor rotor usually dominates. <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-3" role="doc-footnote">Stacking two planetary stages multiplies their efficiencies ($\eta_{\text{total}} \approx \eta_1 \eta_2$). Two stages at 0.90 each drop to roughly 0.81 forward efficiency. Reverse drag climbs even faster as ratio rises. <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-4" role="doc-footnote">Near-zero tooth backlash doesn’t mean infinite stiffness. Because the thin <strong>flexspline</strong> twists elastically under load, harmonic drives often have lower torsional stiffness than planetary or cycloidal units. That wind-up adds 1–3 arcminutes of elastic lost motion, arm resonance, and a mild twice-per-turn kinematic ripple. <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-5" role="doc-footnote">A gated recurrent unit (GRU) is a small neural network. It tracks recent joint speed, direction, and load history to predict nonlinear cycloidal friction in real time. <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-6" role="doc-footnote">On a single-start screw, lead (travel per turn) equals thread pitch (gap between ridges). Multi-start screws cut two or more parallel threads so lead equals pitch times the starts. That trades gear ratio for faster travel and easier backdriving. <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-7" role="doc-footnote">This 1D spring-mass model tracks Annex A of ISO/TS 15066 (now inside ISO 10218-2:2025). It equates impact kinetic energy $\frac{1}{2}\mu v_{\text{rel}}^2$ to peak tissue spring energy $\frac{1}{2} F_{\text{peak}}^2 / k$. Real hits also depend on contact area, padding shape, pose, and power-flow direction. During a forward swing, the slowing rotor pushes energy forward into the hit. Reverse-friction lockup ($N^2 J_m / \eta_{\text{rev}}$) governs external backdriving on a still joint, rebound, or leg landing. <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-8" role="doc-footnote">Real harmonic-drive datasheets distinguish repeated acceleration peak torque (178.0 N·m here), higher momentary emergency-stop limits (often 1.5–2× repeated peak), and ultimate tooth-ratcheting torque. Repeatedly crossing the repeated-peak ceiling still accelerates flexspline root fatigue and early failure. <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-9" role="doc-footnote">This first-pass screen filters on static gravity torque (×1.10) and unloaded free-forearm impact. Full joint sign-off also checks dynamic lifting acceleration torque and simultaneous torque-speed envelopes (Chapter 3’s HEE/HLAS [@src-22]). <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-9" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-10" role="doc-footnote">Chapter 2’s lumped point-mass model gives <code>0.6813 kg·m²</code> about the shoulder. Adding uniform-rod centroidal terms ($\frac{1}{12}m L^2$) lifts bare arm inertia slightly to <code>0.6971 kg·m²</code>, nudging the crossover from 57.1:1 to 57.8:1. <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-10" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-the-gearbox-bargain-transmissions-ba-11" role="doc-footnote">Under Footnote 1’s line-to-line $K_T$ convention, three-phase space-vector modulation delivers $V_{\text{ph,pk}} = V_{\text{bus}}/\sqrt{3}$. That cancels the $\sqrt{3}$ already inside line-to-line $K_T$, leaving 2.58 rad/s ideal (~2.3–2.4 rad/s with dead-time, or $0.866 \times 2.58 = 2.23\text{ rad/s}$ under uninjected sinusoidal PWM). <a class="fn-back" href="#fnref-ch04-the-gearbox-bargain-transmissions-ba-11" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch03.html">&larr; Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a><a href="ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

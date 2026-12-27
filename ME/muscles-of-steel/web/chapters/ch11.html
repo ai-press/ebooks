@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html" class="active">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~36 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch11"><div class="chapter-kicker">Part 4 · Chapter 11<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="from-prototype-to-ten-thousand-units-design-for-manufacturing-and-fleet-cost">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</h1>
+<div class="chapter-meta">Estimated reading time: ~36 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Break down a humanoid robot’s bill of materials and trace why modular joint consolidation drives the biggest fleet-scale cost cuts.</li>
+<li>Trade off 5-axis CNC machining, high-pressure die casting, forging, and injection molding from 10 prototypes to 10,000+ fleet units.</li>
+<li>Model unit cost curves, coaxial tolerance stackup risk, and 15-minute modular field swaps for HearthHand Mk1 in Python.</li>
+</ul></div></aside>
+
+<p>“Over \$700 each,” Rami Al-Mansoor says, tapping a vendor quote on Bench Rig 4. “That’s just the bare planetary roller screw. No motor, no encoder, no housing.”</p>
+<p>Kenji Sato leans over the laptop at Cedar &amp; Gear Robotics. “At car-factory scale, those exact C3/C5 roller screws—high-precision ground thread grades—target about \$70.”</p>
+<p>“Sure,” Rami replies, pointing at the order column. “If you buy tens of thousands. Today we’re buying 20.”</p>
+<p>That bench talk hits every robotics team the week its prototype works. HearthHand Mk1 now lifts its 5.0 kg grocery bag cleanly. Its copper windings stay cool, its hollow links stay stiff, and it clears its educational ISO 10218-2:2025 safety checks. Then the first small-batch quotes land on your desk. A handful of precision gearboxes costs more than the AI computer, cameras, and battery pack put together.</p>
+<p>Why do actuators swallow 50% to 60% of a humanoid’s cost? And how do you turn a hand-built bench arm into a fleet people can afford?</p>
+<h2 id="sec-follow-the-money">11.1 Follow the Money: Why Actuators Swallow Sixty Percent of the Bill of Materials</h2>
+<p>Open a modern humanoid and trace every dollar on its <strong><a class="glossary-term" href="glossary.html#term-bill-of-materials" data-term="Bill of materials" data-def="The complete itemized list of parts, raw materials, electronics, and subassemblies—and their unit costs—required to build one robot.">bill of materials</a></strong> (BOM). A <strong>bill of materials</strong> is the itemized list and per-unit price of every motor, gearbox, bearing, chip, and bolt in one robot. Folks moving over from software often assume the GPU or cameras eat most of the budget. Hardware teardowns from 2025 and 2026 show the opposite.</p>
+<p>Across commercial humanoids, body actuators eat 50% to 60% of the total BOM (spanning roughly two-fifths to three-fifths across varied designs). Adding two dexterous hands tacks on roughly another sixth. Put those two buckets together, and motion hardware can swallow seven-tenths of the machine’s cost. Your AI board, cameras, frame, wires, and battery share the leftover third.</p>
+<p>Zoom inside one joint and the pinch tightens. Precision speed reducers—harmonic flexsplines, cycloidal discs, or ground roller screws—take roughly four-tenths of the price. The frameless motor takes about a fifth. Bearings, dual encoders, drive boards, and housings split the rest.</p>
+<p>You can’t code your way past that cost wall. Recent actuation benchmarks show that sustained torque, heat margins, efficiency, and reducer choice set real capability long before software runs <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. To build a fleet buyers can afford, you’ve got to pull cost out of the steel, copper, and factory process.</p>
+<h3 id="race-car-billet-versus-ten-thousand-sedans-how-tooling-rules-cost">Race-Car Billet Versus Ten Thousand Sedans: How Tooling Rules Cost</h3>
+<p>Why does one precision-grade C3/C5 roller screw cost \$700+ in a pilot quote when car-scale targets sit near \$70? Raw steel isn’t why—a kilo of bearing steel costs only a few bucks. You’re paying for shop setup time, slow thread grinding, and unshared tooling.</p>
+<p>That gap is <strong><a class="glossary-term" href="glossary.html#term-design-for-manufacturing" data-term="Design for manufacturing" data-def="Engineering parts and assemblies so they can be cast, machined, assembled, and serviced reliably at low cost across thousands of units rather than one hand-built prototype.">design for manufacturing</a></strong> (DFM). <strong>Design for manufacturing</strong> means shaping every housing, seat, and joint interface so a factory builds thousands of units cheaply and repeatably.</p>
+<p>Think of building one custom race-car chassis from hand-milled billet versus stamping one wheel-hub across ten thousand sedans. For one race car, carving a bespoke upright from solid billet on a five-axis mill makes sense. Buying six-figure stamping dies for two parts would sink your budget overnight.</p>
+<p>Now flip to ten thousand sedans. Spread that die across forty thousand identical wheel hubs, and each hub costs pocket change. Milling forty thousand billet uprights would clog a shop for years. Unlike a car hub carrying road loads, though, a robot housing must also hold micron-tight bearing seats and sink steady motor heat.</p>
+<p>Every machined part obeys one simple cost rule:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="C_{\text{unit}}(Q) = C_{\text{var}}(Q) + \frac{C_{\text{tool}}}{Q}"><mrow><msub><mi>C</mi><mtext>unit</mtext></msub><mo>(</mo><mi>Q</mi><mo>)</mo><mo>=</mo><msub><mi>C</mi><mtext>var</mtext></msub><mo>(</mo><mi>Q</mi><mo>)</mo><mo>+</mo><mfrac><msub><mi>C</mi><mtext>tool</mtext></msub><mi>Q</mi></mfrac></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q"><mrow><mi>Q</mi></mrow></math> is your run size in robots. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C_{\text{var}}(Q)"><mrow><msub><mi>C</mi><mtext>var</mtext></msub><mo>(</mo><mi>Q</mi><mo>)</mo></mrow></math> is the repeat cost of metal, machine time, and labor per robot. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C_{\text{tool}}"><mrow><msub><mi>C</mi><mtext>tool</mtext></msub></mrow></math> is your upfront spend on dies, fixtures, and qualification.</p>
+<p>Plug HearthHand Mk1’s arm housings into that formula using our Python model’s exact numbers. A high-pressure die-casting (HPDC) toolset—hardened steel dies, trim tools, and qualification—runs about \$110,000 per unique housing shape. Once cut, each cast housing with one finish CNC pass costs about \$38. Five-axis CNC needs roughly \$22,000 per <strong>SKU</strong> (unique part number) in workholding fixtures, computer-aided machining and coordinate-inspection (<strong>CAM/CMM</strong>) programming, and qualification <strong>NRE</strong> (upfront non-recurring engineering cost), yet bills about \$165 per housing in small runs.</p>
+<ul>
+<li><em>At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q = 10"><mrow><mi>Q</mi><mo>=</mo><mn>10</mn></mrow></math> robots (one 4-joint housing shape, 40 shells):</em> buying one \$110,000 die adds \$11,000 per robot (\$2,750 per shell), so five-axis CNC wins hands down.</li>
+<li><em>At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Q = 10{,}000"><mrow><mi>Q</mi><mo>=</mo><mn>10</mn><mo>,</mo><mn>000</mn></mrow></math> robots (40,000 shells of one 4-joint housing):</em> that same \$110,000 die shrinks to \$11 per robot (\$2.75 per shell), putting each finished cast shell at \$40.75. Even after volume discounts pull five-axis CNC down to roughly \$95 per shell (including NRE), die casting cuts unit housing cost by more than half.</li>
+</ul>
+<h3 id="seven-thousand-pilots-not-millions">Seven Thousand Pilots, Not Millions</h3>
+<p>That tooling curve exposes a dangerous trap in robotics business plans. Too many teams price their robot using mass-market car quotes while their shop builds dozens of units.</p>
+<p>Hard shipment numbers keep your math honest. In September 2026, <em>IFR World Robotics 2026</em> published global installation data for 2025. Industrial robot installs passed six hundred thousand for the first time, hitting 603,307 units and lifting global working stock to 5,079,078 machines. Collaborative arms made up about 66,000 installs—roughly one-ninth of the industrial total.<sup class="fn-ref" id="fnref-ch11-from-prototype-to-ten-thousand-units-1"><a href="#fn-ch11-from-prototype-to-ten-thousand-units-1" role="doc-noteref">1</a></sup></p>
+<p>In IFR’s first humanoid tally, global sales of full-size humanoids (taller than 140 cm) reached nearly 7,000 units across 174 makers. More than half of those makers sit in China. Industrial arms still outsold full-size humanoids by roughly 86 to 1. Most of those 7,000 units went into research labs, pilot cells, and Vision-Language-Action (VLA) data rigs. They aren’t replacing factory shifts at mass scale yet.</p>
+<p>Do the quick division every hardware lead runs before signing a contract. Divide 7,000 humanoids across 174 makers, and the average team ships roughly 40 robots a year. Even the top early builders ship hundreds or low thousands, not millions.</p>
+<p>At 40 robots a year, you live deep inside the low-volume valley. No gear plant will quote you \$70 roller screws on a 40-robot order. Teams survive that valley by matching each actuator type to its real load instead of buying micron-ground parts everywhere.</p>
+<h3 id="where-the-money-goes-humanoid-bom-and-actuator-scaling-trade-offs">Where the Money Goes: Humanoid BOM and Actuator Scaling Trade-Offs</h3>
+<p>Because volumes are still young, 2025–2026 humanoids dropped one-size-fits-all joints and split actuators strictly by job <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Tesla Optimus mixes both actuator types across upper and lower halves. It puts 14 rotary harmonic drives (50:1 to 160:1) in its shoulders, hips, and torso. Another 14 linear planetary roller screws drive its legs, elbows, 2-DoF wrists, and torso.</p>
+<p>Those 28 body drives collapse into 6 core structural families (3 rotary, 3 linear). In Gen 3, two forearm-driven 22-DoF hands add roughly 50 forearm and hand actuators, pushing total count toward 78.</p>
+<p>Other builders make different mass and cost bets. Unitree G1 keeps total weight down to 35 kg using compact, low-inertia planetary QDD modules. Two-stage gearing (~22.5:1) delivers 90 to 120 N·m of peak knee torque. It runs ~400–500 Hz low-level torque and inertial loops for crisp backdrivable motion. Slower temperature-sensor derating and copper heat pipes guard compact stators whose thermal time constants span tens of seconds.</p>
+<p>Agility Digit 5 takes a shock-tough route. It puts cycloidal drives in its legs, boosting payload by two-fifths to 22.7 kg. It also tucks heavy drives near the torso to keep legs light.</p>
+<p>Each BOM bucket scales differently from 10 lab builds to 10,000 fleet units. Below, <strong>SKU</strong> means stock-keeping unit (a unique part number), <strong>EMI</strong> means electromagnetic interference, and <strong>BMS</strong> means battery management system.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Subsystem</th>
+<th scope="col" style="text-align: left;">Humanoid BOM Share (Midpoint)</th>
+<th scope="col" style="text-align: left;">Prototype Cost Driver</th>
+<th scope="col" style="text-align: left;">Main Scaling Lever (10 to 10,000 Units)</th>
+<th scope="col" style="text-align: left;">Fleet DFM Risk to Watch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Body Actuators</td>
+<td style="text-align: left;">50%–60% (55.0%)</td>
+<td style="text-align: left;">Small-batch gear/screw grinding, one-off CNC shells</td>
+<td style="text-align: left;">Merge joint SKUs; die-cast shells + one-setup CNC</td>
+<td style="text-align: left;">Over-buying precision gears or starving heat margin</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hands &amp; Wrists</td>
+<td style="text-align: left;">15%–18% (16.5%)</td>
+<td style="text-align: left;">High part count, tiny gearheads, fussy micro-tendons</td>
+<td style="text-align: left;">Underactuation, forearm drives, molded finger links</td>
+<td style="text-align: left;">Wrist weight inflating shoulder torque; tendon drift</td>
+</tr>
+<tr>
+<td style="text-align: left;">Compute &amp; Sensors</td>
+<td style="text-align: left;">~11.5%</td>
+<td style="text-align: left;">Dev-kit boards, small-batch camera modules</td>
+<td style="text-align: left;">Custom carrier PCBs, car-grade vision sensors</td>
+<td style="text-align: left;">Heat throttling in sealed torsos; motor wire EMI</td>
+</tr>
+<tr>
+<td style="text-align: left;">Frame &amp; Harness</td>
+<td style="text-align: left;">~10.0%</td>
+<td style="text-align: left;">Multi-setup machined links, hand-crimped looms</td>
+<td style="text-align: left;">Extruded/cast hollow links, internal harnesses</td>
+<td style="text-align: left;">Stacked tolerances binding bearings; wire fatigue</td>
+</tr>
+<tr>
+<td style="text-align: left;">Battery &amp; Power</td>
+<td style="text-align: left;">~7.0%</td>
+<td style="text-align: left;">Small-batch packs, custom BMS testing</td>
+<td style="text-align: left;">Standard cylindrical cells, shared pack layout</td>
+<td style="text-align: left;">Swap ergonomics, cell safety, regen spikes</td>
+</tr>
+</tbody>
+</table></div>
+<p>One hard rule guards every row of that table. Cutting cost never lets you cut safety margins. Under ISO 10218-2:2025, safety belongs to the full <a class="glossary-term" href="glossary.html#term-collaborative-application" data-term="Collaborative application" data-def="Under ISO 10218-2:2025, the complete integrated system—robot, gripper, payload, motion speeds, and workspace geometry—that must be risk-assessed together for safe human proximity.">collaborative application</a>—tool shape, moving mass, speed caps, and clamping force <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Swapping HearthHand Mk1’s backdrivable QDD for a cheaper rigid gearhead saves nothing. It’ll fail impact checks or strip teeth on a counter bump.</p>
+<p>Actuators eat more than half your bill, and the industry still ships thousands of humanoids, not millions. You can’t wait around for car-scale volume to rescue your budget. You have to create your own volume inside the robot by cutting how many unique joint sizes you build.</p>
+<h2 id="sec-modular-joint-architectures">11.2 Fewer Part Numbers, Stronger Fleets: Modular Joint Architectures</h2>
+<p>Hold a tiny custom elbow shell next to a slightly heavier shared cartridge. Your first instinct is to grab the gram scale. Every gram near the wrist punishes shoulder torque and bump energy. So when is it smarter to carry ~100 extra grams in an elbow so it shares one exact cartridge with a nearby joint?</p>
+<p>The answer stretches Chapter 1’s subtractive design rule to the factory floor. Deleting an extra <a class="glossary-term" href="glossary.html#term-degree-of-freedom" data-term="Degree of freedom" data-def="An independent direction of motion—rotation or translation—that a robot mechanism can move along or around.">degree of freedom</a> trims mass and wiring on your prototype. Deleting an extra actuator part number trims millions off your fleet bill. Every unique steel-and-copper assembly you force suppliers to tool and test slows your whole line down.</p>
+<h3 id="the-naive-prototype-habit-six-one-off-cnc-housings">The Naive Prototype Habit: Six One-Off CNC Housings</h3>
+<p>Trace the naive path most teams take on a first dual-arm humanoid. Each arm has six axes: shoulder pitch, shoulder roll, shoulder yaw, elbow pitch, forearm roll, and wrist pitch. Because each axis sees a different load, the CAD designer carves six unique housings on a five-axis mill. Technicians bolt on six unique motor-gear pairs and zip-tie external wire looms outside the links for quick bench probing.</p>
+<p>On Robot #1, that bespoke arm looks great. Every shell hugs its bearing with tight clearance, and arm weight hits its floor.</p>
+<p>Now try building a fleet from that CAD folder. Every test and vendor bill multiplies by six:</p>
+<ul>
+<li>You pay six separate fixture and heat-test bills—\$132,000 (6 × \$22,000)—before cutting a single casting die.</li>
+<li>Every vendor order splits into thin lots. Even at 1,000 dual-arm robots, each unique SKU buys only 2,000 units instead of 4,000 or 8,000, pinning unit prices high on the cost curve.</li>
+<li>External wire looms flex across moving knuckles until copper strands snap in the field—the exact wire-fatigue trap we killed in Chapter 7 with hollow-shaft routing.</li>
+</ul>
+<p>That failure trace is why one-off bespoke CNC joint assemblies with external cable looms are an <strong>outdated, deprecated prototype habit</strong> for scaling fleets. One-off CNC fits a bench demo. At fleet volume, it wrecks tooling payback, test schedules, and uptime.</p>
+<h3 id="standardizing-on-hollow-shaft-modular-cartridges">Standardizing on Hollow-Shaft Modular Cartridges</h3>
+<p>Modern fleets replace one-off housings with a <strong><a class="glossary-term" href="glossary.html#term-modular-joint" data-term="Modular joint" data-def="A self-contained actuator unit combining frameless motor, reducer, bearings, encoders, and driver electronics so one standardized design can serve multiple joints across a robot fleet.">modular joint</a></strong>. A <strong>modular joint</strong> is a standardized, bolt-in actuator cartridge built around a hollow bore. It packs a frameless motor, speed reducer, <a class="glossary-term" href="glossary.html#term-crossed-roller-bearing" data-term="Crossed-roller bearing" data-def="A compact joint bearing with cylindrical rollers oriented at alternating 90-degree angles in a V-raceway to resist radial, axial, and tilting loads in a single slim ring.">crossed-roller bearing</a>, dual encoders, and drive board so one unit serves multiple axes.</p>
+<p>Commercial 2025–2026 fleets already run on this playbook. Tesla Optimus shrinks its 28 structural body drives down into 6 core shared families (3 rotary, 3 linear). Meanwhile, QDD vendors sell drop-in hollow-shaft modules ready for arms and legs. Sharing one stator stack, crossed-roller bearing, encoder ring, and driver board across four or eight axes wins bulk discounts. Even better, it slashes heat-soak testing, electromagnetic compatibility (EMC) checks, firmware upkeep, and spare-parts shelving all at once.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Bespoke Per-Joint CNC (Outdated for Fleets)</div><p><em>Housing &amp; wires:</em> Unique five-axis shell per axis with external zip-tied wire looms that break from bend fatigue.</p>
+<p><em>Test workload:</em> Separate heat, fatigue, and EMC sign-off for every single joint size on the robot.</p>
+<p><em>Order volume:</em> Thin per-SKU batches sit high on vendor price curves and delay die-casting payback.</p>
+<p><em>Field service:</em> Shops stock six+ unique spare kits and burn hours unthreading looms on each swap.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Standardized Hollow-Shaft Modular Cartridges</div><p><em>Housing &amp; wires:</em> Shared cast-and-finished cartridge family with <a class="glossary-term" href="glossary.html#term-hollow-shaft-routing" data-term="Hollow-shaft routing" data-def="Passing power and data cables straight through the open center bore of a joint motor and bearing so wires twist gently rather than bending tightly outside the arm.">hollow-shaft routing</a> guarding every wire.</p>
+<p><em>Test workload:</em> Qualify three to six core actuator families once and bolt them across dozens of axes.</p>
+<p><em>Order volume:</em> Pooled joint counts double or quadruple batch size, unlocking casting dies hundreds of robots sooner.</p>
+<p><em>Field service:</em> A small pooled shelf of identical modules powers quick plug-and-bolt swaps across joints.</p></div></div>
+
+<h3 id="consolidating-hearthhand-mk1-in-python">Consolidating HearthHand Mk1 in Python</h3>
+<p>Let’s run real numbers on HearthHand Mk1 instead of hand-waving about scale. Across two 6-DoF arms (12 arm joints per robot), our bespoke baseline needs six unique SKUs. Shoulder Pitch and Shoulder Roll use <code>QDD-S10</code> in two distinct bespoke shells. Shoulder Yaw sits in the proximal shoulder cluster using <code>QDD-E10</code>. Down the arm, Elbow Pitch takes <code>QDD-E08</code>, Forearm Roll takes <code>QDD-M09</code> at the forearm midpoint, and Wrist Pitch takes <code>QDD-W06</code>.</p>
+<p>To consolidate with zero torque downgrades, Kenji and Rami merge those six SKUs into three shared families. Each dual-arm robot carries four identical units of each size:</p>
+<ol>
+<li><em>Shoulder family (<code>QDD-S10</code>, 4/robot):</em> runs Shoulder Pitch and Shoulder Roll on both arms.</li>
+<li><em>Mid-arm family (<code>QDD-E10</code>, 4/robot):</em> runs Shoulder Yaw and Elbow Pitch, stepping the elbow up from <code>QDD-E08</code> (<code>0.874 kg</code>, <code>24.95 N·m</code>) to <code>QDD-E10</code> (<code>0.978 kg</code>, <code>29.06 N·m</code>).</li>
+<li><em>Distal family (<code>QDD-M09</code>, 4/robot):</em> runs Forearm Roll and Wrist Pitch, stepping the wrist up from <code>QDD-W06</code> (<code>0.382 kg</code>, <code>4.76 N·m</code>) to <code>QDD-M09</code> (<code>0.520 kg</code>, <code>9.29 N·m</code>) so Forearm Roll keeps its full continuous rating.</li>
+</ol>
+<p>Check the Chapter 2 and Chapter 7 physics before celebrating cost cuts. In Chapter 2, our 3-DoF planar arm held <code>47.38 N·m</code> at the shoulder. Upgrading to 6-DoF keeps Shoulder Yaw in the proximal cluster (<code>0.90 kg</code> upper-arm link). Mounting <code>QDD-M09</code> (<code>0.520 kg</code>) on a <code>0.35 kg</code> forearm link (<code>0.870 kg</code> total) raises baseline shoulder hold to <code>48.51 N·m</code> (<code>+5.61 N·m</code> margin).</p>
+<p>Stepping up the elbow adds <code>+104 g</code> (<code>0.104 kg</code>) at <code>0.35 m</code>, adding <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.104 \times 9.81 \times 0.35 = 0.357\text{ N}\cdot\text{m}"><mrow><mn>0.104</mn><mo>×</mo><mn>9.81</mn><mo>×</mo><mn>0.35</mn><mo>=</mo><mn>0.357</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math> (<code>0.36 N·m</code>) at the shoulder. Stepping up the wrist adds <code>+138 g</code> (<code>0.138 kg</code>) at <code>0.70 m</code>, adding <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.138 \times 9.81 \times 0.70 = 0.948\text{ N}\cdot\text{m}"><mrow><mn>0.138</mn><mo>×</mo><mn>9.81</mn><mo>×</mo><mn>0.70</mn><mo>=</mo><mn>0.948</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math> (<code>0.95 N·m</code>).</p>
+<p>Summing those unrounded deltas (<code>0.357 + 0.948</code>) adds <code>+1.30 N·m</code> of static shoulder hold. That nudges HearthHand Mk1’s 6-DoF bag hold from <code>48.51 N·m</code> to <code>49.82 N·m</code>. Because <code>QDD-S10</code> handles <code>54.12 N·m</code> continuously, you’ll still keep <code>+4.30 N·m</code> of thermal margin. The shared bearings absorb those 242 extra grams easily.</p>
+<p>Now run <code>ch11_bom_dfm_scaling.py</code> to watch dual-arm loaded cost drop from 10 prototypes to 10,000 robots. The script tracks bespoke CNC, a 6-SKU die-cast counterfactual, and our 3-family modular design side by side.</p>
+<p><strong>Listing 11.1 — <code>ch11/ch11_bom_dfm_scaling.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">sku_actuator_cost</span><span class="p">(</span><span class="n">c_10k</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">q_sku</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Scale catalog 10k-unit price to SKU volume q_sku."""</span>
+    <span class="k">return</span> <span class="n">c_10k</span> <span class="o">*</span> <span class="p">((</span><span class="n">q_sku</span> <span class="o">/</span> <span class="mf">10_000.0</span><span class="p">)</span> <span class="o">**</span> <span class="n">LEARN_B</span><span class="p">)</span>  <span class="err">①</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">arm_cost_at_volume</span><span class="p">(</span>
+    <span class="n">n_robots</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+    <span class="n">modular</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">allow_die_cast</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compute dual-arm (12-joint) recurring and loaded cost."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">modular</span><span class="p">:</span>
+        <span class="n">n_skus</span> <span class="o">=</span> <span class="mi">6</span>
+        <span class="n">q_sku</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">n_robots</span>
+        <span class="n">act_cost</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+            <span class="mf">2.0</span> <span class="o">*</span> <span class="n">sku_actuator_cost</span><span class="p">(</span>
+                <span class="n">cat</span><span class="p">[</span><span class="n">aid</span><span class="p">][</span><span class="s2">"unit_cost_usd_10k"</span><span class="p">],</span> <span class="n">q_sku</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">aid</span> <span class="ow">in</span> <span class="n">BESPOKE_ARM_SKUS</span>
+        <span class="p">)</span>
+        <span class="c1"># 5-axis CNC shells + optional 6-SKU die casting</span>
+        <span class="n">cnc_hsg</span> <span class="o">=</span> <span class="mf">12.0</span> <span class="o">*</span> <span class="mf">165.0</span> <span class="o">*</span> <span class="p">((</span><span class="n">q_sku</span> <span class="o">/</span> <span class="mf">20.0</span><span class="p">)</span> <span class="o">**</span> <span class="n">CNC_B</span><span class="p">)</span>  <span class="err">②</span>
+        <span class="n">cnc_nre</span> <span class="o">=</span> <span class="n">n_skus</span> <span class="o">*</span> <span class="mf">22_000.0</span>
+        <span class="n">dc_hsg</span> <span class="o">=</span> <span class="mf">12.0</span> <span class="o">*</span> <span class="mf">38.0</span>
+        <span class="n">dc_nre</span> <span class="o">=</span> <span class="n">n_skus</span> <span class="o">*</span> <span class="mf">110_000.0</span>
+        <span class="k">if</span> <span class="n">allow_die_cast</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">dc_hsg</span> <span class="o">+</span> <span class="n">dc_nre</span> <span class="o">/</span> <span class="n">n_robots</span>
+            <span class="o">&lt;</span> <span class="n">cnc_hsg</span> <span class="o">+</span> <span class="n">cnc_nre</span> <span class="o">/</span> <span class="n">n_robots</span>
+        <span class="p">):</span>
+            <span class="n">housing_cost</span> <span class="o">=</span> <span class="n">dc_hsg</span>
+            <span class="n">tooling_total</span> <span class="o">=</span> <span class="n">dc_nre</span>
+            <span class="n">process</span> <span class="o">=</span> <span class="s2">"Die cast + CNC"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">housing_cost</span> <span class="o">=</span> <span class="n">cnc_hsg</span>
+            <span class="n">tooling_total</span> <span class="o">=</span> <span class="n">cnc_nre</span>
+            <span class="n">process</span> <span class="o">=</span> <span class="s2">"5-axis CNC"</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">n_skus</span> <span class="o">=</span> <span class="mi">3</span>
+        <span class="n">act_cost</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">aid</span><span class="p">,</span> <span class="n">qty</span> <span class="ow">in</span> <span class="n">MODULAR_ARM_FAMILIES</span><span class="p">:</span>
+            <span class="n">q_sku</span> <span class="o">=</span> <span class="n">qty</span> <span class="o">*</span> <span class="n">n_robots</span>
+            <span class="n">c_u</span> <span class="o">=</span> <span class="n">sku_actuator_cost</span><span class="p">(</span>
+                <span class="n">cat</span><span class="p">[</span><span class="n">aid</span><span class="p">][</span><span class="s2">"unit_cost_usd_10k"</span><span class="p">],</span> <span class="n">q_sku</span>
+            <span class="p">)</span>
+            <span class="n">act_cost</span> <span class="o">+=</span> <span class="n">qty</span> <span class="o">*</span> <span class="n">c_u</span>
+
+        <span class="c1"># Switch to high-pressure die casting once tooling pays</span>
+        <span class="n">q_mod</span> <span class="o">=</span> <span class="mi">4</span> <span class="o">*</span> <span class="n">n_robots</span>
+        <span class="n">cnc_hsg</span> <span class="o">=</span> <span class="mf">12.0</span> <span class="o">*</span> <span class="mf">145.0</span> <span class="o">*</span> <span class="p">((</span><span class="n">q_mod</span> <span class="o">/</span> <span class="mf">40.0</span><span class="p">)</span> <span class="o">**</span> <span class="n">CNC_B</span><span class="p">)</span>
+        <span class="n">cnc_nre</span> <span class="o">=</span> <span class="n">n_skus</span> <span class="o">*</span> <span class="mf">22_000.0</span>
+        <span class="n">dc_hsg</span> <span class="o">=</span> <span class="mf">12.0</span> <span class="o">*</span> <span class="mf">38.0</span>  <span class="c1"># Die cast + single-datum finish</span>
+        <span class="n">dc_nre</span> <span class="o">=</span> <span class="n">n_skus</span> <span class="o">*</span> <span class="mf">110_000.0</span>  <span class="c1"># Dies + trim + qual</span>
+
+        <span class="k">if</span> <span class="n">allow_die_cast</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">dc_hsg</span> <span class="o">+</span> <span class="n">dc_nre</span> <span class="o">/</span> <span class="n">n_robots</span>
+            <span class="o">&lt;</span> <span class="n">cnc_hsg</span> <span class="o">+</span> <span class="n">cnc_nre</span> <span class="o">/</span> <span class="n">n_robots</span>
+        <span class="p">):</span>  <span class="err">③</span>
+            <span class="n">housing_cost</span> <span class="o">=</span> <span class="n">dc_hsg</span>
+            <span class="n">tooling_total</span> <span class="o">=</span> <span class="n">dc_nre</span>
+            <span class="n">process</span> <span class="o">=</span> <span class="s2">"Die cast + CNC"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">housing_cost</span> <span class="o">=</span> <span class="n">cnc_hsg</span>
+            <span class="n">tooling_total</span> <span class="o">=</span> <span class="n">cnc_nre</span>
+            <span class="n">process</span> <span class="o">=</span> <span class="s2">"Shared CNC"</span>
+
+    <span class="n">tooling_per_bot</span> <span class="o">=</span> <span class="n">tooling_total</span> <span class="o">/</span> <span class="n">n_robots</span>
+    <span class="n">recurring</span> <span class="o">=</span> <span class="n">act_cost</span> <span class="o">+</span> <span class="n">housing_cost</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"n_skus"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">n_skus</span><span class="p">),</span>
+        <span class="s2">"actuator_usd"</span><span class="p">:</span> <span class="n">act_cost</span><span class="p">,</span>
+        <span class="s2">"housing_usd"</span><span class="p">:</span> <span class="n">housing_cost</span><span class="p">,</span>
+        <span class="s2">"recurring_usd"</span><span class="p">:</span> <span class="n">recurring</span><span class="p">,</span>
+        <span class="s2">"tooling_per_bot_usd"</span><span class="p">:</span> <span class="n">tooling_per_bot</span><span class="p">,</span>
+        <span class="s2">"loaded_usd"</span><span class="p">:</span> <span class="n">recurring</span> <span class="o">+</span> <span class="n">tooling_per_bot</span><span class="p">,</span>
+        <span class="s2">"process"</span><span class="p">:</span> <span class="n">process</span><span class="p">,</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Actuator price follows a classic 0.87 Wright learning slope (<code>LEARN_B = log2(0.87)</code>): doubling SKU volume cuts unit actuator price by roughly an eighth.</li>
+<li><span class="code-ann-badge">2</span> Five-axis CNC shells follow a flatter 0.95 slope (<code>CNC_B = log2(0.95)</code>), while <code>allow_die_cast=True</code> lets even the 6-SKU baseline switch to die casting once six die sets pay back.</li>
+<li><span class="code-ann-badge">3</span> The 3-family modular model switches from shared CNC (\$145 base at <code>q=40</code> reflecting 2-part vs. 5-part CNC simplification, \$22,000 NRE/SKU) to HPDC plus single-datum finish CNC (\$38/shell, \$110,000 dies/SKU) once die-cast loaded cost wins.</li>
+</ul>
+<p>Running the script captures the exact cost, stackup, and serviceability numbers:</p>
+<div class="codehilite"><pre><span></span><code>Modular Mass Deltas: Elbow +104g (+0.36 N*m), Wrist +138g (+0.95 N*m) -&gt; +1.30 N*m
+
+Dual-Arm (12-Joint) Loaded Cost vs Fleet Volume:
+  Units  6-SKU CNC  6-SKU Opt  3-SKU Opt  vs CNC  vs 6-DC
+     10 $   27,860 $   27,860 $   19,777   29.0%    29.0%
+    100 $   10,974 $   10,974 $    9,328   15.0%    15.0%
+  1,000 $    6,567 $    6,143 $    5,320   19.0%    13.4%
+ 10,000 $    4,366 $    3,687 $    3,344   23.4%     9.3%
+Die-Cast Breakeven: 3-SKU=294 bots vs 6-SKU=517 bots
+10k Gap ($1,022/bot): $679 CNC-&gt;Die Cast + $343 (9.3%) SKU consolidation
+
+2D Coaxial Eccentricity Monte Carlo (10,000 builds, radial R &lt;= 0.050mm):
+  Bespoke 5-part CNC    1D: WC=+/-0.175 RSS=+/-0.078 | 2D R: WC=0.247 R99.7=0.090 Bind=16.42%
+  Modular 2-part datum  1D: WC=+/-0.030 RSS=+/-0.021 | 2D R: WC=0.042 R99.7=0.024 Bind=0.00%
+
+100-Robot Site (Scaled-Line Spares, 0.6 swaps/bot/yr):
+  Bespoke CNC (6 SKUs)  MTTR= 210m Down=210.0h/yr Spares=$9,360
+  Modular (3 SKUs)      MTTR=  15m Down= 15.0h/yr Spares=$4,320
+
+Saved figure: bom_volume_scaling.svg
+</code></pre></div>
+
+<p>Focus on the mass deltas and cost table first. We’ll put the stackup and 100-robot service numbers to work in the next two sections. The figure below plots both the 2025–2026 humanoid BOM shares and HearthHand Mk1’s three fleet cost curves side by side.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch11-bom_volume_scaling.svg" alt="Two-panel chart from ch11_bom_dfm_scaling.py showing horizontal bars for humanoid BOM shares led by body actuators at 55.0 percent and hands at 16.5 percent on the left, and log-scale dual-arm loaded cost curves from 10 to 10,000 robots on the right comparing 6-SKU CNC only, 6-SKU CNC transitioning to die casting, and 3-family modular DFM." /><figcaption>Figure 11.1: 2025-2026 humanoid BOM shares (left) and HearthHand Mk1 dual-arm loaded cost from 10 to 10,000 robots for 6-SKU CNC, 6-SKU CNC-to-die-cast, and 3-family modular DFM (right).</figcaption></figure>
+
+<p>Trace three concrete stops along those right-hand curves:</p>
+<ol>
+<li><em>At 10 and 100 pilot robots:</em> merging 6 SKUs into 3 cuts loaded dual-arm cost by \$8,084 at 10 units (\$27,860 down to \$19,777) and \$1,646 at 100 units (\$10,974 down to \$9,328) while every option still runs CNC. Halving upfront fixture bills and doubling per-SKU lots pays off immediately.</li>
+<li><em>Crossing the die-casting breakeven:</em> pooling four joints per SKU lets the 3-family arm unlock HPDC dies at <code>294</code> robots—over 220 robots earlier than the 6-SKU design (<code>517</code> robots). At 1,000 robots, 6-SKU die casting drops to \$6,143 (beating 6-SKU CNC at \$6,567), yet 3-family modular still undercuts it by \$823 at \$5,320.</li>
+<li><em>At 10,000 fleet robots:</em> modular arms hit \$3,344 versus \$4,366 for bespoke 6-SKU CNC—a 23.4% drop saving \$1,022 per robot (\$10.22 million fleet-wide). On housings alone, volume discounts only pull bespoke 6-SKU CNC down to roughly \$99 per joint (\$100 with NRE, or \$88 for shared CNC), whereas 3-family die casting puts all 12 cast shells at \$40.75 each (\$33 per robot for three dies)—saving about \$59 per joint (\$712 per robot). Comparing against the 6-SKU die-cast counterfactual (\$3,687/bot) separates the two levers cleanly: \$679/bot comes from switching CNC to die casting, while \$343/bot (9.3%, or \$3.43 million across the fleet) comes strictly from SKU consolidation—\$33 from needing three die sets instead of six, plus \$310 from bulk actuator pricing.<sup class="fn-ref" id="fnref-ch11-from-prototype-to-ten-thousand-units-2"><a href="#fn-ch11-from-prototype-to-ten-thousand-units-2" role="doc-noteref">2</a></sup></li>
+</ol>
+<h3 id="when-over-consolidation-breaks-physics">When Over-Consolidation Breaks Physics</h3>
+<p>Standardization hits a hard physical wall when you push it too far. Say a buyer asks, “Why keep <code>QDD-M09</code> at all? Drop to two SKUs and bolt <code>QDD-E10</code> onto the forearm roll and wrist pitch too!”</p>
+<p>Watch what happens when spreadsheets ignore mechanics. Putting a <code>0.978 kg</code> elbow drive at the wrist instead of a <code>0.382 kg</code> wrist module adds nearly 600 grams at <code>0.70 m</code> reach. You’re also adding 458 grams to Forearm Roll.</p>
+<p>That distal weight spike shoves static shoulder torque past <code>QDD-S10</code>’s <code>54.12 N·m</code> continuous cap. It also increases forearm droop and pumps extra moving mass into ISO 10218-2:2025 bump checks <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. You’ll prove that exact failure in Python at the end of this chapter.</p>
+<p>Good DFM stops right at the knee of the curve: the fewest joint families that still protect heat margins, stiffness, and safe impact mass. Once those three families unlock steel casting dies, a brand-new factory gremlin wakes up on the bench. Stacked machining errors can make in-spec bearings lock solid.</p>
+<h2 id="sec-tolerance-stackups">11.3 When Unit Twelve Binds: Tolerance Stackups and Real-World Processes</h2>
+<p>On a pilot line, Units #1 through #11 often spin like silk. Every housing comes from the same CNC shop, every crossed-roller bearing seats cleanly, and no-load current matches your spec. Then Unit #12 hits the bench. Every single piece passes caliper checks on its own. Yet when your tech torques the final flange bolts, the output locks tight, no-load current doubles, and the planetary gears howl.</p>
+<p>Why did eleven units spin smoothly while Unit #12 locked solid on the bench? The culprit isn’t a sloppy shop—it’s tiny legal errors lining up in one direction.</p>
+<h3 id="why-in-spec-parts-still-jam-plain-language-tolerance-stackup">Why “In-Spec” Parts Still Jam: Plain-Language Tolerance Stackup</h3>
+<p>No machine cuts metal to an exact textbook number. Every bore leaves the mill inside a small error band—say <code>±0.035 mm</code>, roughly half a human hair. A <strong><a class="glossary-term" href="glossary.html#term-tolerance-stackup" data-term="Tolerance stackup" data-def="The cumulative dimensional error that builds up when multiple machined parts bolt together, potentially causing bearing bind, gear misalignment, or extra friction.">tolerance stackup</a></strong> is the combined shift when several parts bolt in a chain. Tiny legal errors cancel on one robot, yet pile up the same way on the next.</p>
+<p>Stack five stamped washers varying by <code>±0.05 mm</code> each. Usually thin washers cancel thick ones and the clip snaps home. Occasionally all five land thick, and the clip jams.</p>
+<p>Now imagine sliding a straight steel rod through five stacked rings. If all five holes share one centerline—<strong>coaxial</strong> bores—the rod slides cleanly through. Shift each ring sideways by <code>±0.035 mm</code> along <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="y"><mrow><mi>y</mi></mrow></math>, and the hole wanders off-center.</p>
+<p>That sideways shift is <strong>radial eccentricity</strong>. Measuring full wobble across a spinning shaft gives double that number (<strong>runout</strong>). Inside our five-seam joint, sideways shift wedges planetary gear teeth tight and pinches rotor-to-output bearings on one side.</p>
+<p>You’ll check 1D and 2D bounds against our <code>0.050 mm</code> radial cap (<code>0.100 mm</code> runout) for gear mesh and shaft alignment—no drafting course needed:</p>
+<ul>
+<li><em>1D vs. 2D Worst-Case (WC):</em> along <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="y"><mrow><mi>y</mi></mrow></math> alone, five seams at <code>±0.035 mm</code> sum to <code>±0.175 mm</code>. Independent square <code>±x</code>/<code>±y</code> boxes can miss both ways at once, pushing the 2D diagonal corner to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{2} \times 0.175 = 0.247\text{ mm}"><mrow><msqrt><mn>2</mn></msqrt><mo>×</mo><mn>0.175</mn><mo>=</mo><mn>0.247</mn><mtext> mm</mtext></mrow></math>—nearly five times our <code>0.050 mm</code> cap. (Under ASME Y14.5 circular <code>Ø0.070 mm</code> position callouts, worst-case radial shift caps at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="5 \times 0.035 = 0.175\text{ mm}"><mrow><mn>5</mn><mo>×</mo><mn>0.035</mn><mo>=</mo><mn>0.175</mn><mtext> mm</mtext></mrow></math>.)</li>
+<li><em>Root Sum of Squares (RSS) and 2D bullseye scatter:</em> random shop errors rarely push one way—left shifts often cancel right shifts, so total scatter grows with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{n}"><mrow><msqrt><mi>n</mi></msqrt></mrow></math>. Along one line, <strong>Root Sum of Squares (RSS)</strong> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{5} \times 0.035"><mrow><msqrt><mn>5</mn></msqrt><mo>×</mo><mn>0.035</mn></mrow></math>) predicts <code>±0.078 mm</code> across nearly all builds (three standard deviations). Picture a dartboard, though: missing wide <em>and</em> high pushes radial distance farther out than a 1D line predicts. That 2D spread stretches the tight radial ring to <code>0.090 mm</code>—still past <code>0.050 mm</code>.<sup class="fn-ref" id="fnref-ch11-from-prototype-to-ten-thousand-units-3"><a href="#fn-ch11-from-prototype-to-ten-thousand-units-3" role="doc-noteref">3</a></sup></li>
+<li><em>Bender 1.5× shop-drift rule:</em> dulling tools drift one way between insert swaps, so engineers multiply 1D RSS by <code>1.5</code> (<code>±0.117 mm</code>) as a safety buffer.</li>
+</ul>
+<p>In <code>ch11_bom_dfm_scaling.py</code> (<a class="xref" href="#sec-modular-joint-architectures" title="Fewer Part Numbers, Stronger Fleets: Modular Joint Architectures">Section 11.2</a>), 16.42% of 10,000 bespoke five-seam builds cross <code>0.050 mm</code>. That’s roughly one in six joints binding straight out of the bin.</p>
+<h3 id="why-hand-shimming-hides-a-factory-time-bomb">Why Hand-Shimming Hides a Factory Time Bomb</h3>
+<p>Prototype shops hide a one-in-six bind rate by accident. On Units #1 through #15, a skilled tech feels the drag and backs off the bolts. They tap the shell with a brass hammer or slip a thin shim under one ear until it spins free. The bench unit passes, and nobody fixes the drawing.</p>
+<p>Scale that habit to 1,000 dual-arm robots (12,000 joints). At a 16.42% bind rate, nearly two thousand joints fail bench spin-up. That jams your factory line with teardown and selective matching. Worse, a tapped joint leans on bolt friction rather than hard pilots. One sharp elbow bump shifts the seam by 30 microns and brings the howl right back.</p>
+<p>Squeezing every drawing callout down from <code>±0.035 mm</code> to <code>±0.005 mm</code> is the wrong fix. It doubles scrap rates while leaving five bolted seams alive. The real DFM fix deletes seams altogether. Merge the stator shell, planetary ring seat, and bearing bore into one cast housing. Then finish-machine all coaxial seats in one single clamping setup (single-datum finish machining) without unclamping the part.<sup class="fn-ref" id="fnref-ch11-from-prototype-to-ten-thousand-units-4"><a href="#fn-ch11-from-prototype-to-ten-thousand-units-4" role="doc-noteref">4</a></sup></p>
+<p>Check the second Monte Carlo row from <code>ch11_bom_dfm_scaling.py</code>. Collapsing five seams into a 2-part single-datum cartridge leaves one bolted seam and two coaxial contributors (<code>±0.015 mm</code> each). That cuts 1D Worst-Case to <code>±0.030 mm</code> and 1D RSS to <code>±0.021 mm</code>. Unsigned 2D radial Worst-Case drops to <code>0.042 mm</code>, and the 2D three-sigma equivalent ring drops to <code>0.024 mm</code>.</p>
+<p>Both sit safely under <code>0.050 mm</code>. Across all 10,000 builds, binding plunges from 16.42% to 0.00%. Deleting three seams cuts labor, kills shimming, and opens a cleaner heat path.</p>
+<h3 id="matching-process-to-volume-cnc-casting-forging-composites-and-molding">Matching Process to Volume: CNC, Casting, Forging, Composites, and Molding</h3>
+<p>Once part count shrinks into a clean cartridge, pick the forming process that fits your volume and load. No single process builds a whole robot—it’s always a blend of five lanes. You spend money on forged grain and tight bores only where stress and alignment demand it.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Process</th>
+<th scope="col" style="text-align: left;">Upfront Tooling &amp; Sweet Spot</th>
+<th scope="col" style="text-align: left;">Per-Part Cost at Scale</th>
+<th scope="col" style="text-align: left;">Tolerance (As-Formed / Post-CNC)</th>
+<th scope="col" style="text-align: left;">Fatigue, Stiffness &amp; Best Robot Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">5-Axis CNC Solid Stock (Al 7075/6061, steel)</td>
+<td style="text-align: left;">Low (~\$22,000/SKU fixtures, CAM/CMM &amp; qual NRE); 1–200 robots</td>
+<td style="text-align: left;">High (~\$165 prototype; flat 95% slope)</td>
+<td style="text-align: left;"><code>±0.015–0.025 mm</code> off mill</td>
+<td style="text-align: left;">Top wrought fatigue life; best for prototypes, fixtures, and finish passes</td>
+</tr>
+<tr>
+<td style="text-align: left;">High-Pressure Die Casting + Finish CNC (Al/Mg)</td>
+<td style="text-align: left;">High (~\$110,000/SKU dies + trim); 500–10,000+ robots</td>
+<td style="text-align: left;">Low (~\$38 cast + one-datum CNC)</td>
+<td style="text-align: left;"><code>±0.15–0.30 mm</code> cast; <code>±0.015 mm</code> finished seats</td>
+<td style="text-align: left;">Good stiffness, micro-porosity limits ductility; best for monolithic joint shells</td>
+</tr>
+<tr>
+<td style="text-align: left;">Forging + Finish CNC (4140/4340 steel, Al)</td>
+<td style="text-align: left;">Medium–high dies; 1,000–100,000+ parts</td>
+<td style="text-align: left;">Low–medium on near-net blanks</td>
+<td style="text-align: left;"><code>±0.30–0.80 mm</code> forged; <code>±0.010–0.020 mm</code> ground</td>
+<td style="text-align: left;">Aligned grain gives top impact and fatigue life; best for gears, shafts, screw nuts</td>
+</tr>
+<tr>
+<td style="text-align: left;">Composite Layup (carbon-fiber / epoxy)</td>
+<td style="text-align: left;">Moderate molds; low-to-mid volume</td>
+<td style="text-align: left;">Medium–high (touch labor)</td>
+<td style="text-align: left;"><code>±0.25–0.50 mm</code> molded (needs metal inserts)</td>
+<td style="text-align: left;">Best stiffness-to-weight for long forearm tubes; weak under sharp local knocks</td>
+</tr>
+<tr>
+<td style="text-align: left;">Injection Molding (PC/ABS, POM, PA66-GF30)</td>
+<td style="text-align: left;">Moderate–high molds; 1,000–100,000+ parts</td>
+<td style="text-align: left;">Pennies to a few dollars</td>
+<td style="text-align: left;"><code>±0.10–0.20 mm</code> molded</td>
+<td style="text-align: left;">Low stiffness and creeps under load; best for rounded safety shells, wire guides, finger links</td>
+</tr>
+</tbody>
+</table></div>
+<p>Watch how HearthHand Mk1 pairs those lanes cleanly. The forearm stays a hollow extruded aluminum tube (or carbon tube with bonded metal collars) for high bending stiffness. Planetary gears and bearing races start as forged alloy-steel blanks. Their aligned grain survives millions of loaded lifts.<sup class="fn-ref" id="fnref-ch11-from-prototype-to-ten-thousand-units-5"><a href="#fn-ch11-from-prototype-to-ten-thousand-units-5" role="doc-noteref">5</a></sup></p>
+<p>Once volume climbs past a few hundred robots, our three shared cartridge shells shift from solid CNC to die castings. Single-datum finish bores hold alignment cleanly. Smooth outer covers move to injection-molded plastic. That gives wide, rounded surfaces that cut contact pressure under ISO 10218-2:2025 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<h3 id="where-prototype-cad-breaks-on-a-die-casting-line">Where Prototype CAD Breaks on a Die-Casting Line</h3>
+<p>Emailing a prototype CNC housing straight to a die-casting foundry is the fastest way to burn \$110,000 in scrapped mold steel.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Designing Die-Cast Housings Like CNC Parts</div><div class="callout-body"><p>A five-axis mill gladly carves vertical pockets, thick bosses next to thin ribs, and deep grooves from wrought stock. High-pressure die casting blasts molten metal into steel dies in milliseconds and breaks four prototype habits:</p>
+<ul>
+<li><em>Trapped gas porosity:</em> Abrupt jumps from thin walls to thick bearing bosses trap air pockets as molten metal freezes. Cutting deep into a thick boss during finish CNC opens hidden pores right beneath a bearing race or bolt thread. Keep walls even and leave only <code>0.5–1.0 mm</code> of finish stock on datum seats.</li>
+<li><em>Lower cast yield strength:</em> Standard HPDC aluminum (A380 or ADC12, ~160 MPa yield) can’t take T6 heat treatment because trapped gas pores blister in the oven. That leaves it two to three times weaker than wrought Al 7075-T6 (~503 MPa) or 6061-T6 (~276 MPa). Never copy CNC wall thicknesses straight into a cast die—you’ll need ribs, thicker walls, or vacuum-assisted structural alloys like Silafont-36.</li>
+<li><em>Zero draft and trapped undercuts:</em> A steel mold can’t pop open around dead-vertical 90-degree walls or side grooves without dragging metal or needing pricey sliding cores. Add <code>1°–2°</code> of draft taper to every unmachined wall and design pockets to pull along one mold axis.</li>
+<li><em>Hot-running thermal mismatch:</em> Cast aluminum (~21–22 parts per million expansion per degree, or ppm/°C) grows roughly twice as fast as 52100 steel (~11.5 ppm/°C). When stator windings hit 100–120 °C under load, the outer shell warms to 70–90 °C (a 45–65 °C rise above 25 °C ambient) <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. That rise expands an 80 mm aluminum outer bore roughly 35–55 µm wider than its steel outer race, loosening the press fit and risking slip or fretting (micro-rubbing wear).</li>
+<li><em>Cold drag vs. hot pinch:</em> Cutting the outer bore extra-tight at 25 °C to hold hot fit instead spikes cold-start drag. Hot preload <em>tightening</em> works the opposite way—when an aluminum inner hub expands inside a steel inner race, or the inner ring runs hotter than the shell. Either way, bearing drag distorts current-based force sensing <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+</ul></div></aside>
+
+<p>Catching those traps in CAD saves months of mold rework and keeps joints spinning smoothly from Unit #1 to Unit #10,000. Yet shipping non-binding joints is only half the fleet battle. Once robots run two shifts a day in real rooms, repair speed decides your margins. How fast a tech swaps one worn module determines whether your fleet earns money or sits idle.</p>
+<h2 id="sec-fleet-serviceability">11.4 Serviceability at Fleet Scale: Swapping a Joint in Fifteen Minutes</h2>
+<p>Fast-forward two years after your factory ships its first hundred HearthHand Mk1 units. One Tuesday morning, an elbow crossed-roller bearing turns rough after thousands of grocery lifts. On the bespoke prototype, a tech cuts zip-ties off the external loom, de-pins twelve leads, and loosens five shimmed bolts. Then they pry out a custom shell, re-thread wires, and set up a jig to re-zero the encoder. Three and a half hours vanish before that arm lifts another bag.</p>
+<p>If one worn elbow takes nearly four hours to unthread and re-zero, can a robot fleet ever stay profitable?</p>
+<h3 id="naive-maintenance-versus-the-fifteen-minute-cartridge-swap">Naive Maintenance Versus the Fifteen-Minute Cartridge Swap</h3>
+<p>Look at the final two rows of our captured <code>ch11_bom_dfm_scaling.py</code> output from <a class="xref" href="#sec-modular-joint-architectures" title="Fewer Part Numbers, Stronger Fleets: Modular Joint Architectures">Section 11.2</a>. Across a 100-robot customer site averaging <code>0.6</code> joint swaps per robot each year (60 swaps/year at \$45/hr tech labor), uptime math splits wide open:</p>
+<ul>
+<li><em>Bespoke CNC (6 SKUs):</em> Mean-Time-to-Repair (MTTR) runs 210 minutes (3.5 hours) per swap. That burns 210.0 hours/year of robot downtime (\$9,450/yr in direct labor before counting lost work). Stocking even three spares per unique SKU ties up 18 modules worth \$9,360 on the shelf.</li>
+<li><em>Modular (3 SKUs):</em> MTTR drops fourteenfold to 15 minutes, slashing fleet downtime to 15.0 hours/year (\$675/yr in labor—saving 195 working hours annually). Even with <em>deeper</em> coverage per family (four pooled spares across three families = 12 spares), scaled-line spare inventory drops more than half to \$4,320.</li>
+</ul>
+<p>A robot’s intelligence is capped by its body. A fleet’s profit is capped by how fast one tech with a hex driver puts a worn joint back to work.</p>
+<h3 id="four-physical-details-behind-a-fifteen-minute-swap">Four Physical Details Behind a Fifteen-Minute Swap</h3>
+<p>Better service manuals won’t buy you a 15-minute swap. Speed’s got to live right inside the metal and wiring of every cartridge:</p>
+<ol>
+<li><em>Hardened dowel pins and captive flange bolts</em> kill alignment guesswork. Remember Chapter 7’s fastener rule: bolts clamp faces tight, while dowel pins take shear and lock alignment. Pull six captive screws—held in the flange so they won’t drop into a gear mesh. Slide the worn <code>QDD-E10</code> off two pins and seat a fresh spare. Alignment snaps back within <code>±0.015 mm</code> with zero dial indicators.</li>
+<li><em>Blind-mate connectors and hollow-shaft disconnects</em> end hand-threading forever. A floating power-and-data plug on the stationary flange mates the proximal side in one click. Pass-through leads inside the hollow bore pair with a distal quick-disconnect and an internal rotational service loop (or slip ring).<sup class="fn-ref" id="fnref-ch11-from-prototype-to-ten-thousand-units-6"><a href="#fn-ch11-from-prototype-to-ten-thousand-units-6" role="doc-noteref">6</a></sup> Every remaining wire stays shielded inside the bore against snags and bend fatigue.</li>
+<li><em>On-cartridge calibration memory</em> deletes field re-zeroing. Before shipping, a plant test rig measures motor commutation offset (aligning encoder zero to the motor’s magnetic poles). It saves that offset, dual-encoder zero, and 25 °C winding resistance onto the driver PCB. For true plug-and-play kinematic joint-zero repeatability, the factory also references the output absolute encoder zero directly to the cartridge’s dowel-pin datum (high-precision workcells still run a quick tool-center-point check afterward). Plug a spare into Robot #47, power up 48 V, and the controller reads exact limits in seconds.</li>
+<li><em>Serviceable IP sealing</em> blocks spills and dust without scrapping the module. Heavy humanoids like Boston Dynamics’ electric Atlas seal joints to IP67 against factory coolant and grit. Watch the friction trade-off on backdrivable QDD arms, though. Elastomeric IP67 lip seals on 60–80 mm shafts add 0.3 to 1.5 N·m of Coulomb drag and stiction. That drag dulls backdrivability and skews current-based collision checks under ISO 10218-2:2025 power-and-force limiting (PFL). Indoor QDD arms therefore favor low-friction Teflon-style PTFE lip seals or non-contacting IP54 labyrinth (maze-path) seals with replaceable face O-rings. Never pot whole shells in epoxy—glue turns a worn bearing into a \$360 write-off.</li>
+</ol>
+<h3 id="safety-checks-after-every-field-swap">Safety Checks After Every Field Swap</h3>
+<p>One vital safety step sits between tightening the sixth bolt and returning HearthHand Mk1 to a shared room. Under ISO 10218-2:2025, swapping an actuator alters a live collaborative application <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Before unlocking full motion, the controller runs a 30-second self-check.</p>
+<p>It checks dual-encoder agreement and tests the spring-applied brake hold. Next, it runs a gentle low-speed current sweep to catch a pinched O-ring or hidden drag. It then logs the new serial number into the safety record. If drag current spikes out of bounds, the arm stays locked before swinging a 5.0 kg bag near a person.</p>
+<p>Know the strict boundary of that quick check, though. A 30-second self-check only covers identical, OEM-certified like-for-like spares. Those diagnostics must run on a safety-rated channel (PL d / SIL 2). Changing actuator mass, <a class="glossary-term" href="glossary.html#term-gear-ratio" data-term="Gear ratio" data-def="The ratio (N) of input motor rotations to one output joint rotation, multiplying output torque roughly by N while dividing output speed by N.">gear ratio</a>, or joint dynamics demands formal ISO 12100 and ISO 10218-2:2025 re-validation.<sup class="fn-ref" id="fnref-ch11-from-prototype-to-ten-thousand-units-7"><a href="#fn-ch11-from-prototype-to-ten-thousand-units-7" role="doc-noteref">7</a></sup></p>
+<h3 id="hearthhand-mk1-fleet-ready-modular-summary">HearthHand Mk1 Fleet-Ready Modular Summary</h3>
+<p>Every trade-off across this chapter now locks into one production baseline for HearthHand Mk1’s dual-arm assembly:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Architecture Metric</th>
+<th scope="col" style="text-align: left;">Bespoke 6-SKU Prototype (CNC / 6-DC)</th>
+<th scope="col" style="text-align: left;">Fleet-Ready 3-Family Modular (DFM)</th>
+<th scope="col" style="text-align: left;">Engineering Impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Unique Arm Actuator SKUs</td>
+<td style="text-align: left;">6 SKUs (2/robot each)</td>
+<td style="text-align: left;">3 SKUs (<code>QDD-S10</code>, <code>QDD-E10</code>, <code>QDD-M09</code>; 4/robot each)</td>
+<td style="text-align: left;">Doubles batch size; halves test &amp; qualification load</td>
+</tr>
+<tr>
+<td style="text-align: left;">6-DoF Shoulder Hold (5.0 kg @ 0.70 m)</td>
+<td style="text-align: left;"><code>48.51 N·m</code> (<code>+5.61 N·m</code> margin)</td>
+<td style="text-align: left;"><code>49.82 N·m</code> (<code>+4.30 N·m</code> margin below <code>54.12 N·m</code> cap)</td>
+<td style="text-align: left;">Pays <code>+1.30 N·m</code> (<code>+104 g</code> elbow, <code>+138 g</code> wrist) with zero downgrades</td>
+</tr>
+<tr>
+<td style="text-align: left;">Housing Process &amp; Datum</td>
+<td style="text-align: left;">5-seam bolted 5-axis CNC (<code>2D WC 0.247 mm</code>)</td>
+<td style="text-align: left;">2-part HPDC + single-datum CNC (1 bolted seam, <code>2D WC 0.042 mm</code>)</td>
+<td style="text-align: left;">Drops 10,000-build simulated mesh/shaft bind rate from <code>16.42%</code> to <code>0.00%</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Loaded Dual-Arm Cost (10 → 10k units)</td>
+<td style="text-align: left;">\$27,860 → \$4,366 CNC (\$3,687 6-DC)</td>
+<td style="text-align: left;">\$19,777 → \$3,344</td>
+<td style="text-align: left;">Saves <code>23.4%</code> vs 6-CNC (\$679 process + \$343 [<code>9.3%</code>] SKU consolidation)</td>
+</tr>
+<tr>
+<td style="text-align: left;">100-Robot Field Serviceability</td>
+<td style="text-align: left;"><code>210 min</code> MTTR, <code>210.0 h/yr</code> down, \$9,360 spares</td>
+<td style="text-align: left;"><code>15 min</code> MTTR, <code>15.0 h/yr</code> down, \$4,320 spares</td>
+<td style="text-align: left;"><code>14×</code> faster swaps and <code>54%</code> lower spare-parts capital</td>
+</tr>
+</tbody>
+</table></div>
+<p>That table captures mechanical DFM at its cleanest. You didn’t cut HearthHand Mk1’s cost by buying flimsy gears or starving stator cooling. You cut cost by deleting extra part numbers, removing stacked seams, and building cartridges one tech can swap in fifteen minutes.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Fleet Consolidation and Die-Cast DFM Audits</div><div class="callout-body"><p>Test both halves of this chapter—BOM consolidation math and die-cast housing geometry—with two independent transfer challenges:</p>
+<ol>
+<li><em>Aggressive 2-SKU Fleet Audit (Python — retrieves Chapters 2, 4, and 7):</em> Open <code>companion/exercises/ch11/ch11_ex_module_consolidation.py</code> (excerpt below). Replace the 6-SKU list with a 2-SKU plan using <code>QDD-S10</code> on the two shoulder axes (4/robot) and <code>QDD-E10</code> on all four remaining axes (8/robot, including Forearm Roll and Wrist Pitch). Set <code>CONSOLIDATED_UNIQUE_COUNT = 2</code> and run the script for 5,000 units. Weigh cost savings against three physical checks: Chapter 2’s shoulder torque margin (below <code>QDD-S10</code>’s <code>54.12 N·m</code> cap), Chapter 7’s forearm droop, and Chapter 4’s wrist reflected inertia (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math>) when swapping <code>6:1</code> <code>QDD-W06</code> for <code>10:1</code> <code>QDD-E10</code>. Compare with <code>companion/solutions/ch11/ch11_sol_module_consolidation.py</code>.</li>
+</ol>
+<p><strong>Listing 11.2 — <code>ch11/ch11_ex_module_consolidation.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># Baseline: 6 unique bespoke arm SKUs (2 arms = 12 joints).</span>
+<span class="c1"># Proximal shoulder cluster carries Pitch, Roll, and Yaw;</span>
+<span class="c1"># distal joints sit at Elbow (L1), Forearm midpoint (L1+L2/2),</span>
+<span class="c1"># and Wrist (L1+L2).</span>
+<span class="n">BESPOKE_SKUS</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"QDD-S10"</span><span class="p">,</span>  <span class="c1"># Shoulder Pitch (proximal cluster)</span>
+    <span class="s2">"QDD-S10"</span><span class="p">,</span>  <span class="c1"># Shoulder Roll (proximal cluster, unique shell)</span>
+    <span class="s2">"QDD-E10"</span><span class="p">,</span>  <span class="c1"># Shoulder Yaw (proximal cluster, r ~ 0)</span>
+    <span class="s2">"QDD-E08"</span><span class="p">,</span>  <span class="c1"># Elbow Pitch (at L1)</span>
+    <span class="s2">"QDD-M09"</span><span class="p">,</span>  <span class="c1"># Forearm Roll (at forearm midpoint)</span>
+    <span class="s2">"QDD-W06"</span><span class="p">,</span>  <span class="c1"># Wrist Pitch (at L1 + L2)</span>
+<span class="p">]</span>
+
+<span class="c1"># TODO: Replace the 6-SKU placeholder below with a zero-</span>
+<span class="c1"># downgrade 2-SKU plan:</span>
+<span class="c1">#   1. Use "QDD-S10" for the 2 shoulder axes (4/robot).</span>
+<span class="c1">#   2. Use "QDD-E10" for the remaining 4 axes (8/robot),</span>
+<span class="c1">#      including Forearm Roll and Wrist Pitch!</span>
+<span class="c1">#   3. Set CONSOLIDATED_UNIQUE_COUNT = 2.</span>
+<span class="c1"># Compare 5,000-unit BOM savings against Ch 2 shoulder torque</span>
+<span class="c1"># and Ch 7 forearm droop in companion/solutions/ch11/.</span>
+<span class="n">CONSOLIDATED_SKUS</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">BESPOKE_SKUS</span><span class="p">)</span>
+<span class="n">CONSOLIDATED_UNIQUE_COUNT</span> <span class="o">=</span> <span class="mi">6</span>
+</code></pre></div>
+
+<ol>
+<li><em>Die-Casting Audit of a Prototype Shoulder Housing (Design — retrieves Chapter 7):</em> Say a CNC shoulder housing uses five tight coaxial bearing bores across bolted plates, sharp 90-degree pocket corners, and thick bolt bosses beside thin 1.5 mm ribs. Propose three DFM edits to make it die-castable with one single finish-machining setup while guarding crossed-roller bearing stiffness and fatigue life.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Check &amp; Reference Answers</summary><div class="hint-body"><ul>
+<li><em>Exercise 1 check (<code>companion/solutions/ch11/ch11_sol_module_consolidation.py</code>):</em> At 5,000 robots, bespoke 6-SKU CNC costs \$4,915/bot (\$24.57M fleet) and 6-SKU die casting costs \$4,226/bot (\$21.13M). Both hold <code>48.51 N·m</code> at the 6-DoF shoulder (<code>+5.61 N·m</code> margin) with <code>0.235 mm</code> continuous tube droop. Aggressive 2-SKU die casting drops cost to \$3,811/bot (\$19.06M fleet, saving \$1,103/bot vs. 6-SKU CNC or \$415/bot vs. 6-SKU die casting). Yet bolting heavy <code>QDD-E10</code> units onto Forearm Roll (<code>+458 g</code>) and Wrist Pitch (<code>+596 g</code>) adds <code>+6.81 N·m</code> to the shoulder—pushing static hold to <code>55.32 N·m</code> (<code>-1.20 N·m</code> margin, breaching <code>QDD-S10</code>’s <code>54.12 N·m</code> cap!). Continuous Euler-Bernoulli tube droop grows to <code>0.263 mm</code> (a lower bound that omits mid-forearm bearing and gearbox compliance), and wrist reflected inertia jumps over tenfold (from <code>0.00088</code> to <code>0.00953 kg·m²</code>). Better yet, the balanced 3-SKU die-cast plan (<code>QDD-S10</code>, <code>QDD-E10</code>, <code>QDD-M09</code>) costs \$8/bot <em>less</em> (\$3,803/bot, \$19.02M fleet) because lighter <code>QDD-M09</code> units cost less per joint—keeping wrist mass at <code>0.89 kg</code>, tube droop at <code>0.240 mm</code>, and shoulder margin green at <code>+4.30 N·m</code> (<code>49.82 N·m</code>).</li>
+<li><em>Exercise 2 check:</em> (1) Merge the bolted plates into a monolithic 2-part cast housing with <code>0.5–1.0 mm</code> finish stock on all coaxial stator, ring-gear, and bearing bores so every critical bore cuts in one single-datum setup (using line-boring access, a turn-mill, or 5-axis indexing). (2) Equalize wall thickness around bolt bosses, add wide corner fillets (retrieving Chapter 7’s fatigue rule), and add <code>1°–2°</code> draft angles so molten metal flows without trapped porosity and releases cleanly from steel dies. (3) Delete trapped internal undercuts, add hardened dowel-pin pilots, and size the aluminum outer-bore press fit for thermal mismatch—avoiding an overly tight 25 °C cut that spikes cold drag while keeping enough interference so the expanding aluminum shell (~70–90 °C) never lets the steel outer race slip.</li>
+</ul></div></details>
+
+<p>HearthHand Mk1 is now physically sized, safe, and ready to build at fleet scale, locking in the steel-and-copper limits—from seal drag and gear compliance to torque and heat ceilings—that every AI control policy in Chapter 12 must obey.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch11-from-prototype-to-ten-thousand-units-1" role="doc-footnote"><em>IFR World Robotics 2026</em> logged 603,307 industrial installs (up one-ninth year-over-year), 5,079,078 operational units, and ~66,000 cobots (roughly one-ninth share). China led with 354,226 units (nearly three-fifths of global volume), while the US hit nearly 38,500, passing Japan (36,219) for second place. IFR projects 655,000 installs in 2026 and 806,000 by 2029. <a class="fn-back" href="#fnref-ch11-from-prototype-to-ten-thousand-units-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch11-from-prototype-to-ten-thousand-units-2" role="doc-footnote">Fixed HPDC tooling spreads to \$33/robot for 3 families (\$330,000 total) versus \$66/robot for 6 bespoke dies (\$660,000 total) at 10,000 units. This simplified model holds HPDC shells flat at \$38 from 294 to 10,000 robots, omitting foundry changeover charges and higher early-run scrap near ~1,200 castings/SKU. Two scaling ceilings also apply: H13 steel dies last roughly 80,000–150,000 shots before replacement. Meanwhile, an unbroken 0.87 Wright slope flattens against copper, NdFeB magnet, and steel material floors. <a class="fn-back" href="#fnref-ch11-from-prototype-to-ten-thousand-units-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch11-from-prototype-to-ten-thousand-units-3" role="doc-footnote">Equal random scatter in $x$ and $y$ follows a 2D Rayleigh distribution. Roughly 1 in 90 builds exceeds the 1D three-sigma radius (vs. 1 in 370 in 1D), stretching the 2D ring to <code>3.44</code> times the per-axis spread (<code>0.090 mm</code>). Shops also track process capability ($C_{pk}$, how centered cuts stay under tool wear). Note this 2D model tracks sideways shift only: angular tilt across stacked flanges often binds planetary carriers and bearings even sooner. <a class="fn-back" href="#fnref-ch11-from-prototype-to-ten-thousand-units-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch11-from-prototype-to-ten-thousand-units-4" role="doc-footnote">Finishing coaxial seats from both ends in one setup needs special tooling. Shops use hollow-bore line boring, a sub-spindle turn-mill, or 5-axis indexing to hold one datum. <a class="fn-back" href="#fnref-ch11-from-prototype-to-ten-thousand-units-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch11-from-prototype-to-ten-thousand-units-5" role="doc-footnote">Two process nuances sit between these rows. First, gravity, low-pressure permanent-mold, and investment casting bridge the 200–2,000 castings/SKU gap. Second, common engineering plastics—ABS blends (PC/ABS), acetal (POM), and glass-filled nylon (PA66-GF30)—mold for pennies to a few dollars. Specialty PEEK resin costs ~\$80–\$150/kg and needs &gt;170 °C heated molds, running several to tens of dollars per part even at volume. <a class="fn-back" href="#fnref-ch11-from-prototype-to-ten-thousand-units-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch11-from-prototype-to-ten-thousand-units-6" role="doc-footnote">Safe blind-mate interconnects need power-off lockout and mate-first-break-last ground and interlock pins. They also need physical or shielded EMI separation between 48 V bus power, EtherCAT data, and safety-stop lines. <a class="fn-back" href="#fnref-ch11-from-prototype-to-ten-thousand-units-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch11-from-prototype-to-ten-thousand-units-7" role="doc-footnote">Under ISO 10218-2:2025 safety and cybersecurity rules, cartridge calibration memory must be authenticated and CRC-protected. That stops corrupted parameters from altering torque limits or collision thresholds. <a class="fn-back" href="#fnref-ch11-from-prototype-to-ten-thousand-units-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch10.html">&larr; Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a><a href="ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

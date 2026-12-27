@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html" class="active">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~36 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch08"><div class="chapter-kicker">Part 3 · Chapter 8<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="clever-fingers-without-heavy-wrists-hands-tendons-and-underactuation">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</h1>
+<div class="chapter-meta">Estimated reading time: ~36 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain why human hands keep big grip muscles in the forearm and how tendon drives copy that layout in robots.</li>
+<li>Spot four bench failures in tendon hands: wrist crosstalk, cable creep, slack, and tight pulley fraying.</li>
+<li>Model an underactuated finger in Python and pick a light hand that protects HearthHand Mk1’s shoulder budget.</li>
+</ul></div></aside>
+
+<p>Grab a 5 kg grocery bag right now and squeeze the handle hard for 10 seconds. Wrap your free hand around your forearm, about 15 cm below your wrist. You’ll feel thick muscles bulge far back from your knuckles. Look down at your fingers. They hold bone, skin, nerves, and thin cords, with almost no bulky muscle inside them.</p>
+<p>How can slim fingers clamp down hard enough to hold 5 kg when no big muscles live inside them? Nature solved a tough weight puzzle long ago. Every robot builder hits that exact same wall the moment they bolt motors onto the end of an arm.</p>
+<h2 id="sec-forearm-muscles">8.1 Why Nature Put Your Hand Muscles in Your Forearm</h2>
+<p>Build a robot hand by shrinking an arm joint and gluing one motor to each knuckle. Your hardware hits a dead end fast. Human fingers stay quick and slim for one reason. Your body refuses to hang heavy muscle at the end of a long lever arm.</p>
+<h3 id="the-marionette-rule-bone-and-cable-at-the-tip-power-upstream">The Marionette Rule: Bone and Cable at the Tip, Power Upstream</h3>
+<p>Hold out one finger and curl it into a hook. You just bent three small hinges in a row. Yet only tiny muscles live inside your palm. The real pulling strength for lifting a bag or opening a tight jar comes from big muscles near your elbow.</p>
+<p>Those forearm muscles tug on tough cords across your wrist to pull your finger bones. In robotics, moving heavy motors back into the forearm, shoulder, or torso to keep wrists light is <strong><a class="glossary-term" href="glossary.html#term-proximal-actuation" data-term="Proximal actuation" data-def="Relocating heavy drive motors up toward the forearm, shoulder, or torso to keep distal wrists and fingers light and agile.">proximal actuation</a></strong>. The cable-and-pulley path carrying motion from those remote motors out to the fingertips is a <strong><a class="glossary-term" href="glossary.html#term-tendon-drive" data-term="Tendon drive" data-def="A transmission that pulls flexible steel cables or polymer fibers over pulleys to transmit motion from remote motors into compact fingers or joints.">tendon drive</a></strong>.</p>
+<p>Think of a wooden marionette run by overhead strings versus a puppet with heavy battery motors glued to each finger. The marionette’s hands stay light and quick, while the heavy drive parts sit safely upstream. A robot finger can’t rely on gravity to reopen, though. It needs return cables or springs at each joint.</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>Split Force Creation From Tip Contact</div><div class="callout-body"><p>Fingertips have two clashing jobs. They must stay narrow, light, and soft enough to slip around handles. Yet they must also hold 5 kg without slipping. Making motor torque right inside the fingertip ruins either thinness, cooling, or arm speed. Keep copper and magnets upstream where the lever arm is short; send only slim pull force out to the tip.</p></div></aside>
+
+<p>That split explains why tiny palm motors struggle so hard. From Chapter 3, motor torque grows fast with air-gap diameter and copper mass, while heat climbs with current squared. The radial gap clearance itself stays as tight as machining allows. Shrink a motor down to AA-battery width, and its <a class="glossary-term" href="glossary.html#term-motor-constant" data-term="Motor constant" data-def="A geometry-and-winding efficiency metric (Km = Kt / √R, in N·m/√W) that measures how much torque a motor produces per square root of resistive heat loss.">motor constant</a> drops off a cliff.</p>
+<p>To pull real pinch force from that tiny frame, teams often bolt on 100:1+ gearboxes inside the fingers. High gear ratios add friction and kill <a class="glossary-term" href="glossary.html#term-backdrivability" data-term="Backdrivability" data-def="The ease with which an external force pushing on a robot limb can spin the transmission and motor rotor backward without locking up or damaging gear teeth.">backdrivability</a>. They also trap heat inside cramped shells with almost no surface area to cool off. Modern benchmarks like the Human-Equivalence Envelope (HEE) show how peak pinch specs hide this heat wall. A tiny finger motor hits big force for two seconds, then cooks under a steady hold <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<h3 id="two-jaws-versus-twenty-two-joints-what-real-fleets-ship">Two Jaws Versus Twenty-Two Joints: What Real Fleets Ship</h3>
+<p>Walk onto a factory floor in 2025 or 2026, and you’ll see almost zero five-finger robot hands doing shift work. Almost every working arm wears blunt tooling: two-finger parallel jaws or suction cups. Meanwhile, humanoid demos love five-finger hands playing piano.</p>
+<p>Follow the shipment counts and hardware cost to see why. International Federation of Robotics (IFR) World Robotics 2026 and 2025–2026 teardowns lay the gap bare below:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">2025–2026 Market &amp; Teardown Metric</th>
+<th scope="col" style="text-align: left;">Verified Benchmark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Global industrial robot installs (2025)</td>
+<td style="text-align: left;"><code>603,307</code> units (<code>+11%</code> YoY; <code>5,079,078</code> total stock)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Collaborative arm installs (2025)</td>
+<td style="text-align: left;"><code>~66,000</code> units (<code>~11–12%</code> of industrial total)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Full-size humanoid shipments (<code>&gt;140 cm</code>, 2025)</td>
+<td style="text-align: left;"><code>~7,000</code> units (mostly R&amp;D, data, and early pilots)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Body actuators’ share of humanoid hardware cost</td>
+<td style="text-align: left;"><code>50–55%</code> (up to <code>60%</code>; reducers <code>~40%</code>, motors <code>~20%</code> of joint cost)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Dexterous hands’ share of humanoid hardware cost</td>
+<td style="text-align: left;"><code>15–18%</code> of total robot hardware cost</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three main hand styles fight across that cost and weight trade-off. Simple 1-DoF parallel jaws drive two slides with one motor. They’re cheap, rugged, and light, leaving almost all shoulder torque for payload. Their limit shows up in homes when one task mixes a soft grocery handle with a round faucet knob.</p>
+<p>At the other end sit 20- to 22-DoF forearm tendon hands. The 20-motorized-DoF Shadow Hand proved that forearm motors keep fingers slim and human-sized. Tesla Optimus pushes that layout toward scale. It keeps roughly 28 actuators in the main body, while Gen 3 adds roughly 50 hand-and-forearm drives across both arms. That puts about 25 drives per forearm (22 DoF per hand, three cables per finger), bringing the whole robot near 78 actuators.</p>
+<p>A third camp, shown by in-hand (distal-actuated) palms like Unitree Dex5-S (<code>~0.62 kg</code> bare hand), packs geared micro-motors into the palm. That skips wrist cables and keeps the forearm clean. Yet adding a 2- to 3-DoF powered wrist, drive boards, and rugged mounts pushes a full 20-DoF hand-and-wrist assembly to <code>1.0–1.8 kg</code>. Every gram sits at the worst lever arm on the robot.</p>
+<p>This lands right back on Chapter 1’s subtractive design rule. Every extra <a class="glossary-term" href="glossary.html#term-degree-of-freedom" data-term="Degree of freedom" data-def="An independent direction of motion—rotation or translation—that a robot mechanism can move along or around.">degree of freedom</a> at the tip charges four steep taxes: cost, part count, wire wear, and distal mass.</p>
+<h3 id="the-distal-mass-trap-what-fifteen-palm-motors-do-to-hearthhand-mk1">The Distal-Mass Trap: What Fifteen Palm Motors Do to HearthHand Mk1</h3>
+<p>You don’t need a factory teardown to feel that weight tax. Let’s run a quick bench check on HearthHand Mk1.</p>
+<p>Chapter 7 left Kenji Sato and Hannah Kowalski with hollow <code>42×2 mm</code> 7075-T6 tubes and an <code>RB6013</code> shoulder bearing. Internal wiring now runs clean through the shaft. Every piece fits Chapter 2’s mass plan: <code>0.90 kg</code> upper arm, <code>0.874 kg</code> <code>QDD-E08</code> elbow, and <code>0.65 kg</code> forearm.</p>
+<p>That leaves <code>0.75 kg</code> for the wrist and hand at <code>0.70 m</code> reach. Holding the <code>5.0 kg</code> bag straight out puts <code>47.38 N·m</code> on the shoulder. We keep <code>6.74 N·m</code> of steady margin below <code>QDD-S10</code>’s <code>54.12 N·m</code> limit.</p>
+<p>Now suppose Hannah walks to Cedar &amp; Gear Bench Rig 4 holding a direct-driven 20-DoF hand-and-wrist unit. Fifteen tiny motors, gearheads, driver boards, and pads past the wrist flange weigh <code>1.80 kg</code>. On a bench, <code>1.80 kg</code> feels light—less than a small laptop.</p>
+<p>Bolt that <code>1.80 kg</code> hand onto HearthHand Mk1 at <code>0.70 m</code>, and Chapter 2’s distal-mass spike snaps right back. That extra <code>1.05 kg</code> above our <code>0.75 kg</code> plan adds static shoulder load at once:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\Delta \tau_{\text{shoulder}} = 1.05\text{ kg} \times 9.81\text{ m/s}^2 \times 0.70\text{ m} = 7.21\text{ N}\cdot\text{m}"><mrow><mi>Δ</mi><msub><mi>τ</mi><mtext>shoulder</mtext></msub><mo>=</mo><mn>1.05</mn><mtext> kg</mtext><mo>×</mo><mn>9.81</mn><msup><mtext> m/s</mtext><mn>2</mn></msup><mo>×</mo><mn>0.70</mn><mtext> m</mtext><mo>=</mo><mn>7.21</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math></div>
+
+<p>Shoulder <a class="glossary-term" href="glossary.html#term-static-torque" data-term="Static torque" data-def="The twisting force required at a joint simply to hold a payload and arm links stationary against gravity, equal to force times perpendicular lever arm.">static torque</a> jumps from <code>47.38 N·m</code> to <code>54.59 N·m</code>. We just blew past <code>QDD-S10</code>’s <code>54.12 N·m</code> steady limit (<code>-0.47 N·m</code> deficit). The bag didn’t gain a single gram. Since copper heat climbs with torque squared, <code>54.59 N·m</code> pushes hot copper loss to <code>89.7 W</code>. Steady winding temperature hits <code>127.5 °C</code>, crossing its <code>125 °C</code> continuous limit.</p>
+<p>Moving inertia hurts even worse. Because <a class="glossary-term" href="glossary.html#term-rotational-inertia" data-term="Rotational inertia" data-def="A body&#x27;s resistance to angular acceleration around a pivot, scaling with mass times the square of its distance from the joint axis (m × r²).">rotational inertia</a> scales with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot r^2"><mrow><mi>m</mi><mo>·</mo><msup><mi>r</mi><mn>2</mn></msup></mrow></math>, that extra <code>1.05 kg</code> at <code>0.70 m</code> adds <code>0.5145 kg·m²</code>. Bare-arm shoulder inertia leaps from <code>0.6813 kg·m²</code> to <code>1.1958 kg·m²</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">HearthHand Mk1 Distal Assembly (<code>0.70 m</code>)</th>
+<th scope="col" style="text-align: left;">Static Shoulder Torque</th>
+<th scope="col" style="text-align: left;"><code>QDD-S10</code> Steady Temp</th>
+<th scope="col" style="text-align: left;">Bare-Arm Inertia</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Baseline wrist + hand (<code>0.75 kg</code>)</td>
+<td style="text-align: left;"><code>47.38 N·m</code> (<code>+6.74 N·m</code>)</td>
+<td style="text-align: left;"><code>95.1 °C</code> (PASS)</td>
+<td style="text-align: left;"><code>0.6813 kg·m²</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Ruggedized 20-DoF palm + wrist (<code>1.80 kg</code>)</td>
+<td style="text-align: left;"><code>54.59 N·m</code> (<code>-0.47 N·m</code>)</td>
+<td style="text-align: left;"><code>127.5 °C</code> (FAIL)</td>
+<td style="text-align: left;"><code>1.1958 kg·m²</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Every fast stop now packs far more impact energy. Under ISO 10218-2:2025, safety never belongs to the arm alone. You must check arm, hand, and payload together against human limits (<code>140 N</code> steady and <code>280 N</code> brief peak on hands and chest) <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<p>Bolting fifteen motors into the palm leaves two bad options: shrink the payload or upsize the shoulder and trigger Chapter 2’s weight snowball. Moving those drives back into the forearm looks like an easy win. Then you route twenty braided cables across a bending wrist and watch what breaks first.</p>
+<h2 id="sec-tendon-headaches">8.2 Strings, Pulleys, and Headaches: Tendon Drives in Real Hardware</h2>
+<p>Putting fifteen motors in the palm broke HearthHand Mk1’s shoulder budget. Moving those motors up into the forearm fixes the tip weight on paper. Yet walk into almost any lab running tendon hands, like a 20-motorized-DoF Shadow Hand or a forearm-driven humanoid. You’ll spot wrenches, tension gauges, and spare cable spools right beside the bench.</p>
+<p>Proximal actuation swaps distal weight for a rough set of service traps. Every centimeter between motor and fingertip adds guides, idlers, tensioners, and tight bends across the wrist. Before we pick cables for HearthHand Mk1, let’s trace how forearm tendons fail in real use.</p>
+<h3 id="wrist-crosstalk-when-bending-the-wrist-hijacks-the-fingers">Wrist Crosstalk: When Bending the Wrist Hijacks the Fingers</h3>
+<p>Picture a naive forearm tendon layout on a palm-down hand routing three cables per finger across a 2-DoF wrist. That’s the basic setup used on 22-DoF hands like Tesla Optimus Gen 3. Say the bottom flexor (closing) cable passes <code>12 mm</code> <em>below</em> the wrist pitch pin (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_w = 12\text{ mm}"><mrow><msub><mi>r</mi><mi>w</mi></msub><mo>=</mo><mn>12</mn><mtext> mm</mtext></mrow></math>). The top extensor (opening) cable passes <code>12 mm</code> <em>above</em> it. From the wrist, the flexor runs straight to a <code>6 mm</code> radius knuckle pulley.</p>
+<p>Everything looks fine while the wrist stays flat. Now pitch the wrist <strong>upward and back</strong> by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="45^\circ"><mrow><msup><mn>45</mn><mi>circ</mi></msup></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{\pi}{4} \approx 0.785\text{ rad}"><mrow><mfrac><mi>π</mi><mn>4</mn></mfrac><mo>≈</mo><mn>0.785</mn><mtext> rad</mtext></mrow></math>) to raise the palm toward a shelf. Because the bottom flexor cable sits <code>12 mm</code> outside the bend, tilting the wrist back wraps extra cable length around the wrist:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\Delta L = r_w \cdot \Delta \theta = 12\text{ mm} \times \frac{\pi}{4} \approx 9.42\text{ mm}"><mrow><mi>Δ</mi><mi>L</mi><mo>=</mo><msub><mi>r</mi><mi>w</mi></msub><mo>·</mo><mi>Δ</mi><mi>θ</mi><mo>=</mo><mn>12</mn><mtext> mm</mtext><mo>×</mo><mfrac><mi>π</mi><mn>4</mn></mfrac><mo>≈</mo><mn>9.42</mn><mtext> mm</mtext></mrow></math></div>
+
+<p>That <code>9.42 mm</code> of pulled cable drives two distinct behaviors. Suppose the forearm motor holds still and the finger moves freely. The tight flexor pulls the <code>6 mm</code> knuckle pulley through <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta L / r_f \approx 1.57\text{ rad}"><mrow><mi>Δ</mi><mi>L</mi><mo>/</mo><msub><mi>r</mi><mi>f</mi></msub><mo>≈</mo><mn>1.57</mn><mtext> rad</mtext></mrow></math>—nearly <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="90^\circ"><mrow><msup><mn>90</mn><mi>circ</mi></msup></mrow></math> of curl. As it curls, the top extensor wraps that same <code>9.42 mm</code> onto the pulley’s back. Both lines stay mostly taut in coupled wrist-to-finger curling—what biomechanics calls <strong>tenodesis</strong>, where bending the wrist passively closes the fingers.</p>
+<p>If the finger is blocked—clamped on a mug or pinned on a joint stop—the knuckle can’t turn. Now the outside cable spikes in tension while the inside cable dumps <code>9.42 mm</code> of slack. That loose line lifts off its groove and jams. Flexing the wrist <em>down</em> swaps roles: the top extensor tightens while the bottom flexor dumps slack against the open stop.</p>
+<p>Engineers call this link <strong><a class="glossary-term" href="glossary.html#term-wrist-crosstalk" data-term="Wrist crosstalk" data-def="Unintended motion coupling where flexing a wrist pulls or slackens finger tendons that cross the wrist joint, requiring mechanical compensation or control offsets.">wrist crosstalk</a></strong>: unwanted finger motion or tension shifts caused when flexing a wrist pulls or loosens cables crossing that joint. As <a class="xref" href="#fig-tendon-wrist-crosstalk" title="Forearm tendons offset from the wrist axis (including single pin-centered idlers with r_w = r_idler) shift length when the wrist bends, while zero-offset axis routing keeps cable length constant.">Figure 8.1</a> shows, zero-offset axis routing keeps wrist bends neutral instead of hijacking the fingers.</p>
+<figure class="diagram-figure" id="fig-tendon-wrist-crosstalk"><img src="../assets/diagrams/fig-ch08-clever-fingers-without-heavy-wrists-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch08-clever-fingers-without-heavy-wrists-01.svg" data-dark-src="../assets/diagrams/fig-ch08-clever-fingers-without-heavy-wrists-01-dark.svg" alt="Flowchart comparing offset wrist tendon routing that causes cable length coupling and crosstalk against zero-offset routing through the hollow joint axis or gimbal center that maintains constant tendon length into multi-joint fingers." /><figcaption>Figure 8.1: Forearm tendons offset from the wrist axis (including single pin-centered idlers with r_w = r_idler) shift length when the wrist bends, while zero-offset axis routing keeps cable length constant.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart comparing offset wrist tendon routing that causes cable length coupling and crosstalk against zero-offset routing through the hollow joint axis or gimbal center that maintains constant tendon length into multi-joint fingers.</p></details></figure>
+
+<p>Teams often assume software can just back-spin the forearm motors by <code>9.42 mm</code> as the wrist pitches. That software patch breaks down for two physical reasons. First, software can’t push or pull on a slack cable. If a bump unloads a blocked line for ten milliseconds, it jumps its pulley before code can react. Second, fighting big path offsets wastes motor travel, speed, and copper heat just to hold fingers still.</p>
+<p>Hardware has to solve the path first. A single idler pulley centered on a wrist pin does <em>not</em> give zero length drift. Because its groove still sits at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\text{idler}} &gt; 0"><mrow><msub><mi>r</mi><mtext>idler</mtext></msub><mo>&gt;</mo><mn>0</mn></mrow></math>, bending shifts length by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta L = \pm r_{\text{idler}} \cdot \Delta \theta"><mrow><mi>Δ</mi><mi>L</mi><mo>=</mo><mo>±</mo><msub><mi>r</mi><mtext>idler</mtext></msub><mo>·</mo><mi>Δ</mi><mi>θ</mi></mrow></math>. Even a <code>6 mm</code> steel-safe idler shifts <code>4.71 mm</code> over <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="45^\circ"><mrow><msup><mn>45</mn><mi>circ</mi></msup></mrow></math>. That gives clean linear coupling, yet a differential or motor drive must still cancel it.</p>
+<p>True mechanical zero crosstalk (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta L = 0"><mrow><mi>Δ</mi><mi>L</mi><mo>=</mo><mn>0</mn></mrow></math>) requires zero perpendicular offset from the joint axis (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\perp} = 0"><mrow><msub><mi>r</mi><mi>perp</mi></msub><mo>=</mo><mn>0</mn></mrow></math>). Imagine threading a string straight down the hollow center of a door-hinge pin: swinging the door twists the string slightly in place, yet never pulls an extra millimeter of length. Robot wrists achieve that neutral path in three ways: turning cables down hollow pitch and yaw pins with small right-angle pulleys, passing a flexible central guide sheath straight through the <strong>gimbal center</strong> (the exact point where pitch and yaw axes cross), or using a <strong>moving-idler compensator</strong> (a linked pulley that slides inward as the wrist bends to pay out the exact millimeter the joint wraps up).<sup class="fn-ref" id="fnref-ch08-clever-fingers-without-heavy-wrists-1"><a href="#fn-ch08-clever-fingers-without-heavy-wrists-1" role="doc-noteref">1</a></sup></p>
+<p>Wrist roll sets a separate trap. Imagine turning a doorknob while parallel cords run down your arm—they twist around each other like wringing out a bundle of shoelaces. Teams avoid that tangle in two ways. Some mount wrist roll upstream of the forearm motor bay. Others run one centered trunk cable through a hollow-shaft bore (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\perp} = 0"><mrow><msub><mi>r</mi><mi>perp</mi></msub><mo>=</mo><mn>0</mn></mrow></math>) with a spinning rotary swivel.</p>
+<h3 id="creep-slack-fraying-and-the-forearm-sauna">Creep, Slack, Fraying, and the Forearm Sauna</h3>
+<p>Fixing wrist crosstalk only gets you past day one. Over weeks of daily grasps, four slow wear traps send tendon hands right back to the repair bench.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Bench Failure Mode</th>
+<th scope="col" style="text-align: left;">Physical Root Cause</th>
+<th scope="col" style="text-align: left;">Hardware Countermeasure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Cable creep &amp; slack</td>
+<td style="text-align: left;">Polymer braid stretches under steady hold</td>
+<td style="text-align: left;">Periodic spool re-tensioning or micro-wire</td>
+</tr>
+<tr>
+<td style="text-align: left;">Pulley-bend fraying</td>
+<td style="text-align: left;">Tight pulley radius fatigues steel wire strands</td>
+<td style="text-align: left;">Keep <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D/d"><mrow><mi>D</mi><mo>/</mo><mi>d</mi></mrow></math> (pulley-to-cable diameter ratio) wide (<code>&gt;= 24:1</code> steel; <code>&gt;= 15:1</code> micro/braid)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Pretension bearing drag</td>
+<td style="text-align: left;">High line tension loads tiny wrist idlers</td>
+<td style="text-align: left;">Balance spring preload against impact slack</td>
+</tr>
+<tr>
+<td style="text-align: left;">Forearm heat trap</td>
+<td style="text-align: left;">Tight cluster of 15–22 motors shares trapped air</td>
+<td style="text-align: left;">Cut motor count; bond shells to metal tube</td>
+</tr>
+</tbody>
+</table></div>
+<p>First comes cable creep and slack. Braided polymer cords like UHMWPE (ultra-high-molecular-weight polyethylene, often sold as Dyneema) are light, supple, and strong in tension. Under steady static holds, though, polymer fibers slowly stretch for good—a drift called creep. Once a line grows by half a millimeter, baseline tension drops and dead-zone play appears until a tech re-tensions the spool.</p>
+<p>Swapping polymer line for <code>7×19</code> stainless steel wire rope (seven bundles of nineteen fine steel strands) stops creep. Yet it triggers the second killer: tight-radius pulley fraying. Bending steel wire over tiny finger pulleys work-hardens and snaps outer strands fast.</p>
+<p>Surviving millions of bends demands two things: a wide pulley ratio (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D/d \ge 24:1"><mrow><mi>D</mi><mo>/</mo><mi>d</mi><mo>≥</mo><mn>24</mn><mo>:</mo><mn>1</mn></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="30:1+"><mrow><mn>30</mn><mo>:</mo><mn>1</mn><mo>+</mo></mrow></math>) and low tension. Keep pull near <code>10–20%</code> of Minimum Breaking Load (MBL), because high load slashes <a class="glossary-term" href="glossary.html#term-fatigue-life" data-term="Fatigue life" data-def="The number of repeated load cycles a metal housing, gear tooth, or cable conductor can survive before microscopic cracks grow into structural fracture.">fatigue life</a> even at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D/d = 24:1"><mrow><mi>D</mi><mo>/</mo><mi>d</mi><mo>=</mo><mn>24</mn><mo>:</mo><mn>1</mn></mrow></math>. A <code>15:1</code> ratio works only for flexible braids or ultra-fine micro-cables.</p>
+<p>Try wrapping a <code>0.5 mm</code> steel cable around a <code>4 mm</code> knuckle pulley (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D/d = 8"><mrow><mi>D</mi><mo>/</mo><mi>d</mi><mo>=</mo><mn>8</mn></mrow></math>) or a <code>6 mm</code> tip pulley (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D/d = 12"><mrow><mi>D</mi><mo>/</mo><mi>d</mi><mo>=</mo><mn>12</mn></mrow></math>). Outer strands shred into sharp whiskers until the cable snaps.<sup class="fn-ref" id="fnref-ch08-clever-fingers-without-heavy-wrists-2"><a href="#fn-ch08-clever-fingers-without-heavy-wrists-2" role="doc-noteref">2</a></sup></p>
+<p>Third comes pretension drag. To keep slack lines seated during fast stops, builders pull opposing cables tight with springs or turnbuckles. Higher tension holds cables in their tracks. Yet it squeezes tiny wrist bearings nonstop, raising drag and stealing motor efficiency.</p>
+<p>Fourth is forearm heat buildup. Packing fifteen to twenty-two small motors inside one slim tube makes a shared heat box. Each motor looks safe alone, yet together every winding dumps <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> heat into one cramped shell. As the HEE study notes, tight cooling walls cut steady force far below single-motor peak specs <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Firmware Can&#x27;t Patch Frayed Steel or a Hot Forearm</div><div class="callout-body"><p>You can’t hide any of those four traps in code. You can write a clever cable-stretch tracker. Yet once a frayed strand jams an idler or a hot forearm cluster trips its limit, the smartest AI policy drops the bag.</p></div></aside>
+
+<h3 id="forearm-tendons-versus-2026-qdd-underactuated-hands">Forearm Tendons Versus 2026 QDD Underactuated Hands</h3>
+<p>Those repair headaches split 2025–2026 hand design into sharp camps. Teams like Tesla Optimus Gen 3 and 1X NEO keep refining high-DoF forearm tendons. In-hand (distal-actuated) palms like Unitree Dex5-S pack 22 miniature geared motors inside the hand to skip wrist cables. Meanwhile, 2026 research—led by UC Berkeley’s four-finger QUAD Hand—brings Quasi-Direct-Drive (QDD) underactuated layouts straight into human-style hands.<sup class="fn-ref" id="fnref-ch08-clever-fingers-without-heavy-wrists-3"><a href="#fn-ch08-clever-fingers-without-heavy-wrists-3" role="doc-noteref">3</a></sup></p>
+<p>Legacy hands often crammed twenty high-ratio, non-backdrivable gears into a palm. That outdated habit locks fingers stiff on impact and traps heat. These 2026 QDD hands instead pair fewer, wider, low-ratio backdrivable motors with compliant links. Cutting motor count lets each drive keep a larger air-gap diameter, lower gear drag, and clean proprioceptive touch. Better yet, you skip threading dozens of cables across the wrist.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Forearm Tendon Routing (20–22 DoF)</div><p><strong>Strength:</strong> Keeps fingers slim while moving heavy motors back near the elbow, saving shoulder inertia and wrist impact energy.</p>
+<p><strong>Hidden tax:</strong> High wrist part count, crosstalk fixes, routine re-tensioning for creep, pulley fraying, and hot forearm motor clusters.</p>
+<p><strong>Best fit:</strong> Research or remote-controlled (teleoperation) work needing human-like tool spinning inside the fingers.</p></div><div class="compare-col compare-right"><div class="compare-title">B · 2026 QDD Underactuated Hand</div><p><strong>Strength:</strong> Skips cross-wrist cables, slack jumps, and re-tensioning downtime while keeping soft, backdrivable proprioceptive contact.</p>
+<p><strong>Hidden tax:</strong> Fewer solo finger joints than a 22-DoF hand, and still demands tight mass discipline to protect the shoulder.</p>
+<p><strong>Best fit:</strong> Real home and factory grasping where toughness, safe bumps, and low upkeep beat piano-playing skill.</p></div></div>
+
+<p>Now zoom out to all four hand families—including 1-DoF jaws and 2- to 4-motor hands—to compare mass, cost, and failure modes:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Hand Architecture</th>
+<th scope="col" style="text-align: left;">Distal Mass Impact</th>
+<th scope="col" style="text-align: left;">Humanoid Cost Share</th>
+<th scope="col" style="text-align: left;">Grasp Dexterity</th>
+<th scope="col" style="text-align: left;">Primary Field Failure Mode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Parallel-jaw gripper (1 DoF)</td>
+<td style="text-align: left;">Lowest</td>
+<td style="text-align: left;">Minimal</td>
+<td style="text-align: left;">Low (rigid flat or round parts)</td>
+<td style="text-align: left;">Slip on floppy handles</td>
+</tr>
+<tr>
+<td style="text-align: left;">Underactuated compliant hand (2–4 motors)</td>
+<td style="text-align: left;">Low (<code>~0.65 kg</code> wrist+hand)</td>
+<td style="text-align: left;">Low to moderate</td>
+<td style="text-align: left;">Medium-high (enveloping wrap)</td>
+<td style="text-align: left;">Limited in-hand re-posing</td>
+</tr>
+<tr>
+<td style="text-align: left;">Forearm tendon hand (Optimus Gen 3 / 1X NEO / Shadow)</td>
+<td style="text-align: left;">Low fingers; heavy forearm</td>
+<td style="text-align: left;">High (<code>15–18%</code> pair)</td>
+<td style="text-align: left;">Very high (<code>20–22 DoF</code>)</td>
+<td style="text-align: left;">Crosstalk, creep, fraying</td>
+</tr>
+<tr>
+<td style="text-align: left;">In-hand / QDD palm (Dex5-S / QUAD Hand)</td>
+<td style="text-align: left;"><code>~0.62 kg</code> bare hand; <code>1.0–1.8 kg</code> w/ wrist</td>
+<td style="text-align: left;">High (dexterous pair)</td>
+<td style="text-align: left;">High (in-hand) to medium-high (QDD)</td>
+<td style="text-align: left;">Distal shoulder load &amp; palm heat</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look closely at row two and row four. A robot’s intelligence is capped by its body. Torque density, gear choice, and heat walls set what a hand can hold long before AI plans a grasp.</p>
+<p>Packing twenty fragile drives into an arm solves the wrong problem for a home helper. Suppose your robot mainly hooks a <code>5.0 kg</code> grocery bag, wraps a milk jug, and lifts a mug. Deleting eight motors is where great hand design starts.</p>
+<h2 id="sec-underactuation-intelligence">8.3 Underactuation: Mechanical Intelligence That Deletes Eight Motors</h2>
+<p>Reach into a dark cupboard for a coffee mug, and you don’t compute three knuckle angles per finger before touching glass. Your fingers sweep shut together, mold to the curve, and share grip force automatically. You can build that exact passive wrap with only two or three motors using <strong><a class="glossary-term" href="glossary.html#term-underactuation" data-term="Underactuation" data-def="Designing a gripper or mechanism with fewer motors than degrees of freedom so passive linkages or springs let fingers wrap naturally around varied object shapes.">underactuation</a></strong>. Underactuation means giving a hand fewer motors than degrees of freedom so linkages, differentials, or compliant tendons conform to varied shapes.</p>
+<h3 id="whiffletrees-and-passive-wraps-splitting-force-without-sensors">Whiffletrees and Passive Wraps: Splitting Force Without Sensors</h3>
+<p>How can one motor close three fingers—and three hinges in each finger—without smashing one side of a mug? Two simple hardware tricks handle the whole job with zero extra sensors.</p>
+<p>First, to share force <em>across</em> fingers, builders use a whiffletree bar. Picture the pivoted crossbar that hitches two horses to one wagon, or a floating pulley bar on one cable. One motor pulls the bar’s center. If finger A hits a tilted handle first and stops, the bar pivots freely. It keeps pulling fingers B and C until all three share the load evenly.</p>
+<p>Second, builders wrap three bones <em>inside</em> one finger with a single tendon or four-bar link. The cable threads through three hinged phalanges (finger bones) backed by light return springs. When the motor pulls, the whole finger swings shut until the base bone hits the mug. That stop sends cable tension onward to fold the middle bone, and then the tip, snugly around the glass.</p>
+<p>That sequence turns one motor pull into an enveloping grasp—curling around a shape like a hook instead of pinching with flat tips. Even if a camera misses a jar’s width by ten millimeters, the linkage soaks up the error in hardware instead of dropping the load.</p>
+<h3 id="why-equal-pulleys-spit-out-bottles">Why Equal Pulleys Spit Out Bottles</h3>
+<p>That passive grace hides a harsh math trap that bites almost every rookie builder. Say you test a symmetric pair of opposing three-bone fingers on Bench Rig 4: <code>30 mm</code> base bone, <code>21 mm</code> middle bone, and <code>15 mm</code> fingertip. Each finger sits on a <code>40 mm</code> wide palm (<code>20 mm</code> half-width). A 2-way whiffletree splits <code>100.0 N</code> of motor pull evenly, giving <code>50.0 N</code> of tension per finger.</p>
+<p>A tempting shortcut to cut part numbers is putting identical <code>8.0 mm</code> radius pulleys on all three joints (<code>R_NAIVE = [8.0, 8.0, 8.0] mm</code>). One drawing, three copies, zero assembly mix-ups.</p>
+<p>Bolt that finger pair together and wrap a <code>50 mm</code> bottle, and the grasp fails on the spot. The fingertip sits farthest out along the finger. Pulling an equal <code>8.0 mm</code> tip pulley at <code>50.0 N</code> makes <code>0.40 N·m</code>—matching the middle knuckle. Acting across a longer lever arm, that strong tip force pries the middle bone backward off the bottle.</p>
+<p>To keep all three bones touching, statics demands a <em>negative</em> normal force on the middle link (<code>-51.4 N</code> at <code>50 mm</code>, dropping to <code>-69.1 N</code> at <code>100 mm</code>). Finger pads can’t pull magnetically on glass. That negative value is a Birglen–Gosselin loss-of-contact warning. Once the middle bone lifts off, the finger drops to two contacts, and the fingertips shoot the bottle out like wet soap.<sup class="fn-ref" id="fnref-ch08-clever-fingers-without-heavy-wrists-4"><a href="#fn-ch08-clever-fingers-without-heavy-wrists-4" role="doc-noteref">4</a></sup></p>
+<h3 id="tapering-pulleys-in-python-to-lock-the-wrap">Tapering Pulleys in Python to Lock the Wrap</h3>
+<p>You can’t tune away a negative contact force with motor control-loop tuning. You fix it in aluminum by tapering the pulley radii from base to tip. Using a <code>15.0 mm</code> base pulley, an <code>8.5 mm</code> middle pulley, and a slim <code>3.0 mm</code> tip pulley (<code>R_TAPER</code>) puts strong closing torque near the palm. The fingertip stays gentle enough to finish the wrap without prying the middle bone loose.</p>
+<p>Let’s test both pulley sets in <code>ch08_tendon_underactuated_grasp.py</code>. The solver models a symmetric 2-finger opposing planar grasp (<code>T = 50.0 N</code> per finger, <code>100.0 N</code> total across a 2-way whiffletree). It checks for joint stops or palm hits and computes all three contact forces plus combined palm seating force:</p>
+<p><strong>Listing 8.1 — <code>ch08/ch08_tendon_underactuated_grasp.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">PALM_HALF_W</span> <span class="o">=</span> <span class="mf">0.020</span>
+<span class="n">PHALANX_L</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.030</span><span class="p">,</span> <span class="mf">0.021</span><span class="p">,</span> <span class="mf">0.015</span><span class="p">])</span>
+<span class="n">OPEN_ANGLE</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="mf">35.0</span><span class="p">)</span>
+<span class="n">MAX_JOINT_RAD</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="mf">95.0</span><span class="p">)</span>
+<span class="n">SPRING_K</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.015</span><span class="p">,</span> <span class="mf">0.010</span><span class="p">,</span> <span class="mf">0.005</span><span class="p">])</span>
+<span class="n">TENDON_N</span> <span class="o">=</span> <span class="mf">50.0</span>
+<span class="n">R_TAPER</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0150</span><span class="p">,</span> <span class="mf">0.0085</span><span class="p">,</span> <span class="mf">0.0030</span><span class="p">])</span>
+<span class="n">R_NAIVE</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0080</span><span class="p">,</span> <span class="mf">0.0080</span><span class="p">,</span> <span class="mf">0.0080</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">solve_underactuated_wrap</span><span class="p">(</span>
+    <span class="n">diam_m</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">r_eff</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">tension_n</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">TENDON_N</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Symmetric 2-finger wrap angles, forces &amp; F_palm."""</span>
+    <span class="k">if</span> <span class="n">diam_m</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Object diameter must be positive"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">tension_n</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Tendon tension must be positive"</span><span class="p">)</span>
+    <span class="n">rad</span> <span class="o">=</span> <span class="n">diam_m</span> <span class="o">/</span> <span class="mf">2.0</span>
+    <span class="n">center</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">rad</span><span class="p">])</span>
+    <span class="n">pos</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">PALM_HALF_W</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">])</span>
+    <span class="n">phi_prev</span> <span class="o">=</span> <span class="n">OPEN_ANGLE</span>
+
+    <span class="n">thetas</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">contacts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+        <span class="n">vec</span> <span class="o">=</span> <span class="n">center</span> <span class="o">-</span> <span class="n">pos</span>
+        <span class="n">dist</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">vec</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">dist</span> <span class="o">&lt;=</span> <span class="n">rad</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Joint lies inside cylinder"</span><span class="p">)</span>
+        <span class="n">ang_c</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arctan2</span><span class="p">(</span><span class="n">vec</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">vec</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+        <span class="n">phi_tan</span> <span class="o">=</span> <span class="n">ang_c</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arcsin</span><span class="p">(</span><span class="n">rad</span> <span class="o">/</span> <span class="n">dist</span><span class="p">))</span>  <span class="err">①</span>
+        <span class="n">d_th</span> <span class="o">=</span> <span class="p">(</span><span class="n">phi_tan</span> <span class="o">-</span> <span class="n">phi_prev</span><span class="p">)</span> <span class="o">%</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">d_th</span> <span class="o">&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">:</span>
+            <span class="n">d_th</span> <span class="o">-=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span>
+        <span class="n">a_i</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">dist</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="n">rad</span><span class="o">**</span><span class="mi">2</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mf">0.0</span> <span class="o">&lt;</span> <span class="n">d_th</span> <span class="o">&lt;=</span> <span class="n">MAX_JOINT_RAD</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Joint stop exceeded in wrap"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mf">0.0</span> <span class="o">&lt;</span> <span class="n">a_i</span> <span class="o">&lt;</span> <span class="n">PHALANX_L</span><span class="p">[</span><span class="n">idx</span><span class="p">]):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Contact outside phalanx length"</span><span class="p">)</span>
+        <span class="n">thetas</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">d_th</span>
+        <span class="n">contacts</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">a_i</span>
+        <span class="n">phi_prev</span> <span class="o">+=</span> <span class="n">d_th</span>
+        <span class="n">step</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">phi_prev</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">phi_prev</span><span class="p">)])</span>
+        <span class="n">pos</span> <span class="o">=</span> <span class="n">pos</span> <span class="o">+</span> <span class="n">PHALANX_L</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">*</span> <span class="n">step</span>
+        <span class="k">if</span> <span class="n">pos</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">pos</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>  <span class="err">②</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Palm or opposing-finger clash"</span><span class="p">)</span>
+
+    <span class="n">phis</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">thetas</span><span class="p">)</span> <span class="o">+</span> <span class="n">OPEN_ANGLE</span>
+    <span class="n">j_t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="mi">3</span><span class="p">):</span>
+            <span class="n">arm</span> <span class="o">=</span> <span class="n">contacts</span><span class="p">[</span><span class="n">j</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">):</span>
+                <span class="n">arm</span> <span class="o">+=</span> <span class="n">PHALANX_L</span><span class="p">[</span><span class="n">m</span><span class="p">]</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">phis</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">phis</span><span class="p">[</span><span class="n">m</span><span class="p">])</span>
+            <span class="n">j_t</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">arm</span>
+
+    <span class="n">tau_net</span> <span class="o">=</span> <span class="n">tension_n</span> <span class="o">*</span> <span class="n">r_eff</span> <span class="o">-</span> <span class="n">SPRING_K</span> <span class="o">*</span> <span class="n">thetas</span>  <span class="err">③</span>
+    <span class="n">forces</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">j_t</span><span class="p">,</span> <span class="n">tau_net</span><span class="p">)</span>
+    <span class="n">f_palm</span> <span class="o">=</span> <span class="o">-</span><span class="mf">2.0</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">forces</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">phis</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">rad2deg</span><span class="p">(</span><span class="n">thetas</span><span class="p">),</span> <span class="n">contacts</span> <span class="o">*</span> <span class="mf">1000.0</span><span class="p">,</span> <span class="n">forces</span><span class="p">,</span> <span class="n">f_palm</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Each bone swings until its inner face touches the cylinder tangent, giving the passive joint angle <code>d_th</code> and contact point <code>a_i</code>.</li>
+<li><span class="code-ann-badge">2</span> Any wrap that bends past <code>95°</code>, misses the bone face, or hits the palm raises a <code>ValueError</code> right away.</li>
+<li><span class="code-ann-badge">3</span> Net joint torque equals per-finger pull times pulley radius minus spring torque. Solving <code>j_t</code> gives all three contact forces plus symmetric 2-finger palm seating force <code>f_palm</code>.</li>
+</ul>
+<p>Running <code>ch08_tendon_underactuated_grasp.py</code> sweeps widths from <code>50 mm</code> (a bottle neck) to <code>100 mm</code> (a wide jar). It pits tapered pulleys against equal pulleys:</p>
+<div class="codehilite"><pre><span></span><code>Symmetric 2-Finger Wrap (T = 50.0 N/finger, 100.0 N total)
+Tapered (15.0/8.5/3.0 mm) vs. Naive (8.0/8.0/8.0 mm)
+----------------------------------------------------------------
+ Diam |   Angles (deg) |    f1/f2/f3 (N) |  F_palm | Naive f2
+----------------------------------------------------------------
+ 50mm | 42.3/43.6/47.5 |   7.4/ 8.3/13.3 |  +31.3N |   -51.4N
+ 60mm | 32.4/36.9/40.3 |   4.7/ 5.9/13.3 |  +21.0N |   -58.0N
+ 70mm | 24.5/31.9/34.9 |   2.9/ 4.2/13.4 |  +13.1N |   -62.4N
+ 85mm | 15.4/26.5/29.0 |   1.3/ 2.7/13.4 |   +4.5N |   -66.6N
+ 95mm | 10.7/23.8/26.1 |   0.6/ 2.0/13.4 |   +0.3N |   -68.4N
+100mm |  8.6/22.6/24.8 |   0.3/ 1.7/13.4 |   -1.4N |   -69.1N
+----------------------------------------------------------------
+Local f1..f3 &gt; 0 through 100mm; frictionless palm seating (F_palm &gt;= 0) holds to ~96mm.
+Saved figure: underactuated_grasp_sweep.svg
+</code></pre></div>
+
+<p>Look closely at the contrast in the last two columns, plotted in the figure below.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch08-underactuated_grasp_sweep.svg" alt="Two-panel line chart showing passive finger joint angles decreasing smoothly from 50 mm to 100 mm object diameter on the left, and positive tapered contact forces versus strongly negative naive equal-pulley middle-link forces on the right, with a palm-seating limit marked near 96 mm." /><figcaption>Figure 8.2: Symmetric 2-finger wrap angles and contact forces from ch08_tendon_underactuated_grasp.py (50 N/finger), comparing tapered pulleys (15.0/8.5/3.0 mm) against equal pulleys (8.0 mm).</figcaption></figure>
+
+<p>From <code>50 mm</code> through <code>95 mm</code>, tapered pulleys keep all three bone forces (<code>f1</code>, <code>f2</code>, <code>f3</code>) positive. Each finger still pulls <code>50.0 N</code> (<code>100.0 N</code> total across the 2-way whiffletree). On a <code>50 mm</code> bottle, each finger wraps to <code>42.3° / 43.6° / 47.5°</code> and seats it against the palm at <code>+31.3 N</code>.</p>
+<p>Switch to an <code>85 mm</code> mug, and the same pull opens to <code>15.4° / 26.5° / 29.0°</code>. Every link holds positive contact (<code>1.3 / 2.7 / 13.4 N</code>) with <code>+4.5 N</code> of palm seating. Meanwhile, the equal <code>8.0 mm</code> finger stays deep in the red lift-off zone (<code>-51.4 N</code> to <code>-69.1 N</code>) at every size.</p>
+<h3 id="the-96-mm-ejection-limit-on-wide-jars">The 96 mm Ejection Limit on Wide Jars</h3>
+<p>Now read the bottom two rows of the printout like a lead looking for field bugs. At <code>95 mm</code>, all three local forces stay positive (<code>0.6 / 2.0 / 13.4 N</code>), yet palm seating force <code>F_palm</code> drops to just <code>+0.3 N</code>. Widen the jar five millimeters to <code>100 mm</code>, and every local bone still pushes positively (<code>0.3 / 1.7 / 13.4 N</code>). Yet <code>F_palm</code> flips to <code>-1.4 N</code>!</p>
+<p>Why did the hand start pushing the <code>100 mm</code> jar <em>out</em> of the palm when no single bone lifted off? Check the left panel of the figure above. At <code>100 mm</code>, the three joints curl <code>8.6° + 22.6° + 24.8° = 56.0°</code> past the <code>35.0°</code> open pose. That puts the fingertips at <code>91.0°</code>, clearing the jar’s <code>90°</code> widest equator by just <code>1.0°</code> for <code>+0.49 N</code> of downward seating push.</p>
+<p>Meanwhile, the proximal (<code>43.6°</code>) and middle (<code>66.2°</code>) bones still sit below the equator. They wedge outward with <code>-0.49 N</code> and <code>-1.38 N</code> (<code>-1.87 N</code> combined). Outward wedge force beats the fingertip hold, flipping net <code>F_palm</code> to <code>-1.4 N</code> and popping a wet jar straight out.<sup class="fn-ref" id="fnref-ch08-clever-fingers-without-heavy-wrists-5"><a href="#fn-ch08-clever-fingers-without-heavy-wrists-5" role="doc-noteref">5</a></sup></p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Eight Motors Deleted by Three Pulley Radii</div><p>Driving three three-joint fingers solo takes nine motors, nine gearheads, nine encoders, and twenty-seven cable or power lines. Swapping in one motor, one whiffletree bar, and tapered <code>15.0 / 8.5 / 3.0 mm</code> pulleys deletes eight motors while wrapping bottles, mugs, and bag handles automatically. You didn’t train a neural net to fix middle-link lift-off—you cut the grasp physics straight into aluminum.</p></aside>
+
+<p>Next, we put this exact underactuated playbook onto HearthHand Mk1 to carry our <code>5.0 kg</code> grocery bag safely inside the shoulder budget.</p>
+<h2 id="sec-hearthhand-hand-sizing">8.4 Sizing HearthHand Mk1’s Hand Without Breaking the Shoulder Budget</h2>
+<p>Kenji Sato and Hannah Kowalski now have every tool needed to put a real hand on HearthHand Mk1. Before opening CAD, Kenji writes the robot’s real kitchen jobs on the whiteboard beside Bench Rig 4. It must hook a <code>5.0 kg</code> grocery bag, wrap <code>50 mm</code> to <code>95 mm</code> jars and mugs, and survive counter bumps near people.</p>
+<p>Notice what’s <em>missing</em> from that list: spinning pens or playing violin. Every extra motor added for tasks HearthHand Mk1 never does steals payload right out of <code>QDD-S10</code> at the shoulder.</p>
+<h3 id="palm-motor-versus-forearm-drive-picking-hearthhand-mk1s-layout">Palm Motor Versus Forearm Drive: Picking HearthHand Mk1’s Layout</h3>
+<p>To stay under Chapter 2’s <code>0.75 kg</code> wrist-and-hand cap, the team tests two lean setups. Both use our three-finger hand with <code>15.0 / 8.5 / 3.0 mm</code> pulleys and a whiffletree bar.</p>
+<p>Option one puts a small grip motor inside the palm. That skips cross-wrist cables, yet adds motor copper, gears, and drive electronics straight onto the <code>0.70 m</code> tip. Every gram sits at peak lever arm, and the cramped palm traps heat during a long carry.</p>
+<p>Option two keeps the wrist clean with single-trunk proximal actuation. At the wrist sits our baseline <code>QDD-W06</code> (<code>0.382 kg</code>, <code>6:1</code> ratio, <code>4.76 N·m</code> steady torque). We mount it as a <strong>1-DoF coaxial wrist-roll joint</strong> aligned with the forearm tube. Keeping it coaxial avoids motor roll torque while the bag stays centered (<code>9.7 cm</code> of sideways swing hits <code>4.76 N·m</code>).</p>
+<p>By contrast, pitching a <code>5.0 kg</code> bag <code>10 cm</code> forward demands <code>4.91 N·m</code> and overloads <code>QDD-W06</code>. Even mounted coaxially, its output bearing still passively carries that <code>~4.9 N·m</code> cantilever bending load.</p>
+<p>Bolted past <code>QDD-W06</code> is a <code>0.268 kg</code> three-finger underactuated hand built from thin 7075 aluminum, glass-filled nylon links, and soft silicone pads. Combined distal wrist-and-hand mass drops to <code>0.65 kg</code>, beating our <code>0.75 kg</code> tip cap by <code>100 g</code>.</p>
+<p>Where does the forearm grip motor sit—and does its weight stay honest? Remember Chapter 7’s <code>0.65 kg</code> forearm mass budget. Splitting that <code>0.65 kg</code> cap shows zero hidden mass:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">HearthHand Mk1 Forearm Budget (<code>m_fa</code>)</th>
+<th scope="col" style="text-align: left;">Allocated Mass</th>
+<th scope="col" style="text-align: left;">Role Inside <code>42×2 mm</code> Tube</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Bare 7075-T6 hollow tube (Chapter 7)</td>
+<td style="text-align: left;"><code>0.247 kg</code></td>
+<td style="text-align: left;">Bending stiffness (<code>0.23 mm</code> sag)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Clevises (forked brackets), bushings &amp; wiring</td>
+<td style="text-align: left;"><code>~0.16 kg</code></td>
+<td style="text-align: left;">Elbow/wrist mounts &amp; hollow-shaft loom</td>
+</tr>
+<tr>
+<td style="text-align: left;">Forearm grip motor, brake &amp; driver</td>
+<td style="text-align: left;"><code>~0.24 kg</code></td>
+<td style="text-align: left;">Proximal tendon drive inside <code>38 mm</code> core</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Total Forearm Assembly</strong></td>
+<td style="text-align: left;"><strong><code>0.65 kg</code></strong></td>
+<td style="text-align: left;">Matches Chapter 2 &amp; Python mass budget</td>
+</tr>
+</tbody>
+</table></div>
+<p>HearthHand Mk1 runs one braided UHMWPE (or fine tungsten) trunk cable down <code>QDD-W06</code>’s hollow bore into that <code>38 mm</code> core. A tiny rotary swivel (thrust bearing) decouples the cable so wrist roll never twists it.</p>
+<p>Watch the 3-way whiffletree force split too. Giving <code>50.0 N</code> to each of three fingers takes <code>150.0 N</code> on the trunk (<code>16.7 N</code>/finger at <code>50.0 N</code> trunk pull). For two fingers opposing one thumb on a bag handle, builders balance the lone thumb in two ways:<sup class="fn-ref" id="fnref-ch08-clever-fingers-without-heavy-wrists-6"><a href="#fn-ch08-clever-fingers-without-heavy-wrists-6" role="doc-noteref">6</a></sup></p>
+<ul>
+<li><strong>2:1 asymmetric whiffletree bar:</strong> Splits tension <code>1:1:2</code>, requiring <code>200 N</code> trunk pull for <code>50 N</code>/finger and <code>100 N</code> on the thumb (or <code>37.5 N</code>/<code>75 N</code> at <code>150 N</code> trunk).</li>
+<li><strong>Equal 1:1:1 bar + 2× thumb pulley:</strong> Preserves <code>150 N</code> trunk pull (<code>50 N</code>/branch), at the cost of a larger thumb knuckle pulley and half the thumb’s angular closing speed.</li>
+</ul>
+<h3 id="friction-cones-and-enveloping-hooks-why-geometry-beats-raw-squeeze">Friction Cones and Enveloping Hooks: Why Geometry Beats Raw Squeeze</h3>
+<p>Hannah spots a key question at the whiteboard. Our hand weighs just <code>0.268 kg</code> and uses one trunk tendon. Can three fingers really hold a <code>5.0 kg</code> grocery bag (<code>49.05 N</code>) without wet plastic slipping out?</p>
+<p>To test that physically, look at the <strong>friction cone</strong> at each fingertip touch. When a pad pushes inward with normal force <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_n"><mrow><msub><mi>F</mi><mi>n</mi></msub></mrow></math>, friction resists sideways slip up to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_f = \mu \cdot F_n"><mrow><msub><mi>F</mi><mi>f</mi></msub><mo>=</mo><mi>μ</mi><mo>·</mo><msub><mi>F</mi><mi>n</mi></msub></mrow></math>. Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu"><mrow><mi>μ</mi></mrow></math> is pad friction.</p>
+<p>Picture a cone aimed inward from the contact spot at half-angle <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta_f = \arctan(\mu)"><mrow><msub><mi>θ</mi><mi>f</mi></msub><mo>=</mo><mi mathvariant="normal">arctan</mi><mo>(</mo><mi>μ</mi><mo>)</mo></mrow></math>. Keep the load vector inside that cone, and the part holds. Tilt past the edge, and it slides.</p>
+<p>Now run the numbers on a flat two-finger <em>pinch</em> holding a <code>49.05 N</code> vertical jar by friction alone. With clean dry silicone (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu = 0.7"><mrow><mi>μ</mi><mo>=</mo><mn>0.7</mn></mrow></math>), the two opposing pads must clamp inward with a normal force of at least:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="F_n \ge \frac{49.05\text{ N}}{2 \times 0.7} \approx 35.0\text{ N}"><mrow><msub><mi>F</mi><mi>n</mi></msub><mo>≥</mo><mfrac><mrow><mn>49.05</mn><mtext> N</mtext></mrow><mrow><mn>2</mn><mo>×</mo><mn>0.7</mn></mrow></mfrac><mo>≈</mo><mn>35.0</mn><mtext> N</mtext></mrow></math></div>
+
+<p>Now splash dish soap onto that jar so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu"><mrow><mi>μ</mi></mrow></math> drops to <code>0.25</code>. The friction cone shrinks fast, and required clamping force jumps nearly threefold to <code>98.1 N</code> across the opposing pads. By Newton’s third law, each pad pushes <code>98.1 N</code> in opposite directions. That puts <code>98.1 N</code> of crush onto a milk carton—never double action-reaction forces.</p>
+<p>Worse, <code>35.0 N</code> and <code>98.1 N</code> assume a <code>0g</code> static hold with a <code>1.0</code> safety factor. Real upward lifts (<code>+0.2–0.5g</code>) and industrial <code>2–4×</code> safety factors multiply required pinch force.</p>
+<p>Switch from a flat pinch to an <strong>enveloping hook grasp</strong> with our underactuated three-bone fingers, and the physics flips in our favor. Once the curved base and middle bones wrap under a grocery handle, the <code>49.05 N</code> weight rests straight on top of solid finger structure. Even if soapy plastic drops <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mu"><mrow><mi>μ</mi></mrow></math> near <code>0.1</code>, the closed finger ring physically traps the handle so it can’t fall unless the fingers open.<sup class="fn-ref" id="fnref-ch08-clever-fingers-without-heavy-wrists-7"><a href="#fn-ch08-clever-fingers-without-heavy-wrists-7" role="doc-noteref">7</a></sup></p>
+<h3 id="holding-a-5-kg-bag-when-power-cuts-out">Holding a 5 kg Bag When Power Cuts Out</h3>
+<p>One tough kitchen edge case still waits for any tendon hand. Suppose HearthHand Mk1 hooks a <code>5.0 kg</code> grocery bag and walks across a room for three minutes. Holding <code>150.0 N</code> of trunk pull (<code>50.0 N</code> per finger) with steady motor current cooks the forearm drive. Worse, suppose an emergency stop triggers <strong>Safe Torque Off (STO)</strong>—the safety circuit cutting drive power to the motor coils. A purely backdrivable tendon instantly goes limp and drops glass jars onto someone’s foot.</p>
+<p>You fix power-off carry cleanly inside the forearm drive. HearthHand Mk1’s shoulder (<code>QDD-S10</code>) and elbow (<code>QDD-E08</code>) stay low-ratio and backdrivable so arm bumps stay soft. Inside the forearm, the grip motor pairs with a small <strong>spring-applied power-off brake</strong> (or a self-locking screw without force sensing). Once the fingers hit target tension, the brake locks and motor power drops to <code>0 W</code>. That means zero holding heat, zero battery drain, and zero drops on STO.<sup class="fn-ref" id="fnref-ch08-clever-fingers-without-heavy-wrists-8"><a href="#fn-ch08-clever-fingers-without-heavy-wrists-8" role="doc-noteref">8</a></sup></p>
+<p>That power-off lock triggers a strict safety wall under ISO 10218-2:2025 (absorbing ISO/TS 15066 Table A.2 limits) <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. If a person’s hand slips between closing fingers when power fails, the hand can’t recoil. Because a locked pinch traps tissue, ISO 10218-2:2025 forbids the <code>2×</code> brief-impact (<code>280 N</code>) allowance. Compliance also enforces the <strong>pass-both rule</strong>: stay under <em>both</em> total steady force and localized peak pressure <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<p>Crucially, foreseeable or intentional contact with the <strong>skull, forehead, face, or neck</strong> is <strong>not permissible</strong> in collaborative force-limited mode (PFL; Chapter 10). You must engineer out head-height reach via <a class="glossary-term" href="glossary.html#term-workspace" data-term="Workspace" data-def="The three-dimensional volume of points that a robot&#x27;s end-effector can physically reach given its link lengths and joint limits.">workspace</a> limits or safeguarding—never treat <code>130 N</code> as an allowable head-contact budget:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Body Region (ISO 10218-2:2025 / ISO/TS 15066 Table A.2)</th>
+<th scope="col" style="text-align: left;">Force Limit</th>
+<th scope="col" style="text-align: left;">Peak Pressure Limit</th>
+<th scope="col" style="text-align: left;">Design Implication</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Back of hand (non-dominant / dominant)</td>
+<td style="text-align: left;"><code>140 N</code></td>
+<td style="text-align: left;"><code>190 N/cm²</code> / <code>200 N/cm²</code></td>
+<td style="text-align: left;">Design to stricter <code>190 N/cm²</code> worst case</td>
+</tr>
+<tr>
+<td style="text-align: left;">Chest / sternum</td>
+<td style="text-align: left;"><code>140 N</code></td>
+<td style="text-align: left;"><code>120 N/cm²</code></td>
+<td style="text-align: left;">Soft, wide pads spread accidental bumps</td>
+</tr>
+<tr>
+<td style="text-align: left;">Skull / forehead</td>
+<td style="text-align: left;"><code>130 N</code> (ref.)</td>
+<td style="text-align: left;"><code>130 N/cm²</code> mid-forehead (<code>110 N/cm²</code> temple)</td>
+<td style="text-align: left;"><strong>Not permissible in PFL</strong> (zero <code>2×</code> allowance; prevent head reach)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Face</td>
+<td style="text-align: left;"><code>65 N</code> (ref.)</td>
+<td style="text-align: left;"><code>110 N/cm²</code> (masticatory muscle)</td>
+<td style="text-align: left;"><strong>Not permissible in PFL</strong> (half the skull cap; engineer out)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Neck</td>
+<td style="text-align: left;"><code>150 N</code> (ref.)</td>
+<td style="text-align: left;"><code>140 N/cm²</code> (neck muscle; front throat prohibited)</td>
+<td style="text-align: left;"><strong>Not permissible in PFL</strong> (prevent neck/throat contact completely)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep internal cable pull separate from external skin pinch. HearthHand Mk1’s <code>150.0 N</code> trunk cable splits across three fingers and tapered pulleys into far smaller external forces. Across our valid <code>50–95 mm</code> palm-seating sweep, summed per-finger contact force stays within <code>16.0–29.0 N</code> (<code>15.5–29.0 N</code> through <code>100 mm</code>). Even with a <code>2×</code> thumb pulley, summed thumb force stays near <code>32–58 N</code>—well under <code>140 N</code>. Still, a short pinch right near a knuckle can amplify force fast.</p>
+<p>Safe kitchen hands therefore build in three physical guards. Put a thumb-operated quick-release latch on the forearm shell so anyone can free a trapped hand without power. Cap worst-case external clamping well below <code>140 N</code> at every knuckle lever arm, and use wide, soft, rounded pads to keep peak pressure low.</p>
+<p>Remember that our Python scripts are whiteboard sizing models, not a safety certificate. Before any arm works near real people, run human-tissue-mimicking (biofidelic) contact tests. Pair them with a formal ISO 12100 and ISO 10218-1/-2:2025 risk assessment led by a qualified safety engineer.</p>
+<h3 id="locking-in-hearthhand-mk1s-distal-budget">Locking In HearthHand Mk1’s Distal Budget</h3>
+<p>Now bolt our <code>0.65 kg</code> <code>QDD-W06</code> wrist and three-finger underactuated hand onto HearthHand Mk1. Its grip drive sits cleanly inside our <code>0.65 kg</code> forearm cap. Every upstream joint gains real headroom. Against the <code>1.80 kg</code> 20-DoF hand from <a class="xref" href="#sec-forearm-muscles" title="Why Nature Put Your Hand Muscles in Your Forearm">Section 8.1</a>, cutting <code>1.15 kg</code> at <code>0.70 m</code> saves <code>7.90 N·m</code> of steady shoulder torque. It also cuts bare-arm inertia nearly in half and drops <code>QDD-S10</code> winding heat by <code>35.0 °C</code>, keeping copper cool below <code>125 °C</code> <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.<sup class="fn-ref" id="fnref-ch08-clever-fingers-without-heavy-wrists-9"><a href="#fn-ch08-clever-fingers-without-heavy-wrists-9" role="doc-noteref">9</a></sup></p>
+<p>Verify that exact trade-off yourself in Python, then trace how clean wrist pulleys keep tendons from hijacking the fingers.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Audit HearthHand Mk1&#x27;s Wrist Mass and Route Clean Pulleys</div><div class="callout-body"><ol>
+<li>Compare hand mass on HearthHand Mk1 (<code>ch08_ex_wrist_mass_budget.py</code>): Open <code>companion/exercises/ch08/ch08_ex_wrist_mass_budget.py</code> and run it first to see Chapter 2’s <code>0.75 kg</code> baseline (<code>47.38 N·m</code> shoulder load, <code>95.1 °C</code> steady winding heat). Next, set <code>UNDERACTUATED_DISTAL_KG = 0.65</code> and <code>DEXTEROUS_DISTAL_KG = 1.80</code>, then verify against <code>companion/solutions/ch08/ch08_sol_wrist_mass_budget.py</code>. Bonus check: sweep the mass variable to find the maximum wrist-and-hand mass HearthHand Mk1 can hold before <code>QDD-S10</code> crosses <code>125 °C</code>.</li>
+<li>Trace downward wrist crosstalk and fix the routing: On a palm-down robot hand, a teammate routes the flexor (closing) cable <code>15 mm</code> <em>below</em> the wrist pitch pin and the extensor (opening) cable <code>15 mm</code> <em>above</em> it (<code>r_w = 15 mm</code>). Compute the cable path shift when the wrist flexes <strong>downward by <code>45°</code></strong>. Name which cable tightens (and how the finger moves) versus which cable goes slack. Then propose a routing layout—using Chapter 7’s hollow-shaft bore and bend-radius habits—that removes crosstalk across a 2-DoF wrist.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Verification &amp; Pulley Routing Check</summary><div class="hint-body"><ul>
+<li>Exercise 1 check: At <code>0.65 kg</code>, HearthHand Mk1 passes cleanly. Shoulder torque drops to <code>46.69 N·m</code> (<code>+7.43 N·m</code> margin), elbow drops to <code>20.52 N·m</code>, bare inertia falls to <code>0.6323 kg·m²</code>, and <code>QDD-S10</code> settles at <code>92.5 °C</code> (<code>+32.5 °C</code> under <code>125 °C</code>, <code>59.2 W</code> hot loss). At <code>1.80 kg</code>, it fails: shoulder torque hits <code>54.59 N·m</code> (<code>-0.47 N·m</code> deficit), elbow hits <code>24.46 N·m</code>, bare inertia jumps to <code>1.1958 kg·m²</code>, and <code>QDD-S10</code> overheats to <code>127.5 °C</code> (<code>-2.5 °C</code> past <code>125 °C</code>, <code>89.7 W</code> hot loss)—matching <code>ch08_sol_wrist_mass_budget.py</code>. Bonus check: <code>QDD-S10</code> hits <code>125 °C</code> right at <code>1.73 kg</code> (<code>54.11 N·m</code>, <code>124.9 °C</code>; <code>1.732 kg</code> crosses <code>125.0 °C</code>).</li>
+<li>Exercise 2 check: Flexing a palm-down wrist downward by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta \theta = 45^\circ"><mrow><mi>Δ</mi><mi>θ</mi><mo>=</mo><msup><mn>45</mn><mi>circ</mi></msup></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pi / 4 \approx 0.785\text{ rad}"><mrow><mi>π</mi><mo>/</mo><mn>4</mn><mo>≈</mo><mn>0.785</mn><mtext> rad</mtext></mrow></math>) shifts cable path length by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta L = r_w \cdot \Delta \theta = 15 \times 0.785 \approx 11.78\text{ mm}"><mrow><mi>Δ</mi><mi>L</mi><mo>=</mo><msub><mi>r</mi><mi>w</mi></msub><mo>·</mo><mi>Δ</mi><mi>θ</mi><mo>=</mo><mn>15</mn><mo>×</mo><mn>0.785</mn><mo>≈</mo><mn>11.78</mn><mtext> mm</mtext></mrow></math>. Now the <strong>top extensor (opening) cable</strong> sits on the outside of the bend and tightens by <code>11.78 mm</code>. If the finger moves freely, that pull pries it open while the bottom flexor pays out along the knuckle pulley (coupled wrist-to-finger tenodesis motion). Once the finger hits its open hard stop (or is blocked), the top extensor spikes in tension while the <strong>bottom flexor (closing) cable</strong> on the inside dumps up to <code>11.78 mm</code> of slack and risks derailing. Fix: a single pin-centered idler still has <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\text{idler}} &gt; 0"><mrow><msub><mi>r</mi><mtext>idler</mtext></msub><mo>&gt;</mo><mn>0</mn></mrow></math> (producing clean linear coupling <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta L = \pm r_{\text{idler}} \cdot \Delta \theta"><mrow><mi>Δ</mi><mi>L</mi><mo>=</mo><mo>±</mo><msub><mi>r</mi><mtext>idler</mtext></msub><mo>·</mo><mi>Δ</mi><mi>θ</mi></mrow></math> that needs a differential or coupled motor compensation). True mechanical zero crosstalk (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\perp} = 0"><mrow><msub><mi>r</mi><mi>perp</mi></msub><mo>=</mo><mn>0</mn></mrow></math>) routes tendons along the hollow pitch/yaw pin axis via right-angle turn pulleys, passes a central Bowden sheath through a gimbal center, or adds a moving-idler compensator—plus a coaxial hollow-shaft bore with a rotary swivel specifically for wrist roll (echoing Chapter 7). Honor bend ratios (<code>D/d &gt;= 24:1</code> steel at <code>&lt;= 10–20%</code> MBL; <code>&gt;= 15:1</code> braids/micro-cables) and light pretension springs so cables stay seated.</li>
+</ul></div></details>
+
+<p>HearthHand Mk1’s upper arm, elbow, hollow forearm, and <code>0.65 kg</code> underactuated hand now lift a <code>5.0 kg</code> grocery bag cleanly within structural and thermal limits. Carrying that bag across a real room shifts the mechanical battle below the waist. Next, whole-body balance, footstep impacts, and battery mass decide whether a humanoid can walk at all.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch08-clever-fingers-without-heavy-wrists-1" role="doc-footnote">Flexible guide tubes (Bowden sheaths, like bike brake lines) pass tendons through a gimbal center with $r_{\perp} = 0$. Their tax is <strong>Capstan friction</strong>—the rope-around-a-dock-post effect. With bend angle $\theta$ in radians and wall friction $\mu$, pulling loses force as $T_{\text{out}} = T_{\text{in}} \cdot e^{-\mu \theta}$. Backdriving flips the sign ($T_{\text{backdrive}} = T_{\text{motor}} \cdot e^{+\mu \theta}$), making passive yield feel sticky. <a class="fn-back" href="#fnref-ch08-clever-fingers-without-heavy-wrists-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-clever-fingers-without-heavy-wrists-2" role="doc-footnote">Cable choice always trades off wear. Braided UHMWPE bends around <code>6 mm</code> pulleys cleanly, yet creeps under load and softens in heat. Standard <code>7×19</code> stainless wire resists creep, yet needs <code>D/d &gt;= 24:1–30:1+</code> pulleys and low tension (<code>&lt;= 10–20%</code> MBL). Compact fingertips therefore favor UHMWPE (with spring take-up) or fine tungsten micro-cable. <a class="fn-back" href="#fnref-ch08-clever-fingers-without-heavy-wrists-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-clever-fingers-without-heavy-wrists-3" role="doc-footnote">UC Berkeley’s September 2026 QUAD Hand (<code>arXiv:2609.27240</code>, Davis, Kidder, &amp; Stuart) is a four-finger (11-DoF, 8-DoA—eight degrees of actuation) asymmetric hybrid hand. It pairs individually QDD-actuated thumb and index (radial) fingers for precision. An underactuated, compliantly coupled middle-and-ring (ulnar) linkage handles power wraps—with no pinky finger. <a class="fn-back" href="#fnref-ch08-clever-fingers-without-heavy-wrists-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-clever-fingers-without-heavy-wrists-4" role="doc-footnote">Solving $J^T f = \tau$—where $J^T$ is the lever-arm matrix (Jacobian transpose)—assumes all three bones press on the object. A negative $f_2$ flags immediate middle-link lift-off. Finding exact post-liftoff forces requires a one-way (unilateral) active-set solver. <a class="fn-back" href="#fnref-ch08-clever-fingers-without-heavy-wrists-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-clever-fingers-without-heavy-wrists-5" role="doc-footnote">Three limits sit behind this clean script. First, <code>R_TAPER = [15.0, 8.5, 3.0] mm</code> is an <em>effective kinematic radius</em>. A literal <code>30 mm</code> base pulley hits the cylinder (<code>7.0 mm</code> gap at <code>50 mm</code>; <code>3.85 mm</code> at <code>100 mm</code>), so hands scale radii down. Second, zero-thickness links ignore bone and pad thickness, which shifts <code>a_i</code> and the <code>~96 mm</code> limit slightly. Third, silicone friction extends seating past <code>96 mm</code>, while Capstan pulley drag cuts tip pull. <a class="fn-back" href="#fnref-ch08-clever-fingers-without-heavy-wrists-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-clever-fingers-without-heavy-wrists-6" role="doc-footnote">Three <code>120°</code> fingers balance equal <code>1:1:1</code> pulls on round bottles, yet fit flat bag handles poorly. With the <code>1:1:1</code> bar plus <code>2×</code> thumb pulley, summed external thumb contact force rises to <code>~32–58 N</code>—still well below <code>140 N</code>. <a class="fn-back" href="#fnref-ch08-clever-fingers-without-heavy-wrists-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-clever-fingers-without-heavy-wrists-7" role="doc-footnote">Good kitchen hands pair enveloping finger curves with soft, textured silicone pads (<code>Shore 30A–40A</code>, roughly as soft as a pencil eraser). Soft rubber widens the contact patch, hugs bumpy ridges, and lowers peak contact pressure if the hand bumps a person. <a class="fn-back" href="#fnref-ch08-clever-fingers-without-heavy-wrists-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-clever-fingers-without-heavy-wrists-8" role="doc-footnote">Why pick a spring-applied brake over a self-locking lead screw? A self-locking screw stays below <code>50%</code> efficiency, losing over half its closing power to drag. That multiplies closing torque and input power by <code>2.5</code> to <code>4×</code>. Because copper heat scales with torque squared ($I^2 R$), heat jumps roughly <code>6</code> to <code>16×</code>! Worse, thread drag hides tendon force unless you add a load cell or spring-and-encoder. <a class="fn-back" href="#fnref-ch08-clever-fingers-without-heavy-wrists-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-clever-fingers-without-heavy-wrists-9" role="doc-footnote">Matching Chapter 2, <code>ch08_ex_wrist_mass_budget.py</code> models both links as point masses at their midpoints ($m \cdot r_{\text{cm}}^2$). Adding each link’s $\frac{1}{12} m L^2$ slender-rod inertia adds only <code>~0.016 kg·m²</code> without changing any verdict. Its thermal check also uses the conservative lifting-mode torque bound ($\tau_{\text{sh}} / (N \cdot \eta)$). In a purely static hold, gearbox friction actually helps resist gravity. <a class="fn-back" href="#fnref-ch08-clever-fingers-without-heavy-wrists-9" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch07.html">&larr; Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a><a href="ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

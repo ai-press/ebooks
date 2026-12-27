@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html" class="active">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~29 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch01"><div class="part-divider-card"><div class="part-divider-kicker">Part 1</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Foundations: Anatomy, Forces, and the Heat Wall</div><p style="margin:0;color:var(--muted);">Establish plain-language physical intuition for robot anatomy, lever-arm statics, distal mass penalties, and electric motor thermal limits while building HearthHand Mk1&#x27;s reach and torque budget.</p></div>
+<div class="chapter-kicker">Part 1 · Chapter 1<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="the-skeleton-beneath-the-skin-links-joints-and-honest-kinematics">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</h1>
+<div class="chapter-meta">Estimated reading time: ~29 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Tell links, joints, independent motion axes, and reachable zones apart in real industrial and humanoid arms.</li>
+<li>Judge why open-chain arms maximize reach while closed-loop linkages trade reach for stiffness and lighter moving limbs.</li>
+<li>Plot our running project, the <strong>HearthHand Mk1</strong> home-helper arm, in Python to see how joint stops carve out its real kitchen reach.</li>
+</ul></div></aside>
+
+<p>Walk onto an auto factory floor in 2025. Take a typical car body shop, for example: bolted orange welding arms stitch steel doors nonstop. Worldwide, factories installed 603,307 industrial robots that year across arms, pickers, and gantries. In that same year, across 174 companies building walking machines, buyers bought roughly 7,000 full-size humanoids.</p>
+<p>Read those two numbers side by side. Factories installed eighty-six industrial robots for every single human-shaped robot.</p>
+<p>That lopsided ratio exposes a hard truth that slick demo videos love to hide: a robot’s mind is capped by its body. Before any vision model or control loop runs a line of code, the metal skeleton and joints already set the ceiling. They decide what the machine can lift, how fast it heats up, and whether it’s safe near people.</p>
+<p>Why do most real factory robots look nothing like us? And how many moving joints does our <strong>HearthHand Mk1</strong> arm need to lift a 5 kg grocery bag onto a kitchen counter?</p>
+<h2 id="sec-shape-follows-physics">1.1 Eighty-Six Arms for Every Humanoid: Why Shape Follows Physics</h2>
+<p>If kitchens, stairs, and factory aisles were built for human bodies, why did buyers pick eighty-six industrial robots for every humanoid in 2025?</p>
+<p>Skip the hype and read the shipment ledger. In September 2026, the International Federation of Robotics published its <em>World Robotics 2026</em> report covering 2025 sales. Industrial robot installations topped 600,000 in one year for the first time, hitting 603,307 units. That surge pushed the world’s working fleet past 5 million machines, reaching nearly 5.08 million.<sup class="fn-ref" id="fnref-ch01-the-skeleton-beneath-the-skin-links-1"><a href="#fn-ch01-the-skeleton-beneath-the-skin-links-1" role="doc-noteref">1</a></sup></p>
+<p>In its first-ever tally for full-size humanoids taller than 140 cm, the same report counted about 7,000 units sold worldwide. Those machines came from 174 makers, more than half based in China. Most of them didn’t take over factory shifts. Automakers and labs bought them for pilot runs and training data.</p>
+<p>Rounded arms marketed as “cobots” told a plain story, too. Buyers installed roughly 66,000 of them in 2025. That was 11% of the industrial market, growing at 7%—slower than the overall pace.</p>
+<p>Standards caught up in February 2025 when ISO 10218-1/-2:2025 retired the loose label “collaborative robot” <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Calling a rounded arm safe on its own is an outdated habit. Under the 2025 rules, safety belongs to the full task: the gripper, payload edges, speed, and pinch points <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<h3 id="why-extra-joints-tax-every-arm">Why Extra Joints Tax Every Arm</h3>
+<p>To see why bolted arms still beat humanoids in factories, compare a <strong>Swiss Army knife with 35 folding hinges versus a forged chef’s knife</strong>. Both can slice a tomato. The pocket knife packs scissors, tweezers, and a corkscrew into one handle. Yet no line cook preps dinner for eight hours with a 35-hinge gadget.</p>
+<p>Each tiny hinge adds a hair of wobble, traps grit, and wastes wrist force in flex. A forged blade puts solid steel straight from your knuckles to the board.</p>
+<p>Robots pay an even steeper tax for extra pivots. Each independent direction a part can turn or slide is one <strong><a class="glossary-term" href="glossary.html#term-degree-of-freedom" data-term="Degree of freedom" data-def="An independent direction of motion—rotation or translation—that a robot mechanism can move along or around.">degree of freedom</a></strong> (or <strong>DoF</strong>). A bedroom door has one degree of freedom because it swings around one pin. A ceiling crane that moves left-right, forward-back, and up-down has three.</p>
+<p>Each degree of freedom you add demands a full stack of metal and wires. You need a motor, a gearbox (reducer), bearings, a sensor, power leads, and a machined housing. Across commercial humanoids, body actuators (motorized joint units) typically eat 50% to 55% of parts cost, while dexterous hands add nearly another sixth—shares that shift sharply with hand joint count and factory volume.<sup class="fn-ref" id="fnref-ch01-the-skeleton-beneath-the-skin-links-1"><a href="#fn-ch01-the-skeleton-beneath-the-skin-links-1" role="doc-noteref">1</a></sup></p>
+<p>Cost is only the first hit. Physics charges rent on every joint you keep. One extra motor adds weight that every joint closer to the torso has to haul against gravity. Tiny play at each bolted seam stacks up from shoulder to hand, making the tip wander. Worse, copper wire bundles bend at each pivot until strands stiffen and snap inside the limb.</p>
+<p>Flashy spec sheets often mask these limits. A 2025 hardware study, <em>Human-Level Actuation for Humanoids</em>, exposed why brochure peak torque (brief maximum twisting force) and free-speed ratings are an outdated trap <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Pack dozens of small joints into slim arms, and copper coils heat up fast under steady loads. Real sustained output drops far below launch-slide peaks <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>Subtractive Mechanical Design</div><div class="callout-body"><p>More degrees of freedom and bigger motors usually make a robot worse, not better. Each joint you keep must earn its weight, wiring, cost, and play. Good hardware builders work like sculptors. Start from the physical job, then cut out every pivot and gram of outer-limb weight you don’t truly need. Add joints only when the room leaves no simpler path.</p></div></aside>
+
+<p>That subtractive rule explains why three distinct robot shapes share the floor in 2026. No single body style wins every job.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Form factor</th>
+<th scope="col" style="text-align: left;">Typical moving joints (DoF)</th>
+<th scope="col" style="text-align: left;">Load path and payload efficiency</th>
+<th scope="col" style="text-align: left;">Main mechanical trade-off</th>
+<th scope="col" style="text-align: left;">2025 global deployment scale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Industrial arms &amp; fixed stations</td>
+<td style="text-align: left;">4–6 (arm or gantry only)</td>
+<td style="text-align: left;">High: bolted floor base absorbs tipping loads</td>
+<td style="text-align: left;">Zero floor mobility; needs a set workcell</td>
+<td style="text-align: left;">603,307 total industrial (6-DoF arms, ~66,000 cobots, flat-plane assembly arms, overhead pickers, and sliding gantries)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Wheeled dual-arm robot</td>
+<td style="text-align: left;">Two 6-DoF arms + lift and wheels</td>
+<td style="text-align: left;">Medium: heavy wheeled base acts as counterweight</td>
+<td style="text-align: left;">Needs flat floors; can’t climb stairs</td>
+<td style="text-align: left;">Emerging warehouse and lab pilots</td>
+</tr>
+<tr>
+<td style="text-align: left;">Full-size bipedal humanoid (&gt;140 cm)</td>
+<td style="text-align: left;">28–56 (legs, torso, arms, hands)</td>
+<td style="text-align: left;">Low: must haul legs, torso joints, and battery</td>
+<td style="text-align: left;">High actuator cost; tight heat limits</td>
+<td style="text-align: left;">~7,000 units across 174 makers (mostly pilots)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice how cleanly physics splits those rows. A fixed 6-DoF arm wins whenever parts arrive at a set station, like car welding, mill tending, or box stacking. Concrete anchors the base. The arm spends zero power balancing and hauls zero leg hardware.</p>
+<p>A wheeled dual-arm robot owns the middle ground in smooth hallways, labs, and modern warehouses. Rolling wheels carry the heavy battery for free. That frees the upper arms to sort mixed totes without burning power just to stand still.</p>
+<p>So when does a human shape actually earn its keep? Only in brownfield human spaces—old buildings full of stairs, tight doorways, and cluttered counters. In those rooms, remodeling the building costs more than building legs.</p>
+<p>Even there, 2025–2026 commercial humanoids still trim waste inside their frames. They skip blind mimicry of human muscle layout. Instead, they mix compact rotary drives in upper bodies with high-thrust linear or lean rotary drives in legs <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>That lesson hits <strong>HearthHand Mk1</strong> right away. Before we pick a motor or tube for a 5 kg grocery bag, we won’t guess a joint count from sci-fi films. Honest design starts by counting the minimum joints the job needs and mapping what they reach.</p>
+<h2 id="sec-counting-hinges">1.2 Counting Hinges: Links, Joints, and the Reachable Bubble</h2>
+<p>How many independent hinges does a mechanical arm actually need to put a grocery bag onto a kitchen counter?</p>
+<p>Run a quick test with your own body right now. Pick up a heavy tote bag from the floor and set it on a counter in front of you. Watch what moves—and what barely shifts. Your shoulder swings forward, your elbow bends, and your wrist tilts just enough to keep the handles up. Most joints in your arm and hand just go along for the ride.</p>
+<p>To turn that feel into steel, break any robot arm into two simple parts: <strong>links</strong> and <strong>joints</strong>. A link is a stiff structural bone, like an aluminum tube, that holds two joints a set distance apart without sagging. A joint is the moving pin or slide that connects two links.</p>
+<p>Almost every real robot relies on just two joint types. A <strong>revolute joint</strong> turns around one axis like a door hinge or your elbow, sweeping an angle in degrees. A <strong>prismatic joint</strong> slides straight in and out like a kitchen drawer or a forklift mast, changing length in meters.</p>
+<p>Humanoid arms favor revolute joints because rotary bearings pack tight inside slim limbs. Warehouse lifters and gantries love prismatic rails for raw straight-line stiffness.</p>
+<p>Now count the seven degrees of freedom in your own arm. Your shoulder packs three intersecting turns in one ball-and-socket: pitch (up and down), yaw (side to side), and roll (twisting the upper arm). Your elbow and forearm supply two more: one hinge fold at the elbow plus one forearm twist (turning a doorknob, where your two forearm bones roll over each other). Finally, your wrist adds two turns: nodding up-down and waving side-to-side. That’s seven degrees of freedom total.<sup class="fn-ref" id="fnref-ch01-the-skeleton-beneath-the-skin-links-2"><a href="#fn-ch01-the-skeleton-beneath-the-skin-links-2" role="doc-noteref">2</a></sup></p>
+<h3 id="from-human-arms-to-task-minimums">From Human Arms to Task Minimums</h3>
+<p>New builders often fall into a tempting first draft. They copy all seven human joints onto <strong>HearthHand Mk1</strong>, plus a multi-jointed hand, hoping to mimic any move. On paper, that sounds safe. On the bench, it backfires fast.</p>
+<p>Each extra motor you bolt onto the wrist sits at the far end of the arm. Its weight punishes the shoulder most of all. Packing three wrist motors in a row also crowds the bearings and bends power wires through sharp turns. That extra tip weight cuts the bag load the arm can lift. When researchers built a humanoid kinematic DoF atlas in 2025, they warned against treating raw joint count like a high score <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Idle joints steal mass, money, and heat margin from the joints doing real work <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Flip the process and count up from the job. Suppose HearthHand Mk1 only moves a bag hook inside one vertical slice—from a low grocery crate up onto a counter ahead. That flat slice has two coordinates: forward reach (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math>) and height (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z"><mrow><mi>z</mi></mrow></math>). Two revolute joints—shoulder pitch and elbow pitch—give two degrees of freedom, enough to hit every reachable (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z"><mrow><mi>z</mi></mrow></math>) point in that slice. (Reaching all the way to a floor mat adds a torso lift or squat, as we’ll verify in <a class="xref" href="#sec-kitchen-reach-python" title="Mapping HearthHand Mk1&#x27;s Kitchen Reach in Python">Section 1.4</a>.)</p>
+<p>Add a third joint, like a waist twist or shoulder sweep, and the hook reaches any (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="y"><mrow><mi>y</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z"><mrow><mi>z</mi></mrow></math>) spot across a 3D counter. Still, three joints only set the <em>position</em> of the hook; they don’t aim the <em>angle</em> of the palm. To pour a kettle, slide a flat tray, or twist a lid, you add three orientation turns—roll, pitch, and yaw—bringing a general arm to six degrees of freedom.</p>
+<p>What does a seventh arm joint buy you? That extra pivot is <strong>kinematic redundancy</strong>. It gives one joint beyond the six needed to place and aim a tool in 3D space.</p>
+<p>Put your palm flat on a desk. You can still raise and drop your elbow while your hand stays glued in place. That extra elbow swing helps a 7-DoF arm dodge a cabinet edge while keeping a mug flat. It’s a real win in tight clutter, and dead weight on an open table.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Minimum Hinges in the Kitchen</div><div class="callout-body"><p>Before you check the worked answers below, count the minimum degrees of freedom for each kitchen task. Also flag one redundant joint that adds mass without helping:</p>
+<ol>
+<li>Lifting a grocery bag from a low crate straight up onto a counter ahead, hanging freely from a simple hook.</li>
+<li>Sliding a rectangular baking tray level (zero tilt) and square into any shelf of a wide pantry cabinet ahead.</li>
+<li>Opening a hinged microwave door that swings along a fixed circular arc.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><ol>
+<li><strong>2 DoF (shoulder pitch + elbow pitch).</strong> Because gravity keeps the bag hanging straight down from a passive hook, a powered wrist twist adds tip weight for zero gain.</li>
+<li><strong>3 to 6 DoF depending on arm layout (up to 6 task constraints: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="y"><mrow><mi>y</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z"><mrow><mi>z</mi></mrow></math>, roll = 0, pitch = 0, yaw = 0).</strong> With a Cartesian gantry (3 sliding rails), you need only 3 DoF because rigid rails hold the tray level and square passively. By contrast, a vertical-waist arm needs 5 DoF (waist swivel, shoulder/elbow pitch, wrist pitch to stay level, and wrist yaw to stay square across a wide shelf). Meanwhile, a humanoid-style shoulder (pitch + side sweep) tilts the forearm when reaching sideways, so it needs all 6 DoF (adding wrist roll). Adding a 7th elbow-swivel joint is redundant unless obstacles block the doorway.</li>
+<li><strong>1 DoF along the door’s arc (or 2–3 DoF if the base isn’t lined up with the pin).</strong> Once the hand grips the handle, the door only moves on one circle. Extra stiff wrist motors will fight the door hinge unless they yield.</li>
+</ol></div></details>
+
+<h3 id="where-ideal-circles-meet-real-metal">Where Ideal Circles Meet Real Metal</h3>
+<p>Counting joints only tells half the story. You also have to map where those joints can take the hand. In robotics, the <strong><a class="glossary-term" href="glossary.html#term-workspace" data-term="Workspace" data-def="The three-dimensional volume of points that a robot&#x27;s end-effector can physically reach given its link lengths and joint limits.">workspace</a></strong> is the full physical volume a robot’s hand can reach, given its link lengths and joint stops.</p>
+<p>On a whiteboard, a two-link planar arm looks wildly generous. Pair a 0.35 m upper arm with a 0.35 m forearm, and compass math draws a full 0.70 m disk around the shoulder. Real metal never gets that whole circle.</p>
+<p>Three hard walls carve big bites out of that ideal disk. First come <strong>joint hard stops</strong>. Your elbow folds roughly 140° inward, yet locks dead at 0° straight; it can’t bend backward without snapping. Robot joints hit machined stop blocks and cable twist limits the same way.</p>
+<p>Second comes <strong>self-collision</strong>. The forearm can’t pass through the chest, battery pack, or shoulder frame. That slices off a wide wedge behind and under the shoulder.</p>
+<p>Third comes the gap between merely touching a spot and aiming a tool freely there. Your fingertips can reach the back of a high shelf in only one stretched angle, while closer to your chest you can still tilt a mug or turn a jar lid in many directions. Engineers call the entire volume the hand can reach in at least one orientation the <em>reachable workspace</em>. The smaller inner subset where the hand can still achieve a full range of orientations—distinct from lifting strength—is the <em>dexterous workspace</em>.</p>
+<p>Right along that outer rim sits a nasty trap that surprises software engineers. Stretch your right arm dead straight ahead. You’ve hit two limits at once. First, you can’t reach past your arm’s length—that’s the outer workspace edge. Second, try pulling your knuckles straight back toward your chest at a steady speed. At 0° straight, your elbow has zero pull along the arm line, so even a slow inward move demands a sudden spike in elbow bend speed.</p>
+<aside class="callout callout-key-term" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h4.2l6.1 6.1a1.4 1.4 0 0 1 0 2l-3.7 3.7a1.4 1.4 0 0 1-2 0L2 7.7V3.5zm3.2 1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z" fill="currentColor"/></svg>Kinematic Singularity</div><div class="callout-body"><p>A pose where the arm’s links or joint axes line up so two or more joints push the hand along the same direction, costing the arm one or more directions of motion. On a 2-link planar arm, the links themselves align at 0° (straight) or 180° (folded). On 6-DoF and 7-DoF spatial arms, joint axes can also align internally—such as wrist gimbal lock (where two wrist axes line up into one) or an overhead shoulder alignment—right inside the workspace.</p></div></aside>
+
+<p>Suppose a script tells the hand to glide in a straight line near a singularity. The math demands huge motor speeds just to nudge the hand a few millimeters. Real arm controllers don’t blindly slam into hard stops—they apply velocity clamping or damped least-squares smoothing to slow the arm down.<sup class="fn-ref" id="fnref-ch01-the-skeleton-beneath-the-skin-links-3"><a href="#fn-ch01-the-skeleton-beneath-the-skin-links-3" role="doc-noteref">3</a></sup></p>
+<p>Even with smart smoothing, no AI model or control loop can restore a lost direction of motion or crisp straight-line tracking. Smart builders add geometric margin so heavy lifts stay comfortably away from both outer cliffs and interior lockups. Even after pruning joints and avoiding singularities, one big layout choice remains: where the heavy motors bolt onto the skeleton.</p>
+<h2 id="sec-chains-vs-tripods">1.3 Chains Versus Tripods: Serial Arms and Parallel Linkages</h2>
+<p>Why do high-speed packaging robots mount their motors on the ceiling while humanoid arms bolt actuators straight along the limb?</p>
+<p>Watch a commercial bakery line pack cookies into trays. Overhead hangs a spider-like <strong>delta robot</strong>. Three bulky motors sit bolted to a steel ceiling plate and never move an inch. Only three slim carbon-fiber arms and thin pushrods zip below, snatching pastries off a fast belt faster than your eye can track.</p>
+<p>Now watch a humanoid arm reach into a dishwasher or lift a grocery bag off a car seat. Its motors don’t hang from the ceiling. They ride right inside the moving shoulder, elbow, and wrist. Both machines move loads in 3D space, yet they solve reach and weight in opposite ways.</p>
+<p>Those two layouts form the two classic skeletons of robotics: open chains and closed loops. A <strong><a class="glossary-term" href="glossary.html#term-serial-mechanism" data-term="Serial mechanism" data-def="An open-chain robot linkage where joints and links connect end-to-end like a human arm, so each upstream joint carries the weight of every downstream joint.">serial mechanism</a></strong> connects links end-to-end in one open chain, like your arm. Each upstream joint must carry every downstream motor. A <strong><a class="glossary-term" href="glossary.html#term-parallel-mechanism" data-term="Parallel mechanism" data-def="A closed-loop linkage where multiple actuators share load paths to move a single platform, trading workspace size for higher stiffness and lower moving mass.">parallel mechanism</a></strong> links a moving platform to a fixed base through closed loops, letting frame-mounted motors share the load.</p>
+<p>Trace the physical load paths in <a class="xref" href="#fig-serial-vs-parallel" title="Serial open chains stack motor weight onto upstream joints, whereas parallel closed loops anchor heavy motors to the frame and split loads across light pushrods.">Figure 1.1</a> to see why those two skeletons behave so differently on the shop floor.</p>
+<figure class="diagram-figure" id="fig-serial-vs-parallel"><img src="../assets/diagrams/fig-ch01-the-skeleton-beneath-the-skin-links-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch01-the-skeleton-beneath-the-skin-links-01.svg" data-dark-src="../assets/diagrams/fig-ch01-the-skeleton-beneath-the-skin-links-01-dark.svg" alt="Flowchart comparing a serial open-chain arm where the base shoulder motor carries the elbow motor and 5 kg payload against a parallel closed-loop mechanism where frame-mounted motors drive twin light pushrods to a shared platform carrying only the 5 kg payload." /><figcaption>Figure 1.1: Serial open chains stack motor weight onto upstream joints, whereas parallel closed loops anchor heavy motors to the frame and split loads across light pushrods.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart comparing a serial open-chain arm where the base shoulder motor carries the elbow motor and 5 kg payload against a parallel closed-loop mechanism where frame-mounted motors drive twin light pushrods to a shared platform carrying only the 5 kg payload.</p></details></figure>
+
+<p>In a serial chain, each link acts like a diving board bolted onto another diving board. Suppose a builder tries a naive tough-arm draft: bolt a beefy motor at the wrist so the hand feels strong. That heavy wrist forces a bigger elbow motor to lift it. The bigger elbow then forces an even heavier shoulder motor and thicker tubes. Weight snowballs backward down the arm.</p>
+<p>Bending errors stack up the same way. Even a hairline sag at the shoulder bearing tilts the upper arm and swings the hand far off target. Any mechanical play in each joint adds straight onto the tip error.</p>
+<p>A parallel linkage flips that script. Because the heavy motors bolt straight to the fixed frame, the moving rods carry almost no dead motor weight. Better yet, closed triangles of rods turn bending loads into pure push and pull. That’s the same trick that lets a light steel truss bridge hold up a train. Multiple paths share the load, keeping the platform stiff and fast.</p>
+<p>So why don’t we build every robot as a parallel tripod? Try poking a ceiling delta robot inside a kitchen pantry or the back seat of a car. Its web of outer rods slams straight into walls, doors, and shelves. Parallel linkages pay for their speed with a shallow, cramped workspace tucked right under their frame.</p>
+<p>Closed loops bring nasty factory flaws, too. When redundant closed loops—like twin parallel rods or misaligned hinge pins—share slightly mismatched lengths, cutting errors don’t just add loose wiggle. They can jam the loop into a tight bind that wears bearings out early.<sup class="fn-ref" id="fnref-ch01-the-skeleton-beneath-the-skin-links-4"><a href="#fn-ch01-the-skeleton-beneath-the-skin-links-4" role="doc-noteref">4</a></sup> Parallel platforms also have their own singularities. If opposing rods line up nearly flat, the platform loses stiffness and rattles sideways.</p>
+<h3 id="hybrid-pushrods-in-real-humanoids">Hybrid Pushrods in Real Humanoids</h3>
+<p>Real robot architects don’t treat serial and parallel as rival camps. Instead, 2025–2026 humanoids blend both into <strong>hybrid architectures</strong>. They pair a serial main skeleton for deep reach with local parallel pushrods where outer weight hurts most <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Look at the ankle of almost any modern humanoid. A naive serial ankle bolts two heavy rotary motors right inside the foot—one for pitch, one for roll. That sticks heavy steel at the far end of the leg, turning every stride into a heavy boot slam.</p>
+<p>The hybrid fix is much cleaner. Engineers bolt both ankle motors higher up on the shin, right under the knee. Two thin pushrods run down to ball joints on the heel, behind the ankle pivot.</p>
+<p>Pull both rods upward together and the toe points down—just like your Achilles tendon. Push both downward and the toe lifts up. Push one while pulling the other, and the ankle rolls sideways. The foot stays slim and light while two shin motors share the load <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Still, pushrods have clear trade-offs. Ball-joint rod ends wear faster than sealed rotary bearings in dust and shock. The rods also block full 360-degree spins. That’s why upper arms lean on compact serial rotary drives while legs use closed-loop pushrods for high thrust <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Layout</th>
+<th scope="col" style="text-align: left;">Reachable workspace</th>
+<th scope="col" style="text-align: left;">Stiffness &amp; limb mass</th>
+<th scope="col" style="text-align: left;">Main failure mode</th>
+<th scope="col" style="text-align: left;">Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Serial open chain</td>
+<td style="text-align: left;">Large, deep, clutter-friendly</td>
+<td style="text-align: left;">Lower stiffness; base hauls outer motors</td>
+<td style="text-align: left;">Tip droop, snowballed mass, rim lockup</td>
+<td style="text-align: left;">Industrial 6-DoF arms, humanoid shoulders and elbows</td>
+</tr>
+<tr>
+<td style="text-align: left;">Parallel closed loop</td>
+<td style="text-align: left;">Compact, shallow, blocked by rods</td>
+<td style="text-align: left;">High truss stiffness; motors sit on frame</td>
+<td style="text-align: left;">Rod collisions, tight loop bind, flat lockup</td>
+<td style="text-align: left;">Delta food pickers, flight rigs, fast platforms</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hybrid (serial + parallel)</td>
+<td style="text-align: left;">Wide macro reach with local limits</td>
+<td style="text-align: left;">High at braced joints; light hands and feet</td>
+<td style="text-align: left;">Rod-end wear and linkage tuning</td>
+<td style="text-align: left;">Humanoid ankles, wrists, and linear-driven legs</td>
+</tr>
+</tbody>
+</table></div>
+<p>Now run <strong>HearthHand Mk1</strong> through that table. Our arm has to dip to a low crate, clear cabinet edges, and set a 5 kg grocery bag on a crowded counter. An external web of struts would snag on dish racks and toasters on day one.</p>
+<p>That room geometry makes the call for us. HearthHand Mk1 uses a clean two-link serial mechanism for its shoulder-and-elbow lift plane. We get a wide, clutter-friendly reach bubble that moves like a human arm over a counter. In return, we pay the serial bill: the elbow motor rides on the limb, and the shoulder hauls every gram downstream.</p>
+<p>If a serial arm forces the shoulder to haul every outer motor, how hard does gravity pull on a 5 kg bag?</p>
+<h2 id="sec-kitchen-reach-python">1.4 Mapping HearthHand Mk1’s Kitchen Reach in Python</h2>
+<p>Before we calculate how hard gravity twists that shoulder in Chapter 2, we need to map HearthHand Mk1’s honest counter reach under real joint stops.</p>
+<p>Say you walk into the lab at Cedar &amp; Gear Robotics. Lead hardware architect <strong>Kenji Sato</strong> stands beside <strong>Hannah Kowalski</strong>, a learning engineer joining the hardware team. On their whiteboard sits the brief for <strong>HearthHand Mk1</strong>: a home-helper arm that lifts a 5.0 kg grocery bag onto a kitchen counter.</p>
+<p>Nothing derails a hardware trade study faster than two engineers running mismatched spreadsheets with different link lengths. That’s why every chapter imports <code>ch01_catalog_helper.py</code> to pull one shared baseline: 0.35 m upper arm, 0.35 m forearm, 5.0 kg payload, and a 48 V power rail. It also loads 24 actuators across four drive families so every later test draws from the exact same catalog.</p>
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Baseline Geometry
+  L1 = 0.35 m, L2 = 0.35 m, reach = 0.70 m
+  Target payload = 5.0 kg, bus = 48 V
+Loaded 24 catalog actuators:
+  cycloidal: 5 entries
+  harmonic: 6 entries
+  planetary_roller_screw: 5 entries
+  qdd_planetary: 8 entries
+</code></pre></div>
+
+<p>With the numbers locked, Hannah runs a quick first check: a naive 0.70 m compass disk around the shoulder. Pure circle math promises <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pi \times (0.70\text{ m})^2 = 1.539\text{ m}^2"><mrow><mi>π</mi><mo>×</mo><mo>(</mo><mn>0.70</mn><mtext> m</mtext><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mn>1.539</mn><msup><mtext> m</mtext><mn>2</mn></msup></mrow></math> of sweeping area. On a sketchpad, reaching a counter 0.25 m to 0.60 m ahead looks easy.</p>
+<p>Kenji steps in and draws three real walls onto that disk. First, the shoulder hangs straight down at 0° and swings forward to 135°, with 20° of backward travel. Second, we leave a 10° cushion (10° to 135°) so the elbow stays off the straight-arm singularity rim. Third, the shoulder mounts sticking out 2 cm in front of the torso frame. That creates a bounded torso box (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x"><mrow><mi>x</mi></mrow></math> from -0.30 m to -0.02 m, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z"><mrow><mi>z</mi></mrow></math> from -0.55 m to +0.10 m) that neither link can slice through.</p>
+<p>Notice the vertical height geometry, too. With the shoulder standing roughly 1.15 m above the floor, a standard 0.90 m countertop sits at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z = -0.25\text{ m}"><mrow><mi>z</mi><mo>=</mo><mo>−</mo><mn>0.25</mn><mtext> m</mtext></mrow></math>. Our 0.70 m arm sweeps cleanly down to ~0.45 m above the floor (a low grocery crate or step stool). Picking a bag directly off a floor mat requires a torso lift column, waist bend, or knee squat instead of awkwardly long arms.</p>
+<p>To see what reach survives those stops, we code the 2-link arm with plain trig in <code>ch01_workspace_envelope.py</code>—no matrix math needed. Measuring shoulder angle <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta_1"><mrow><msub><mi>θ</mi><mn>1</mn></msub></mrow></math> forward from straight down and elbow bend <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta_2"><mrow><msub><mi>θ</mi><mn>2</mn></msub></mrow></math> from the upper arm returns both elbow <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(x_1, z_1)"><mrow><mo>(</mo><msub><mi>x</mi><mn>1</mn></msub><mo>,</mo><msub><mi>z</mi><mn>1</mn></msub><mo>)</mo></mrow></math> and wrist <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(x_2, z_2)"><mrow><mo>(</mo><msub><mi>x</mi><mn>2</mn></msub><mo>,</mo><msub><mi>z</mi><mn>2</mn></msub><mo>)</mo></mrow></math> coordinates.</p>
+<p><strong>Listing 1.1 — <code>ch01/ch01_workspace_envelope.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># Torso box behind shoulder mount: (xmin, xmax, zmin, zmax)</span>
+<span class="n">TORSO_BOX</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mf">0.30</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.02</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.55</span><span class="p">,</span> <span class="mf">0.10</span><span class="p">)</span>
+<span class="c1"># Counter work zone (0.35 m x 0.35 m) relative to shoulder</span>
+<span class="n">COUNTER_BOX</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.60</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.10</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fk_2link</span><span class="p">(</span>
+    <span class="n">l1</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">l2</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">t1_deg</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">t2_deg</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""2-link planar kinematics from hanging-down zero pose."""</span>
+    <span class="n">t1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="n">t1_deg</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">t2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="n">t2_deg</span><span class="p">)</span>
+    <span class="n">x1</span> <span class="o">=</span> <span class="n">l1</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">t1</span><span class="p">)</span>
+    <span class="n">z1</span> <span class="o">=</span> <span class="o">-</span><span class="n">l1</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">t1</span><span class="p">)</span>
+    <span class="n">x2</span> <span class="o">=</span> <span class="n">x1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">t1</span> <span class="o">+</span> <span class="n">t2</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">z2</span> <span class="o">=</span> <span class="n">z1</span> <span class="o">-</span> <span class="n">l2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">t1</span> <span class="o">+</span> <span class="n">t2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">x1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">z2</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Turn shoulder and elbow angles from degrees into radians for NumPy’s sine and cosine calls.</li>
+<li><span class="code-ann-badge">2</span> Add the upper-arm and forearm vectors; at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta_1 = 90°"><mrow><msub><mi>θ</mi><mn>1</mn></msub><mo>=</mo><mn>90</mn><mo>°</mo></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta_2 = 0°"><mrow><msub><mi>θ</mi><mn>2</mn></msub><mo>=</mo><mn>0</mn><mo>°</mo></mrow></math>, the wrist reaches straight ahead to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x = 0.70\text{ m}, z = 0.0\text{ m}"><mrow><mi>x</mi><mo>=</mo><mn>0.70</mn><mtext> m</mtext><mo>,</mo><mi>z</mi><mo>=</mo><mn>0.0</mn><mtext> m</mtext></mrow></math>.</li>
+</ul>
+<p>Next, <code>evaluate_workspace()</code> picks an adaptive angle grid finer than half a 5 mm cell, checks both arm segments against the bounded torso box, and separates the 10° singularity margin from mechanical joint stops. Then it counts exact coverage across our 0.35 m by 0.35 m counter zone.</p>
+<p><strong>Listing 1.2 — <code>ch01/ch01_workspace_envelope.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">evaluate_workspace</span><span class="p">(</span>
+    <span class="n">l1</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">l2</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">t1_bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mf">20.0</span><span class="p">,</span> <span class="mf">135.0</span><span class="p">),</span>
+    <span class="n">t2_bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">135.0</span><span class="p">),</span>
+    <span class="n">singularity_margin_deg</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">,</span>
+    <span class="n">grid_step_m</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.005</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compute intrinsic torso-cleared workspace and access."""</span>
+    <span class="n">reach</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">,</span> <span class="mf">1e-6</span><span class="p">)</span>
+    <span class="n">max_step</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">rad2deg</span><span class="p">(</span><span class="mf">0.5</span> <span class="o">*</span> <span class="n">grid_step_m</span> <span class="o">/</span> <span class="n">reach</span><span class="p">))</span>
+    <span class="n">n1</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">201</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">t1_bounds</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">t1_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+                              <span class="o">/</span> <span class="n">max_step</span><span class="p">))</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">margin</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">singularity_margin_deg</span><span class="p">)</span>
+    <span class="n">t2_lo</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">t2_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">t2_hi</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">t2_bounds</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">n2</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">201</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">((</span><span class="n">t2_hi</span> <span class="o">-</span> <span class="n">t2_lo</span><span class="p">)</span> <span class="o">/</span> <span class="n">max_step</span><span class="p">))</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="n">t1_vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">t1_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">t1_bounds</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">n1</span><span class="p">)</span>
+    <span class="n">t2_vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">t2_lo</span><span class="p">,</span> <span class="n">t2_hi</span><span class="p">,</span> <span class="n">n2</span><span class="p">)</span>
+    <span class="n">t1_g</span><span class="p">,</span> <span class="n">t2_g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="n">t1_vals</span><span class="p">,</span> <span class="n">t2_vals</span><span class="p">)</span>
+    <span class="n">x1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">z2</span> <span class="o">=</span> <span class="n">fk_2link</span><span class="p">(</span><span class="n">l1</span><span class="p">,</span> <span class="n">l2</span><span class="p">,</span> <span class="n">t1_g</span><span class="p">,</span> <span class="n">t2_g</span><span class="p">)</span>
+
+    <span class="n">s0</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">x1</span><span class="p">)</span>
+    <span class="n">arm_hit</span> <span class="o">=</span> <span class="n">_segment_hits_box</span><span class="p">(</span><span class="n">s0</span><span class="p">,</span> <span class="n">s0</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">TORSO_BOX</span><span class="p">)</span>  <span class="err">③</span>
+    <span class="n">fore_hit</span> <span class="o">=</span> <span class="n">_segment_hits_box</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">TORSO_BOX</span><span class="p">)</span>
+    <span class="n">torso_hit</span> <span class="o">=</span> <span class="n">arm_hit</span> <span class="o">|</span> <span class="n">fore_hit</span>
+
+    <span class="n">in_stops</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">t2_g</span> <span class="o">&gt;=</span> <span class="n">t2_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="o">&amp;</span> <span class="p">(</span><span class="n">t2_g</span> <span class="o">&lt;=</span> <span class="n">t2_bounds</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="o">&amp;</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">t2_g</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">margin</span><span class="p">)</span>
+        <span class="o">&amp;</span> <span class="p">(</span><span class="o">~</span><span class="n">torso_hit</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">near_sing</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">t2_g</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">margin</span><span class="p">)</span>
+        <span class="o">&amp;</span> <span class="p">(</span><span class="n">t2_g</span> <span class="o">&gt;=</span> <span class="nb">min</span><span class="p">(</span><span class="n">t2_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">))</span>
+        <span class="o">&amp;</span> <span class="p">(</span><span class="n">t2_g</span> <span class="o">&lt;=</span> <span class="n">t2_bounds</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="o">&amp;</span> <span class="p">(</span><span class="o">~</span><span class="n">torso_hit</span><span class="p">)</span>
+    <span class="p">)</span>
+
+    <span class="n">x_ok</span><span class="p">,</span> <span class="n">z_ok</span> <span class="o">=</span> <span class="n">x2</span><span class="p">[</span><span class="n">in_stops</span><span class="p">],</span> <span class="n">z2</span><span class="p">[</span><span class="n">in_stops</span><span class="p">]</span>
+    <span class="n">x_sg</span><span class="p">,</span> <span class="n">z_sg</span> <span class="o">=</span> <span class="n">x2</span><span class="p">[</span><span class="n">near_sing</span><span class="p">],</span> <span class="n">z2</span><span class="p">[</span><span class="n">near_sing</span><span class="p">]</span>
+
+    <span class="n">cell_area</span> <span class="o">=</span> <span class="n">grid_step_m</span><span class="o">**</span><span class="mi">2</span>
+    <span class="k">if</span> <span class="n">x_ok</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+        <span class="n">bins</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">x_ok</span> <span class="o">/</span> <span class="n">grid_step_m</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">),</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">z_ok</span> <span class="o">/</span> <span class="n">grid_step_m</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">),</span>
+                <span class="p">)</span>
+            <span class="p">),</span>
+            <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">honest_area</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">bins</span><span class="p">)</span> <span class="o">*</span> <span class="n">cell_area</span>
+        <span class="n">ok_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="n">bins</span><span class="o">.</span><span class="n">tolist</span><span class="p">()))</span>
+        <span class="n">max_safe_x</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">x_ok</span><span class="p">))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">honest_area</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">ok_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">max_safe_x</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+    <span class="n">ideal_area</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">cxmin</span><span class="p">,</span> <span class="n">cxmax</span><span class="p">,</span> <span class="n">czmin</span><span class="p">,</span> <span class="n">czmax</span> <span class="o">=</span> <span class="n">COUNTER_BOX</span>  <span class="err">④</span>
+    <span class="n">ix0</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">cxmin</span> <span class="o">/</span> <span class="n">grid_step_m</span><span class="p">))</span>
+    <span class="n">ix1</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">cxmax</span> <span class="o">/</span> <span class="n">grid_step_m</span><span class="p">))</span>
+    <span class="n">iz0</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">czmin</span> <span class="o">/</span> <span class="n">grid_step_m</span><span class="p">))</span>
+    <span class="n">iz1</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">czmax</span> <span class="o">/</span> <span class="n">grid_step_m</span><span class="p">))</span>
+    <span class="n">target_cells</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="p">(</span><span class="n">ix</span><span class="p">,</span> <span class="n">iz</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">ix</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ix0</span><span class="p">,</span> <span class="n">ix1</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">iz</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">iz0</span><span class="p">,</span> <span class="n">iz1</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="n">covered</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">target_cells</span> <span class="o">&amp;</span> <span class="n">ok_set</span><span class="p">)</span>
+    <span class="n">counter_pct</span> <span class="o">=</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="n">covered</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">target_cells</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">3</span> Run a segment-box intersection test on both the upper arm and forearm against <code>TORSO_BOX</code>, rejecting poses where the elbow or forearm clips the chest.</li>
+<li><span class="code-ann-badge">4</span> Tile the exact 0.35 m by 0.35 m counter box (<code>x</code> from 0.25 m to 0.60 m, <code>z</code> from -0.25 m to +0.10 m) into exact 5 mm integer cells and measure covered share.</li>
+</ul>
+<p>Run <code>ch01_workspace_envelope.py</code> and put those real numbers beside the whiteboard circle.</p>
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Planar Workspace Summary
+  Links: L1 = 0.35 m, L2 = 0.35 m
+  Naive 360-deg disk area : 1.539 m^2
+  Honest workspace area   : 0.512 m^2 (33.2% of ideal)
+  Max safe forward reach  : 0.697 m
+  Kitchen counter coverage: 95.1%
+  Saved figure            : ch01_workspace_envelope.svg
+</code></pre></div>
+
+<p>Those four summary metrics prove why hardware teams never trust naive compass circles. Adding real joint stops and true link-vs-torso checks shrinks HearthHand Mk1’s reachable area from 1.539 m² down to 0.512 m²—just 33.2% of the ideal disk. Two-thirds of the paper bubble vanishes before a motor ever turns.</p>
+<p>Now look closely at the second surprise inside the workspace plot above.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch01-ch01_workspace_envelope.svg" alt="Two-panel plot showing HearthHand Mk1&#x27;s 2-link planar workspace: the left panel contrasts the dashed 0.70 m naive disk against the blue honest reachable zone, gray torso keep-out behind the shoulder, amber kitchen counter box, and a sample counter-clearing bent-arm pose at 50 and 70 degrees; the right panel zooms in on the front counter zone and highlights the red singularity rim where elbow flexion drops below 10 degrees." /><figcaption>Figure 1.2: Real joint stops and torso collision checks cut HearthHand Mk1&#x27;s workspace to 33.2% of the naive 0.70 m disk while keeping 95.1% torso-cleared counter coverage.</figcaption></figure>
+
+<p>Staying 10° shy of a locked-straight elbow trims maximum forward reach from 0.700 m to 0.697 m. That’s a loss of just 3 mm! Because cosine flattens near zero degrees, a safe singularity margin costs almost no reach. It also keeps the arm clear of the red speed-spike rim on the right of the workspace plot.</p>
+<p>Better still, our two 0.35 m links cover 95.1% of the counter zone in this intrinsic torso-only check. The missing ~4.9 percentage points come from two physical limits: about 1.9 pp along the inner edge from the 135° elbow fold stop (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\min} = 0.268\text{ m} &gt; 0.250\text{ m}"><mrow><msub><mi>r</mi><mi mathvariant="normal">min</mi></msub><mo>=</mo><mn>0.268</mn><mtext> m</mtext><mo>&gt;</mo><mn>0.250</mn><mtext> m</mtext></mrow></math>), and about 3.0 pp in the lower-inner corner from torso clearance.</p>
+<p>Keep one hardware caveat in mind. This baseline checks zero-thickness link centerlines against the robot’s own torso. Real kitchen placement adds three further clearances: solid countertop and base-cabinet edges (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x \ge 0.25\text{ m}, z \le -0.25\text{ m}"><mrow><mi>x</mi><mo>≥</mo><mn>0.25</mn><mtext> m</mtext><mo>,</mo><mi>z</mi><mo>≤</mo><mo>−</mo><mn>0.25</mn><mtext> m</mtext></mrow></math>), finite tube and housing diameters, and the 0.25–0.35 m drop of a hanging grocery bag below the wrist hook.<sup class="fn-ref" id="fnref-ch01-the-skeleton-beneath-the-skin-links-5"><a href="#fn-ch01-the-skeleton-beneath-the-skin-links-5" role="doc-noteref">5</a></sup></p>
+<p>In real hardware, joint range is also easy to lose. Fat motor housings, rubber bumpers, or sloppy external wire loops can quietly eat 10° to 25° of elbow bend. Once an elbow can’t fold tight, the hand loses its close-in reach near the chest. Cramped mechanical stops often destroy more usable counter access than cutting metal off the arm itself.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Forearm Length Versus Joint Stops</div><div class="callout-body"><p>Open <code>companion/exercises/ch01/ch01_ex_workspace.py</code> and finish the two <code># TODO</code> steps:</p>
+<ol>
+<li>Shorten HearthHand Mk1’s forearm from 0.35 m to 0.20 m (0.55 m total reach) with the baseline stops (<code>-20°</code> to <code>135°</code> shoulder, <code>10°</code> to <code>135°</code> elbow).</li>
+<li>Keep the full 0.70 m arm (<code>0.35 m + 0.35 m</code>), but tighten the elbow stops to <code>20°</code>–<code>110°</code> to mimic a bulky housing or tight wire loop.</li>
+</ol>
+<p>Run your script and check the verified drops in <code>companion/solutions/ch01/ch01_sol_workspace.py</code>. Chopping 15 cm off the forearm costs 13.4 percentage points (pp) of counter coverage. Tightening elbow stops to 20°–110° wipes out 31.6 pp—more than double the loss!</p></div></aside>
+
+<p>We’ve now locked down HearthHand Mk1’s honest skeleton in Python: two 0.35 m serial links, verified torso clearance, a 3 mm singularity cushion, and 95.1% intrinsic counter coverage. Geometry tells us <em>where</em> the hand can go, not whether the joints can hold a 5.0 kg grocery bag on the hook. Turning this exact 0.70 m lever arm into real shoulder and elbow twisting forces comes next.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Idea</div><ul>
+<li>Factories installed 86 industrial robots for every full-size humanoid in 2025. Extra degrees of freedom pile on actuator cost, wiring wear, mechanical play, and weight that upstream joints must haul.</li>
+<li>Count joints upward from the job—separating task constraints from structural layout—and map honest workspaces with real link collisions, hard stops, and singularity margins instead of naive circles.</li>
+<li>Pick serial open chains for deep, clutter-friendly reach like HearthHand Mk1’s kitchen work. Use parallel closed loops or hybrid pushrods wherever frame-mounted motors and truss stiffness beat wide reach.</li>
+</ul></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch01-the-skeleton-beneath-the-skin-links-1" role="doc-footnote"><em>IFR World Robotics 2026</em> (covering 2025 data) logged 603,307 total industrial robot installations across an \$18.6 billion market and 5,079,078 working units worldwide. China installed 354,226 units, while the United States reached nearly 38,500, passing Japan (36,219) for second place; forecasts hit 655,000 units in 2026 and 806,000 by 2029. Separately, industry hardware teardowns estimate body actuators account for half to just over half of a humanoid’s parts cost, with dexterous hand assemblies (and their compact finger drives) adding roughly another sixth. <a class="fn-back" href="#fnref-ch01-the-skeleton-beneath-the-skin-links-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-the-skeleton-beneath-the-skin-links-2" role="doc-footnote">Some 7-DoF robotic arms package forearm roll directly inside a 3-axis spherical wrist for modular assembly, trading away the human body’s lighter wrist mass. Engineers also separate <em>structural DoF</em> (moving joints built into the frame) from <em>task DoF</em> (independent constraints the job demands). <a class="fn-back" href="#fnref-ch01-the-skeleton-beneath-the-skin-links-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-the-skeleton-beneath-the-skin-links-3" role="doc-footnote">Damped least-squares (Levenberg-Marquardt) inverse kinematics adds a small damping term near singularities so commanded joint velocities stay finite instead of spiking to infinity—at the cost of slight path drift near the singular pose. <a class="fn-back" href="#fnref-ch01-the-skeleton-beneath-the-skin-links-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-the-skeleton-beneath-the-skin-links-4" role="doc-footnote">In a mobility-balanced parallel linkage with spherical ball joints—like a two-pushrod humanoid ankle—a rod cut 1 mm long isn’t overconstrained; it merely shifts the neutral angle. True <em>overconstraint</em> and bearing bind occur when closed loops share redundant geometric constraints, such as twin parallel rods in a delta-robot parallelogram leg or slightly misaligned revolute hinge axes. <a class="fn-back" href="#fnref-ch01-the-skeleton-beneath-the-skin-links-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-the-skeleton-beneath-the-skin-links-5" role="doc-footnote">A grocery bag hanging from a passive wrist hook extends roughly 0.25–0.35 m below the hook. Setting the bag onto a countertop at $z = -0.25\text{ m}$ therefore shifts the required wrist height upward toward $z \approx 0.0\text{ to }+0.10\text{ m}$. At that height, an elbow-down forearm clears the cabinet edge cleanly. <a class="fn-back" href="#fnref-ch01-the-skeleton-beneath-the-skin-links-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="get-the-code.html">&larr; Get the Code</a><a href="ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

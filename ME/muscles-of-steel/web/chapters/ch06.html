@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html" class="active">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~30 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch06"><div class="chapter-kicker">Part 2 · Chapter 6<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="why-atlas-went-electric-hydraulics-pneumatics-and-artificial-muscles">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</h1>
+<div class="chapter-meta">Estimated reading time: ~30 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain why old hydraulic humanoids failed on factory floors due to oil drips, low efficiency, idle pump loss, and hose limits.</li>
+<li>Compare hydraulic, custom electric, pneumatic air-sleeve, and electrostatic muscle drives across power density, efficiency, and extra support gear.</li>
+<li>Judge when hydraulics still make engineering sense—and why electric drives now win for humanoids, shared industrial cells, and mobile arms.</li>
+</ul></div></aside>
+
+<p>Boston Dynamics retired its famous hydraulic Atlas in April 2024 and built a new Atlas from scratch with electric motors. Hydraulics didn’t lose because they lacked raw push. They lost because 3,000–5,000 PSI oil lines drip onto clean floors. Their pumps burn multi-kilowatt heat nonstop at 40–55% system efficiency, and stiff hoses choke every joint.</p>
+<p>Running a hydraulic humanoid indoors feels like keeping a leaky high-pressure air-brake truck inside a grocery aisle. A sealed battery-powered warehouse forklift handles that same floor clean, quiet, and dry.</p>
+<p>You’ve already picked a low-ratio electric <a class="glossary-term" href="glossary.html#term-quasi-direct-drive" data-term="Quasi-direct drive" data-def="An actuator pairing a high-torque-density pancake electric motor with a low-ratio (typically 5:1 to 15:1) transparent gearbox to keep reflected inertia low and backdrivability high.">quasi-direct drive</a> (QDD) for HearthHand Mk1’s shoulder and elbow. Before you lock that choice and build metal links and hands around it, test the biggest pushback you’ll hear. Could oil pistons or soft muscles beat electric motors on weight, force, or safety?</p>
+<h2 id="sec-electric-atlas-pivot">6.1 Why Hydraulic Humanoids Became Obsolete: The Electric Atlas Pivot</h2>
+<p>For over a decade, hydraulic robots owned the highlight clips. Seeing an old hydraulic Atlas leap onto plywood boxes and land a backflip made oil cylinders look unbeatable. If a slim cylinder could launch a full-size body into midair years ago, why did commercial teams walk away from it?</p>
+<p>To judge fairly, look at how <strong><a class="glossary-term" href="glossary.html#term-hydraulic-actuation" data-term="Hydraulic actuation" data-def="Powering robot joints with pressurized oil pumped through hoses and servo valves—historically used for high force density, now largely replaced in commercial humanoids by electric drives.">hydraulic actuation</a></strong> works. <strong>Hydraulic actuation</strong> moves robot joints by pumping thick oil at high pressure—often 3,000 to 5,000 PSI—through valves and hoses to push pistons. Because oil barely squishes under load, a thumb-sized cylinder creates huge linear force right at a knee or hip without a heavy gearbox.</p>
+<p>That raw push fooled viewers for years, and it still pops up in real design reviews. Say you sit by Cedar &amp; Gear Bench Rig 4 with Kenji Sato and safety lead Rami Al-Mansoor to review HearthHand Mk1. A teammate plays an old backflip clip. He asks why your 5.0 kg grocery-bag arm shouldn’t swap its wide pancake motors for slim oil cylinders.</p>
+<p>Kenji doesn’t argue about peak push. He walks to the kitchen floor mock-up beside the bench and points straight down. Rami opens his binder for ISO 10218-2:2025 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<p>That standard governs industrial robot cells with trained staff. Home arms around untrained users, children, and pets fall under ISO 13482 for domestic personal-care robots and household appliance codes (IEC 60335-1 / UL 60335-1). Even so, both worlds start from the same physical hazards. Together, you trace four failures that turned hydraulic humanoids into an <strong>outdated, deprecated design</strong> for fleets and home arms.</p>
+<figure class="diagram-figure" id="fig-atlas-electric-pivot"><img src="../assets/diagrams/fig-ch06-why-atlas-went-electric-hydraulics-p-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch06-why-atlas-went-electric-hydraulics-p-01.svg" data-dark-src="../assets/diagrams/fig-ch06-why-atlas-went-electric-hydraulics-p-01-dark.svg" alt="Branching timeline flowchart starting at 2013-2023 DARPA Hydraulic Peak, moving to April 2024 Hydraulic HD Atlas Retirement, then splitting into Legacy Hydraulic Bottlenecks (oil leaks, 40-55% efficiency, hoses) versus All-Electric Drives (75-80% efficiency, internal wires) leading to CES Jan 2026 Electric Atlas (56 DoF, 360 deg, IP67) and 2026 fleets (Hyundai RMAC, Figure 03, Optimus Gen 3)." /><figcaption>Figure 6.1: The 2013-2026 shift from DARPA-era hydraulic R&amp;D humanoids to all-electric fleets after Boston Dynamics retired hydraulic Atlas in April 2024.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Branching timeline flowchart starting at 2013-2023 DARPA Hydraulic Peak, moving to April 2024 Hydraulic HD Atlas Retirement, then splitting into Legacy Hydraulic Bottlenecks (oil leaks, 40-55% efficiency, hoses) versus All-Electric Drives (75-80% efficiency, internal wires) leading to CES Jan 2026 Electric Atlas (56 DoF, 360 deg, IP67) and 2026 fleets (Hyundai RMAC, Figure 03, Optimus Gen 3).</p></details></figure>
+
+<p>Look at the fork in <a class="xref" href="#fig-atlas-electric-pivot" title="The 2013-2026 shift from DARPA-era hydraulic R&amp;D humanoids to all-electric fleets after Boston Dynamics retired hydraulic Atlas in April 2024.">Figure 6.1</a>. Dropping the pump, tank, valve block, cooler, and steel hoses fits the same subtractive design rule you used when cutting extra <a class="glossary-term" href="glossary.html#term-gear-ratio" data-term="Gear ratio" data-def="The ratio (N) of input motor rotations to one output joint rotation, multiplying output torque roughly by N while dividing output speed by N.">gear ratio</a> and wrist mass. Every part you delete removes a whole class of drips, noise, and repairs.</p>
+<h3 id="four-failure-modes-that-killed-hydraulic-humanoids">Four Failure Modes That Killed Hydraulic Humanoids</h3>
+<p>Start with oil drips. Every cylinder pushes a smooth steel rod past soft rubber seals hundreds of times per hour. Dust scratches the rod. Heat bakes the rubber hard, and pressure spikes flex the joints. At 3,000–5,000 PSI, even a pinhole tear mists oil onto nearby surfaces.</p>
+<p>On a dirt digging site, a weeping rod is just a rag job. Inside a car plant or a kitchen, oil on the floor shuts the room down. Oil ruins fresh car paint and turns tile slick. Worse, a pinhole jet at 3,000 PSI can punch fluid right through human skin.</p>
+<p>ISO 10218-2:2025—published in February 2025—folded ISO/TS 15066 force limits into Part 2 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. It also retired the casual “cobot” label in favor of reviewing the full industrial task. Oil drips and burst hoses count as primary hazards across both factory cells and homes.</p>
+<p>Hose routing across moving limbs hurts just as much. Electric cables slip cleanly through a hollow bore at a joint’s center. That cuts external snagging and bend wear across wide travel (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 180^\circ"><mrow><mo>±</mo><msup><mn>180</mn><mi>circ</mi></msup></mrow></math> or more). Add a slip ring or non-contact rotary coupler, and a joint spins endlessly without twisting its wires. High-pressure oil lines need thick steel braid, wide bend arcs, and heavy swivel blocks.</p>
+<p>Each time your shoulder, hip, or wrist turns, those stiff hoses twist and pull. You have to add tight hard stops so hoses never kink or rub bare. You lose wide joint motion, and hoses still split from repeat bends.</p>
+<h3 id="energy-loss-and-control-drift">Energy Loss and Control Drift</h3>
+<p>Energy waste and idle heat hit next. Your electric QDD joint pulls low power at light load and turns roughly 75–80% of battery input into useful work. A hydraulic humanoid keeps its main pump spinning nonstop so oil stays ready for sudden balance moves. Between pump drag, tight manifolds, and oil squeezed past valves, total efficiency sits near 40–55%. Even during quiet pauses, the pump dumps multi-kilowatt heat.</p>
+<p>Fluid behavior also muddies software control. Oil gets thick when cold and thin when warm. Tiny air bubbles shift joint stiffness, and valve drag drifts as seals wear down. Electric motors map coil current cleanly to shaft torque. That makes sim-to-real reinforcement learning (RL)—training motion policies in simulation before running them on hardware—far easier to keep steady.</p>
+<h3 id="what-boston-dynamics-changed-when-rebuilding-atlas">What Boston Dynamics Changed When Rebuilding Atlas</h3>
+<p>Boston Dynamics didn’t bolt hobby motors onto an old frame. In January 2026, it unveiled the production all-electric Atlas at CES and began deploying units at Hyundai’s Robotics Metaplant Application Center (RMAC). That redesign showed everything oil hoses had been holding back.</p>
+<p>Compare the retired hydraulic HD Atlas beside the commercial all-electric Atlas:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Design Factor</th>
+<th scope="col">Legacy Hydraulic HD Atlas (Deprecated)</th>
+<th scope="col">Commercial All-Electric Atlas (2026)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drive medium</td>
+<td>3,000–5,000 PSI oil, valves, and hoses</td>
+<td>Custom high-torque electric drives</td>
+</tr>
+<tr>
+<td>System efficiency</td>
+<td>~40–55% (nonstop pump drain and heat)</td>
+<td>~75–80% with low standby draw</td>
+</tr>
+<tr>
+<td>Joint travel &amp; wiring</td>
+<td>Hose-limited stops; stiff external loops</td>
+<td>56 DoF (with tactile hands); most major body joints 360-degree rotational; internal wires</td>
+</tr>
+<tr>
+<td>Size &amp; lift rating</td>
+<td>Lab stunt rig; heavy pump/cooler pack</td>
+<td>1.9 m tall, 90 kg, 2.3 m reach; 30 kg steady / 50 kg peak</td>
+</tr>
+<tr>
+<td>Dust, water &amp; floor risk</td>
+<td>Ongoing oil-drip and seal-wear risk</td>
+<td>IP67 (dust-tight, brief water immersion; -20 °C to 40 °C); zero oil</td>
+</tr>
+<tr>
+<td>Uptime &amp; control</td>
+<td>Heavy hose/seal upkeep; valve drift</td>
+<td>Auto battery swap; clean sim-to-real RL transfer</td>
+</tr>
+</tbody>
+</table></div>
+<p>Check that third row closely. Electric Atlas runs wiring inside its frame instead of dragging stiff hoses outside. Its 56 DoF total includes multi-DoF tactile hands. On most of its major body joints, rotary couplers or slip rings allow continuous 360-degree rotation without hard stops.<sup class="fn-ref" id="fnref-ch06-why-atlas-went-electric-hydraulics-p-1"><a href="#fn-ch06-why-atlas-went-electric-hydraulics-p-1" role="doc-noteref">1</a></sup> Your own shoulder stops at bone and tendon, and a hydraulic joint stops at a pinched hose. A continuous electric joint can swing straight backward to grab a part behind it without turning its feet first.</p>
+<p>Clean ingress protection matters just as much on a work floor. Rated to IP67 from -20 °C to 40 °C, the electric body keeps factory dust and brief water immersion out while holding zero oil inside. Add self-swapping batteries and a 30 kg steady lift rating (50 kg peak). Electric drives beat oil on the metric factories care about: hours worked between fixes.</p>
+<h3 id="why-headline-force-specs-fooled-so-many-teams">Why Headline Force Specs Fooled So Many Teams</h3>
+<p>Sales sheets love bold peak torque and free-speed numbers, yet those numbers hide what a joint can sustain over an eight-hour shift. In 2025, <em>Human-Level Actuation for Humanoids</em> <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a> introduced Human-Equivalence Envelopes (HEE) and the Human-Level Actuation Score (HLAS) to test torque, speed, efficiency, and heat together.</p>
+<p>Under that sustained-work lens, hydraulic humanoids shone in two-second clips and struggled across real shifts. That’s why 2026 commercial teams converged on custom electric drives. They split gearbox types by joint job—rotary harmonics or low-ratio planetaries in arms, paired with roller screws or QDDs in legs <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. You see that mix in electric Atlas at Hyundai’s RMAC and Figure 03 with washable soft covers. Tesla’s Optimus Gen 3 pairs roughly 28 electric body actuators with about 50 additional forearm drives (25 per forearm) to pull its tendon-driven 22-DoF hands (~78 actuators total).</p>
+<p>For HearthHand Mk1, Rami snaps his safety binder shut. High-pressure oil has no place swinging a 5.0 kg bag over a home counter. Still, Kenji wants proof beyond clean floors, because hydraulic fans hold one sharp card left: raw push per gram at the cylinder itself.</p>
+<h2 id="sec-hidden-pump-tax">6.2 The Hidden Pump Tax: System Efficiency Versus Peak Force Density</h2>
+<p>Hydraulic fans tell the truth when they brag about muscle per gram. Pick up a bare 3,000 PSI oil cylinder beside an electric motor and gearbox of equal peak force. The bare cylinder wins on weight right away.</p>
+<p>Engineers track that raw strength-to-weight punch with <strong><a class="glossary-term" href="glossary.html#term-specific-power" data-term="Specific power" data-def="The continuous mechanical power output an actuator or power system delivers per kilogram of its own mass (W/kg).">specific power</a></strong>. <strong>Specific power</strong> is the mechanical output power an actuator delivers per kilogram of hardware mass, measured in watts per kilogram (W/kg). Pressurized oil pushes directly across a piston face without copper coils or metal gear teeth at the joint. So a bare oil cylinder packs high local specific power into a slim limb.</p>
+<p>Here’s the trap that breaks naive part sheets. A bare cylinder can’t lift a grape alone. To make it move, you must carry a drive motor, a pump, an oil tank, and a pressure bottle. You also carry a heavy valve block, steel hoses, a cooling radiator, and all the oil inside.</p>
+<h3 id="why-bare-cylinders-hide-two-power-leaks">Why Bare Cylinders Hide Two Power Leaks</h3>
+<p>Once you bolt that support chain onto a mobile robot’s back, two quiet power leaks drain your pack fast. The first leak is valve throttling. Your central pump must hold pressure high enough for the hardest-working joint, such as 3,000 PSI for a knee push-off. An elbow lifting a light box may only need 500 PSI. Its valve dumps the extra 2,500 PSI across a tiny gap, turning every wasted watt straight into hot oil.<sup class="fn-ref" id="fnref-ch06-why-atlas-went-electric-hydraulics-p-2"><a href="#fn-ch06-why-atlas-went-electric-hydraulics-p-2" role="doc-noteref">2</a></sup></p>
+<p>The second leak hurts even more during real kitchen or plant work. There, a robot spends most of its shift waiting, reaching gently, or standing still.</p>
+<p>That drain is <strong><a class="glossary-term" href="glossary.html#term-parasitic-pump-loss" data-term="Parasitic pump loss" data-def="Continuous electrical or fuel power wasted keeping a hydraulic pump pressurized and overcoming valve pressure drops even when robot joints are barely moving.">parasitic pump loss</a></strong>. <strong>Parasitic pump loss</strong> is the steady electrical power a hydraulic unit burns just to keep its pump spinning at pressure. Each unit feeds roughly 25 to 30 fast steering valves. Those high-bandwidth Moog-style servovalves leak a small standby trickle even when centered. Add relief and cooling loops, and standby power burns kilowatts while standing still.<sup class="fn-ref" id="fnref-ch06-why-atlas-went-electric-hydraulics-p-3"><a href="#fn-ch06-why-atlas-went-electric-hydraulics-p-3" role="doc-noteref">3</a></sup></p>
+<p>Fluid power equals pressure times flow rate. Divide by pump-and-drive efficiency <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\eta_{\text{pump}}"><mrow><msub><mi>η</mi><mtext>pump</mtext></msub></mrow></math>, and you find the steady idle burn:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P_{\text{pump,idle}} = \frac{P_{\text{sys}} \, Q_{\text{idle}}}{\eta_{\text{pump}}}"><mrow><msub><mi>P</mi><mtext>pump,idle</mtext></msub><mo>=</mo><mfrac><mrow><msub><mi>P</mi><mtext>sys</mtext></msub><mspace width="0.2em"/><msub><mi>Q</mi><mtext>idle</mtext></msub></mrow><msub><mi>η</mi><mtext>pump</mtext></msub></mfrac></mrow></math></div>
+
+<p>That short formula looks mild until you plug in real numbers. Let’s run it in Python and race a full-body (~28-DoF) hydraulic humanoid against an electric QDD humanoid carrying HearthHand Mk1.</p>
+<h3 id="quantifying-the-four-hour-kitchen-shift-in-python">Quantifying the Four-Hour Kitchen Shift in Python</h3>
+<p>To keep the test fair, <code>companion/ch06/ch06_hydraulic_vs_electric_energy.py</code> models both 28-DoF humanoids on the same 60-second kitchen cycle. For HearthHand Mk1’s arm, it loads your real <code>QDD-S10</code> shoulder and <code>QDD-E08</code> elbow from the catalog.</p>
+<p>During the first 10 seconds (active unloading), the arm swings from hanging to horizontal twice, lifting the 5.0 kg bag 0.70 m each time (94.8 J total). The robot also takes two carrying steps (355.2 J of leg and torso work). That totals 450 J of useful mechanical work, or 45.0 W mean mechanical power over 10 seconds. Next, it holds the bag flat out at 0.70 m for 10 seconds, then stands on standby for 40 seconds.</p>
+<p>Watch how both full-body power paths split inside the simulation:<sup class="fn-ref" id="fnref-ch06-why-atlas-went-electric-hydraulics-p-4"><a href="#fn-ch06-why-atlas-went-electric-hydraulics-p-4" role="doc-noteref">4</a></sup></p>
+<p><strong>Listing 6.1 — <code>ch06/ch06_hydraulic_vs_electric_energy.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="n">p_cu</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">tau</span><span class="p">,</span> <span class="n">sp</span> <span class="ow">in</span> <span class="p">((</span><span class="n">tau_sh</span><span class="p">,</span> <span class="n">sh</span><span class="p">),</span> <span class="p">(</span><span class="n">tau_el</span><span class="p">,</span> <span class="n">el</span><span class="p">)):</span>
+        <span class="n">n_eta</span> <span class="o">=</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">*</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"efficiency"</span><span class="p">]</span>
+        <span class="n">i_motor</span> <span class="o">=</span> <span class="p">(</span><span class="n">tau</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"kt_nm_per_a"</span><span class="p">]</span>  <span class="err">①</span>
+        <span class="n">alpha</span> <span class="o">=</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"copper_temp_coeff_per_c"</span><span class="p">]</span>
+        <span class="n">r_hot</span> <span class="o">=</span> <span class="n">sp</span><span class="p">[</span><span class="s2">"phase_resistance_ohm"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span>
+            <span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">temp_c</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">p_cu</span> <span class="o">+=</span> <span class="p">(</span><span class="n">i_motor</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r_hot</span>  <span class="err">②</span>
+    <span class="k">return</span> <span class="n">tau_sh</span><span class="p">,</span> <span class="n">tau_el</span><span class="p">,</span> <span class="n">p_cu</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">simulate_shift</span><span class="p">(</span>
+    <span class="n">p_cu_hold_w</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">shift_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">4.0</span><span class="p">,</span>
+    <span class="n">pack_kwh</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Model 60 s full-body kitchen cycles over a 4-hour shift.</span>
+
+<span class="sd">    Active 10 s: 2 bag lifts (94.8 J) + torso/step carry (355.2 J)</span>
+<span class="sd">    = 450 J useful mechanical work (45.0 W mean mechanical power).</span>
+<span class="sd">    """</span>
+    <span class="n">t_cyc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">active_mask</span> <span class="o">=</span> <span class="n">t_cyc</span> <span class="o">&lt;</span> <span class="mf">10.0</span>
+    <span class="n">hold_mask</span> <span class="o">=</span> <span class="p">(</span><span class="n">t_cyc</span> <span class="o">&gt;=</span> <span class="mf">10.0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">t_cyc</span> <span class="o">&lt;</span> <span class="mf">20.0</span><span class="p">)</span>
+
+    <span class="n">p_mech_active_w</span> <span class="o">=</span> <span class="mf">45.0</span>
+    <span class="n">p_base_elec_w</span> <span class="o">=</span> <span class="mf">180.0</span>
+    <span class="n">eta_elec</span> <span class="o">=</span> <span class="mf">0.78</span>
+
+    <span class="n">p_elec</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full_like</span><span class="p">(</span><span class="n">t_cyc</span><span class="p">,</span> <span class="n">p_base_elec_w</span><span class="p">)</span>
+    <span class="n">p_elec</span><span class="p">[</span><span class="n">hold_mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">p_base_elec_w</span> <span class="o">+</span> <span class="n">p_cu_hold_w</span>
+    <span class="n">p_elec</span><span class="p">[</span><span class="n">active_mask</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">p_base_elec_w</span> <span class="o">+</span> <span class="n">p_cu_hold_w</span> <span class="o">+</span> <span class="n">p_mech_active_w</span> <span class="o">/</span> <span class="n">eta_elec</span>
+    <span class="p">)</span>
+
+    <span class="n">p_sys_pa</span> <span class="o">=</span> <span class="mf">3000.0</span> <span class="o">*</span> <span class="n">PSI_TO_PA</span>  <span class="err">③</span>
+    <span class="n">q_idle_m3s</span> <span class="o">=</span> <span class="p">(</span><span class="mf">4.5</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">60.0</span>
+    <span class="n">eta_pump</span> <span class="o">=</span> <span class="mf">0.72</span>
+    <span class="n">p_pump_idle_w</span> <span class="o">=</span> <span class="p">(</span><span class="n">p_sys_pa</span> <span class="o">*</span> <span class="n">q_idle_m3s</span><span class="p">)</span> <span class="o">/</span> <span class="n">eta_pump</span>  <span class="err">④</span>
+
+    <span class="n">p_compute_w</span> <span class="o">=</span> <span class="mf">60.0</span>
+    <span class="n">p_valve_hold_w</span> <span class="o">=</span> <span class="mf">75.0</span>
+    <span class="n">eta_hyd_active</span> <span class="o">=</span> <span class="mf">0.48</span>
+
+    <span class="n">p_hyd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full_like</span><span class="p">(</span><span class="n">t_cyc</span><span class="p">,</span> <span class="n">p_pump_idle_w</span> <span class="o">+</span> <span class="n">p_compute_w</span><span class="p">)</span>
+    <span class="n">p_hyd</span><span class="p">[</span><span class="n">hold_mask</span><span class="p">]</span> <span class="o">+=</span> <span class="n">p_valve_hold_w</span>
+    <span class="n">p_hyd</span><span class="p">[</span><span class="n">active_mask</span><span class="p">]</span> <span class="o">+=</span> <span class="n">p_mech_active_w</span> <span class="o">/</span> <span class="n">eta_hyd_active</span>
+
+    <span class="n">avg_elec_w</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">p_elec</span><span class="p">))</span>
+    <span class="n">avg_hyd_w</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">p_hyd</span><span class="p">))</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Turns HearthHand Mk1’s static torque through each QDD joint’s ratio, efficiency, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math> into conservative lift-bound current.</li>
+<li><span class="code-ann-badge">2</span> Sums hot 100 °C copper <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> heat using DC-equivalent winding resistance for both shoulder and elbow coils.</li>
+<li><span class="code-ann-badge">3</span> Converts the legacy 3,000 PSI oil pressure into pascals (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="20.68\text{ MPa}"><mrow><mn>20.68</mn><mtext> MPa</mtext></mrow></math>) for clean SI fluid-power math.</li>
+<li><span class="code-ann-badge">4</span> Computes standby pump watts for 4.5 L/min of standby valve leakage and bypass flow across ~28 joints at 0.72 pump efficiency.</li>
+</ul>
+<p>Run the script and read the exact power and battery results:</p>
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Static Hold (5.0 kg @ 0.70 m, 100 C coils)
+Shoulder: 47.38 N*m | Elbow: 20.86 N*m | Arm I^2*R heat: 96.8 W
+3,000 PSI full-body pump floor (4.5 L/min, 0.72 pump): 2154.6 W
+Cycle average power  -&gt; Electric QDD: 221.9 W | Hydraulic: 2242.7 W
+4-hour shift energy  -&gt; Electric QDD: 0.89 kWh | Hydraulic: 8.97 kWh (10.1x)
+2.0 kWh pack runtime -&gt; Electric QDD: 9.01 h | Hydraulic: 0.89 h (54 min)
+</code></pre></div>
+
+<figure class="image-figure"><img src="../assets/images/companion-ch06-hydraulic_vs_electric_shift.svg" alt="Two-panel plot computed by ch06_hydraulic_vs_electric_energy.py showing a 2,155 W full-body hydraulic pump idle floor versus 180 to 335 W electric draw on the left, and hydraulic depletion of a 2.0 kWh battery in 54 minutes versus 0.89 kWh total 4-hour electric use on the right." /><figcaption>Figure 6.2: Full-body power draw in one 60-second kitchen cycle and cumulative 4-hour battery drain comparing electric QDD drives against a 3,000 PSI hydraulic humanoid.</figcaption></figure>
+
+<p>Study the left panel of the shift energy-drain plot above. When you checked <a class="glossary-term" href="glossary.html#term-continuous-torque" data-term="Continuous torque" data-def="The maximum torque an electric motor can sustain indefinitely without exceeding its stator winding insulation or magnet temperature limits.">continuous torque</a> earlier, electric <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> copper heat looked like the main threat to your robot. Put those exact watts beside a hydraulic pump, and the picture flips.</p>
+<p>Holding the 5.0 kg bag straight out at 0.70 m asks for 47.38 N·m at your shoulder and 20.86 N·m at your elbow. Even at 100 °C coil heat, both QDD motors together burn only <strong>96.8 W</strong> of copper heat. Set the bag down for the 40-second pause, and arm copper heat drops near zero. Only the 180 W baseline remains: ~120 W for standing posture and 60 W for onboard compute and sensors.</p>
+<p>Now trace the crimson line near the top of the plot. Even with every joint frozen still, holding 3,000 PSI across 4.5 L/min of bypass flow burns <strong>2,154.6 W</strong> in parasitic pump loss alone. That is over twenty-two times your arm’s static copper heat!</p>
+<p>Add 60 W for onboard compute and sensors, plus valve holding bleed and active lifting. The simulation uses <code>0.48</code> efficiency inside the legacy 40–55% hydraulic band, versus <code>0.78</code> inside the 75–80% electric band. Average power lands at <strong>2,242.7 W</strong> hydraulic against <strong>221.9 W</strong> electric.</p>
+<p>The right panel of the shift energy-drain plot turns that gap into battery life. Over four hours, your electric QDD humanoid uses just <strong>0.89 kWh</strong>. More than half of a 2.0 kWh battery stays full (9.01 hours runtime). The hydraulic humanoid burns <strong>8.97 kWh</strong>—<strong>10.1 times</strong> more energy. It drains the 2.0 kWh pack in <strong>0.89 hours (54 minutes)</strong> and blasts over two kilowatts of radiator heat into your kitchen.</p>
+<p>No clever AI planner can stretch a 54-minute pack into a work shift when the pump burns 2.15 kW standing still. Your robot’s body sets its runtime ceiling long before the code starts planning.</p>
+<h3 id="where-hydraulics-still-win-honestly">Where Hydraulics Still Win Honestly</h3>
+<p>Calling hydraulic humanoids outdated doesn’t mean hydraulics fail everywhere. Smart hardware leads match the drive to the job’s real physics. Hydraulics still rule heavy fields where batteries aren’t the limit and clean indoor tile isn’t the floor.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Where Hydraulics Still Win</div><p><strong>Excavators and heavy loaders:</strong> A diesel engine spins the pump all day with no battery cap. Huge bucket hits vent safely through relief valves instead of stripping gears, and dirt sites tolerate oil drips.</p>
+<p><strong>Bolted factory presses:</strong> Anchored on wall power with oil coolers and drip pans. Load-sensing pumps, accumulators, and zero-leakage poppet valves hold giant clamping force without constant bypass burn.</p>
+<p><strong>Large aircraft wing flaps:</strong> Engine pumps spin nonstop in flight, and slim oil cylinders fit giant hinge forces inside thin wings. Even here, modern “More Electric Aircraft” like the Boeing 787 and Airbus A350 are shifting away from central circuits. They increasingly add or switch to electric-motor pumps, EHAs, and electromechanical actuators.</p></div><div class="compare-col compare-right"><div class="compare-title">B · Where Electric Actuators Dominate</div><p><strong>Humanoids and mobile arms:</strong> Battery-limited shifts with long idle gaps punish pump loss. Custom electric drives reach 75–80% efficiency with low standby draw.</p>
+<p><strong>Indoor cells and home arms:</strong> Zero pressurized oil removes slip hazards, supports IP67 protection, and simplifies both industrial <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> and domestic safety reviews.</p>
+<p><strong>Agile torque-controlled joints:</strong> Clean current-to-torque math and steady heat limits make sim-to-real control reliable across fleets <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Hollow-axis wiring with optional slip rings also cuts snagging.</p></div></div>
+
+<p>For a battery-powered home arm like HearthHand Mk1, the math settles hydraulics for good. Deleting the pump, tank, valve block, and hoses cuts system weight and trims nine-tenths of shift battery drain. Yet one bright challenger still grabs headlines every month: soft muscles promising natural strength without metal motors.</p>
+<h2 id="sec-artificial-muscles">6.3 Artificial Muscles Under the Microscope: Air Sleeves, Electrostatic Pouches, and Reality</h2>
+<p>Every few months, a viral lab clip declares electric motors dead. A clear plastic pouch flicks a ball across a table, or braided rubber tubes curl a light arm with smooth grace. The headline promises lifelike strength at a tiny fraction of motor weight.</p>
+<p>Engineers group those soft pulling drives under the name <strong><a class="glossary-term" href="glossary.html#term-artificial-muscle" data-term="Artificial muscle" data-def="A soft or non-electromagnetic actuator—such as a pneumatic braided sleeve or electrostatic pouch—that contracts like biological tissue, currently limited by efficiency or high-voltage needs.">artificial muscle</a></strong>. An <strong>artificial muscle</strong> is a soft actuator—powered by air, electric charge, or heat-shrinking fibers—that pulls shorter like real tissue. On a lab table, many look like magic. Unplug them from the wall and fit them inside a mobile humanoid, and the same system physics walks right back in.</p>
+<p>Say you review a pitch deck at Cedar &amp; Gear Robotics offering soft muscles for HearthHand Mk1’s shoulder and elbow. Kenji Sato doesn’t laugh it off. He grabs a dry-erase pen and asks two blunt questions. Where does the power box hide, and how much battery energy reaches the grocery bag?</p>
+<h3 id="pneumatic-mckibben-sleeves-strong-on-a-wall-hose-starved-on-a-battery">Pneumatic McKibben Sleeves: Strong on a Wall Hose, Starved on a Battery</h3>
+<p>The best-known soft actuator is the pneumatic McKibben muscle. Slide a soft rubber tube inside a woven nylon mesh sleeve, just like a braided finger trap. Pump air into the tube, and it bulges wide. Because the woven strands can’t stretch longer, the sleeve pulls shorter and tugs hard on its end tendon.</p>
+<p>Hook that air sleeve to a shop wall line, and its specs look great. The bare sleeve weighs grams, costs very little, gives softly on touch, and pulls hard with no gears. That’s why air sleeves fit tethered bench rigs, clinic rehab suits, and soft factory pickers where a building compressor sits in the back room.</p>
+<p>Now cut the wall hose and ask your home robot to pack its own air on a battery. Suddenly the torso must haul an electric air compressor, a heavy metal air tank, dryers, and fine air valves. Squeezing air turns huge power into pump heat. Each time a joint relaxes, its valve vents spent air into the room with a loud hiss—throwing away the stored energy.</p>
+<p>Losing power at the pump and the vent drops untethered pneumatic McKibben muscles below <strong>20% round-trip efficiency</strong> in established soft-robotics benchmarks. That’s less than half of legacy hydraulics and about a quarter of your electric QDD joint. Closed air valves hold a static pose with zero copper heat if fittings stay tight.</p>
+<p>Two mechanical limits still hurt. McKibben sleeves only pull in one direction, so each joint needs an opposing pair like biceps and triceps. Worse, force drops steeply near their 54.7° braid lock angle. That caps useful shortening near a fifth to a third of resting length while air stays bouncy under load.</p>
+<h3 id="electrostatic-actuators-dea-and-peano-hasel">Electrostatic Actuators (DEA and Peano-HASEL)</h3>
+<p>If compressed air burns too much battery in pumps and vents, what about driving soft polymers straight from electricity? Two electrostatic families try that route, and both rely on one clean rule without deep chemistry: opposite electric charges pull together.</p>
+<p>A planar <strong>dielectric elastomer actuator (DEA)</strong> sandwiches a thin rubber sheet between two soft electrodes. High voltage squeezes the rubber thinner so it <strong>expands outward in area</strong>. You must stack layers or build pre-stretched frames to turn that squeeze into a pull.</p>
+<p>A <strong>Peano-HASEL</strong> (Hydraulically Amplified Self-healing Electrostatic) actuator instead fills a flexible pouch with insulating oil. High voltage zips its electrodes flat together, pushing oil into the non-electrode pocket so the pouch pulls shorter fast and quiet.<sup class="fn-ref" id="fnref-ch06-why-atlas-went-electric-hydraulics-p-5"><a href="#fn-ch06-why-atlas-went-electric-hydraulics-p-5" role="doc-noteref">5</a></sup></p>
+<p>In quiet lab demos, electrostatic actuators snap fast and recover some charge on release. Yet they hit a hard voltage wall inside a real humanoid. HearthHand Mk1 runs on a safe 48 V DC bus. At 48 V, the pull across a thin film or pouch cannot lift a bag of food.</p>
+<p>To make useful force, HASEL and DEA drives need <strong>3 to 10 kV+ power electronics</strong>. That means three thousand to over ten thousand volts. Stepping a 48 V battery up to kilovolts across dozens of hinges adds bulky converters and wide anti-arc spacing.<sup class="fn-ref" id="fnref-ch06-why-atlas-went-electric-hydraulics-p-6"><a href="#fn-ch06-why-atlas-went-electric-hydraulics-p-6" role="doc-noteref">6</a></sup></p>
+<p>A soft outer skin never excuses kilovolt wiring millimeters from human hands under industrial or household electrical safety codes <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. One pouch also pulls modestly, so you’ve got to stack thick bundles just to rival one compact motor.</p>
+<h3 id="heated-polymer-coils-slow-cooling-breaks-the-cycle">Heated Polymer Coils: Slow Cooling Breaks the Cycle</h3>
+<p>A third lab favorite, <strong>twisted-coiled polymers (TCPs)</strong>, skips high voltage. Makers twist fishing line or nylon thread into tight coils. Heat the wire-wrapped coil with current, and it shrinks sharply.</p>
+<p>The catch flips Chapter 3’s heat limit on its head. Heating a thread takes seconds. Passive air cooling then drags out every cycle and wastes nearly all battery input as heat.</p>
+<h3 id="comparing-all-four-actuator-families-side-by-side">Comparing All Four Actuator Families Side by Side</h3>
+<p>Judge these four drive types on the whole installed machine, just as <em>Human-Level Actuation for Humanoids</em> <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a> insists:</p>
+<blockquote>
+<p><strong>Source Benchmark Takeaway (<em>Human-Level Actuation for Humanoids</em>, 2025):</strong> Peak torque and free speed hide whether a joint can handle steady shifts. Testing torque, speed, efficiency, <a class="glossary-term" href="glossary.html#term-backdrivability" data-term="Backdrivability" data-def="The ease with which an external force pushing on a robot limb can spin the transmission and motor rotor backward without locking up or damaging gear teeth.">backdrivability</a>, and heat via Human-Equivalence Envelopes shows why fleets picked custom electric drives. Arms favor harmonics or planetaries, while legs pair motors with roller screws or QDDs <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+</blockquote>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Actuator Family</th>
+<th scope="col">Full-System Efficiency</th>
+<th scope="col">Drive Pressure / Voltage</th>
+<th scope="col">Leak, Routing &amp; Safety Risk</th>
+<th scope="col">2026 Readiness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Custom Electric (QDD / Harmonic / Roller Screw)</td>
+<td>~75–80%</td>
+<td>48 V–100 V class DC bus</td>
+<td>Zero oil drips; hollow-axis wires; ISO 10218-2:2025 contact limits <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a></td>
+<td>Shipping fleets (electric Atlas, Figure 03, Optimus Gen 3)</td>
+</tr>
+<tr>
+<td>Legacy Hydraulic (Deprecated for Humanoids)</td>
+<td>~40–55% (multi-kW pump idle)</td>
+<td>3,000–5,000 PSI oil</td>
+<td>Oil drips, fluid-injection risk, stiff hose joint stops</td>
+<td>Retired in humanoids (April 2024); active in heavy loaders</td>
+</tr>
+<tr>
+<td>Pneumatic McKibben Sleeves</td>
+<td>&lt;20% untethered (pump + vent)</td>
+<td>Compressed air (onboard pump or wall line)</td>
+<td>Vent noise, bouncy hold, heavy onboard tank and pump</td>
+<td>Tethered assist rigs and soft plant grippers</td>
+</tr>
+<tr>
+<td>Electrostatic Pouches (HASEL / DEA)</td>
+<td>Good local lab recovery; HV step-up drag</td>
+<td>3–10 kV+ high-voltage drive</td>
+<td>High-voltage shielding, arc and pouch-tear shock hazards</td>
+<td>R&amp;D labs and early specialty soft grippers</td>
+</tr>
+</tbody>
+</table></div>
+<p>Scan across those rows, and the engineering lesson stands out clearly. Every rival to custom electric motors gives up a core system trait. Oil pumps and untethered air sacrifice shift efficiency. Kilovolt pouches and hot threads sacrifice low-voltage force density.</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>Five-Point Audit for Tomorrow&#x27;s Actuator Headlines</div><div class="callout-body"><p>Next time a press release claims a soft muscle will replace electric motors, run these five checks before you trust the hype:</p>
+<ol>
+<li><strong>Trace the power tether.</strong> Check if the robot runs on a carried battery or hides a wall air hose, floor oil pump, or benchtop high-voltage rack off camera.</li>
+<li><strong>Ask for full-system efficiency.</strong> Skip bare-pouch or bare-piston specs. Demand battery-to-shaft efficiency with pumps, tanks, step-up converters, and idle burn included.</li>
+<li><strong>Check the voltage or pressure ceiling.</strong> Flag multi-thousand-PSI fluids or multi-kilovolt power stages right away. Both bring heavy insulation, wide surface anti-arc spacing, and tough safety sign-off <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+<li><strong>Verify steady cycle speed and heat.</strong> Make sure the drive can lift and relax for an hour without cooking coils or waiting on slow passive cooling.</li>
+<li><strong>Test static hold stiffness.</strong> Confirm the joint holds a steady bag without spongy air bounce, creeping plastic stretch, or kilowatt standby waste.</li>
+</ol></div></aside>
+
+<p>Soft muscles will keep winning smart niches in wall-fed rehab gear, gentle farm pickers, and light wearable sleeves where soft touch beats endurance. For a battery-powered humanoid arm like HearthHand Mk1, brushless electric motors remain unmatched on the physics that keep a robot running.</p>
+<h2 id="sec-why-electric-won">6.4 Why Electric Won the Fleet—and What Breaks Next</h2>
+<p>Step back from the bench and scan every 2025–2026 commercial humanoid moving from demo reels onto real floors. Every shipping team landed on the same core power source: custom brushless electric drives. That match wasn’t a trend. Four physical limits forced it.</p>
+<p>First, copper <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> heat—not peak sheet torque—caps what any motor holds across its <a class="glossary-term" href="glossary.html#term-thermal-time-constant" data-term="Thermal time constant" data-def="The characteristic duration (in seconds) it takes for a motor&#x27;s copper windings or housing to cover about 63% of their temperature rise toward steady state under constant heat load.">thermal time constant</a>. Second, gearbox reflected inertia grows with gear ratio squared (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math>), turning rigid 100:1 drives into stiff collision hammers. Third, low-ratio QDD stages restore natural force feel—like bare fingertips instead of welding gloves—with no fragile wrist sensors. Fourth, full-system battery math ruled out hydraulic pumps (40–55% efficiency, 3,000–5,000 PSI oil drips) and untethered soft muscles (sub-20% air efficiency or multi-kilovolt electronics).</p>
+<h3 id="how-2026-electric-fleets-split-by-joint-job">How 2026 Electric Fleets Split by Joint Job</h3>
+<p>Picking electricity didn’t lock every joint into one gearbox. Hardware teams match each electric transmission to what that hinge endures <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Upper-body joints fight <a class="glossary-term" href="glossary.html#term-distal-mass" data-term="Distal mass" data-def="Weight located far from the base pivot—such as wrist motors, grippers, or payloads—that heavily inflates upstream gravity torque and rotational inertia.">distal mass</a>, tight wiring, and human touch. So teams favor slim rotary harmonics or low-ratio planetary QDDs <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Heavy legs—knees, hips, and ankles absorbing walking shock and big lifts—pair motors with inverted planetary roller screws, cycloidals, or wide QDDs <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>That joint-duty split explains why 2026 commercial humanoids differ under the skin even though all run on electricity. Where legs take hard foot strikes and big vertical thrusts, Tesla’s Optimus Gen 3 uses high-thrust linear roller screws. Electric Atlas relies on shock-tough custom rotary drives.</p>
+<p>Where arms must stay light and gentle around people, teams cut wrist mass in other ways. Optimus Gen 3 packs motors into the forearm for tendon-driven 22-DoF hands, while Figure 03 wraps compact electric limbs in soft, washable outer covers. Different gearboxes fit different loads—with zero hydraulic pumps anywhere.</p>
+<h3 id="auditing-hearthhand-mk1s-part-ii-actuator-sign-off">Auditing HearthHand Mk1’s Part II Actuator Sign-Off</h3>
+<p>In a Part II gate review at Cedar &amp; Gear Robotics, Kenji Sato and Rami Al-Mansoor pin HearthHand Mk1’s arm sheet on the board for final drive sign-off. Your locked pair combines the 10:1 <code>QDD-S10</code> shoulder drum with the 8:1 <code>QDD-E08</code> elbow drum on a 48 V DC bus.</p>
+<p>Stack that locked electric QDD choice directly beside the two rival drives you audited in this chapter:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Sign-Off Gate</th>
+<th scope="col">Locked Electric QDD (<code>QDD-S10</code> + <code>QDD-E08</code>)</th>
+<th scope="col">Legacy 3,000 PSI Hydraulic (Cut)</th>
+<th scope="col">Untethered Soft Muscle (Cut)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4-hour shift drain</td>
+<td>0.89 kWh (9.01 h on 2.0 kWh pack)</td>
+<td>8.97 kWh (54 min on 2.0 kWh pack)</td>
+<td>&gt;4x electric lift energy (&lt;20% air eff.); closed valves save static hold</td>
+</tr>
+<tr>
+<td>Floor &amp; electrical risk</td>
+<td>Zero oil, 48 V bus, backdrivable QDD</td>
+<td>Oil drips &amp; injection risk</td>
+<td>Air tank or 3–10 kV+ insulation burden</td>
+</tr>
+<tr>
+<td>Sim-to-real fit</td>
+<td>Clean current-to-torque; high speed</td>
+<td>Oil viscosity &amp; valve drag drift</td>
+<td>Bouncy air hold or slow cooling</td>
+</tr>
+<tr>
+<td>Packaging &amp; routing</td>
+<td>Hollow-axis wiring; slip-ring ready</td>
+<td>Stiff hoses choke joint travel</td>
+<td>Bulky compressor or HV pouch stacks</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every row backs the same decision. HearthHand Mk1 burns just 96.8 W of hot arm copper heat while holding the 5.0 kg grocery bag at 0.70 m. Across a full-body four-hour kitchen shift, it stays under 0.90 kWh and gives control teams clean, repeatable torque math for sim-to-real policies.</p>
+<p>Rami adds one strict rule before signing the sheet. Picking a clean 48 V electric QDD drive removes oil spills and kilovolt spacing burdens. Still, your Python scripts are educational sizing models—not certified safety sign-off.</p>
+<p>Industrial arms require formal risk review under ISO 10218-1:2025, ISO 10218-2:2025 (which folded ISO/TS 15066 limits into Part 2), and ISO 12100 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. HearthHand Mk1 works in a home kitchen near untrained users, children, and pets. Shipping domestic hardware must therefore satisfy ISO 13482 (personal-care robots) and household electrical appliance codes (IEC 60335-1 / UL 60335-1), backed by qualified safety review and biofidelic impact testing using human-tissue-like force gauges.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Expose the Pump Tax and Audit Air Muscles</div><div class="callout-body"><ol>
+<li><strong>Complete the power-source script (<code>ch06_ex_power_source.py</code>):</strong> Open <code>companion/exercises/ch06/ch06_ex_power_source.py</code>. It pulls HearthHand Mk1’s <code>QDD-S10</code> and <code>QDD-E08</code> ratios, efficiencies, and hot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> watts from your catalog. Run it first as-is to see the naive zero-idle hydraulic placeholder (<code>0.0 L/min</code>, <code>0.80</code> efficiency). Next, edit the <code># TODO</code> lines to set <code>HYDRAULIC_IDLE_LPM = 4.5</code> and <code>HYDRAULIC_ACTIVE_EFF = 0.48</code>. Re-run and check your 4-hour energy and 2.0 kWh runtime against <code>companion/solutions/ch06/ch06_sol_power_source.py</code>.</li>
+<li><strong>Audit two pneumatic pitches:</strong> A vendor offers braided McKibben air sleeves for two jobs: <strong>(A)</strong> a wall-fed packing-station assist suit running off plant shop air, and <strong>(B)</strong> an untethered home humanoid running off a battery. State which job passes, which fails, and how onboard compressor efficiency and heat block the failing design.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Verification &amp; Pneumatic Audit Answer</summary><div class="hint-body"><ul>
+<li><strong>Exercise 1 check:</strong> The naive starter (<code>HYDRAULIC_IDLE_LPM = 0.0</code>, <code>HYDRAULIC_ACTIVE_EFF = 0.80</code>) prints a fake <code>0.33 kWh</code> hydraulic drain (<code>24.43 h</code> runtime) because it hides idle pump watts. Setting <code>4.5 L/min</code> and <code>0.48</code> efficiency turns on the real <code>2,154.6 W</code> pump floor. Hydraulic 4-hour energy jumps to <code>8.97 kWh</code> and runtime drops to <code>0.89 h</code> (<code>54 min</code>), while electric QDD holds steady at <code>0.89 kWh</code> and <code>9.01 h</code>—matching <code>ch06_sol_power_source.py</code>.</li>
+<li><strong>Exercise 2 check:</strong> <strong>Job (A) passes; Job (B) fails.</strong> A wall-fed packing-station suit keeps its heavy, noisy compressor in the utility room, so the user wears only light, soft sleeves. On the untethered home humanoid (B), carrying a battery compressor and air tank pushes active round-trip efficiency under 20%. That burns over four times electric actuation energy during active lifts and walking while dumping heavy compressor heat and bulk into the torso.</li>
+</ul></div></details>
+
+<h3 id="the-next-bottleneck-sitting-outside-your-motor-drum">The Next Bottleneck Sitting Outside Your Motor Drum</h3>
+<p>Locking in electric drives doesn’t end your mechanical job. Winning the actuator battle just exposes the next ring of failures sitting right outside the motor shell.</p>
+<p>Push 47.38 N·m through a flat aluminum shoulder drum, and the hollow arm tube bolted to its face wants to bend and twist. Run power and encoder leads through a spinning joint, and copper wires work-harden and snap after thousands of cycles. Bolt a heavy 1.5 kg hand to the wrist, and all the distal mass you fought to cut comes right back.</p>
+<aside class="callout callout-recap" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h9a1 1 0 0 1 1 1v11.5L8 11.3l-5.5 3.2V3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>Part II Recap: Actuators Locked, Structure Next</div><div class="callout-body"><ul>
+<li><strong>Electric drives won the full shift, not the stunt clip:</strong> Legacy 3,000–5,000 PSI hydraulic humanoids were retired (including hydraulic Atlas in April 2024) over oil drips, stiff hoses, 40–55% efficiency, and multi-kilowatt parasitic pump loss. Custom electric drives hit 75–80% efficiency with clean internal routing and predictable sim-to-real torque math <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</li>
+<li><strong>Soft muscles hit hard system overhead:</strong> Untethered McKibben air sleeves drop below 20% round-trip efficiency due to onboard compressors, while electrostatic HASEL and DEA pouches need 3–10 kV+ electronics and tight electrical safety spacing <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+<li><strong>Part II interleaved check (from Chapter 4):</strong> Suppose a teammate wants to swap your 10:1 <code>QDD-S10</code> shoulder for a 100:1 rigid harmonic drive with the same rotor inertia. By what factor does reflected inertia jump at the output, and why does that raise impact risk? <em>(Answer: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="100^2 / 10^2 = 100\times"><mrow><msup><mn>100</mn><mn>2</mn></msup><mo>/</mo><msup><mn>10</mn><mn>2</mn></msup><mo>=</mo><mn>100</mn><mo>×</mo></mrow></math> higher reflected inertia, turning light bumps into sharp impact spikes before software can react.)</em></li>
+</ul>
+<p>With custom electric QDD drives verified on shift energy, safety, and control math, HearthHand Mk1’s actuation decision is locked in.</p></div></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch06-why-atlas-went-electric-hydraulics-p-1" role="doc-footnote">Fixed cables inside a hollow shaft stop external snagging across finite ranges (like $\pm 180^\circ$ to $\pm 360^\circ$). Yet fixed wires still twist and shear if spun endlessly in one direction. Unlimited 360-degree rotation requires slip rings or inductive rotary couplers. <a class="fn-back" href="#fnref-ch06-why-atlas-went-electric-hydraulics-p-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-why-atlas-went-electric-hydraulics-p-2" role="doc-footnote">Electro-hydrostatic actuators (EHAs) skip central valves by pairing each cylinder with a mini pump. That cuts waste on big aircraft wings and loaders. Still, packing a pump, seal, and motor into every small arm joint gives up mass to electric gears. <a class="fn-back" href="#fnref-ch06-why-atlas-went-electric-hydraulics-p-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-why-atlas-went-electric-hydraulics-p-3" role="doc-footnote">Our 2,154.6 W floor assumes a constant-pressure 3,000 PSI supply. Later hydraulic humanoids, such as late-generation HD Atlas, used variable-pressure pumps to lower standby pressure on light tasks. Even then, standby valve leakage burned ~1–2+ kW and capped battery runtimes near one hour. Industrial loaders and presses avoid constant bypass with load-sensing pumps, accumulators, and zero-leakage poppet valves. Those parts trade away the split-second speed a balancing humanoid needs. <a class="fn-back" href="#fnref-ch06-why-atlas-went-electric-hydraulics-p-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-why-atlas-went-electric-hydraulics-p-4" role="doc-footnote">Three motor modeling notes matter when you plug in real sheets. (1) Catalog <code>phase_resistance_ohm</code> stores <strong>effective DC-equivalent resistance</strong> ($R_{\text{eq}} = K_T^2 / K_m^2$). Thus $I^2 R_{\text{eq}}$ matches true 3-phase heat. Raw single-phase resistance alone under-predicts heating by 1.5x to 3x. Apply $(3/2) I_q^2 R_{\text{phase}}$ for FOC peak or $3 I_{\text{rms}}^2 R_{\text{phase}}$ for RMS. (2) Dividing static torque by forward efficiency ($\tau / (N \eta)$) gives a conservative lift bound. At zero speed, static gearbox friction helps hold gravity. That cuts hold current by ~10% and drops $I^2 R$ heat by ~20%. (3) Keeping <code>p_cu_hold_w</code> separate from the <code>0.78</code> lift efficiency omits the brief $2 I_{\text{grav}} I_{\text{accel}} R$ acceleration term. That extra heat is only a few watts next to a 2.15 kW pump floor. <a class="fn-back" href="#fnref-ch06-why-atlas-went-electric-hydraulics-p-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-why-atlas-went-electric-hydraulics-p-5" role="doc-footnote">HASEL pouches self-heal only after dielectric breakdown through their insulating liquid. Inside a solid DEA, an arc burns a permanent hole. Inside a HASEL pouch, liquid flows back into the spark path once power drops. Yet an arc that punctures the outer polymer pouch film still causes permanent failure. <a class="fn-back" href="#fnref-ch06-why-atlas-went-electric-hydraulics-p-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-why-atlas-went-electric-hydraulics-p-6" role="doc-footnote">Electrostatic pouches draw microamp-to-milliamp currents with small stored energy, so current-limited supplies curb lethal shock. Even so, 3–10 kV+ creepage and clearance rules under IEC 60664 and IEC 62368 demand wide spacing. That insulation burden and bulky step-up converters still block compact home arms. <a class="fn-back" href="#fnref-ch06-why-atlas-went-electric-hydraulics-p-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch05.html">&larr; Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a><a href="ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

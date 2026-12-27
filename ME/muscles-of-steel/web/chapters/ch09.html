@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html" class="active">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~36 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch09"><div class="chapter-kicker">Part 3 · Chapter 9<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="falling-forward-on-purpose-legged-locomotion-impact-loads-and-battery-reality">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</h1>
+<div class="chapter-meta">Estimated reading time: ~36 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain bipedal balance using Center of Mass, support polygons, and Zero Moment Point.</li>
+<li>Contrast leg shock loads against arm loads across roller screws, cycloidals, and QDD planetaries.</li>
+<li>Model Cost of Transport and task energy in Python to compare runtime, charging, and wheels versus legs.</li>
+</ul></div></aside>
+
+<p>In Chapter 3, you saw how the April 19, 2025 Beijing E-Town half-marathon humbled humanoids on a paved city course—even everyday turns and gentle grades triggered sudden falls and repeated battery swaps. Until now, HearthHand Mk1’s arm stayed bolted to a rigid stand at Cedar &amp; Gear Bench Rig 4, where the concrete floor ate every tipping twist for free.</p>
+<p>Picture unbolting that chassis, handing it a 5.0 kg bag, and standing a 65 kg torso on two narrow feet. Three hard new limits wake up at once: you’ve got to keep balance under load, survive thousands of impacts, and carry your own battery.</p>
+<h2 id="sec-com-zmp-balance">9.1 Staying Upright Under Load: Center of Mass and the Zero Moment Point</h2>
+<p>Why did fifteen out of twenty-one humanoids break down on an ordinary city road? And why does holding a 5.0 kg grocery bag at arm’s length nearly tip a biped face-first onto tile? A bolted factory arm pushes sideways against steel anchor bolts sunk in concrete. A bipedal robot can’t pull down on the floor. It pushes only downward and gently sideways through two narrow soles with zero glue beneath them.</p>
+<h3 id="why-a-city-road-broke-fifteen-humanoids">Why a City Road Broke Fifteen Humanoids</h3>
+<p>Short lab clips make walking look calm, while a 21-kilometer road strips away the demo reel. Walking on two legs works like balancing an upright broomstick on your open palm while jogging across a curb. Stop catching that lean for a split second, and gravity wins.</p>
+<p>Look at the three main failures from the April 19, 2025 Beijing half-marathon:</p>
+<ul>
+<li>Early collapses right out of the starting gate.</li>
+<li>Smoking joint actuators cooked by copper heat.</li>
+<li>Rapid battery drain forcing repeated pit-stop swaps.</li>
+</ul>
+<p>Race reports blame a mix of navigation bugs, remote-control glitches, barrier collisions, and battery limits. Still, one hardware chain links all three failures.</p>
+<p>When a walking body drifts off course, leg motors fire sharp recovery torques. Copper heat climbs with torque squared (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau^2 / K_m^2"><mrow><msup><mi>τ</mi><mn>2</mn></msup><mo>/</mo><msubsup><mi>K</mi><mi>m</mi><mn>2</mn></msubsup></mrow></math>), dumping waste heat into closed leg shells <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Near the insulation limit, firmware cuts current to stop burnout, a weakened leg misses a catch, and the chassis hits the road.</p>
+<p>Even survivors paid steeply in energy. Multiple battery swaps across 2 hours and 40 minutes prove a blunt rule. Moving mass on two legs burns watt-hours every step, and bigger packs add weight to haul.</p>
+<h3 id="center-of-mass-support-polygons-and-the-zero-moment-point">Center of Mass, Support Polygons, and the Zero Moment Point</h3>
+<p>You don’t need pages of matrix math to see why a biped stays upright. Three plain physical ideas explain almost everything that happens on a kitchen floor.</p>
+<p>Start with the <strong><a class="glossary-term" href="glossary.html#term-center-of-mass" data-term="Center of mass" data-def="The single balance point where a robot&#x27;s entire mass can be treated as concentrated for analyzing gravity stability and whole-body tipping.">center of mass</a></strong> (CoM). A robot’s <strong>center of mass</strong> is the single average point where all its weight acts as if packed together. Stand empty-handed, and your own center of mass sits inside your pelvis right over your arches. Hold a heavy cast-iron pot away from your ribs, and that point moves forward with the pot.</p>
+<p>Next, trace the tightest convex loop around every sole touching the floor. Engineers call that footprint the <em>support polygon</em>. Plant both feet shoulder-width apart, and you’ve got a wide rectangle. Lift one foot to step ahead, and that loop shrinks to one sole—roughly <code>24 cm</code> long by <code>10 cm</code> wide. About <code>9 cm</code> of that length sits behind the ankle under the heel, and <code>15 cm</code> reaches forward to the toe tip.</p>
+<p>While you stand dead still, balance obeys one simple test. Drop a straight plumb line down from the center of mass. It must hit inside the support polygon. Once it crosses the toes, gravity twists the body over the front edge, and the robot falls.</p>
+<p>Walking breaks that static rule on purpose. Think of standing on a city bus when the driver hits the brakes. Your feet haven’t moved, yet your chest lurches toward the windshield. To stay standing without taking a step, you press hard through your toes, shifting downward foot pressure forward.</p>
+<p>That moving pressure spot defines the <strong><a class="glossary-term" href="glossary.html#term-zero-moment-point" data-term="Zero moment point" data-def="The point on the ground where net horizontal tipping moments from gravity and motion cancel to zero; keeping it inside the foot support polygon prevents tipping.">zero moment point</a></strong> (ZMP). The <strong>zero moment point</strong> is the ground spot where gravity and horizontal acceleration create zero net tipping twist. While it stays inside the support polygon, the sole stays flat and the ankle steers cleanly. Once it tries to cross the toe or heel edge, the floor can’t hold the sole down. The foot rolls onto its edge and the robot tips.</p>
+<h3 id="the-forward-tipping-equation">The Forward Tipping Equation</h3>
+<p>One compact equation—assuming steady body height and no rapid torso-whipping—captures that forward tipping edge:<sup class="fn-ref" id="fnref-ch09-falling-forward-on-purpose-legged-lo-1"><a href="#fn-ch09-falling-forward-on-purpose-legged-lo-1" role="doc-noteref">1</a></sup></p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="x_{\text{ZMP}} = x_{\text{CoM}} - \frac{z_{\text{CoM}}}{g} \ddot{x}"><mrow><msub><mi>x</mi><mtext>ZMP</mtext></msub><mo>=</mo><msub><mi>x</mi><mtext>CoM</mtext></msub><mo>−</mo><mfrac><msub><mi>z</mi><mtext>CoM</mtext></msub><mi>g</mi></mfrac><mi>ddot</mi><mi>x</mi></mrow></math></div>
+
+<p>Each symbol maps straight to physical geometry:</p>
+<ul>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_{\text{CoM}}"><mrow><msub><mi>x</mi><mtext>CoM</mtext></msub></mrow></math> is how far forward the center of mass sits from the ankle, while <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z_{\text{CoM}}"><mrow><msub><mi>z</mi><mtext>CoM</mtext></msub></mrow></math> is its height.</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="g = 9.81\text{ m/s}^2"><mrow><mi>g</mi><mo>=</mo><mn>9.81</mn><msup><mtext> m/s</mtext><mn>2</mn></msup></mrow></math> is gravity, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ddot{x}"><mrow><mi>ddot</mi><mi>x</mi></mrow></math> is horizontal body acceleration.</li>
+</ul>
+<p>Watch that minus sign closely—it matches your bus-braking feel. When a robot walks forward and brakes to a stop, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ddot{x}"><mrow><mi>ddot</mi><mi>x</mi></mrow></math> turns negative. Subtracting a negative <em>adds</em> distance, pushing <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_{\text{ZMP}}"><mrow><msub><mi>x</mi><mtext>ZMP</mtext></msub></mrow></math> straight toward the toes.</p>
+<p>Notice <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z_{\text{CoM}}"><mrow><msub><mi>z</mi><mtext>CoM</mtext></msub></mrow></math> on top, too. A tall, top-heavy humanoid magnifies every quick stop far more than a low machine.</p>
+<figure class="diagram-figure" id="fig-com-zmp-boundary"><img src="../assets/diagrams/fig-ch09-falling-forward-on-purpose-legged-lo-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch09-falling-forward-on-purpose-legged-lo-01.svg" data-dark-src="../assets/diagrams/fig-ch09-falling-forward-on-purpose-legged-lo-01-dark.svg" alt="Six-node branching flowchart comparing Tucked Carry (0.20 m, 1.9 cm CoM shift) and Extended Reach (0.70 m, 7.4 cm CoM shift) feeding into a -1.2 m/s^2 Braking Shift (+11.0 cm) and a ZMP vs. 15.0 cm Toe Edge check, branching to Safe Flat Sole (12.9 cm) versus Heel Lift and Forward Tip (18.4 cm)." /><figcaption>Figure 9.1: How arm carry posture and horizontal braking combine to keep HearthHand Mk1&#x27;s Zero Moment Point inside the foot support polygon or push it past the toe tipping edge.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Six-node branching flowchart comparing Tucked Carry (0.20 m, 1.9 cm CoM shift) and Extended Reach (0.70 m, 7.4 cm CoM shift) feeding into a -1.2 m/s^2 Braking Shift (+11.0 cm) and a ZMP vs. 15.0 cm Toe Edge check, branching to Safe Flat Sole (12.9 cm) versus Heel Lift and Forward Tip (18.4 cm).</p></details></figure>
+
+<h3 id="what-a-5-kg-grocery-bag-does-to-hearthhand-mk1s-balance">What a 5 kg Grocery Bag Does to HearthHand Mk1’s Balance</h3>
+<p>Put real HearthHand Mk1 numbers into <a class="xref" href="#fig-com-zmp-boundary" title="How arm carry posture and horizontal braking combine to keep HearthHand Mk1&#x27;s Zero Moment Point inside the foot support polygon or push it past the toe tipping edge.">Figure 9.1</a> to see how fast one grocery bag eats foot margin. At Cedar &amp; Gear Bench Rig 4, Kenji Sato and Hannah Kowalski run a full-body check before picking leg motors.</p>
+<p>Their baseline humanoid weighs <code>60.0 kg</code> empty, with its bare center of mass at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z_{\text{CoM}} = 0.90\text{ m}"><mrow><msub><mi>z</mi><mtext>CoM</mtext></msub><mo>=</mo><mn>0.90</mn><mtext> m</mtext></mrow></math> over the ankle (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x = 0"><mrow><mi>x</mi><mo>=</mo><mn>0</mn></mrow></math>). Each sole reaches <code>15.0 cm</code> (<code>0.150 m</code>) from ankle to toe tip. For clean arithmetic, assume the shoulder sits right above the stance ankle and the robot stops on one foot.<sup class="fn-ref" id="fnref-ch09-falling-forward-on-purpose-legged-lo-2"><a href="#fn-ch09-falling-forward-on-purpose-legged-lo-2" role="doc-noteref">2</a></sup></p>
+<p>Start with Chapter 2’s hardest arm pose: holding the <code>5.0 kg</code> bag flat out at <code>0.70 m</code> reach. Raising the <code>3.174 kg</code> arm adds <code>1.33 kg·m</code> of forward mass-moment. Hanging the <code>5.0 kg</code> bag at <code>0.70 m</code> adds <code>3.50 kg·m</code> more.<sup class="fn-ref" id="fnref-ch09-falling-forward-on-purpose-legged-lo-3"><a href="#fn-ch09-falling-forward-on-purpose-legged-lo-3" role="doc-noteref">3</a></sup> Together they total <code>4.83 kg·m</code>—matching HearthHand Mk1’s <code>47.38 N·m</code> shoulder torque (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4.83 \times 9.81"><mrow><mn>4.83</mn><mo>×</mo><mn>9.81</mn></mrow></math>).</p>
+<p>Divide that forward mass-moment by the loaded robot’s <code>65.0 kg</code> total mass (<code>60.0 + 5.0 kg</code>):</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="x_{\text{CoM}} = \frac{4.83\text{ kg}\cdot\text{m}}{65.0\text{ kg}} = 0.074\text{ m} = 7.4\text{ cm}"><mrow><msub><mi>x</mi><mtext>CoM</mtext></msub><mo>=</mo><mfrac><mrow><mn>4.83</mn><mtext> kg</mtext><mo>·</mo><mtext>m</mtext></mrow><mrow><mn>65.0</mn><mtext> kg</mtext></mrow></mfrac><mo>=</mo><mn>0.074</mn><mtext> m</mtext><mo>=</mo><mn>7.4</mn><mtext> cm</mtext></mrow></math></div>
+
+<p>Even standing dead still, reaching straight out eats half of HearthHand Mk1’s <code>15.0 cm</code> toe margin. Now add normal hallway motion. Suppose HearthHand Mk1 walks toward a counter at <code>1.0 m/s</code> and slows at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ddot{x} = -1.2\text{ m/s}^2"><mrow><mi>ddot</mi><mi>x</mi><mo>=</mo><mo>−</mo><mn>1.2</mn><msup><mtext> m/s</mtext><mn>2</mn></msup></mrow></math> to stop before a chair. Plugging <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z_{\text{CoM}} = 0.90\text{ m}"><mrow><msub><mi>z</mi><mtext>CoM</mtext></msub><mo>=</mo><mn>0.90</mn><mtext> m</mtext></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ddot{x} = -1.2\text{ m/s}^2"><mrow><mi>ddot</mi><mi>x</mi><mo>=</mo><mo>−</mo><mn>1.2</mn><msup><mtext> m/s</mtext><mn>2</mn></msup></mrow></math> into our ZMP formula gives the braking shift:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\Delta x_{\text{brake}} = -\frac{0.90}{9.81}(-1.2) = +0.110\text{ m} = +11.0\text{ cm}"><mrow><mi>Δ</mi><msub><mi>x</mi><mtext>brake</mtext></msub><mo>=</mo><mo>−</mo><mfrac><mn>0.90</mn><mn>9.81</mn></mfrac><mo>(</mo><mo>−</mo><mn>1.2</mn><mo>)</mo><mo>=</mo><mo>+</mo><mn>0.110</mn><mtext> m</mtext><mo>=</mo><mo>+</mo><mn>11.0</mn><mtext> cm</mtext></mrow></math></div>
+
+<p>Add both terms together: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_{\text{ZMP}} = 7.4 + 11.0 = 18.4\text{ cm}"><mrow><msub><mi>x</mi><mtext>ZMP</mtext></msub><mo>=</mo><mn>7.4</mn><mo>+</mo><mn>11.0</mn><mo>=</mo><mn>18.4</mn><mtext> cm</mtext></mrow></math>. That lands <code>3.4 cm</code> <em>past</em> the <code>15.0 cm</code> toe tip. Because tile can’t pull down on the heel, HearthHand Mk1’s heels peel up and the <code>65.0 kg</code> body tips forward.</p>
+<h3 id="extended-reach-versus-tucked-carry">Extended Reach Versus Tucked Carry</h3>
+<p>Now watch what happens when Hannah tucks that <code>5.0 kg</code> bag against the chest. The upper arm hangs straight down while the forearm holds the handle <code>0.20 m</code> ahead. Forward mass-moment drops from <code>4.83 kg·m</code> to <code>1.22 kg·m</code> (<code>11.9 N·m</code> at the shoulder), cutting static CoM shift to <code>1.9 cm</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.22 / 65.0 = 0.019\text{ m}"><mrow><mn>1.22</mn><mo>/</mo><mn>65.0</mn><mo>=</mo><mn>0.019</mn><mtext> m</mtext></mrow></math>).</p>
+<p>Under the same <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-1.2\text{ m/s}^2"><mrow><mo>−</mo><mn>1.2</mn><msup><mtext> m/s</mtext><mn>2</mn></msup></mrow></math> stop, ZMP lands cleanly inside the <code>15.0 cm</code> sole:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="x_{\text{ZMP}} = 1.9 + 11.0 = 12.9\text{ cm}"><mrow><msub><mi>x</mi><mtext>ZMP</mtext></msub><mo>=</mo><mn>1.9</mn><mo>+</mo><mn>11.0</mn><mo>=</mo><mn>12.9</mn><mtext> cm</mtext></mrow></math></div>
+
+<p>That leaves <code>2.1 cm</code> of toe margin so the soles stay flat.</p>
+<p>What if HearthHand Mk1 must reach <code>0.70 m</code> over a counter? With <code>~25 kg</code> of leg hardware planted, <code>~40.0 kg</code> of upper body, arm, and bag can shift. Pulling the torso back also pulls the hand back, leaving two countermoves:</p>
+<ul>
+<li><em>Shift upper mass back (<code>~12 cm</code>):</em> Moving <code>~40.0 kg</code> back <code>12 cm</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4.83 / 40.0 \approx 0.121\text{ m}"><mrow><mn>4.83</mn><mo>/</mo><mn>40.0</mn><mo>≈</mo><mn>0.121</mn><mtext> m</mtext></mrow></math>) recenters CoM, trimming reach to <code>~0.58 m</code>.</li>
+<li><em>Split-step or hip-hinge:</em> Plant one foot forward to lengthen the sole polygon, or push the hips and free arm back to hold a full <code>0.70 m</code> reach.</li>
+</ul>
+<p>Either way, every gram at the wrist steals ankle stability.</p>
+<h3 id="why-walking-means-fallingand-why-falls-change-safety">Why Walking Means Falling—and Why Falls Change Safety</h3>
+<p>One key idea separates stiff robotic shuffling from smooth human strides. You don’t want the center of mass trapped inside your sole at every instant. Keeping static stability on every step locks a robot into a slow, flat-footed waddle.</p>
+<p>Fast humanoids walk the way you do. They lean ahead and let the center of mass fall <em>past</em> the planted foot on purpose. Then they swing the free leg forward just in time to catch the drop. You’re literally falling forward on purpose and catching yourself twice a second.</p>
+<p>That controlled fall raises the safety stakes from Chapter 5. A bolted arm hits only with its moving arm inertia. A tipping <code>65.0 kg</code> humanoid at <code>0.90 m</code> CoM height stores up to <code>574 J</code> to floor level (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="65.0 \times 9.81 \times 0.90"><mrow><mn>65.0</mn><mo>×</mo><mn>9.81</mn><mo>×</mo><mn>0.90</mn></mrow></math>). Because the torso stops near <code>0.15 m</code> above flat tile, an actual fall releases roughly <code>460–500 J</code>.</p>
+<p>That’s why ISO 13482, the safety standard for personal-care robots, lists instability and tip-over among its core hazards. A newer draft, ISO 25785-1, targets industrial robots that actively balance themselves. ISO 10218-2:2025, by contrast, covers fixed industrial arms and their cells, not falling bodies.</p>
+<p>Keeping the Zero Moment Point inside the soles explains how a biped stays standing between steps. Yet every footstep that catches a forward fall fires a sharp mechanical hammer straight up through the ankles, shins, and knees.</p>
+<h2 id="sec-leg-impact-actuator-splits">9.2 Surviving the Footstep Hammer: Leg Impact Loads and Actuator Splits</h2>
+<p>Why can a humanoid run delicate harmonic drives in its wrists for years, yet wear them out fast inside its knees and ankles? An arm spends its life fighting smooth, steady gravity while lifting groceries or opening drawers. A leg catches a falling 65-kilogram body against hard tile thousands of times an hour.</p>
+<h3 id="why-arm-actuators-struggle-inside-knees">Why Arm Actuators Struggle Inside Knees</h3>
+<p>Watch Hannah Kowalski and Kenji Sato test a tempting shortcut on HearthHand Mk1’s knee. In the catalog sits <code>HARM-S100-TRAP</code>, a compact <code>100:1</code> harmonic drive weighing just <code>1.36 kg</code>. It offers <code>58.0 N·m</code> <a class="glossary-term" href="glossary.html#term-continuous-torque" data-term="Continuous torque" data-def="The maximum torque an electric motor can sustain indefinitely without exceeding its stator winding insulation or magnet temperature limits.">continuous torque</a>, <code>178.0 N·m</code> peak torque, and crisp <code>0.6 arcmin</code> <a class="glossary-term" href="glossary.html#term-backlash" data-term="Backlash" data-def="The small mechanical dead-zone or free play between meshing gear teeth that causes lost motion whenever a joint reverses direction.">backlash</a>. On a static sheet, it looks lighter than a planetary QDD and far tighter in accuracy.</p>
+<p>Bolt that harmonic drive into a walking knee with no cushioning, and it starts losing life from the first brisk hallway run. The culprit is the <strong><a class="glossary-term" href="glossary.html#term-impact-load" data-term="Impact load" data-def="A sharp, millisecond-scale force spike transmitted through feet, legs, and gear teeth when a walking or running robot strikes the ground.">impact load</a></strong>. An <strong>impact load</strong> is a brief, violent shock spike delivered over milliseconds when a moving limb hits a hard surface like tile or concrete. Unlike lifting a grocery bag, an impact load slams straight into the gear teeth before the motor rotor can yield.</p>
+<p>Put numbers on that heel strike. HearthHand Mk1 with a <code>5.0 kg</code> bag weighs <code>65.0 kg</code>, giving <code>638 N</code> of steady weight (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="65.0 \times 9.81"><mrow><mn>65.0</mn><mo>×</mo><mn>9.81</mn></mrow></math>). Human walkers peak near <code>1.1</code> to <code>1.3</code> times body weight because soft heel pads and flexing knees cushion each landing.</p>
+<p>A robot with stiff feet and a near-rigid leg sees sharper spikes. So we size for <code>1.5</code> to <code>2.0</code> times body weight arriving within <code>10</code> to <code>30 ms</code> at <code>1.0 m/s</code>—roughly <code>960</code> to <code>1,275 N</code>. Clip a <code>3 cm</code> rug edge or step down a ledge, and peak floor force can top three times body weight.</p>
+<p>At a bent knee with a <code>0.15 m</code> lever arm, that <code>1,275 N</code> strike drives <code>191 N·m</code> of shock torque backward in <code>20 ms</code>. Chapter 4’s <a class="glossary-term" href="glossary.html#term-reflected-inertia" data-term="Reflected inertia" data-def="The apparent rotational inertia of a motor rotor as felt at the joint output shaft, magnified by the square of the gear ratio (N² × Jm).">reflected inertia</a> trap returns fast here. Reflected rotor inertia scales with gear ratio squared (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math>). So <code>HARM-S100-TRAP</code>’s <code>100:1</code> ratio turns a tiny rotor into <code>0.850 kg·m²</code> of locked inertia:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="J_{\text{ref}} = 100^2 \times 8.5 \times 10^{-5} = 0.850\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>J</mi><mtext>ref</mtext></msub><mo>=</mo><msup><mn>100</mn><mn>2</mn></msup><mo>×</mo><mn>8.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup><mo>=</mo><mn>0.850</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math></div>
+
+<p>Modern motor current loops run at <code>10–40 kHz</code> (<code>0.025–0.1 ms</code>), far faster than a <code>20 ms</code> strike. So firmware speed isn’t the bottleneck. Instead, <code>0.850 kg·m²</code> of passive reflected rotor inertia plus high gearing friction locks the drivetrain against backdriving and hides shock torque from motor current. The thin flexspline cup eats the blow before active compliance can help.</p>
+<h3 id="what-thousands-of-heel-strikes-do-to-a-flexspline">What Thousands of Heel Strikes Do to a Flexspline</h3>
+<p>One step won’t snap the gear: <code>191 N·m</code> sits just above its <code>178 N·m</code> repeated-peak limit. Repetition kills it. Thousands of daily steps pound the wave-generator bearing, crack flexspline tooth roots, and let hard stumbles skip teeth (ratchet).</p>
+<p>Classic humanoids like Honda’s ASIMO and HRP-4 ran harmonic legs only with slow gaits, compliant sole pads, and ankle force sensors.</p>
+<p>So putting bare high-ratio (<code>100:1+</code>) strain-wave gears inside impact knees and ankles <em>without impact mitigation</em> is an <strong>outdated, deprecated engineering habit</strong>. High starting torque stops them from yielding during a <code>20 ms</code> strike. Harmonic drives still shine in smooth arms, wrists, and shock-isolated hips, while knees and ankles must survive millisecond hammer blows.</p>
+<h3 id="three-ways-modern-humanoids-survive-the-floor">Three Ways Modern Humanoids Survive the Floor</h3>
+<p>Analyst teardowns of 2025–2026 humanoids estimate that actuators make up <code>50%–60%</code> of hardware parts cost. Those same unofficial estimates put precision reducers and screws near <code>40%</code> of each joint’s cost, and motors near <code>20%</code>. With that much money riding on drives, no maker forces one transmission over the whole skeleton. Modern leg hardware splits into three camps.</p>
+<p><em>Camp 1: Low-ratio planetary QDDs (Unitree G1).</em> The Unitree G1 keeps total weight down to <code>35 kg</code> at <code>1.32 m</code> tall (<code>2–3 kg</code> arm payload). It pairs hollow-shaft motors with dual encoders (angle sensors on both motor and output), stiff crossed-roller bearings, and planetary QDD stages. Unitree doesn’t publish exact ratios. Teardown estimates put them near <code>7:1</code> on small joints and roughly <code>15:1</code> to <code>22:1</code> in two-stage knee and hip planetaries.</p>
+<p>Its knees hit <code>90 N·m</code> peak on the base G1 and <code>120 N·m</code> on the G1 EDU while keeping reflected inertia low. That keeps its <a class="glossary-term" href="glossary.html#term-impact-mitigation-factor" data-term="Impact mitigation factor" data-def="A dimensionless metric comparing how much a joint&#x27;s reflected rotor inertia contributes to collision impulse relative to the bare link mass alone.">Impact Mitigation Factor</a> (IMF) high—Chapter 5’s score for how well a joint yields on impact. On heel strike, the rotor spins backward and absorbs shock at lower parts cost. The trade-off is lower sustained thrust for heavy factory loads.</p>
+<p><em>Camp 2: Shock-tolerant cycloidal drives (Agility Digit 5).</em> Agility Robotics built Digit 5 (late 2026) for warehouse tote lifting. Its legs switched to custom cycloidal actuators made for floor shocks. A cycloidal cam shares shock over wide rolling steel lobes instead of thin teeth. That swap boosted Digit 5’s steady payload by <code>40%</code> to <code>50 lbs</code> (<code>22.7 kg</code>). The price is heavier metal, extra drag, and torque ripple—small torque pulses each cam turn—that muddies current-based force sensing.</p>
+<h3 id="camp-3-up-close-roller-screws-in-tesla-optimus">Camp 3 Up Close: Roller Screws in Tesla Optimus</h3>
+<p>Tesla Optimus leads the third camp: planetary roller screws. Picture a nut riding a threaded rod with a ring of small threaded rollers sharing the load. Tesla hasn’t published a parts list, so these counts come from analyst teardowns.<sup class="fn-ref" id="fnref-ch09-falling-forward-on-purpose-legged-lo-4"><a href="#fn-ch09-falling-forward-on-purpose-legged-lo-4" role="doc-noteref">4</a></sup> They describe about <code>28</code> body actuators built from <code>6</code> to <code>7</code> modular types: roughly <code>14</code> rotary harmonic drives and <code>14</code> linear roller screws.</p>
+<p>Those <code>14</code> linear screws sit proximally—upstream of the joints they drive—like human muscles. Six power the legs (two knees, four ankles), and two tilt the torso in pitch and roll. Up in the arms, two sit inside the <em>upper arms</em> near the shoulders to drive the elbows like biceps and triceps. Four more sit inside the <em>forearms</em> to push the wrists through twin rods. Rotary harmonic drives handle the hips, waist yaw, and shoulders.</p>
+<p>Optimus’s harmonic hips survive walking because rubber soles, load-sensed knee and ankle screws, and steady factory speeds absorb shock before it climbs upward.</p>
+<p>Roller screws spread axial loads across dozens of threaded contacts. Analysts estimate mass production could cut precision-ground screw grades (<code>C3</code>/<code>C5</code>) from <code>$700+</code> toward <code>~$70</code>, though no maker confirms that figure. High equivalent ratio and preload friction hide floor force from motor current. So Optimus reportedly adds inline force sensors (load cells) in the linkage rods.</p>
+<h3 id="picking-hearthhand-mk1s-knee-drive">Picking HearthHand Mk1’s Knee Drive</h3>
+<p>Compare four knee-class candidates from our Chapter 4 catalog side by side:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Knee Candidate (Catalog ID)</th>
+<th scope="col" style="text-align: center;">Gear Ratio (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N"><mrow><mi>N</mi></mrow></math>)</th>
+<th scope="col" style="text-align: center;" class="num">Mass (kg)</th>
+<th scope="col" style="text-align: center;" class="num">Reflected Inertia <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> (kg·m²)</th>
+<th scope="col" style="text-align: center;">Cont. / Peak Torque (N·m)</th>
+<th scope="col" style="text-align: center;" class="num">Eff. (%)</th>
+<th scope="col" style="text-align: left;">Floor-Shock Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>HARM-S100-TRAP</code> (Deprecated)</td>
+<td style="text-align: center;">100:1</td>
+<td style="text-align: center;" class="num">1.36</td>
+<td style="text-align: center;" class="num">0.850</td>
+<td style="text-align: center;">58.0 / 178.0</td>
+<td style="text-align: center;" class="num">75.0</td>
+<td style="text-align: left;">Flexspline fatigues fast without padding</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>QDD-H12</code> (Planetary QDD)</td>
+<td style="text-align: center;">12:1</td>
+<td style="text-align: center;" class="num">1.95</td>
+<td style="text-align: center;" class="num">0.041</td>
+<td style="text-align: center;">78.7 / 234.8</td>
+<td style="text-align: center;" class="num">88.4</td>
+<td style="text-align: left;">Yields smoothly; best impact mitigation, low heat</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CYC-K35</code> (Cycloidal)</td>
+<td style="text-align: center;">35:1</td>
+<td style="text-align: center;" class="num">2.36</td>
+<td style="text-align: center;" class="num">0.319</td>
+<td style="text-align: center;">115.3 / 369.3</td>
+<td style="text-align: center;" class="num">82.5</td>
+<td style="text-align: left;">High shock-load tooth margin; heavier</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PRS-K65</code> (Roller Screw Eq.)</td>
+<td style="text-align: center;">65:1</td>
+<td style="text-align: center;" class="num">2.28</td>
+<td style="text-align: center;" class="num">0.741</td>
+<td style="text-align: center;">133.5 / 415.3</td>
+<td style="text-align: center;" class="num">84.6</td>
+<td style="text-align: left;">Huge axial thrust; needs load cell &amp; pad</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read that fourth column closely. <code>QDD-H12</code> carries just <code>0.041 kg·m²</code> of reflected inertia—<code>21</code> times lower than <code>HARM-S100-TRAP</code>’s <code>0.850 kg·m²</code>. Yet it delivers <code>78.7 N·m</code> continuous and <code>234.8 N·m</code> peak torque with the best efficiency here.<sup class="fn-ref" id="fnref-ch09-falling-forward-on-purpose-legged-lo-5"><a href="#fn-ch09-falling-forward-on-purpose-legged-lo-5" role="doc-noteref">5</a></sup> <code>CYC-K35</code> and <code>PRS-K65</code> add <code>46%</code> to <code>70%</code> more steady torque for warehouse squatting. In exchange, they carry heavier housings and more reflected inertia (<code>0.319</code> and <code>0.741 kg·m²</code>).</p>
+<p>For HearthHand Mk1’s <code>65.0 kg</code> home-helper role carrying <code>5.0 kg</code> bags, Kenji and Hannah choose a clean hybrid leg layout. They pick <code>QDD-H12</code> drives at the hips and knees for soft tile landings. At the ankles, they pair compact <code>PRS-A40</code> linear roller screws (<code>0.83 kg</code>, <code>35.9 N·m</code> continuous, <code>117.8 N·m</code> peak).</p>
+<h3 id="keeping-shins-feather-light-proximal-packaging-in-the-legs">Keeping Shins Feather-Light: Proximal Packaging in the Legs</h3>
+<p>Picking tough leg drives solves only half the lower-body puzzle. Where you bolt those motors matters just as much. In Chapter 8, you saw how a wooden marionette keeps its fingers light by pulling strings from overhead instead of gluing motors to every knuckle. Bipedal legs follow that exact same proximal packaging rule.</p>
+<p>When a humanoid trips on a bathmat, survival depends on whipping the swing foot ahead in under <code>200 ms</code>. Heavy motors bolted right inside the ankle fight that fast swing with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m r^2"><mrow><mi>m</mi><msup><mi>r</mi><mn>2</mn></msup></mrow></math> <a class="glossary-term" href="glossary.html#term-rotational-inertia" data-term="Rotational inertia" data-def="A body&#x27;s resistance to angular acceleration around a pivot, scaling with mass times the square of its distance from the joint axis (m × r²).">rotational inertia</a>. They also slam harder into the tile as unsprung mass—weight with no spring or cushion between it and the floor.</p>
+<p>Check the math on a <code>0.80 m</code> humanoid leg (<code>0.40 m</code> thigh plus <code>0.40 m</code> shin) with two <code>0.8 kg</code> ankle drives (<code>1.6 kg</code> total). Mounted at the ankle (<code>r = 0.80 m</code> below the hip), they add <code>1.024 kg·m²</code> of hip-swing inertia and <code>0.256 kg·m²</code> around the knee. Slide those <code>1.6 kg</code> motors up to the upper shin (<code>r = 0.50 m</code> from the hip, <code>0.10 m</code> below the knee) with slim pushrods:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="I_{\text{prox}} = 1.6 \times 0.50^2 = 0.400\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>I</mi><mtext>prox</mtext></msub><mo>=</mo><mn>1.6</mn><mo>×</mo><msup><mn>0.50</mn><mn>2</mn></msup><mo>=</mo><mn>0.400</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math></div>
+
+<p>Treating the motors as point masses (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I = m r^2"><mrow><mi>I</mi><mo>=</mo><mi>m</mi><msup><mi>r</mi><mn>2</mn></msup></mrow></math>) cuts hip-swing inertia over <code>60%</code> (<code>1.024</code> to <code>0.400 kg·m²</code>) and knee inertia <code>16x</code> (<code>0.256</code> to <code>0.016 kg·m²</code>). Including each motor’s own body inertia (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{cm}} \approx 0.002\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>I</mi><mtext>cm</mtext></msub><mo>≈</mo><mn>0.002</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>) plus pushrod and clevis hardware trims the real knee drop to <code>~13–14x</code>. That’s still a huge win for only <code>1%–3%</code> linkage drag.</p>
+<h3 id="how-real-humanoids-hang-their-ankle-motors">How Real Humanoids Hang Their Ankle Motors</h3>
+<p>How far up the leg you pull those motors trades shin lightness against linkage complexity. Tesla Optimus and Unitree G1 take the mid-leg compromise. Optimus mounts linear roller screws high in the calf, while G1 tucks rotary drives into the upper shin. Both drive a two-axis ankle universal joint (gimbal) through twin pushrods.</p>
+<p>Agility Digit 5 pushes the rule further. It packs heavy cycloidals near the hip and runs closed push-pull linkages down feather-light shins. Boston Dynamics’ electric Atlas skips long linkages altogether, betting on compact custom rotary joint modules for wide <code>360°</code> range instead.</p>
+<p>Twin pushrods carry one maintenance catch. Four spherical rod-end bearings per foot sit right in dust, pet hair, and mop water, so sealed boots and tight preload matter.</p>
+<p>Across all three camps, an <code>8–12 mm</code> rubber sole pad remains mandatory to soften sub-<code>10 ms</code> tile spikes before they reach steel gears.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Sizing Leg Drives From the Datasheet Alone</div><div class="callout-body"><p>Don’t size a walking knee or ankle on <a class="glossary-term" href="glossary.html#term-static-torque" data-term="Static torque" data-def="The twisting force required at a joint simply to hold a payload and arm links stationary against gravity, equal to force times perpendicular lever arm.">static torque</a> and catalog mass alone. A datasheet lists output torque and housing mass, yet it hides the <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> inertia the floor actually feels. <code>HARM-S100-TRAP</code> looks lighter than <code>QDD-H12</code>, but its reflected inertia is <code>21</code> times higher. Also check repeated-peak ratings against daily step counts, not one heavy lift. Thousands of small overloads drain rated life long before a single big one would.</p></div></aside>
+
+<p>Shock-proof leg drives and feather-light shins keep HearthHand Mk1’s gears intact over thousands of kitchen steps. Yet surviving the floor still leaves the biggest bill unpaid. Every crouched pause, recovery push, and hallway walk drains a finite battery inside the chest.</p>
+<h2 id="sec-cost-of-transport-battery">9.3 Batteries Don’t Lie: Cost of Transport and Energy per Task</h2>
+<p>Why do most full-size humanoids still get only <code>1.5</code> to <code>5</code> hours per charge? And where do those watt-hours actually go? Many newcomers picture a walking robot like an electric car. They guess forward motion eats almost all the battery, standing costs nothing, and regenerative braking refills the pack. Clip a wattmeter onto a walking biped, and all three guesses fail inside ten minutes.</p>
+<h3 id="cost-of-transport-one-honest-yardstick-for-moving-mass">Cost of Transport: One Honest Yardstick for Moving Mass</h3>
+<p>How do you fairly compare a wheeled cart, a human shopper, a quadruped, and a humanoid? They differ in weight and speed, so engineers use <strong><a class="glossary-term" href="glossary.html#term-cost-of-transport" data-term="Cost of transport" data-def="A dimensionless measure of locomotion energy efficiency equal to energy consumed divided by robot weight times distance traveled.">cost of transport</a></strong> (CoT). A robot’s <strong>cost of transport</strong> is a dimensionless score measuring how much energy moves one unit of weight over one unit of distance:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\text{CoT} = \frac{E}{m \cdot g \cdot d} = \frac{P}{m \cdot g \cdot v}"><mrow><mtext>CoT</mtext><mo>=</mo><mfrac><mi>E</mi><mrow><mi>m</mi><mo>·</mo><mi>g</mi><mo>·</mo><mi>d</mi></mrow></mfrac><mo>=</mo><mfrac><mi>P</mi><mrow><mi>m</mi><mo>·</mo><mi>g</mi><mo>·</mo><mi>v</mi></mrow></mfrac></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="E"><mrow><mi>E</mi></mrow></math> is energy spent (joules), <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P"><mrow><mi>P</mi></mrow></math> is average power (watts), and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot g"><mrow><mi>m</mi><mo>·</mo><mi>g</mi></mrow></math> is loaded weight (newtons). Distance is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d"><mrow><mi>d</mi></mrow></math> (meters), and speed is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="v"><mrow><mi>v</mi></mrow></math> (meters per second). Lower is better.</p>
+<p>When you compare Cost of Transport across platforms, always check whether onboard compute and idle overhead are included. Drive-only CoT measures locomotion alone, while full-system CoT counts the entire machine:</p>
+<ul>
+<li><em>Smooth-floor wheeled bases:</em> Drive-only <code>CoT ≈ 0.05</code>, because axles hold weight passively and fight only rolling drag. Adding <code>120 W</code> of compute lifts HearthHand Mk1’s full-system wheeled CoT to <code>0.26</code>.</li>
+<li><em>Walking humans:</em> Net metabolic <code>CoT ≈ 0.20</code> (excluding <code>~70–90 W</code> of resting basal metabolism; gross full-body human CoT is <code>~0.30–0.35</code>). Passive swings and springy Achilles tendons keep effort low.</li>
+<li><em>Electric legged robots:</em> Drive-only electrical <code>CoT ≈ 0.5–0.8</code> (<code>0.60</code> in our HearthHand model), while full-system CoT with onboard compute runs <code>~0.8–1.3+</code> (<code>0.81</code> for HearthHand walking tucked).</li>
+</ul>
+<p>That gap isn’t purely a software problem, yet a blind walking controller makes it far worse. A learned policy that ignores copper heat and gearbox friction bends its knees too deeply and fires jerky torque spikes straight into winding heat.</p>
+<p>ETH Zurich’s 2025 PACE study (arXiv:2509.06342) showed how much honest motor physics matters on ANYmal, a four-legged robot. Feeding a real motor-loss model into training cut ANYmal’s full-system Cost of Transport by <code>32%</code> down to <code>1.27</code>. The same simulation-to-hardware transfer (sim-to-real) method worked across <code>13</code> legged robots.</p>
+<h3 id="why-bent-knee-standing-burns-power-at-zero-speed">Why Bent-Knee Standing Burns Power at Zero Speed</h3>
+<p>Watch a humanoid wait by a kitchen counter, and you’ll spot a second battery leak right away. When you stand in line at a store, you lock your knees nearly straight so bone stacks on bone and your legs rest. Most humanoids stand in a slight crouch—knees roughly <code>10 cm</code> ahead of the ankle and hips <code>6 cm</code> back. That posture stays clear of straight-knee lockups and keeps stroke ready to catch a slip.</p>
+<p>Chapter 3’s thermal rule hits that crouch hard. A standing robot travels zero meters and does zero mechanical work. Yet holding <code>65.0 kg</code> on bent knees demands steady static torque from every leg drive.</p>
+<p>Motors pay for static torque with continuous <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> copper heat (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau^2 / K_m^2"><mrow><msup><mi>τ</mi><mn>2</mn></msup><mo>/</mo><msubsup><mi>K</mi><mi>m</mi><mn>2</mn></msubsup></mrow></math>), and hot <code>100 °C</code> windings raise resistance even further. Add twelve awake servo drives plus perception GPUs, cameras, and fans, and the battery drains steadily even while parked.</p>
+<h3 id="modeling-hearthhand-mk1s-energy-budget-in-python">Modeling HearthHand Mk1’s Energy Budget in Python</h3>
+<p>To stop guessing where HearthHand Mk1’s watt-hours vanish, Kenji Sato and Hannah Kowalski run <code>ch09_locomotion_energy_budget.py</code>. It pairs our <code>60.0 kg</code> chassis, <code>5.0 kg</code> bag (<code>65.0 kg</code> loaded), and <code>120.0 W</code> of compute with a <code>2.3 kWh</code> (<code>2,300 Wh</code>) pack and Chapters 3–5 motor specs:</p>
+<p><strong>Listing 9.1 — <code>ch09/ch09_locomotion_energy_budget.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">compute_budget</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compute power, Wh/100m, and 2.3 kWh runtime scenarios."""</span>
+    <span class="n">cfg</span><span class="p">,</span> <span class="n">cat</span> <span class="o">=</span> <span class="n">load_inputs</span><span class="p">()</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cfg</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">][</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">m_robot</span> <span class="o">=</span> <span class="mf">60.0</span>
+    <span class="n">m_bag</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cfg</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">][</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+    <span class="n">m_tot</span> <span class="o">=</span> <span class="n">m_robot</span> <span class="o">+</span> <span class="n">m_bag</span>  <span class="c1"># 65.0 kg loaded</span>
+    <span class="n">pack_wh</span> <span class="o">=</span> <span class="mf">2300.0</span>  <span class="c1"># 2.3 kWh pack (Figure 03 class)</span>
+    <span class="n">v_walk</span> <span class="o">=</span> <span class="mf">1.0</span>  <span class="c1"># 1.0 m/s brisk indoor carry</span>
+    <span class="n">p_compute</span> <span class="o">=</span> <span class="mf">120.0</span>  <span class="c1"># Perception GPU + cameras + BMS + fans</span>
+
+    <span class="n">tau_sh_ext</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">p_arm_ext</span> <span class="o">=</span> <span class="n">arm_hold_watts</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">cat</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">tau_sh_tuck</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">p_arm_tuck</span> <span class="o">=</span> <span class="n">arm_hold_watts</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">cat</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">leg_stand</span> <span class="o">=</span> <span class="n">crouched_leg_hold_watts</span><span class="p">(</span>  <span class="err">②</span>
+        <span class="n">cat</span><span class="p">,</span> <span class="n">m_tot</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">tau_sh_tuck</span>
+    <span class="p">)</span>
+
+    <span class="c1"># Gross electrical walk CoT = 0.61; regen acts ONLY on</span>
+    <span class="c1"># negative mechanical braking work (CoT_mech_neg = 0.12)</span>
+    <span class="n">cot_biped_gross</span> <span class="o">=</span> <span class="mf">0.61</span>
+    <span class="n">p_walk_gross</span> <span class="o">=</span> <span class="n">cot_biped_gross</span> <span class="o">*</span> <span class="n">m_tot</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">v_walk</span>  <span class="err">③</span>
+    <span class="n">p_mech_neg</span> <span class="o">=</span> <span class="mf">0.12</span> <span class="o">*</span> <span class="n">m_tot</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">v_walk</span>
+    <span class="n">p_regen_saved</span> <span class="o">=</span> <span class="mf">0.08</span> <span class="o">*</span> <span class="n">p_mech_neg</span>  <span class="err">④</span>
+    <span class="n">p_walk_net</span> <span class="o">=</span> <span class="n">p_walk_gross</span> <span class="o">-</span> <span class="n">p_regen_saved</span>
+    <span class="n">cot_biped_net</span> <span class="o">=</span> <span class="n">p_walk_net</span> <span class="o">/</span> <span class="p">(</span><span class="n">m_tot</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">v_walk</span><span class="p">)</span>
+
+    <span class="c1"># Wheeled base CoT = 0.05 on smooth indoor tile</span>
+    <span class="n">cot_wheel</span> <span class="o">=</span> <span class="mf">0.05</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Computes hot <code>100 °C</code> copper loss in <code>QDD-S10</code> and <code>QDD-E08</code> holding the <code>5.0 kg</code> bag extended (<code>0.70 m</code>) and tucked (<code>0.20 m</code>).</li>
+<li><span class="code-ann-badge">2</span> Solves crouched static leg torque in <code>QDD-H12</code> hips and knees plus <code>PRS-A40</code> ankles, adding <code>54.0 W</code> for twelve awake servo drives.</li>
+<li><span class="code-ann-badge">3</span> Calculates gross bipedal walking electrical draw at <code>1.0 m/s</code> using a gross CoT of <code>0.61</code>.</li>
+<li><span class="code-ann-badge">4</span> Credits realistic <code>8%</code> bus recovery <em>only</em> on negative braking work (<code>CoT_mech_neg = 0.12</code>), never on lost <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> copper heat.</li>
+</ul>
+<p>Running <code>ch09_locomotion_energy_budget.py</code> prints power draw, battery runtime, and <code>100 m</code> carry energy for all four modes:</p>
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Energy Budget (65.0 kg, 2.3 kWh)
+Arm hot I^2*R -&gt; Extended (0.70 m): 96.8 W | Tucked (0.20 m): 15.2 W
+Crouched stand legs (tucked): knees=22.2 W, hips=20.8 W, ankles=2.4 W, drives=54.0 W (total=99.4 W)
+Bipedal walk (1.0 m/s): gross=389.0 W | neg mech=76.5 W -&gt; regen=-6.1 W | net=382.8 W (net CoT=0.60)
+Wheeled drive (1.0 m/s, CoT=0.05): 31.9 W
+  Biped Stand (Bent Knees)   : 234.6 W -&gt; 9.81 h
+  Biped Walk (Bag Tucked)    : 518.0 W -&gt; 4.44 h (sys CoT=0.81)
+  Biped Walk (Arm 0.70 m)    : 599.7 W -&gt; 3.84 h (sys CoT=0.94)
+  Wheeled Base (Bag Tucked)  : 167.1 W -&gt; 13.77 h (sys CoT=0.26)
+Mixed kitchen shift avg: 445.2 W -&gt; 5.17 h on 2.3 kWh
+100 m grocery carry -&gt; Wheeled tucked: 4.64 Wh | Biped tucked: 14.39 Wh | Biped extended: 16.66 Wh
+Saved figure: locomotion_energy_budget.svg
+</code></pre></div>
+
+<p>Check the figure below next to those numbers. Four blunt hardware truths jump right off the chart.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch09-locomotion_energy_budget.svg" alt="Two-panel chart from ch09_locomotion_energy_budget.py showing stacked bus power in watts (compute, legs/wheels, arm copper heat) on the left and horizontal battery runtime bars in hours on a 2.3 kWh pack on the right, highlighting the 1.5 to 5 hour commercial humanoid band." /><figcaption>Figure 9.2: HearthHand Mk1 bus power breakdown and 2.3 kWh battery runtime across bent-knee standing, bipedal walking, and wheeled carrying with a 5.0 kg grocery bag.</figcaption></figure>
+
+<h3 id="reading-the-wattmeter-four-reality-checks">Reading the Wattmeter: Four Reality Checks</h3>
+<p>First, bent-knee standing is never free. Under a conservative massless-leg upper bound (all <code>65.0 kg</code> above the hips), standing still tucked pulls <code>234.6 W</code>. That splits into <code>120.0 W</code> compute, <code>99.4 W</code> legs (<code>22.2 W</code> knees, <code>20.8 W</code> hips, <code>2.4 W</code> ankles, <code>54.0 W</code> drives), and <code>15.2 W</code> arm.</p>
+<p>Subtracting Section 1’s <code>~25 kg</code> leg mass and sharing ankle torque across twin drives trims leg copper heat from <code>45.4 W</code> toward <code>~25 W</code>. Even then, idle standing empties <code>2.3 kWh</code> in roughly <code>10–11 h</code> (<code>9.81 h</code> under our conservative bound).<sup class="fn-ref" id="fnref-ch09-falling-forward-on-purpose-legged-lo-6"><a href="#fn-ch09-falling-forward-on-purpose-legged-lo-6" role="doc-noteref">6</a></sup></p>
+<p>Apply that real-world derating to every mode—including the wheeled base you’ll meet in the fourth check—and the runtimes shrink:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Operating Mode (5.0 kg bag)</th>
+<th scope="col" style="text-align: center;">Bus Power</th>
+<th scope="col" style="text-align: center;">Ideal Runtime</th>
+<th scope="col" style="text-align: center;">Field Runtime (−15% to −25%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Standing, bent knees, tucked</td>
+<td style="text-align: center;"><code>234.6 W</code></td>
+<td style="text-align: center;"><code>9.81 h</code></td>
+<td style="text-align: center;"><code>~7.4–8.3 h</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Walking, bag tucked</td>
+<td style="text-align: center;"><code>518.0 W</code></td>
+<td style="text-align: center;"><code>4.44 h</code></td>
+<td style="text-align: center;"><code>~3.3–3.8 h</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Walking, arm at <code>0.70 m</code></td>
+<td style="text-align: center;"><code>599.7 W</code></td>
+<td style="text-align: center;"><code>3.84 h</code></td>
+<td style="text-align: center;"><code>~2.9–3.3 h</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Mixed kitchen shift</td>
+<td style="text-align: center;"><code>445.2 W</code></td>
+<td style="text-align: center;"><code>5.17 h</code></td>
+<td style="text-align: center;"><code>~3.9–4.4 h</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Wheeled base, tucked</td>
+<td style="text-align: center;"><code>167.1 W</code></td>
+<td style="text-align: center;"><code>13.77 h</code></td>
+<td style="text-align: center;"><code>~10.3–11.7 h</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Second, regenerative braking won’t save you on flat tile. At <code>1.0 m/s</code>, gross bipedal leg draw hits <code>389.0 W</code>, yet only <code>76.5 W</code> is real negative braking work. After two-way gear drag, inverter losses, and copper heat take their cut, <code>8%</code> recovery hands back just <code>6.1 W</code> (<code>382.8 W</code> net, <code>net CoT = 0.60</code>). You can’t recycle <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> heat back into lithium cells.<sup class="fn-ref" id="fnref-ch09-falling-forward-on-purpose-legged-lo-7"><a href="#fn-ch09-falling-forward-on-purpose-legged-lo-7" role="doc-noteref">7</a></sup></p>
+<p>Third, arm posture hits the main pack directly. Walking with the <code>5.0 kg</code> bag tucked draws <code>518.0 W</code> (<code>4.44 h</code> runtime, <code>14.39 Wh</code> per <code>100 m</code>, full-system <code>CoT = 0.81</code>). Extend that arm to <code>0.70 m</code>, and arm hot copper heat jumps more than sixfold from <code>15.2 W</code> to <code>96.8 W</code>.</p>
+<p>That lifts bus draw to <code>599.7 W</code> (<code>3.84 h</code>, <code>16.66 Wh</code> per <code>100 m</code>). On a mixed kitchen shift (<code>55%</code> walking tucked, <code>15%</code> extended, <code>30%</code> standing), HearthHand Mk1 averages <code>445.2 W</code> for <code>5.17 h</code> on paper. After field derating, that shrinks to <code>3.9–4.4 h</code>—right inside the <code>1.5–5 h</code> commercial band.</p>
+<p>Fourth, check the bottom bar of the figure above. Put that exact <code>65.0 kg</code> loaded robot on wheels (<code>drive CoT = 0.05</code>, <code>31.9 W</code> drive), and total power drops to <code>167.1 W</code> (<code>full-system CoT = 0.26</code>, <code>13.77 h</code> ideal). Don’t conflate those two ratios: drive-only CoT improves twelvefold (<code>0.60</code> vs. <code>0.05</code>), while shared compute narrows the full-system win to <code>3.1x</code> (<code>0.81</code> vs. <code>0.26</code>, cutting <code>100 m</code> carry energy from <code>14.39 Wh</code> to <code>4.64 Wh</code>).</p>
+<p>Notice the edge case hiding inside that wheeled bar, too. Once wheels replace legs, <code>120.0 W</code> of always-on compute becomes <code>72%</code> of total power (<code>120.0 / 167.1</code>). Sleeping idle GPU cores now stretches shift life far faster than squeezing <code>2%</code> more from a wheel hub.</p>
+<h3 id="how-commercial-humanoids-beat-the-battery-ceiling">How Commercial Humanoids Beat the Battery Ceiling</h3>
+<p>Why don’t makers just bolt a huge <code>5 kWh</code> pack inside the torso to double shift runtime? Lithium packs weigh roughly <code>5</code> to <code>6 kg</code> per kilowatt-hour once framing, cooling plates, and safety cases are included. Jumping from <code>2.3</code> to <code>5.0 kWh</code> adds <code>~14–16 kg</code> high on the chest (even doubling to <code>4.6 kWh</code> adds <code>~12–14 kg</code>). That raises <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="z_{\text{CoM}}"><mrow><msub><mi>z</mi><mtext>CoM</mtext></msub></mrow></math>, boosts knee shock loads, and climbs walking watts in a self-defeating weight spiral.</p>
+<p>Instead, 2025–2026 commercial humanoids work around the <code>1.5–5 h</code> battery wall with three charging models:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Commercial Humanoid (2025–2026)</th>
+<th scope="col" style="text-align: left;">Leg Drive Layout</th>
+<th scope="col" style="text-align: left;">Battery &amp; Charging Model</th>
+<th scope="col" style="text-align: left;">Runtime / Duty Cadence</th>
+<th scope="col" style="text-align: left;">Rated Payload</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Figure 03</td>
+<td style="text-align: left;">Custom mass-manufacturable electric</td>
+<td style="text-align: left;"><code>2.3 kWh</code> torso pack; <code>2 kW</code> wireless foot charging</td>
+<td style="text-align: left;">Up to <code>5 hr</code> per charge</td>
+<td style="text-align: left;"><code>20 kg</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Agility Digit 5 (late 2026)</td>
+<td style="text-align: left;">Proprietary cycloidal + proximal links</td>
+<td style="text-align: left;">Autonomous rapid-charge dock (<code>10:1</code> ratio)</td>
+<td style="text-align: left;"><code>90 min</code> run / <code>9 min</code> charge</td>
+<td style="text-align: left;"><code>22.7 kg</code> (<code>50 lbs</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Unitree G1</td>
+<td style="text-align: left;">Hollow-shaft planetary QDD (<code>~7:1–22:1</code>, est.)</td>
+<td style="text-align: left;">Swappable torso pack (<code>35 kg</code> chassis)</td>
+<td style="text-align: left;">Short R&amp;D &amp; pilot sorties</td>
+<td style="text-align: left;"><code>2–3 kg</code> arm</td>
+</tr>
+<tr>
+<td style="text-align: left;">Tesla Optimus</td>
+<td style="text-align: left;"><code>6</code> linear roller screws (knees/ankles) + <code>6</code> rotary harmonic hips (analyst est.)</td>
+<td style="text-align: left;">Integrated pack (<code>~28</code>-actuator body)</td>
+<td style="text-align: left;">Pilot factory shifts</td>
+<td style="text-align: left;">Pilot handling</td>
+</tr>
+<tr>
+<td style="text-align: left;">Boston Dynamics electric Atlas</td>
+<td style="text-align: left;">Custom electric (<code>56 DoF</code>, <code>360°</code> joints)</td>
+<td style="text-align: left;">Autonomous self-swapping battery pack</td>
+<td style="text-align: left;">Continuous via auto-swap</td>
+<td style="text-align: left;"><code>30 kg</code> cont. / <code>50 kg</code> peak</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each charging setup fits its floor. Figure 03 tops up via <code>2 kW</code> wireless sole pads. Digit 5 cycles <code>90 min</code> work to <code>9 min</code> rapid dock, and electric Atlas hot-swaps its pack in minutes.</p>
+<p>All three workarounds exist for one reason. Walking burns roughly <code>3x</code> the whole-robot energy of rolling (<code>12x</code> in drive power alone, <code>382.8 W</code> vs. <code>31.9 W</code>), forcing Part III’s platform call.</p>
+<h2 id="sec-wheels-vs-legs">9.4 Wheels Versus Legs: Making the Honest Platform Call</h2>
+<p>For HearthHand Mk1’s real kitchen job, do bipedal legs earn their weight, battery tax, and fall risk? Or should you put the arm on wheels? That question hits straight at one of robotics’ biggest myths: the belief that a humanoid shape is always optimal.</p>
+<h3 id="the-honest-trade-flat-tile-versus-brownfield-obstacles">The Honest Trade: Flat Tile Versus Brownfield Obstacles</h3>
+<p>Newcomers often bolt bipedal legs under every service arm because humanoids look futuristic in demos. Put that instinct on Kenji Sato’s bench spreadsheet, and three steep mechanical bills show up right away. A fourth, safety, gets its own look below.</p>
+<p><em>Actuator count and hardware parts cost.</em> Analyst teardowns estimate that actuators take <code>50%–60%</code> of a humanoid’s hardware cost. Adding two legs brings roughly twelve heavy drives (<code>QDD-H12</code> hips and knees plus <code>PRS-A40</code> ankles), pushrods, and encoders. A wheeled base rolls over indoor rooms with just two hub motors and two casters.</p>
+<p><em>Carry energy and shift runtime.</em> Carrying our <code>5.0 kg</code> bag <code>100 m</code> tucked burns <code>14.39 Wh</code> on legs versus <code>4.64 Wh</code> on wheels. That’s over three times the energy per trip. On <code>2.3 kWh</code>, wheels stretch ideal runtime from <code>4.44 h</code> walking (<code>5.17 h</code> mixed) to <code>13.77 h</code>. Those wheeled numbers flatter wheels a little, because the model keeps the same <code>65.0 kg</code> mass.<sup class="fn-ref" id="fnref-ch09-falling-forward-on-purpose-legged-lo-8"><a href="#fn-ch09-falling-forward-on-purpose-legged-lo-8" role="doc-noteref">8</a></sup></p>
+<p><em>Zero-speed standing drain.</em> Parked beside a microwave, crouched legs burn up to <code>99.4 W</code> in copper heat and awake servo drives. A wheeled base engages fail-safe spring-applied brakes and power-gates its wheel drives, drawing <code>0 W</code> in locomotion power while waiting.</p>
+<h3 id="why-the-red-button-fails-a-biped">Why the Red Button Fails a Biped</h3>
+<p>A <code>65.0 kg</code> biped at <code>0.90 m</code> CoM height stores up to <code>574 J</code> (<code>~460–500 J</code> into flat tile). Under ISO 10218-2:2025 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>, an industrial arm’s emergency stop typically uses controlled powered braking (IEC 60204-1 Stop Category 1) before cutting power and locking brakes. That avoids dropped loads or gearbox shock. Driverless industrial carts under ISO 3691-4 likewise brake safely to a halt.</p>
+<p>Remove power on a dynamically balancing biped—the hazard targeted by draft ISO 25785-1—and you trigger the opposite result. Instead of entering a safe state, it collapses straight onto the floor or a bystander. A low wheeled base parks its center of mass near <code>0.35 m</code> inside four wheels so a <code>5.0 kg</code> bag can’t tip it. You delete the fall hazard in metal rather than betting on software.<sup class="fn-ref" id="fnref-ch09-falling-forward-on-purpose-legged-lo-9"><a href="#fn-ch09-falling-forward-on-purpose-legged-lo-9" role="doc-noteref">9</a></sup></p>
+<p>Compare all three mobile layouts side by side before making your call:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Platform Layout</th>
+<th scope="col" style="text-align: left;">Floor &amp; Obstacle Reach</th>
+<th scope="col" style="text-align: center;">100 m Tucked Carry (65 kg)</th>
+<th scope="col" style="text-align: center;">2.3 kWh Runtime</th>
+<th scope="col" style="text-align: center;">Idle Standing Leg Power</th>
+<th scope="col" style="text-align: left;">Primary Failure &amp; Safety Mode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Wheeled Base + Lift Column</strong></td>
+<td style="text-align: left;">Smooth floors only; stalls on stairs &amp; high sills</td>
+<td style="text-align: center;"><code>4.64 Wh</code></td>
+<td style="text-align: center;"><code>13.77 h</code></td>
+<td style="text-align: center;"><code>0 W</code> (braked, drives gated)</td>
+<td style="text-align: left;">Small casters wedging on cords or sills; wide base blocks tight turns</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Wheeled-Legged Hybrid</strong></td>
+<td style="text-align: left;">Rolls fast on tile; steps over ledges &amp; cords</td>
+<td style="text-align: center;">Low on tile; high climbing</td>
+<td style="text-align: center;"><code>7–11 h</code> mixed</td>
+<td style="text-align: center;">Low (locked wheels)</td>
+<td style="text-align: left;">Extra mechanical parts; heavier wheel hubs</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Full Bipedal Humanoid</strong></td>
+<td style="text-align: left;">Stairs, narrow clutter, <code>4–6 cm</code> sills, tight kitchens</td>
+<td style="text-align: center;"><code>14.39 Wh</code></td>
+<td style="text-align: center;"><code>4.44 h</code> walk (<code>5.17 h</code> shift)</td>
+<td style="text-align: center;"><code>99.4 W</code> (crouched)</td>
+<td style="text-align: left;">Whole-body <code>~460–500 J</code> tip (<code>574 J</code> max); high leg cost</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="when-legs-actually-earn-their-weightand-wheeled-edge-cases">When Legs Actually Earn Their Weight—and Wheeled Edge Cases</h3>
+<p>If wheels win so easily on cost, runtime, and safety, why build bipeds? Because human buildings weren’t built for rolling carts.</p>
+<p>Holding <code>5.0 kg</code> at <code>0.70 m</code> (<code>47.38 N·m</code>) forces a <code>55–65 cm</code> base or heavy ballast plus a lift column. That skirt jams in galley kitchens and snags chairs, while a <code>3 cm</code> patio track, thick bathmat, or stairs stops small casters cold.</p>
+<p>Bipedal legs earn their tax in brownfield spaces. These are existing, unremodeled human buildings packed with stairs, raised sills, and clutter where remodeling costs more than walking energy.</p>
+<p>At Cedar &amp; Gear Bench Rig 4, Kenji, Hannah, and Rami make the honest call for HearthHand Mk1. On flat single-story floors, mounting our <code>QDD-S10</code> / <code>QDD-E08</code> arm and <code>0.65 kg</code> hand on a wheeled lifting base wins cleanly. It cuts carry energy <code>3x</code> (<code>14.39</code> to <code>4.64 Wh</code>), triples ideal runtime (<code>4.44</code> to <code>13.77 h</code>), and removes <code>574 J</code> tip-overs. Full bipedal legs (<code>QDD-H12</code> hips/knees, <code>PRS-A40</code> ankles) stay reserved for multi-story homes.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Audit a 100-Meter Mission and Defend Leg Actuator Splits</div><div class="callout-body"><ol>
+<li><em>Run the battery mission script (<code>ch09_ex_battery_mission.py</code>):</em> Open <code>companion/exercises/ch09/ch09_ex_battery_mission.py</code>. It pairs HearthHand Mk1’s Chapter 3 hot <code>100 °C</code> <code>QDD-S10</code> and <code>QDD-E08</code> extended-reach copper loss with bipedal versus wheeled Cost of Transport on a <code>100 m</code> carry (<code>65.0 kg</code>, <code>1.0 m/s</code>, <code>2.3 kWh</code>). Run it first to see its naive placeholders (<code>INCLUDE_ARM_COPPER = False</code>, <code>COMPUTE_W = 0.0</code>, <code>BIPEDAL_COT_NET = 0.15</code>). Then set <code>INCLUDE_ARM_COPPER = True</code>, <code>COMPUTE_W = 120.0</code>, and <code>BIPEDAL_COT_NET = 0.60</code>. Check your totals against <code>companion/solutions/ch09/ch09_sol_battery_mission.py</code>, and explain how Chapter 5’s QDD pick shapes both arm heat and leg shock survival.</li>
+<li><em>Explain where each drive type goes:</em> Using Chapter 4’s transmission physics (reflected inertia <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math>, gear tooth contact, and shock loads), explain why Agility Digit 5 uses cycloidal drives and Tesla Optimus uses roller screws at load-bearing knees and ankles. Why does Optimus keep rotary harmonics at its shoulders and hips? Optimus also drives its elbows and wrists with roller screws. Where must those screws sit, and what breaks if you bolt them right at the joint?</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Mission Totals &amp; Actuator-Split Answer</summary><div class="hint-body"><ul>
+<li><em>Exercise 1 check:</em> The starter (<code>Arm copper=0.0 W | Compute=0.0 W | Biped CoT=0.15</code>) predicts <code>2.66 Wh</code> (<code>95.6 W</code>, <code>866</code> trips) on legs and <code>0.89 Wh</code> (<code>31.9 W</code>, <code>2597</code> trips) on wheels. Enabling real losses (<code>Arm copper=96.8 W | Compute=120.0 W | Biped CoT=0.60</code>, matching <code>ch09_sol_battery_mission.py</code>) jumps <code>100 m</code> energy over sixfold to <code>16.65 Wh</code> (<code>599.4 W</code>, <code>138</code> trips) on legs and <code>6.91 Wh</code> (<code>248.7 W</code>, <code>333</code> trips) on wheels. The wheeled <code>6.91 Wh</code> exceeds the text’s <code>4.64 Wh</code> because the exercise holds the arm extended at <code>0.70 m</code> (<code>96.8 W</code> heat) rather than tucked (<code>15.2 W</code>), showing Chapter 5’s QDD trade: great impact mitigation on tile, but heavy <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> heat under extended holds.</li>
+<li><em>Exercise 2 check:</em> Shoulders and hips sit near the torso fighting smooth gravity, so compact harmonic drives fit (Optimus’s hips also hide behind sole pads and load-sensed knee/ankle screws). Knees and ankles absorb <code>10–30 ms</code> heel strikes directly: Digit 5’s cycloidals spread shock across wide cam lobes (<code>+40%</code> payload to <code>22.7 kg</code>), while Optimus’s roller screws share axial thrust across threaded rollers with inline rod-end load cells. For proximal packaging, elbow roller screws belong proximally in the <em>upper arm</em> (driving the forearm like biceps and triceps), while wrist roller screws belong proximally in the <em>forearm</em> driving pushrods. Mounting an elbow screw distally in the forearm—or bolting a wrist or ankle drive right at the joint—creates <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m r^2"><mrow><mi>m</mi><msup><mi>r</mi><mn>2</mn></msup></mrow></math> distal inertia that slows swings and overloads upper joints. Unpadded <code>100:1</code> harmonics in knees suffer <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> shock fatigue.</li>
+</ul></div></details>
+
+<h3 id="part-iii-wrap-up-one-shared-mass-and-energy-budget">Part III Wrap-Up: One Shared Mass-and-Energy Budget</h3>
+<p>Step back over Part III—Chapters 7, 8, and 9—and one unifying mechanical truth stands out. Structures, hands, and legs aren’t separate projects living in separate CAD folders. They all draw from one shared mass, stiffness, heat, and energy budget.</p>
+<p>Chapter 7’s hollow Al 7075-T6 tubes, <code>RB6013</code> bearing, internal cables, and <code>3.0 mm</code> fillets stripped dead metal without losing stiffness. Next, Chapter 8’s proximal routing and tapered pulleys cut ten finger motors so shoulder heat stayed under <code>125 °C</code>. Finally, Chapter 9 showed why every gram cut upstairs paid off twice downstairs. Lighter arms shrink CoM overhang, soften heel strikes, and return real minutes to the battery.</p>
+<p>We’ve now got a full, moving, battery-powered machine whose tubes, bearings, copper, and watt-hours all close on the numbers. Next comes Part IV.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Takeaways: Legged Balance, Impact, and Battery Reality</div><ul>
+<li>Keep the Zero Moment Point (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="x_{\text{ZMP}} = x_{\text{CoM}} - \frac{z_{\text{CoM}}}{g}\ddot{x}"><mrow><msub><mi>x</mi><mtext>ZMP</mtext></msub><mo>=</mo><msub><mi>x</mi><mtext>CoM</mtext></msub><mo>−</mo><mfrac><msub><mi>z</mi><mtext>CoM</mtext></msub><mi>g</mi></mfrac><mi>ddot</mi><mi>x</mi></mrow></math>) inside the foot sole during stops, or the heel lifts and the robot tips; tucking HearthHand Mk1’s <code>5.0 kg</code> bag from <code>0.70 m</code> to <code>0.20 m</code> turns an <code>18.4 cm</code> tip into a safe <code>12.9 cm</code> stop inside its <code>15.0 cm</code> toe edge.</li>
+<li>Avoid bare high-ratio (<code>100:1+</code>) harmonic drives in direct-impact knees and ankles unless you add impact mitigation—their <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> inertia fatigues flexsplines under thousands of <code>10–30 ms</code> heel strikes; 2025–2026 humanoids split leg drives across compliant QDDs (Unitree G1), cycloidals (Agility Digit 5), and load-sensed planetary roller screws (Tesla Optimus’s knees and ankles, per analyst teardowns), paired with proximal shin packaging.</li>
+<li>Bent-knee standing pulls <code>234.6 W</code> (<code>99.4 W</code> legs, <code>120.0 W</code> compute, <code>15.2 W</code> arm), flat-floor regen saves just <code>6.1 W</code>, and bipedal walking burns <code>14.39 Wh</code> per <code>100 m</code> tucked (<code>4.44 h</code> ideal on <code>2.3 kWh</code>) versus <code>4.64 Wh</code> (<code>13.77 h</code>) on wheels—so choose wheels on smooth floors and reserve legs for stairs and brownfield clutter.</li>
+</ul></aside>
+
+<p>We have built a robot strong enough to carry five kilograms through a home. Across its skeleton, hands, and legs, every gram of structure, watt of heat, and watt-hour of battery now answers to one shared mass-and-energy budget.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch09-falling-forward-on-purpose-legged-lo-1" role="doc-footnote">Linear Inverted Pendulum Model (LIPM) approximation assuming steady CoM height ($\ddot{z} = 0$) and zero torso-whipping ($\dot{L} = 0$). No-slip braking at $-1.2\text{ m/s}^2$ requires tile friction $\mu \ge |a|/g = 0.1223$ (safely $\mu \ge 0.13$). Physically, real Center of Pressure stays on the sole; our <code>18.4 cm</code> value is the <em>required ZMP</em> signaling rotation past the <code>15.0 cm</code> toe edge. <a class="fn-back" href="#fnref-ch09-falling-forward-on-purpose-legged-lo-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-falling-forward-on-purpose-legged-lo-2" role="doc-footnote">This single-foot stop is a worst case; two-foot stops stretch the support polygon for extra margin. Any shoulder-to-ankle offset shifts these CoM numbers equally. <a class="fn-back" href="#fnref-ch09-falling-forward-on-purpose-legged-lo-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-falling-forward-on-purpose-legged-lo-3" role="doc-footnote">Uses Chapter 2’s <code>0.75 kg</code> hand budget (<code>3.174 kg</code> arm, <code>47.38 N·m</code> shoulder torque) to match <code>ch09_locomotion_energy_budget.py</code>. Chapter 8’s <code>0.65 kg</code> Option A hand shifts CoM by only <code>0.1 cm</code>. <a class="fn-back" href="#fnref-ch09-falling-forward-on-purpose-legged-lo-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-falling-forward-on-purpose-legged-lo-4" role="doc-footnote">These Optimus counts are 2025–2026 analyst teardown estimates, not an official Tesla parts list. Unverified reports describe <em>inverted</em> roller screws (rotating nut, sliding rod). On top of <code>~28</code> body actuators (<code>~6–7</code> modular types), reports add <code>~25</code> micro-actuators per forearm for twin <code>22-DoF</code> tendon hands (<code>50+</code> total). <a class="fn-back" href="#fnref-ch09-falling-forward-on-purpose-legged-lo-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-falling-forward-on-purpose-legged-lo-5" role="doc-footnote">Linear drives like <code>PRS-K65</code> and <code>PRS-A40</code> turn thrust into joint torque through a crank linkage. The catalog lists nominal equivalent gear ratio ($N = 65:1$ and $40:1$) and mid-stroke reflected inertia for clean comparison. <a class="fn-back" href="#fnref-ch09-falling-forward-on-purpose-legged-lo-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-falling-forward-on-purpose-legged-lo-6" role="doc-footnote">Ideal runtimes divide <code>2,300 Wh</code> by bus watts (<code>100%</code> depth of discharge (DoD) and converter efficiency). Real packs lose <code>15%–25%</code> to cell reserves (<code>10%–20%</code>) and DC-DC plus battery management system (BMS) losses (<code>5%–10%</code>). Our script also makes four simplifications. First, <code>crouched_leg_hold_watts()</code> uses a massless-leg upper bound (<code>65.0 kg</code> above hips, single equivalent <code>PRS-A40</code> per ankle). Using <code>~40 kg</code> above hips, <code>~54 kg</code> above knees, and twin ankles drops leg copper heat to <code>~15 W</code> knees, <code>~8 W</code> hips, and <code>~1.2 W</code> ankles. Second, <code>arm_hold_watts()</code> omits <code>~25–30 W</code> of 6-DoF arm drive standby draw. Third, extended walking reuses tucked leg power (<code>382.8 W</code>). Fourth, wheeled mode omits <code>~10–15 W</code> of active wheel-drive logic (<code>0 W</code> braked assumes spring brakes with drives power-gated). <a class="fn-back" href="#fnref-ch09-falling-forward-on-purpose-legged-lo-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-falling-forward-on-purpose-legged-lo-7" role="doc-footnote">Regen helps more on long downhill ramps or heavy lowering. Because a battery management system blocks regen above <code>90%–95%</code> charge or in cold cells, hardware still needs dump resistors or bus capacitors. Otherwise, returning current causes main-rail overvoltage spikes. <a class="fn-back" href="#fnref-ch09-falling-forward-on-purpose-legged-lo-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-falling-forward-on-purpose-legged-lo-8" role="doc-footnote">A stable wheeled base needs a wide footprint, low ballast, and a lift column. Those parts add mass the script ignores. Adding <code>15 kg</code> (<code>80 kg</code> total) lifts drive power to <code>~39 W</code> and trims ideal runtime to <code>~13.2 h</code>, so wheels still win easily. <a class="fn-back" href="#fnref-ch09-falling-forward-on-purpose-legged-lo-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-falling-forward-on-purpose-legged-lo-9" role="doc-footnote">HearthHand Mk1 numbers are educational models, not safety sign-offs; real systems require testing and ISO 12100 risk assessment. ISO 10218-1/-2:2025, ISO 3691-4, and draft ISO 25785-1 are strictly <em>industrial</em> standards, whereas a home helper falls under ISO 13482 and consumer machinery/electrical directives. <a class="fn-back" href="#fnref-ch09-falling-forward-on-purpose-legged-lo-9" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch08.html">&larr; Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a><a href="ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

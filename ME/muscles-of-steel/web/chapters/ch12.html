@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html" class="active">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~40 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch12"><div class="chapter-kicker">Part 4 · Chapter 12<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="where-the-code-hits-steel-how-mechanics-constrains-learned-control-and-ai-policies">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</h1>
+<div class="chapter-meta">Estimated reading time: ~40 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain why actuator bandwidth, backlash dead-zones, bus latency, reflected inertia, and thermal saturation cannot be tuned away by learned software policies.</li>
+<li>Diagnose real-world sim-to-real failure modes using 2025–2026 findings from CMU/NVIDIA ASAP and ETH Zurich PACE.</li>
+<li>Assemble and run HearthHand Mk1’s complete physical control envelope audit uniting torque, thermal, reflected inertia, structural, BOM, and ISO 10218-2:2025 safety limits.</li>
+</ul></div></aside>
+
+<p>“It cleared ten thousand simulated lifts with zero drops.” Hannah Kowalski hits Enter on her laptop beside Cedar &amp; Gear Bench Rig 4. Our instrumented <code>QDD-S10</code> shoulder and <code>QDD-E08</code> elbow hang motionless over a 5.0 kg grocery bag on the shop floor.</p>
+<p>3 seconds into the real lift, the smooth arc dies. The shoulder hesitates against cold grease, jerks loose, and rattles across 1.17 mm of gearbox play at the wrist. By second five, the forearm starts buzzing like a stuck doorstop, and the 48 V drive board trips on over-current.</p>
+<p>In this bench walkthrough at Cedar &amp; Gear Robotics, nothing is broken inside HearthHand Mk1. Its 0.70 m arm already holds 47.38 N·m of static load without overheating. Better yet, its modular joints stamp out across ten thousand units like a sedan wheel hub, not a hand-milled race part. Yet the instant Hannah’s clean reinforcement-learning (RL) policy meets real steel and copper coils, the myth of all-powerful software shatters.</p>
+<h2 id="sec-sim-to-real-gap">12.1 When Perfect Policies Meet Imperfect Metal: The True Sim-to-Real Gap</h2>
+<p>Why does a reinforcement-learning policy that performs flawless backflips in simulation suddenly jitter, drift, or collapse five seconds after touching real steel?</p>
+<p>Software teams call this split the <strong><a class="glossary-term" href="glossary.html#term-sim-to-real-gap" data-term="Sim-to-real gap" data-def="The mismatch between how a robot behaves inside a physics simulator and how real hardware behaves under friction, thermal drift, backlash, and latency.">sim-to-real gap</a></strong>. It’s the stubborn gap between how a robot moves in a physics sim and how real hardware acts. Real joints face friction, <a class="glossary-term" href="glossary.html#term-backlash" data-term="Backlash" data-def="The small mechanical dead-zone or free play between meshing gear teeth that causes lost motion whenever a joint reverses direction.">backlash</a>, lag, flex, and heat every single second. Most AI teams treat this gap as a code bug to fix with more data. Hardware architects see the truth: physics is collecting its unpaid bill.</p>
+<p>Simulators love tidy math. In a virtual gym, a motor obeys a torque command on the exact tick it lands. Gear teeth mesh with zero slop, cold shop grease stays thin, and copper coils stay cool all shift. Real joints break all of those rules before the arm moves five centimeters.</p>
+<h3 id="failure-trace-five-seconds-from-clean-simulation-to-bench-trip">Failure Trace: Five Seconds From Clean Simulation to Bench Trip</h3>
+<p>Kenji Sato pulls up the high-speed drive log from Bench Rig 4. He plots Hannah’s torque command over the real motor current. You don’t need neural-net math to read it; the trace is pure mechanics from start to finish.</p>
+<ol>
+<li><em>Breakaway stiction stalls the start.</em> Hannah’s policy asks for a gentle torque ramp to lift the 5.0 kg bag. In a sim, the joint moves once torque beats gravity. On Bench Rig 4, lip seals and cold grease add about 1.50 N·m of drag, plus a sharp sticking peak. The joint stays stuck while error grows.</li>
+<li><em>Stored effort snaps through the dead-zone.</em> Seeing zero motion, the policy ramps torque hard. Suddenly the shoulder breaks loose, and planetary teeth slam across their gap. Across the shoulder and elbow, that gap allows 1.17 mm of tip free-play before teeth bite again.</li>
+<li><em>Lag turns damping into buzz.</em> Sensor data and drive commands lag behind fast shake, so each fix lands late. When the arm swings past its goal, the policy brakes on old data. It drives gear teeth back into the far flank, and the forearm hums.</li>
+<li><em>Current clipping ends the run.</em> Fighting its own shake on a 0.70 m arm forces sharp torque flips. Phase current spikes into the drive board’s safety cap. The 48 V stage shuts off and drops the arm onto its brake.</li>
+</ol>
+<p>Hannah stares at the jagged trace. “I can add friction noise to the simulator tonight and retrain,” she says.</p>
+<p>“You can,” Kenji says, tapping the warm metal shell. “Noise helps a policy handle small bumps. It won’t fix gear slop, cut delay, or cool hot copper.”</p>
+<p>That bench trip shows a wide trap in modern robotics. Whether a robot runs an RL policy or a vision-language-action (VLA) model, the net only sends target angles, speeds, or torques. Once that number leaves the board, steel, magnets, grease, and wire heat take full charge. You can pour extra noise into your training cluster all night, and the real gear gap won’t shrink by a single micron. Good software adapts to small surprises, yet it can’t rewrite metal physics.</p>
+<h3 id="primary-source-what-rss-2025s-asap-study-exposed-on-real-humanoids">Primary Source: What RSS 2025’s ASAP Study Exposed on Real Humanoids</h3>
+<p>This gap isn’t limited to shop arms or student rigs. In 2025, a team from CMU’s LeCAR Lab and NVIDIA hit the same wall on a Unitree G1 humanoid. Their RSS 2025 <strong>ASAP</strong> work (<em>Aligning Simulation and Real-World Physics</em>) laid the issue bare.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-1"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-1" role="doc-noteref">1</a></sup></p>
+<p>The team trained agile kicks, deep squats, and jumps in a fast physics sim. On screen, the virtual humanoid nailed each pose. On the real Unitree G1, unmodeled joint drag and actuator lag broke the moves. Joints lagged on peak bursts, tracking drifted on landings, and sharp moves lost balance.</p>
+<p>Most AI teams fight this with heavy <em>domain randomization</em>. They shake sim mass, friction, and motor gain wildly so the policy expects chaos. ASAP showed the hidden cost of that blunt fix. Shake the physics too hard, and the policy turns shy and stiff. It hedges every move for worst-case noise, killing the agility you built the robot for.</p>
+<p>ASAP won by facing real hardware physics instead of burying it in noise. The team logged real G1 runs and trained a small delta-action model to map the gap between sim and real joints. They placed that real-world model back into the sim. Retraining inside that aligned sim cut tracking errors across kicks, squats, and jumps without dulling agility.</p>
+<p>Still, look at what ASAP proved—and what it <em>can’t</em> erase. Even a sharp model only helps a policy work <em>around</em> steady joint quirks. It can’t push torque past a copper heat limit, erase hidden gear play, or speed up a slow gear train.</p>
+<p>The 2025 <em>Human-Level Actuation for Humanoids</em> study makes this plain <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Peak torque and free-speed catalog numbers hide real limits. Torque, speed, efficiency, and heat walls all cap steady work at once. Trust clean catalog curves in a sim, and your policy learns fantasy physics.</p>
+<h3 id="the-formula-1-driver-in-a-wobbly-shopping-cart">The Formula 1 Driver in a Wobbly Shopping Cart</h3>
+<p>Picture hiring a Formula 1 driver to push a loaded shopping cart down a tight grocery aisle. There’s one catch: the cart has a loose, wobbly front caster wheel.</p>
+<p>The pro has sharp eyes, fast hands, and great racing lines. Behind a stiff race steering rack, they hit every apex to the millimeter. Behind a loose caster, the cart still rattles and drifts into soup cans. Worse, a motor-side sensor in a sloppy joint is blind to the wobble until the arm slams the next tooth.</p>
+<p>Hiring a smarter driver never fixes the caster. Swapping the wheel fixes the cart—and lets any driver steer straight right away.</p>
+<p>In robotics, trusting code to patch weak mechanics is an <strong>outdated, deprecated engineering habit</strong>. Some teams bolt heavy, high-ratio, sloppy, or hot joints onto an arm and vow to “tune it out in RL later.” They burn months of GPU time trying to win back motion they threw away in CAD.</p>
+<p>You can see why that shortcut fails on any real shop floor. A stiff steering rack lets even a steady driver hold a clean line through tight turns. A loose front caster turns the world’s best driver into a passenger fighting wobble at every corner. When you clean up your gears, bearings, and mass budget first, your AI team starts miles ahead on day one.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Software-First Myth (Deprecated Habit)</div><ul>
+<li>Pick joints from peak torque and free-speed catalog specs <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>, hoping code will adapt.</li>
+<li>Hide gear play, heavy wrists, and seal drag under huge sim noise.</li>
+<li>Add extra wrist and torso joints “just in case” the AI wants more reach later.</li>
+<li>Wait for metal to arrive before finding heat foldback, trips, and safety speed caps.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Mechanics-First Reality</div><ul>
+<li>Model hot steady torque, bus lag, reflected inertia, and backlash before training <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</li>
+<li>Build low-ratio, backdrivable, tight joints so real steel acts close to clean math.</li>
+<li>Cut extra joints and wrist grams so the policy steers a light, steady arm.</li>
+<li>Lock mechanical, heat, and ISO 10218-2:2025 safety limits first <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>, then train inside them.</li>
+</ul></div></div>
+
+<p>That split ties this whole book together. Cutting extra joints, trimming wrist mass, keeping gear ratios low, routing cables inside shafts, and sizing motors for steady heat weren’t just tidy habits. Clean, light, low-ratio steel makes any arm far easier for an AI policy to predict and control in a real home or shop.</p>
+<p>A robot’s mind is always capped by its body. Before code can lift a single grocery bag cleanly, it hits four hard walls below the software stack.</p>
+<h2 id="sec-four-physical-walls">12.2 Four Physical Walls Software Cannot Tune Away</h2>
+<p>Suppose a policy runs at 50 Hz over a real-time bus. What happens during the 20 ms before it even knows the arm hit something?</p>
+<p>At 50 Hz, the policy sees the world in 20 ms slices. Picture a wrist moving at 1.5 m/s over a counter. In one 20 ms tick, the hand moves 30 mm—about a mug handle’s width—while the policy is blind.</p>
+<p>Even after the policy picks a torque command, that number must cross five real stages before steel pushes back. Trace that path in <a class="xref" href="#fig-ch12-feedback-stack" title="Hardware-to-policy feedback stack showing where latency, inductance, backlash, compliance, and thermal foldback sit between AI commands and real motion.">Figure 12.1</a>.</p>
+<figure class="diagram-figure" id="fig-ch12-feedback-stack"><img src="../assets/diagrams/fig-ch12-where-the-code-hits-steel-how-mechan-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch12-where-the-code-hits-steel-how-mechan-01.svg" data-dark-src="../assets/diagrams/fig-ch12-where-the-code-hits-steel-how-mechan-01-dark.svg" alt="Vertical flowchart with five hardware-to-policy stages (AI Policy 50 Hz, Bus and 48 V Drive, Stator and Rotor, Gearbox, Link and Load) showing forward torque command delays (bus lag, thermal foldback, stator inductance, 1.17 mm backlash dead-zone, structural flex) alongside a sub-20 ms collision return path where reflected inertia resists impact before stale joint state reaches the policy." /><figcaption>Figure 12.1: Hardware-to-policy feedback stack showing where latency, inductance, backlash, compliance, and thermal foldback sit between AI commands and real motion.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Vertical flowchart with five hardware-to-policy stages (AI Policy 50 Hz, Bus and 48 V Drive, Stator and Rotor, Gearbox, Link and Load) showing forward torque command delays (bus lag, thermal foldback, stator inductance, 1.17 mm backlash dead-zone, structural flex) alongside a sub-20 ms collision return path where <a class="glossary-term" href="glossary.html#term-reflected-inertia" data-term="Reflected inertia" data-def="The apparent rotational inertia of a motor rotor as felt at the joint output shaft, magnified by the square of the gear ratio (N² × Jm).">reflected inertia</a> resists impact before stale joint state reaches the policy.</p></details></figure>
+
+<p>Every arrow in <a class="xref" href="#fig-ch12-feedback-stack" title="Hardware-to-policy feedback stack showing where latency, inductance, backlash, compliance, and thermal foldback sit between AI commands and real motion.">Figure 12.1</a> adds lag, error, or a blind spot. On modern 48 V drives, a <code>1–4 kHz</code> bus and PD loop feeds a <code>20–40 kHz</code> field-oriented control (FOC) current loop. That fast local PD loop still reacts inside the 20 ms tick with fixed gains. Still, the 50 Hz RL policy can’t replan until the next snapshot lands. Together, these stages form four hard walls no reward function can erase.</p>
+<h3 id="wall-1-actuator-bandwidth-and-the-signal-to-force-bottleneck">Wall 1: Actuator Bandwidth and the Signal-to-Force Bottleneck</h3>
+<p>Software teams often brag about fast inference or quick bus rates. Hardware teams focus on <strong><a class="glossary-term" href="glossary.html#term-actuator-bandwidth" data-term="Actuator bandwidth" data-def="The highest frequency at which an actuator can accurately track commanded torque or motion changes before rotor inertia, inductance, compliance, or bus delay cause lag.">actuator bandwidth</a></strong>. That’s the top speed at which a joint tracks torque or motion changes before lag, inductance, inertia, or flex slow it down.</p>
+<p>Picture shaking a heavy garden hose side to side. Shake once a second, and the tip tracks your hand cleanly. Shake ten times a second, and the tip lags or stops following. Electric robot joints act the same way.</p>
+<p>Three physical delays stack before the arm moves:</p>
+<ol>
+<li><em>Bus and drive lag.</em> Packing commands on industrial control buses like CAN-FD or EtherCAT, reading sensors, and updating the local loop takes up to a few milliseconds. That pure delay shifts every fast fix out of phase.</li>
+<li><em>Stator coil inductance.</em> Copper wire wound on iron teeth acts as an inductor. Current can’t jump in zero time on a 48 V bus. During high-speed motoring—driving torque in the direction of motion—back-EMF opposes the bus (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L \frac{di}{dt} = V_{\text{bus}} - K_e |\omega| - I R"><mrow><mi>L</mi><mfrac><mrow><mi>d</mi><mi>i</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><msub><mi>V</mi><mtext>bus</mtext></msub><mo>−</mo><msub><mi>K</mi><mi>e</mi></msub><mo>|</mo><mi>ω</mi><mo>|</mo><mo>−</mo><mi>I</mi><mi>R</mi></mrow></math>), eating voltage headroom and slowing torque rise.</li>
+<li><em>Inertia and wrist mass.</em> Even fast torque must spin the rotor, gears, tubes, wrist, and load. Extra wrist mass boosts inertia by distance squared (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m r^2"><mrow><mi>m</mi><msup><mi>r</mi><mn>2</mn></msup></mrow></math>). That slows the loop and trips current caps during quick stops.</li>
+</ol>
+<p>Ask a policy to damp a fast shake above your joint’s actuator bandwidth, and its fixes land half a beat late. Late pushes feed energy into the shake instead of calming it. That’s the exact loop that tripped Bench Rig 4 in <a class="xref" href="#sec-sim-to-real-gap" title="When Perfect Policies Meet Imperfect Metal: The True Sim-to-Real Gap">Section 12.1</a>.</p>
+<p>Watch how four-quadrant drive physics behaves on a 48 V bench when you overload the wrist. Suppose you bolt 0.75 kg of cameras onto the hand, doubling wrist mass from 0.75 kg to 1.50 kg. During a brisk upward swing, back-EMF subtracts from the 48 V bus and trims voltage headroom as speed climbs.</p>
+<p>During a fast downward stop, braking physics flips. Braking current opposes speed, so back-EMF <em>adds</em> to the bus (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L \frac{di}{dt} = V_{\text{bus}} + |K_e \omega| - I R"><mrow><mi>L</mi><mfrac><mrow><mi>d</mi><mi>i</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><msub><mi>V</mi><mtext>bus</mtext></msub><mo>+</mo><mo>|</mo><msub><mi>K</mi><mi>e</mi></msub><mi>ω</mi><mo>|</mo><mo>−</mo><mi>I</mi><mi>R</mi></mrow></math>) and helps braking current climb faster. Yet the heavy wrist still overshoots—not from lack of voltage. Peak current caps simply can’t arrest the extra kinetic energy (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{1}{2} I \omega^2"><mrow><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>I</mi><msup><mi>ω</mi><mn>2</mn></msup></mrow></math>) and <code>+5.15 N·m</code> of gravity load. Meanwhile, regenerative braking power pushes bus voltage upward.</p>
+<h3 id="wall-2-backlash-dead-zones-and-the-blind-motor-encoder">Wall 2: Backlash Dead-Zones and the Blind Motor Encoder</h3>
+<p>Even a lightning-fast motor hits a wall inside a loose gearbox. Each time a joint flips direction—say, switching from lifting a bag to braking at the counter—the gear teeth leave one flank. They cross a tiny empty gap before hitting the other side.</p>
+<p>Look at HearthHand Mk1’s Bench Rig 4 catalog specs. The <code>QDD-S10</code> shoulder has 3.73 arcminutes of backlash, which gives 0.76 mm of free play at our 0.70 m tip. The <code>QDD-E08</code> elbow adds 4.02 arcminutes over the 0.35 m forearm, or 0.41 mm more. Combined, the hand floats across 1.17 mm of dead-zone with neither gear train biting.</p>
+<p>To save cash, naive prototypes mount just one encoder on the motor shaft. While the hand drifts in that 1.17 mm pocket, the rotor stays still. The motor encoder reports zero error while the grocery bag swings loose—just like a loose wheel drifting under a steady handlebar.</p>
+<p>You can feel this blind spot on any powered-down bench arm in five seconds. Hold the shoulder motor shaft still, grab the wrist tip with your fingers, and gently rock it up and down. You’ll feel the wrist click softly across 1.17 mm of free travel while the drive software reads a flat zero. If your controller can’t see that motion, no amount of reward shaping can teach it to hold a steady hand.</p>
+<p>Cranking up software gains to “fix” that drift triggers a harsh buzz loop. Once the link nudges the gear teeth, the policy fires a sharp pulse. The rotor slams across the gap into the far tooth and bounces back nonstop.</p>
+<h4 id="why-dual-encoders-need-composite-control">Why Dual Encoders Need Composite Control</h4>
+<p>The real fix starts in metal, paired with the right control loop. Mount dual absolute encoders: one on the rotor for motor drive, and one on the output flange for true homing and observability.</p>
+<p>Just don’t close a high-gain PID loop straight on that non-collocated output encoder across 1.17 mm of play. Doing so actually <em>worsens</em> limit-cycle chatter.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-2"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-2" role="doc-noteref">2</a></sup> Use a composite loop (fast motor-side damping plus slow output-side trim) or mechanical preload instead. Pair dual sensors with tight planetary teeth or low-play cycloidal and strain-wave stages where precision matters.</p>
+<h3 id="wall-3-structural-compliance-and-the-qdd-versus-sea-bandwidth-tradeoff">Wall 3: Structural Compliance and the QDD-Versus-SEA Bandwidth Tradeoff</h3>
+<p>No robot arm is truly rigid. Metal tubes bend, crossed-roller bearings flex under load, and flexsplines twist like torsion bars. Series elastic actuators even add a soft steel spring on purpose between the gearbox and link.</p>
+<p>Every soft part acts like a low-pass filter between motor and world. Flex softens knocks and protects gear teeth during bumps. Still, that springiness caps how fast the joint can shape force at the hand <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Real bench tests make this trade clear. Take MIT’s Cheetah proprioceptive joint, which pairs a wide pancake motor with a 5.8:1 planetary gearset.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-3"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-3" role="doc-noteref">3</a></sup> That low ratio softens shocks like a <a class="glossary-term" href="glossary.html#term-series-elastic-actuator" data-term="Series elastic actuator" data-def="An actuator that places a deliberate mechanical spring between the gearhead and the output link so impacts are cushioned and joint force can be inferred from spring deflection.">Series Elastic Actuator</a> (SEA) while keeping over 100 Hz of force bandwidth. Spring-soft SEAs usually sit near ~9 Hz—more than ten times slower. On hard landings, the Cheetah drive absorbs 450 N strikes over 85 ms using motor current alone. It needs no fragile foot sensor.</p>
+<p>Compare the four main humanoid joint styles through a control lens <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Each choice changes what an AI policy can do:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Actuator Architecture</th>
+<th scope="col" style="text-align: left;">Typical Gear Ratio</th>
+<th scope="col" style="text-align: left;">Reflected Inertia (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math>)</th>
+<th scope="col" style="text-align: left;">Force Bandwidth &amp; Backlash Profile</th>
+<th scope="col" style="text-align: left;">Learned-Control Impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Quasi-Direct Drive (QDD)</td>
+<td style="text-align: left;">5:1 – 15:1</td>
+<td style="text-align: left;">Very low (<code>0.0209 kg·m²</code> on <code>QDD-S10</code>)</td>
+<td style="text-align: left;">High bandwidth (<code>&gt;100 Hz</code> class); small gear play (<code>1.17 mm</code> tip sum)</td>
+<td style="text-align: left;">Easiest zero-shot (no extra tuning) transfer; crisp contact feel</td>
+</tr>
+<tr>
+<td style="text-align: left;">Series Elastic Actuator (SEA)</td>
+<td style="text-align: left;">50:1 – 100:1 + spring</td>
+<td style="text-align: left;">Decoupled above spring frequency</td>
+<td style="text-align: left;">Low force bandwidth (<code>~9 Hz</code>); soft spring phase lag</td>
+<td style="text-align: left;">Cushions shocks, but smears fast 50 Hz policy contact corrections</td>
+</tr>
+<tr>
+<td style="text-align: left;">Cycloidal Drive (<code>CYC-S25</code>)</td>
+<td style="text-align: left;">15:1 – 35:1</td>
+<td style="text-align: left;">Moderate (<code>0.0916 kg·m²</code> at 25:1)</td>
+<td style="text-align: left;">High shock tolerance; low backlash (<code>1.56 arcmin</code>); nonlinear friction</td>
+<td style="text-align: left;">Strong legs/hips, but needs friction models so policies stay smooth</td>
+</tr>
+<tr>
+<td style="text-align: left;">Harmonic / Strain-Wave (<code>HARM-S120</code>)</td>
+<td style="text-align: left;">80:1 – 160:1</td>
+<td style="text-align: left;">Extreme (<code>1.8101 kg·m²</code> at 120:1)</td>
+<td style="text-align: left;">Near-zero backlash (<code>0.49 arcmin</code>); torsional windup; poor backdrivability</td>
+<td style="text-align: left;">Crisp tabletop repeatability, but locks rigid during fast contact shocks</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at the trade staring back from that table. A <code>120:1</code> harmonic drive cuts backlash to <code>0.49 arcmin</code>, which looks great on static spec sheets. Yet that ratio boosts rotor inertia by 14,400×, turning fast contact into a minefield.</p>
+<h3 id="wall-4-sub-20-millisecond-impact-physics-and-the-n-squared-hammer">Wall 4: Sub-20-Millisecond Impact Physics and the N-Squared Hammer</h3>
+<p>Now go back to our opening question. What happens inside 20 ms if a 5.0 kg bag clips a person’s arm or hits a counter?</p>
+<p>Fast crash physics ends in tens of milliseconds. That’s often over before a 50 Hz policy runs its next step, or before a camera snaps a frame. During that spike, your AI weights and safety code can’t help. Only steel mass and reflected rotor inertia set the impact force.</p>
+<p>Check HearthHand Mk1’s shoulder math. With our <code>10:1</code> <code>QDD-S10</code> joint (<code>J_m = 0.0002089 kg·m²</code>), reflected rotor inertia at the output is tiny:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="I_{\text{ref, QDD}} = 10^2 \times 0.0002089 = 0.0209\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>I</mi><mtext>ref, QDD</mtext></msub><mo>=</mo><msup><mn>10</mn><mn>2</mn></msup><mo>×</mo><mn>0.0002089</mn><mo>=</mo><mn>0.0209</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math></div>
+
+<p>That’s just 0.66% of HearthHand Mk1’s <code>3.1680 kg·m²</code> total shoulder inertia. On a bump, the low-ratio gears backdrive freely. The object feels the arm and bag (<code>m_eff = 6.47 kg</code> at 0.70 m), not a locked flywheel.</p>
+<p>Now swap in the <code>120:1</code> <code>HARM-S120</code> drive (<code>J_m = 0.0001257 kg·m²</code>). Its bare rotor is lighter than <code>QDD-S10</code>’s, yet the <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math> term blows up reflected inertia:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="I_{\text{ref, harm}} = 120^2 \times 0.0001257 = 1.8101\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>I</mi><mtext>ref, harm</mtext></msub><mo>=</mo><msup><mn>120</mn><mn>2</mn></msup><mo>×</mo><mn>0.0001257</mn><mo>=</mo><mn>1.8101</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math></div>
+
+<p>That’s 86.6× higher reflected inertia than <code>QDD-S10</code>. It bolts a hidden flywheel onto every crash before code can blink. Picking non-backdrivable <code>100:1+</code> gears for human-contact arms—and trusting AI to stop hits in time—is an <strong>outdated, deprecated engineering practice</strong>. ISO 10218-2:2025 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a> caps transient force (280 N on hands or chest, and 130 N on the skull with zero spike allowance) because fast hits outrun software.</p>
+<p>Clean low-ratio gears, dual encoders, and stiff tubes beat all four speed walls at 9:00 AM. Then a fifth wall wakes up 15 minutes later. Hot copper starts draining motor strength right under a policy that still thinks the arm is cold.</p>
+<h2 id="sec-thermal-drift-torque-cliffs">12.3 Thermal Drift and Torque Cliffs: Why Hardware-Aware Policies Win</h2>
+<p>Why does a robot pass every demo at 9:00 AM yet drop grocery bags by 9:15 AM, even when its code never changed?</p>
+<p>Step back onto Bench Rig 4 fifteen minutes into a live shift. At 9:00 AM, HearthHand Mk1’s <code>QDD-S10</code> shoulder sat cool at 25 °C room air, with 162.54 N·m of peak torque ready for quick lifts. Fifteen minutes later, the outer case still feels barely warm to your palm. Inside the sealed motor, though, thin copper coils have climbed to 120 °C.</p>
+<p>Without throwing any fault code, the drive firmware steps in to save the coils. It quietly clamps peak current down. On the next lift, Hannah’s policy asks for the same quick boost that worked fifteen minutes ago—and hits <strong><a class="glossary-term" href="glossary.html#term-torque-saturation" data-term="Torque saturation" data-def="The hard physical ceiling reached when a controller asks for more torque than current limits, bus voltage, or thermal foldback allow the actuator to produce.">torque saturation</a></strong>. That’s the hard ceiling where a policy asks for more torque than current caps, bus volts, or heat foldback allow. The shoulder lags, the arm dips, and the bag clips the counter edge.</p>
+<h3 id="production-edge-case-how-copper-heat-shrinks-your-actuator-mid-shift">Production Edge Case: How Copper Heat Shrinks Your Actuator Mid-Shift</h3>
+<p>Software teams often treat peak motor torque like a fixed constant in a config file. Inside real copper and magnets, that cap shrinks fast under steady work <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Remember the squared heat rule inside every electric joint:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P_{\text{loss}} = I^2 R = \frac{\tau^2}{K_m^2}"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi><mo>=</mo><mfrac><msup><mi>τ</mi><mn>2</mn></msup><msubsup><mi>K</mi><mi>m</mi><mn>2</mn></msubsup></mfrac></mrow></math></div>
+
+<p>Holding 3× steady torque creates 9× the copper heat—even while the arm holds a bag still at zero speed <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Inside tight joints with poor airflow, real steady torque is often just 25% to 30% of peak torque. Worse, copper fights back as it heats. Its resistance climbs roughly +0.4% for each degree Celsius of warming.</p>
+<p>Check that math on our 9:15 AM bench run. Heating stator coils from 25 °C to 120 °C boosts copper resistance by 1.38×. That drops the <a class="glossary-term" href="glossary.html#term-motor-constant" data-term="Motor constant" data-def="A geometry-and-winding efficiency metric (Km = Kt / √R, in N·m/√W) that measures how much torque a motor produces per square root of resistive heat loss.">motor constant</a> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> in the 100–120 °C band and burns more heat for the same hold torque <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Left unchecked, thin wire races toward 130–150 °C enamel limits in tens of seconds. Even Class F (155 °C) or Class H (180 °C) wire can’t save a starved coil.</p>
+<p>Rotor magnets soften with heat, too. Standard 80 °C N-grade NdFeB magnets lose strength early, so frameless robot motors use <strong>SH (150 °C)</strong> or <strong>UH (180 °C)</strong> grades instead. Even high-temp magnets lose flux reversibly at <code>~-0.11%/°C</code>, trimming <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_t"><mrow><msub><mi>K</mi><mi>t</mi></msub></mrow></math> by <code>~10%</code> at <code>120 °C</code>.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-4"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-4" role="doc-noteref">4</a></sup> That magnet drop compounds the <code>+38%</code> copper resistance rise in our steady-state script.</p>
+<p>Never trust your bare hand on a motor case to judge coil heat. Thin copper wires sit buried inside iron teeth, resin, and air gaps that slow heat flow outward. Your palm feels a mild 45 °C outer housing while the inner copper already sits past 120 °C. That hidden gap is why real joints embed sensors right inside the stator coils.</p>
+<h4 id="how-thermal-foldback-triggers-a-policy-death-spiral">How Thermal Foldback Triggers a Policy Death Spiral</h4>
+<p>To keep motors from burning out, real drives use <em>thermal current foldback</em>. On <code>QDD-S10</code>, firmware starts cutting peak torque once coils pass 100 °C. It ramps down to the 54.12 N·m steady cap by 130 °C. By 120 °C mid-shift, <code>QDD-S10</code>’s peak torque drops from 162.54 N·m cold to 90.26 N·m. Almost half its morning muscle vanishes in fifteen minutes.</p>
+<p>Now picture that cliff through a naive policy trained in a cold, fixed-torque sim. Each time the arm pushes past 90.26 N·m, the joint clips the torque flat. Because the policy expects full torque, clipped peaks look like sudden outside pushes. The policy pushes harder on the next tick, dumping more <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> heat into hot coils. That feedback loop locks the joint into a thermal death spiral.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Training Policies on Cold Peak Specs</div><div class="callout-body"><p>Sizing joints—or physics sims—on cold peak torque and free-speed specs without heat modeling is an <strong>outdated, deprecated engineering habit</strong> <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. A policy that passes a 30-second cold demo above steady torque will fade and fail once coils pass 100 °C.</p></div></aside>
+
+<h3 id="primary-source-eth-zurichs-pace-study-and-physics-grounded-transfer">Primary Source: ETH Zurich’s PACE Study and Physics-Grounded Transfer</h3>
+<p>Leaving motor physics out of a sim doesn’t just hurt uptime. It also trains AI policies to waste battery power and cook joints on purpose.</p>
+<p>In 2025, a team at ETH Zurich proved this in their <strong>PACE</strong> legged-robot study.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-5"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-5" role="doc-noteref">5</a></sup> Normal RL sims treat motors as free torque boxes with zero wire resistance and zero gear drag. Inside that fantasy world, policies learn twitchy moves that burn huge current to shave off milliseconds. On real robots, those moves cook joints and fail to transfer.</p>
+<p>PACE fixed the root cause. Instead of hiding motor flaws behind random noise, the team put a real permanent-magnet synchronous motor (PMSM) loss model inside the sim. They grounded that model with real bench tests. Once training charged the policy honestly for copper <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> heat and gear drag, learned moves changed at once.</p>
+<p>The results were stark. Adding real motor loss cut full <a class="glossary-term" href="glossary.html#term-cost-of-transport" data-term="Cost of transport" data-def="A dimensionless measure of locomotion energy efficiency equal to energy consumed divided by robot weight times distance traveled.">Cost of Transport</a> on ETH Zurich’s ANYmal robot by 32%. Better yet, per-robot models achieved zero-shot sim-to-real transfer across 13 legged robots—running straight from simulation with no extra real-world tuning. Instead of slamming joints into torque cliffs, hardware-aware policies learned smooth swings inside safe power bands.</p>
+<p>That fits the 2025 <em>Human-Level Actuation for Humanoids</em> benchmark <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Rather than chasing stall torque at zero speed, teams now map Human-Equivalence Envelopes (HEE) and the Human-Level Actuation Score (HLAS). Those scores measure sustained torque at real running speed, efficiency, and heat endurance all at once. Feed a policy those real limits during training, and it stops asking copper for miracles.</p>
+<h3 id="where-software-compensation-actually-worksand-where-it-stops">Where Software Compensation Actually Works—and Where It Stops</h3>
+<p>Code still plays a real part in taming tricky hardware. The skill lies in knowing which quirks code can fix, and which hard physical walls won’t budge.</p>
+<p>Take compact 10:1 Cycloidal Quasi-Direct Drives (<code>C-QDD</code>) and <code>3K-H-V</code> planetary-cycloidal drives. Advanced builds push torque density past 69 N·m/kg while shrugging off shocks that crack thin harmonic flexsplines. Their catch is complex internal friction and subtle torque ripple as cams roll over pins.</p>
+<p>Because that drag repeats predictably across speed, direction, and load, code fixes work well here. Teams train small neural nets—such as gated recurrent units (GRUs)—on bench logs to cancel cycloidal drag live.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-6"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-6" role="doc-noteref">6</a></sup> That restores crisp force feel without adding heavy, fragile wrist load cells.</p>
+<p>Draw the boundary in bold ink, though. A GRU drag model works <em>only</em> because cycloidal friction repeats and leaves spare torque margin. Ask yourself one simple test on the bench: does the quirk repeat <em>inside</em> your <a class="glossary-term" href="glossary.html#term-continuous-torque" data-term="Continuous torque" data-def="The maximum torque an electric motor can sustain indefinitely without exceeding its stator winding insulation or magnet temperature limits.">continuous torque</a> and voltage box?</p>
+<p>If yes, learned models can smooth it out cleanly. If the command hits your 90.26 N·m foldback cap, your 48 V bus ceiling, or hot-coil limits, software has zero headroom left. Code can’t hold an arm whose static gravity load sits above its steady heat limit.</p>
+<p>Studying bandwidth, backlash, reflected inertia, and heat one by one shows how each wall bites. In real work, though, every limit hits at once. To judge any AI policy honestly, we must stack all of HearthHand Mk1’s walls onto one Python chart.</p>
+<h2 id="sec-capstone-envelope-audit">12.4 Capstone Audit: Mapping HearthHand Mk1’s Physical Control Envelope in Python</h2>
+<p>Stack every limit from Chapters 1 through 11 onto one chart for HearthHand Mk1. How much room does an AI policy really have to move safely?</p>
+<p>Actuator sheets scatter key limits across pages: peak torque here, gear play there, heat caps in a footnote, and safety rules in another book. To give your AI team an honest box, merge every limit onto one <strong><a class="glossary-term" href="glossary.html#term-physical-control-envelope" data-term="Physical control envelope" data-def="The combined mechanical boundary of continuous torque, speed, bandwidth, stiffness, thermal headroom, and safety limits inside which any AI or control policy must operate.">physical control envelope</a></strong>. That’s the joint boundary of steady torque, speed, bandwidth, stiffness, heat headroom, and safety limits where any policy must live.</p>
+<p>At Cedar &amp; Gear Robotics, Kenji, Hannah, and Rami merge our whole design into one script: <code>ch12_capstone_envelope_audit.py</code>. It tests Bench Rig 4’s <code>QDD-S10</code> shoulder and <code>QDD-E08</code> elbow on a 48 V bus, lifting the 5.0 kg bag across a 0.70 m reach.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-7"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-7" role="doc-noteref">7</a></sup></p>
+<h3 id="inside-the-capstone-script-uniting-every-chapters-physics">Inside the Capstone Script: Uniting Every Chapter’s Physics</h3>
+<p>Instead of checking torque, heat, and safety in separate sheets, <code>arm_shoulder_physics()</code> and <code>foldback_ceiling_nm()</code> tie all four walls together. The core model fits in seventy-five lines of Python:</p>
+<p><strong>Listing 12.1 — <code>ch12/ch12_capstone_envelope_audit.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">arm_shoulder_physics</span><span class="p">(</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">cat</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compute loaded shoulder torque, inertia &amp; ISO speed cap."""</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">pfl</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"iso_10218_2025_pfl_reference"</span><span class="p">]</span>
+    <span class="n">sh</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="s2">"QDD-S10"</span><span class="p">]</span>
+    <span class="n">el</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="s2">"QDD-E08"</span><span class="p">]</span>
+
+    <span class="n">l1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">])</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">reach</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"total_reach_m"</span><span class="p">])</span>
+    <span class="n">m1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">])</span>
+    <span class="n">m2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">])</span>
+    <span class="n">mw</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">])</span>
+    <span class="n">mp</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+
+    <span class="n">tau_grav</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">m1</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">*</span> <span class="n">l1</span>
+        <span class="o">+</span> <span class="n">m2</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">mw</span> <span class="o">+</span> <span class="n">mp</span><span class="p">)</span> <span class="o">*</span> <span class="n">reach</span>
+    <span class="p">)</span> <span class="o">*</span> <span class="n">g</span>  <span class="err">①</span>
+
+    <span class="n">i_links</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">3.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">m1</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">el</span><span class="p">[</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">12.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">m2</span> <span class="o">*</span> <span class="p">(</span><span class="n">l2</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">m2</span> <span class="o">*</span> <span class="p">((</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">mw</span> <span class="o">+</span> <span class="n">mp</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">reach</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">i_ref</span> <span class="o">=</span> <span class="p">(</span><span class="n">sh</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"rotor_inertia_kg_m2"</span><span class="p">]</span>
+    <span class="n">i_total</span> <span class="o">=</span> <span class="n">i_links</span> <span class="o">+</span> <span class="n">i_ref</span>  <span class="err">②</span>
+
+    <span class="n">m_eff</span> <span class="o">=</span> <span class="n">i_total</span> <span class="o">/</span> <span class="p">(</span><span class="n">reach</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">mu</span> <span class="o">=</span> <span class="p">(</span><span class="n">m_eff</span> <span class="o">*</span> <span class="n">FOREARM_MASS_KG</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">m_eff</span> <span class="o">+</span> <span class="n">FOREARM_MASS_KG</span><span class="p">)</span>
+    <span class="n">f_lim</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">pfl</span><span class="p">[</span><span class="s2">"forearm_transient_force_n"</span><span class="p">])</span>
+    <span class="n">v_iso</span> <span class="o">=</span> <span class="n">f_lim</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">FOREARM_STIFFNESS_N_M</span> <span class="o">*</span> <span class="n">mu</span><span class="p">)</span>
+    <span class="n">w_iso</span> <span class="o">=</span> <span class="n">v_iso</span> <span class="o">/</span> <span class="n">reach</span>  <span class="err">③</span>
+
+    <span class="n">rad_am</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="p">(</span><span class="mf">180.0</span> <span class="o">*</span> <span class="mf">60.0</span><span class="p">)</span>
+    <span class="n">play_sh_mm</span> <span class="o">=</span> <span class="mf">1000.0</span> <span class="o">*</span> <span class="n">reach</span> <span class="o">*</span> <span class="n">sh</span><span class="p">[</span><span class="s2">"backlash_arcmin"</span><span class="p">]</span> <span class="o">*</span> <span class="n">rad_am</span>
+    <span class="n">play_el_mm</span> <span class="o">=</span> <span class="mf">1000.0</span> <span class="o">*</span> <span class="n">l2</span> <span class="o">*</span> <span class="n">el</span><span class="p">[</span><span class="s2">"backlash_arcmin"</span><span class="p">]</span> <span class="o">*</span> <span class="n">rad_am</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"reach_m"</span><span class="p">:</span> <span class="n">reach</span><span class="p">,</span>
+        <span class="s2">"tau_grav_nm"</span><span class="p">:</span> <span class="n">tau_grav</span><span class="p">,</span>
+        <span class="s2">"i_ref_kgm2"</span><span class="p">:</span> <span class="n">i_ref</span><span class="p">,</span>
+        <span class="s2">"i_total_kgm2"</span><span class="p">:</span> <span class="n">i_total</span><span class="p">,</span>
+        <span class="s2">"m_eff_kg"</span><span class="p">:</span> <span class="n">m_eff</span><span class="p">,</span>
+        <span class="s2">"mu_kg"</span><span class="p">:</span> <span class="n">mu</span><span class="p">,</span>
+        <span class="s2">"f_lim_n"</span><span class="p">:</span> <span class="n">f_lim</span><span class="p">,</span>
+        <span class="s2">"v_iso_m_s"</span><span class="p">:</span> <span class="n">v_iso</span><span class="p">,</span>
+        <span class="s2">"w_iso_rad_s"</span><span class="p">:</span> <span class="n">w_iso</span><span class="p">,</span>
+        <span class="s2">"play_total_mm"</span><span class="p">:</span> <span class="n">play_sh_mm</span> <span class="o">+</span> <span class="n">play_el_mm</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">foldback_ceiling_nm</span><span class="p">(</span>
+    <span class="n">act</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">winding_c</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Linear firmware thermal foldback from 100 C to 130 C."""</span>
+    <span class="n">t_max</span> <span class="o">=</span> <span class="n">act</span><span class="p">[</span><span class="s2">"max_winding_temp_c"</span><span class="p">]</span>
+    <span class="n">t_cont</span> <span class="o">=</span> <span class="n">act</span><span class="p">[</span><span class="s2">"continuous_torque_nm"</span><span class="p">]</span>
+    <span class="n">t_peak</span> <span class="o">=</span> <span class="n">act</span><span class="p">[</span><span class="s2">"peak_torque_nm"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">winding_c</span> <span class="o">&lt;=</span> <span class="n">FOLDBACK_START_C</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">t_peak</span>
+    <span class="k">if</span> <span class="n">winding_c</span> <span class="o">&gt;=</span> <span class="n">t_max</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">t_cont</span>
+    <span class="n">frac</span> <span class="o">=</span> <span class="p">(</span><span class="n">t_max</span> <span class="o">-</span> <span class="n">winding_c</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">t_max</span> <span class="o">-</span> <span class="n">FOLDBACK_START_C</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">t_cont</span> <span class="o">+</span> <span class="n">frac</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_peak</span> <span class="o">-</span> <span class="n">t_cont</span><span class="p">)</span>  <span class="err">④</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <em>Chapter 2 static torque budget:</em> Adds gravity loads for the upper arm, elbow joint, forearm, wrist-hand, and 5.0 kg bag at full 0.70 m reach (<code>47.38 N·m</code>).</li>
+<li><span class="code-ann-badge">2</span> <em>Chapter 4 rotational and reflected inertia:</em> Adds link inertia and <code>QDD-S10</code>’s <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> reflected rotor inertia (<code>0.0209 kg·m²</code>) for <code>3.1680 kg·m²</code> total shoulder inertia.</li>
+<li><span class="code-ann-badge">3</span> <em>Chapter 10 ISO 10218-2:2025 transient speed cap:</em> Uses a conservative locked-elbow 1-DoF model (<code>6.47 kg</code> tip mass) against a 2.0 kg human forearm (<code>40,000 N/m</code>). That sets a force-only <code>320 N</code> forearm reference at <code>1.29 m/s</code> (<code>1.85 rad/s</code>).<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-8"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-8" role="doc-noteref">8</a></sup></li>
+<li><span class="code-ann-badge">4</span> <em>Chapter 3 mid-shift thermal foldback:</em> Tapers <code>QDD-S10</code> torque linearly past 100 °C, dropping from 162.54 N·m cold peak to 90.26 N·m at 120 °C and 54.12 N·m at 130 °C.</li>
+</ul>
+<p>Next, <code>eval_min_jerk_policy()</code> runs a smooth 90-degree lift of the 5.0 kg bag from hanging straight down to full flat reach.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-9"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-9" role="doc-noteref">9</a></sup> It compares a brisk <code>0.48 s</code> <strong>Naive RL</strong> policy built on cold specs against a <code>1.80 s</code> <strong>Hardware-Aware</strong> policy built inside real walls.</p>
+<h3 id="naive-rl-policy-versus-hardware-aware-trajectory">Naive RL Policy Versus Hardware-Aware Trajectory</h3>
+<p>Run <code>ch12_capstone_envelope_audit.py</code> and read the captured numbers first:</p>
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Capstone Physical Control Envelope
+Static grav: 47.38 N*m | I_tot: 3.1680 kg*m^2 | m_eff: 6.47 kg
+QDD-S10 caps: cont=54.12 | 120C_fb=90.26 | peak=162.54 N*m
+ISO forearm cap (320 N): v_max=1.29 m/s | w_max=1.85 rad/s
+Combined backlash dead-zone @ tip: 1.17 mm
+--------------------------------------------------------------
+Naive RL (0.48 s)  [FAIL] w_pk=6.14 rad/s (F_imp=1062 N) | |tau|_pk=131.6 (min=-76.1) N*m
+   RMS: lift=78.6 | 50%_shift=55.6 N*m -&gt; Shift_Tw=132.7 C (hot-R)
+   Util%: ISO=332% | 120C_fb=146% | Shift50%_RMS=103% | 48V_cold_pk=81%
+HW-aware (1.80 s)  [PASS] w_pk=1.64 rad/s (F_imp=283 N) | |tau|_pk=48.9 (min=1.5) N*m
+   RMS: lift=32.2 | 50%_shift=22.7 N*m -&gt; Shift_Tw=38.3 C (hot-R)
+   Util%: ISO=88% | 120C_fb=54% | Shift50%_RMS=42% | 48V_cold_pk=30%
+Saved figure: hearthhand_physical_envelope.svg
+</code></pre></div>
+
+<p>Now trace both paths across the figure below.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch12-hearthhand_physical_envelope.svg" alt="Two-panel plot computed by ch12_capstone_envelope_audit.py: Panel A overlays 48 V cold peak torque, 120 C thermal foldback, continuous hot torque, and the ISO forearm speed cap against a failing 0.48 s naive RL trajectory and a passing 1.80 s hardware-aware trajectory; Panel B shows horizontal bar percentages of physical limits comparing both policies against the 100 percent ceiling." /><figcaption>Figure 12.2: HearthHand Mk1&#x27;s shoulder physical control envelope (left) and hard-wall utilization audit (right) for a naive 0.48 s lift versus a hardware-aware 1.80 s lift.</figcaption></figure>
+
+<p>Look closely at Panel B of the figure above. If Hannah checked only the <code>25 °C</code> cold <code>48 V</code> peak spec (<code>162.54 N·m</code>), the <code>0.48 s</code> naive lift looks safe at <code>81%</code> load (<code>131.6 N·m</code>). That’s how cold sims fool teams into shipping hot, unsafe policies <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Stack the other three walls on the plot, and the <code>0.48 s</code> lift breaks every real limit:</p>
+<ol>
+<li><em>ISO 10218-2:2025 safety breaks first (<code>332%</code> of cap).</em> Swinging <code>6.47 kg</code> of tip mass through 90 degrees in <code>0.48 s</code> hits <code>6.14 rad/s</code>—over triple the <code>1.85 rad/s</code> force-only forearm cap. A bump delivers <code>1062 N</code>, blowing past <code>320 N</code>—and sharp gripper edges can trip ISO peak pressure limits even sooner <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+<li><em>Mid-shift foldback clips the burst (<code>146%</code> of cap).</em> At <code>120 °C</code>, firmware caps <code>QDD-S10</code> at <code>90.26 N·m</code>. The naive lift’s <code>131.6 N·m</code> push slams straight into torque saturation. Its hard stop demands <code>-76.1 N·m</code> of braking torque, pumping regenerative energy back into the 48 V bus and risking bench-supply overvoltage trips without a braking resistor or battery sink.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-10"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-10" role="doc-noteref">10</a></sup></li>
+<li><em>50% shift heat cooks the coils (<code>103%</code> of continuous rating).</em> One brief <code>0.48 s</code> stroke (about 1% of <code>QDD-S10</code>’s <code>51.5 s</code> winding thermal time constant) hits <code>78.6 N·m</code> single-lift RMS, which won’t cook cold copper by itself. Repeat it at a 50% active shift duty cycle, though, and shift RMS hits <code>55.6 N·m</code> (<code>103%</code> of <code>54.12 N·m</code>). With copper rising <code>+0.4%/°C</code>, steady wire temp reaches <code>132.7 °C</code>—past the <code>130 °C</code> cap <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</li>
+</ol>
+<p>Now look at the <code>1.80 s</code> hardware-aware lift in Panel A. Slowing the lift from <code>0.48 s</code> to <code>1.80 s</code> keeps the whole blue curve inside the safe shaded box. Top speed drops to <code>1.64 rad/s</code> (<code>88%</code> of the ISO forearm cap, holding impact to <code>283 N</code>). Peak torque falls to <code>48.9 N·m</code> (<code>54%</code> of <code>120 °C</code> foldback and <code>30%</code> of cold peak) with no braking flip (<code>min = 1.5 N·m</code>). At 50% shift duty (<code>0 N·m</code> idle), shift RMS drops to <code>22.7 N·m</code> (<code>42%</code>), holding hot coils at <code>38.3 °C</code>.<sup class="fn-ref" id="fnref-ch12-where-the-code-hits-steel-how-mechan-11"><a href="#fn-ch12-where-the-code-hits-steel-how-mechan-11" role="doc-noteref">11</a></sup></p>
+<h3 id="tradeoff-matrix-why-safety-governs-before-torque-or-heat">Tradeoff Matrix: Why Safety Governs Before Torque or Heat</h3>
+<p>Side by side, both lifts reveal the strict pecking order of walls on any robot that shares space with people:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Physical Constraint</th>
+<th scope="col" style="text-align: left;">HearthHand Mk1 Hard Wall</th>
+<th scope="col" style="text-align: left;">Naive RL (<code>0.48 s</code>)</th>
+<th scope="col" style="text-align: left;">Hardware-Aware (<code>1.80 s</code>)</th>
+<th scope="col" style="text-align: left;">Active Failure / Margin</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">ISO 10218-2:2025 forearm force ref. <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a></td>
+<td style="text-align: left;"><code>1.85 rad/s</code> (<code>320 N</code>, force-only)</td>
+<td style="text-align: left;"><code>6.14 rad/s</code> (<code>1062 N</code>, <code>332%</code>)</td>
+<td style="text-align: left;"><code>1.64 rad/s</code> (<code>283 N</code>, <code>88%</code>)</td>
+<td style="text-align: left;">Safety fails first; check pressure too</td>
+</tr>
+<tr>
+<td style="text-align: left;">Mid-shift thermal foldback (<code>120 °C</code>)</td>
+<td style="text-align: left;"><code>90.26 N·m</code></td>
+<td style="text-align: left;"><code>131.6 N·m</code> (<code>146%</code>)</td>
+<td style="text-align: left;"><code>48.9 N·m</code> (<code>54%</code>)</td>
+<td style="text-align: left;">Clips naive burst; ample hot headroom</td>
+</tr>
+<tr>
+<td style="text-align: left;">50% shift RMS &amp; hot-R coil temp <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a></td>
+<td style="text-align: left;"><code>54.12 N·m</code> (<code>130 °C</code> max)</td>
+<td style="text-align: left;"><code>55.6 N·m</code> (<code>103%</code>, <code>132.7 °C</code>)</td>
+<td style="text-align: left;"><code>22.7 N·m</code> (<code>42%</code>, <code>38.3 °C</code>)</td>
+<td style="text-align: left;">Overheats naive arm; cool unloaded shift</td>
+</tr>
+<tr>
+<td style="text-align: left;">Cold 48 V peak datasheet limit (<code>25 °C</code>)</td>
+<td style="text-align: left;"><code>162.54 N·m</code></td>
+<td style="text-align: left;"><code>131.6 N·m</code> (<code>81%</code>)</td>
+<td style="text-align: left;"><code>48.9 N·m</code> (<code>30%</code>)</td>
+<td style="text-align: left;">Misleading green light on naive swing</td>
+</tr>
+<tr>
+<td style="text-align: left;">Combined gearbox backlash at tip</td>
+<td style="text-align: left;"><code>1.17 mm</code> dead-zone</td>
+<td style="text-align: left;">Chatter across <code>-76.1 N·m</code> braking</td>
+<td style="text-align: left;">Smooth positive torque (<code>&gt;= 1.5 N·m</code>)</td>
+<td style="text-align: left;">Positive torque keeps gear teeth loaded</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice the quiet bonus in the bottom row. The <code>1.80 s</code> lift stays positive (<code>min = 1.5 N·m</code>), keeping gear teeth pressed on one flank. It skips the <code>1.17 mm</code> dead-zone and kills chatter without changing a gear! In a design review, read Panel A of the figure above in strict order. Check vertical ISO speed first, horizontal <code>120 °C</code> foldback second, and the shaded steady RMS box third.</p>
+<p>Real deployments also see shifting envelopes across tasks. On an empty return trip with no 5.0 kg bag, effective tip mass drops fast. A safety-rated speed guard can then permit faster empty swings under ISO limits. Swapping a 5.0 kg bag for a 2.0 kg milk jug shrinks both gravity load and tip mass, opening a wider safe box.</p>
+<p>Inside a fenced factory cell with no people, the ISO speed wall drops out. There, <code>120 °C</code> foldback and steady copper RMS take over as top speed caps. Either way, the rule holds: map the real control envelope for the <em>actual</em> job first, then train your policy inside it.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Educational Model Only: Formal Safety Sign-Off Required</div><div class="callout-body"><p>Every math model, Python script, and envelope chart in this book is an <strong>educational engineering model</strong> for design intuition—never a safety sign-off. Real robots near people need formal risk review under <strong>ISO 12100</strong> and full compliance with <strong>ISO 10218-1:2025</strong> and <strong>ISO 10218-2:2025</strong>. That includes absorbed <strong>ISO/TS 15066</strong> force, pressure, and clamping rules. Always verify with trained safety engineers and real impact tests <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p></div></aside>
+
+<p>HearthHand Mk1’s envelope is now verified from <a class="glossary-term" href="glossary.html#term-torque-budget" data-term="Torque budget" data-def="An itemized accounting of every static gravity load, acceleration load, and friction allowance a joint actuator must supply across its worst-case pose and trajectory.">torque budget</a> to ISO cap. All twelve chapters lock into one reference sheet—and one ten-point audit you can use on your next robot build.</p>
+<h2 id="sec-ten-point-audit">12.5 The Hardware Architect’s Ten-Point Audit for Any Robot</h2>
+<p>What ten questions should you ask in the first 15 minutes of reviewing any robot hardware design or datasheet?</p>
+<p>Across twelve chapters, every broken rig at Cedar &amp; Gear boiled down to five mechanical rules. Cut extra joints and links before writing code. Keep mass out of wrists and hands so shoulder torque and inertia stay low.</p>
+<p>Size electric motors for steady copper heat, not short peak torque <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Guard low gear ratios and <a class="glossary-term" href="glossary.html#term-backdrivability" data-term="Backdrivability" data-def="The ease with which an external force pushing on a robot limb can spin the transmission and motor rotor backward without locking up or damaging gear teeth.">backdrivability</a> so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2"><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow></math> inertia doesn’t turn bumps into hammer blows. Finally, treat safety as a full ISO 10218-2:2025 application, not a paint-on label <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<h3 id="the-hardware-to-ai-co-design-contract">The Hardware-to-AI Co-Design Contract</h3>
+<p>Those five rules protect your team only when hardware and AI engineers sign one shared handoff before training starts. Picture your Monday kick-off meeting before a new policy sprint begins. Instead of tossing a bare robot-geometry file (URDF) with fake ideal motors over the wall, your mechanical lead hands over a one-page bench sheet. It lists real hot-winding foldback curves, measured gear play, rotor inertia, and exact ISO speed ceilings.</p>
+<p>Compare tossing a raw CAD file over the wall against that clear co-design contract:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Handoff Item</th>
+<th scope="col" style="text-align: left;">Naive Prototype Handoff (Fails on Steel)</th>
+<th scope="col" style="text-align: left;">Hardware-Aware Co-Design Contract</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Torque &amp; heat model</td>
+<td style="text-align: left;">Cold peak torque and free-speed datasheet numbers <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a></td>
+<td style="text-align: left;">Continuous RMS rating, <code>+0.4%/°C</code> copper rise, and <code>100–130 °C</code> foldback curve</td>
+</tr>
+<tr>
+<td style="text-align: left;">Inertia &amp; contact</td>
+<td style="text-align: left;">Bare link URDF masses only; rotor inertia omitted</td>
+<td style="text-align: left;">Link inertia plus <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> reflected rotor inertia and effective tip mass</td>
+</tr>
+<tr>
+<td style="text-align: left;">Backlash &amp; sensing</td>
+<td style="text-align: left;">Ideal zero-play joints with single motor-side encoder</td>
+<td style="text-align: left;">Measured tooth dead-zone (<code>1.17 mm</code> tip play) plus dual rotor/output encoders</td>
+</tr>
+<tr>
+<td style="text-align: left;">Latency &amp; compliance</td>
+<td style="text-align: left;">Instant zero-delay torque commands on rigid bars</td>
+<td style="text-align: left;">Measured bus/inductance lag, actuator bandwidth, and link/bearing stiffness</td>
+</tr>
+<tr>
+<td style="text-align: left;">Outer safety ceiling</td>
+<td style="text-align: left;">Soft penalty term inside an RL reward function</td>
+<td style="text-align: left;">Immutable hardware-and-ISO 10218-2:2025 speed/force wall outside the policy <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Sign that five-row contract on day one, and both sides win. Policies stop learning brittle tricks on fantasy motors, and hardware teams stop shipping joints that no code can calm.</p>
+<h3 id="hearthhand-mk1-complete-capstone-engineering-dossier">HearthHand Mk1: Complete Capstone Engineering Dossier</h3>
+<p>Every chapter in this book locked one layer of HearthHand Mk1’s 5.0 kg grocery-bag arm. The dossier below puts all twelve chapters on one reference sheet:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Design Layer (Chapters)</th>
+<th scope="col" style="text-align: left;">Locked HearthHand Mk1 Specification</th>
+<th scope="col" style="text-align: left;">Key Verified Engineering Metric</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Kinematics &amp; Task (Ch 1–2)</td>
+<td style="text-align: left;">Serial 2-DoF right arm (<code>0.35 m</code> upper + <code>0.35 m</code> forearm = <code>0.70 m</code> reach)</td>
+<td style="text-align: left;"><code>5.0 kg</code> bag; <code>47.38 N·m</code> static gravity torque; <code>3.1680 kg·m²</code> total inertia</td>
+</tr>
+<tr>
+<td style="text-align: left;">Electric Drive &amp; Heat (Ch 3, 6)</td>
+<td style="text-align: left;">All-electric <code>48 V</code> DC BLDC/PMSM (legacy hydraulics retired)</td>
+<td style="text-align: left;"><code>QDD-S10</code>: <code>54.12 N·m</code> cont. / <code>90.26 N·m</code> at <code>120 °C</code> foldback / <code>162.54 N·m</code> peak</td>
+</tr>
+<tr>
+<td style="text-align: left;">Transmission &amp; Feel (Ch 4–5)</td>
+<td style="text-align: left;">Low-ratio backdrivable planetary QDDs (<code>QDD-S10</code> 10:1 + <code>QDD-E08</code> 8:1 bench)</td>
+<td style="text-align: left;"><code>I_ref = 0.0209 kg·m²</code> (<code>0.66%</code> of shoulder inertia); <code>1.17 mm</code> combined tip play</td>
+</tr>
+<tr>
+<td style="text-align: left;">Structure &amp; Routing (Ch 7)</td>
+<td style="text-align: left;">Hollow Al 7075-T6 tubes (<code>42 × 2.0 mm</code>), <code>RB6013</code> crossed-roller bearing</td>
+<td style="text-align: left;"><code>0.247 kg</code> tube (<code>0.23 mm</code> tip droop); <code>85 kN·m/rad</code> tilt stiffness; hollow-shaft cables</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hand &amp; Platform (Ch 8–9)</td>
+<td style="text-align: left;">Proximal-drive underactuated hook grasp (<code>&lt;= 0.75 kg</code> wrist-hand); honest base</td>
+<td style="text-align: left;">Power-off spring brake; wheels + lift on flat floors, legs only when stairs demand it</td>
+</tr>
+<tr>
+<td style="text-align: left;">Educational Safety (Ch 10)</td>
+<td style="text-align: left;">ISO 10218-1/-2:2025 &amp; ISO 12100 application-level PFL audit <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a></td>
+<td style="text-align: left;"><code>m_eff = 6.47 kg</code> tip mass; <code>1.29 m/s</code> (<code>1.85 rad/s</code>) cap for <code>320 N</code> forearm ref.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fleet DFM &amp; Service (Ch 11)</td>
+<td style="text-align: left;">3-family vacuum-HPDC modular cartridges (<code>QDD-S10</code>, <code>QDD-E10</code>, <code>QDD-M09</code>)</td>
+<td style="text-align: left;"><code>$3,344</code> dual-arm loaded cost at 10,000 units; <code>0.00%</code> simulated bind; 15-min swap</td>
+</tr>
+<tr>
+<td style="text-align: left;">Control Envelope (Ch 12)</td>
+<td style="text-align: left;"><code>1.80 s</code> hardware-aware 90° lift inside all four physical walls</td>
+<td style="text-align: left;"><code>283 N</code> impact (<code>88%</code> ISO); <code>48.9 N·m</code> peak; <code>38.3 °C</code> steady shift winding temp</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep that sheet beside your own bench builds. Every number earns its spot by blocking a real failure mode, not chasing catalog hype. Notice how all eight rows lock together like meshing gears.</p>
+<p>Add 500 g of extra sensors to your Chapter 8 hand, and the ripple hits every layer at once. Your Chapter 2 static shoulder torque climbs, Chapter 3 copper heat spikes, Chapter 10 ISO impact mass grows, and Chapter 12’s safe lift speed shrinks. Great robot architects balance the whole machine together instead of tuning one row in isolation.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Policy Feasibility Sweep and Hardware-to-AI Spec</div><div class="callout-body"><ol>
+<li><em>Audit a fast RL grocery-bag swing policy (<code>ch12_ex_policy_feasibility.py</code>, retrieving Chapters 3, 4, 5, and 10):</em> Open <code>companion/exercises/ch12/ch12_ex_policy_feasibility.py</code> and run it. Notice it falsely marks a brisk <code>0.70 s</code> swing (<code>4.21 rad/s</code>) as <code>PASS</code> because <code>USE_HOT_FOLDBACK</code> and <code>ENFORCE_ISO_CAP</code> are off. Edit the three lines below to sweep <code>CANDIDATE_DURATIONS_S</code> from <code>2.20 s</code> down to <code>0.40 s</code> and turn both flags on. Track which wall fails first, second, third, and last at 50% shift duty, then check <code>companion/solutions/ch12/ch12_sol_policy_feasibility.py</code>.</li>
+</ol>
+<p><strong>Listing 12.2 — <code>ch12/ch12_ex_policy_feasibility.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># TODO: Sweep CANDIDATE_DURATIONS_S from 2.20 s down to 0.40 s</span>
+<span class="c1"># and set USE_HOT_FOLDBACK = True and ENFORCE_ISO_CAP = True to</span>
+<span class="c1"># identify which physical wall fails FIRST on HearthHand Mk1.</span>
+<span class="n">CANDIDATE_DURATIONS_S</span> <span class="o">=</span> <span class="p">[</span><span class="mf">1.80</span><span class="p">,</span> <span class="mf">0.70</span><span class="p">]</span>
+<span class="n">USE_HOT_FOLDBACK</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="n">ENFORCE_ISO_CAP</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="n">DUTY_CYCLE</span> <span class="o">=</span> <span class="mf">0.50</span>  <span class="c1"># 50% active-lift shift duty (matches capstone audit)</span>
+</code></pre></div>
+
+<ol>
+<li><em>Write a one-page hardware-to-AI interface spec (retrieving Chapters 4, 5, and 7):</em> Suppose your software team inherits a new 6-DoF arm next week. Draft a one-page spec listing the five bench-measured mechanical inputs you must put in the simulator before training starts.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check (Exercises 1 &amp; 2)</summary><div class="hint-body"><ul>
+<li><em>Exercise 1 check (<code>ch12_sol_policy_feasibility.py</code>, 50% shift duty):</em> With hot foldback (<code>90.26 N·m</code> at <code>120 °C</code>) and the ISO 10218-2:2025 forearm cap (<code>1.85 rad/s</code>) on, <code>T = 2.00 s</code> and <code>T = 1.60 s</code> pass (<code>1.84/1.85 rad/s</code>), while <code>T = 1.50 s</code> fails (<code>1.96/1.85 rad/s</code>). At <code>T = 0.55 s</code>, 50% shift RMS stays cool at <code>42.1 N·m</code> (<code>&lt;= 54.12 N·m</code>), whereas by <code>T = 0.48 s</code> it hits <code>55.6 N·m</code>. Walls fail in strict order: (1) <code>ISO_SPEED</code> at <code>T &lt;= 1.59 s</code>; (2) <code>120C_FOLDBACK</code> at <code>T &lt;= 0.58 s</code>; (3) <code>SHIFT_RMS_50PCT</code> at <code>T &lt;= 0.48 s</code>; and (4) <code>48V_COLD_PEAK</code> at <code>T &lt;= 0.42 s</code>. Across every run, <code>1.17 mm</code> of tip backlash stays hidden from a motor-only encoder.</li>
+<li><em>Exercise 2 check (Five required simulation parameters):</em> (1) <em>Heat and torque curve:</em> 48 V bus curve, steady RMS torque, <code>+0.4%/°C</code> copper rise, and <code>100–130 °C</code> foldback; (2) <em>Full inertia:</em> link mass plus <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> reflected rotor inertia per joint; (3) <em>Backlash and sensors:</em> arcminute play per axis and motor-only vs. dual encoders (with composite motor-damping/output-trim control); (4) <em>Flex and lag:</em> tube stiffness, bearing flex, and bus/current loop delay; and (5) <em>Drag and safety:</em> stiction, nonlinear drag (like cycloidal ripple), and outer ISO 10218-2:2025 force and peak-pressure caps <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+</ul></div></details>
+
+<h3 id="ten-questions-for-your-next-robot-review">Ten Questions for Your Next Robot Review</h3>
+<p>Bring this ten-point check into your next design review, vendor pitch, or shop build. Any robot that dodges even two questions will break, overheat, or blow its budget before AI code gets a turn.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">The Hardware Architect&#x27;s Ten-Point Mechanical Audit Checklist</div><ol>
+<li><em>Can you cut a joint or swap legs for wheels?</em> Every extra hinge adds mass, cost, cables, and failure modes. Justify each axis against the real job.</li>
+<li><em>What sits at the end of the arm?</em> Check wrist and hand mass first. Each distal gram multiplies shoulder gravity torque and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m r^2"><mrow><mi>m</mi><msup><mi>r</mi><mn>2</mn></msup></mrow></math> inertia.</li>
+<li><em>Where is the hot steady torque curve?</em> Skip cold peak hype. Verify steady torque at <code>100–120 °C</code> copper temp and check the coil warm-up time <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</li>
+<li><em>How big is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 J_m"><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow></math> reflected rotor inertia?</em> Check reflected inertia at the output. Flag <code>100:1+</code> non-backdrivable gears on human-contact arms as an outdated hazard.</li>
+<li><em>How does the joint feel contact?</em> Check if force feel comes from crisp QDD current (<code>&gt;100 Hz</code>), soft SEA springs (<code>~9 Hz</code>), or torque sensors—and if dual encoders see past backlash.</li>
+<li><em>Why electric power—and what’s the shift energy budget?</em> Reject legacy hydraulics as default. Check real Cost of Transport and loaded battery life, not idle specs.</li>
+<li><em>Is the link sized for stiffness or just yield?</em> Check tube droop, crossed-roller tilt stiffness, clean fillets, and hollow-shaft cable paths.</li>
+<li><em>Does the hand use proximal drive or underactuation?</em> Keep heavy finger motors out of the palm, and guard against tendon slack and tight bends.</li>
+<li><em>Has the full collaborative job been checked under ISO 10218-1/-2:2025?</em> Verify impact force, peak pressure, and clamping across arm, hand, and load with trained safety engineers <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+<li><em>Can plants build ten thousand—and can techs swap a joint in 15 minutes?</em> Audit actuator BOM share, modular swaps, single-datum bores, and the full control envelope before writing AI code.</li>
+</ol></aside>
+
+<p>A robot’s mind is always capped by its body. You now hold the physics, Python scripts, heat instincts, and ten-point audit to size any joint from scratch. You can spot burnout and crash traps fast, and map the real walls where code hits steel. Pick a real machine and put them to work.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-1" role="doc-footnote">He et al., “ASAP: Aligning Simulation and Real-World Physics for Learning Agile Humanoid Whole-Body Skills,” RSS 2025 (<code>arXiv:2502.01143</code>). <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-2" role="doc-footnote">Closing a high-gain PID loop directly on an output encoder across a backlash gap adds phase lag and non-collocated instability. That amplifies limit-cycle chatter. Standard practice pairs fast rotor-side velocity damping with slow output-side trim, or uses preloaded zero-backlash gearing. <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-3" role="doc-footnote">MIT Cheetah proprioceptive actuation benchmarks compare a 5.8:1 single-stage planetary QDD (<code>&gt;100 Hz</code> closed-loop force bandwidth, surviving <code>&gt;450 N</code> ground strikes over <code>85 ms</code> contacts) against typical spring-softened SEAs (<code>~9 Hz</code> force bandwidth). <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-4" role="doc-footnote">Frameless robotic PMSMs use SH (150 °C) or UH (180 °C) NdFeB magnets rather than consumer N-grade (80 °C) parts. Even below demagnetization, NdFeB remanence drops reversibly by <code>~-0.11%/°C</code> (about <code>-10%</code> $K_t$ from 25 °C to 120 °C). That adds extra phase current on top of the <code>+38%</code> copper $R(T)$ rise in <code>steady_hot_winding_c()</code>. <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-5" role="doc-footnote">ETH Zurich’s PACE study (<code>arXiv:2509.06342</code>) paired per-robot actuator SysID with PMSM loss models during training. It cut Cost of Transport on ANYmal by 32% and achieved zero-shot sim-to-real transfer across 13 legged robots. <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-6" role="doc-footnote">Learned friction and torque-ripple estimators (such as compact GRU models trained on cycloidal drive data) compensate repeatable drivetrain losses, letting compact <code>10:1</code> cycloidal QDDs (<code>~69+ N·m/kg</code> in advanced topologies) approach the clean force transparency of lower-ratio planetary drives. <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-7" role="doc-footnote">Chapter 11’s fleet-modular <code>QDD-E10</code> elbow adds 104 g at the 0.35 m elbow joint (<code>+0.36 N·m</code> static shoulder torque), leaving the shoulder physical control envelope virtually unchanged while cutting fleet unit cost and depot spares. <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-8" role="doc-footnote">Under ISO 10218-2:2025 [@src-03], <code>w_iso = 1.85 rad/s</code> is a force-only forearm transient reference (<code>320 N</code>) under a conservative locked-elbow 1-DoF model. Certification enforces a <strong>pass-both</strong> rule: localized peak pressure (<code>N/cm²</code>) across contact geometry often governs at lower speeds on sharp edges. Stricter caps also apply to reachable hands/chest (<code>280 N</code>) and skull/face (<code>130 N</code> quasi-static, no transient impact allowed). <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-9" role="doc-footnote"><code>joint_voltage_limit_nm()</code> uses Chapter 3’s DC-equivalent terminal voltage equation. It omits 3-phase SVPWM $V_{\text{bus}}/\sqrt{3}$ scaling unless $R_{\text{ph}}$ and $K_t$ are pre-converted. It checks the <code>25 °C</code> cold 48 V curve for <code>48V_cold_pk</code> and the <code>120 °C</code> hot curve inside <code>120C_fb</code>. <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-9" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-10" role="doc-footnote"><code>eval_min_jerk_policy()</code> checks Quadrant-I motoring voltage (<code>tau &gt; 0</code>) and skips Quadrant-II regenerative braking (<code>tau &lt; 0</code>, <code>omega &gt; 0</code>). On a lab supply without a shunt resistor or battery sink, a <code>-76.1 N·m</code> stop can trip bus overvoltage. <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-10" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch12-where-the-code-hits-steel-how-mechan-11" role="doc-footnote">Assuming <code>0 N·m</code> during the inactive 50% is optimistic whenever the arm holds or lowers loads. Holding the <code>5.0 kg</code> bag horizontally (<code>47.38 N·m</code>) for the other 50% raises HW-aware shift RMS from <code>22.7 N·m</code> (<code>42%</code>, <code>38.3 °C</code>) to <code>~40.5 N·m</code> (<code>75%</code>, <code>~72.6 °C</code>). That stays safe, yet sits far closer to thermal limits. <a class="fn-back" href="#fnref-ch12-where-the-code-hits-steel-how-mechan-11" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch11.html">&larr; From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a><a href="answers.html">Answers &amp; Reference Solutions &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

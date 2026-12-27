@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html" class="active">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~38 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch03"><div class="chapter-kicker">Part 1 · Chapter 3<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="torque-is-cheap-heat-is-expensive-inside-brushless-electric-motors">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</h1>
+<div class="chapter-meta">Estimated reading time: ~38 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain how brushless electric motors turn battery current into shaft torque, and why wide pancake motors beat narrow high-speed motors at robot joints.</li>
+<li>Read and plot a motor’s voltage-limited torque-speed curve beside its real sustained thermal boundary in Python.</li>
+<li>Model two-stage winding and housing heating under resistive copper loss to separate honest sustained ratings from peak datasheet hype.</li>
+<li>Screen candidate geared shoulder modules for HearthHand Mk1 using hot-copper thermal headroom and steady-state temperature limits.</li>
+</ul></div></aside>
+
+<p>On April 19, 2025, twenty-one humanoid robots lined up in Beijing’s E-Town district for a 21-kilometer half-marathon on paved city streets. Only six crossed the finish line. That’s roughly 71% attrition on a paved city road with no stairs, no rubble, and no cargo. Even the winner, Tiangong Ultra, took 2 hours and 40 minutes and needed several battery swaps. Along the course, rivals fell straight out of the starting gate, while others stopped with joint actuators pouring smoke.</p>
+<p>Those smoking joints didn’t fail because a steel shaft snapped. They died because electric motors pay a steep heat tax for every newton-meter of force they hold. Hold a motionless 5.0 kg grocery bag out at HearthHand Mk1’s 0.70 m reach, and you deliver zero watts of mechanical work. Yet your shoulder motor still drains the battery and turns coil current into trapped copper heat.</p>
+<p>Before you pick a gear or write a control loop, you need to see how brushless motors make torque. You’ll also see why heat draws the real limit on what your robot can lift.</p>
+<h2 id="sec-hockey-puck-torque">3.1 Why Robot Motors Look Like Hockey Pucks: Inside Brushless Torque</h2>
+<p>Study those sidelined Beijing humanoids, and one blunt rule jumps out right away. Peak torque on a spec sheet is cheap. Surviving steady heat inside a closed joint is expensive.</p>
+<p>Walking on paved city streets cooked those actuators for a plain physical reason. On every step, each leg joint supports full body weight against gravity at low speed. Low speed with high load is the worst job an electric motor can face. The shaft barely turns, and airflow inside the limb is near zero. Copper coils soak up steady current until insulation scorches.</p>
+<p>In an illustrative teardown on Cedar &amp; Gear Bench Rig 4, Kenji Sato sets two electric motors beside Hannah Kowalski. On the left sits a long, narrow cylinder from a cordless drill. On the right sits a wide, flat copper-and-steel ring. It looks like a heavy hockey puck with a hole through its center.</p>
+<p>Hannah picks up the drill motor first. It’s compact, cheap, and rated for a roaring top speed. Why can’t we bolt a drill motor into HearthHand Mk1’s shoulder and move on? To show her, Kenji slides the flat motor’s rings apart to reveal a brushless DC (BLDC) motor. Engineers also call it a permanent-magnet synchronous motor (PMSM) when driven with smooth sine-wave currents.</p>
+<h3 id="inside-a-brushless-motor-core">Inside a Brushless Motor Core</h3>
+<p>Every brushless robot motor has two concentric rings separated by a tight <strong>air gap</strong>, often under a millimeter wide. The stationary ring, called the <strong>stator</strong>, holds tightly wound copper coils wrapped around stacked steel teeth. Inside or around that stator sits the spinning <strong>rotor</strong>, lined with alternating north-and-south rare-earth magnets.</p>
+<p>Because the stator never spins, its hot coils bolt directly to stationary metal. In an inrunner motor, the stator presses straight against the outer aluminum joint shell. In an outrunner pancake motor, the outer magnet bell spins around an inner stator. Heat then leaves inward through a central aluminum baseplate, which adds extra thermal resistance to room air.</p>
+<p>Older brushed DC motors rubbed carbon blocks against spinning copper tabs to flip magnetic fields. Those brushes wore down, sparked, and added drag. Worse, they trapped hot copper coils on the spinning core where heat couldn’t escape. A brushless motor cuts out rubbing contacts completely. An electronic drive tracks rotor angle and sequences current through stationary coils, pulling rotor magnets around the shaft.</p>
+<p>You don’t need dense three-phase AC transforms to size a brushless motor well. Model it with a clean DC-equivalent phase current <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math>, a winding resistance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R"><mrow><mi>R</mi></mrow></math>, and one link between current and shaft twist.<sup class="fn-ref" id="fnref-ch03-torque-is-cheap-heat-is-expensive-in-1"><a href="#fn-ch03-torque-is-cheap-heat-is-expensive-in-1" role="doc-noteref">1</a></sup></p>
+<h3 id="turning-amps-into-twist-torque-constant-and-air-gap-leverage">Turning Amps Into Twist: Torque Constant and Air-Gap Leverage</h3>
+<p>That link between current and twist is the <strong><a class="glossary-term" href="glossary.html#term-torque-constant" data-term="Torque constant" data-def="The electromagnetic proportionality factor (Kt, in N·m/A) that relates motor phase current to output shaft torque.">torque constant</a></strong>, written <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math>. Engineers measure it in newton-meters per amp (N·m/A). The <strong>torque constant</strong> tells you how much twisting force the bare shaft makes for each amp of coil current:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\tau = K_T \, I"><mrow><mi>τ</mi><mo>=</mo><msub><mi>K</mi><mi>T</mi></msub><mspace width="0.2em"/><mi>I</mi></mrow></math></div>
+
+<p>Double the current, and magnetic pull across the air gap doubles. Triple the current, and shaft torque triples. That linear climb holds until the steel teeth hit their magnetic limit (saturate) or the coils overheat.</p>
+<p>Think of loosening a rusted lug nut with a wrench. Pushing harder raises current <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math>. Sliding your hand farther out enlarges the motor’s <strong>air-gap radius</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g"><mrow><msub><mi>r</mi><mi>g</mi></msub></mrow></math>. That radius is the distance from shaft center to the gap where magnets and coils tug.</p>
+<p><a class="xref" href="#fig-bldc-torque-heat" title="Current from the drive splits into shaft torque scaled by air-gap radius and copper waste heat flowing slowly to the housing.">Figure 3.1</a> shows how current from HearthHand Mk1’s 48 V supply splits between useful twist and trapped waste heat.</p>
+<figure class="diagram-figure" id="fig-bldc-torque-heat"><img src="../assets/diagrams/fig-ch03-torque-is-cheap-heat-is-expensive-in-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch03-torque-is-cheap-heat-is-expensive-in-01.svg" data-dark-src="../assets/diagrams/fig-ch03-torque-is-cheap-heat-is-expensive-in-01-dark.svg" alt="Flowchart showing a 48 V battery and electronic drive feeding current I into stator copper coils, splitting into magnetic pull at air-gap radius r_g producing shaft torque K_T times I, and resistive heating through resistance R flowing slowly into the aluminum housing." /><figcaption>Figure 3.1: Current from the drive splits into shaft torque scaled by air-gap radius and copper waste heat flowing slowly to the housing.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing a 48 V battery and electronic drive feeding current I into stator copper coils, splitting into magnetic pull at air-gap radius r_g producing shaft torque K_T times I, and resistive heating through resistance R flowing slowly into the aluminum housing.</p></details></figure>
+
+<p>That lever arm <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g"><mrow><msub><mi>r</mi><mi>g</mi></msub></mrow></math> explains why modern robot actuators look like hockey pucks instead of power drills. Stretch a narrow drill motor to twice its length while keeping its width tiny. Torque climbs roughly linearly—about two times higher.</p>
+<p>Now keep the motor flat and double its air-gap radius <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g"><mrow><msub><mi>r</mi><mi>g</mi></msub></mrow></math> instead. Three gains stack at once. Every newton of magnetic pull along the rim acts on twice the lever arm, doubling torque on geometry alone. Doubling radius also doubles the perimeter (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2\pi r_g"><mrow><mn>2</mn><mi>π</mi><msub><mi>r</mi><mi>g</mi></msub></mrow></math>), packing twice the magnet and coil area around the ring. A wider ring also opens deeper copper slots and stronger steel paths carrying the magnetic field.</p>
+<p>Dimensional analysis confirms that motor torque climbs steeply with air-gap radius. Torque scales roughly as <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g^2"><mrow><msubsup><mi>r</mi><mi>g</mi><mn>2</mn></msubsup></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g^3"><mrow><msubsup><mi>r</mi><mi>g</mi><mn>3</mn></msubsup></mrow></math> depending on slot shape and cooling. That scaling drove MIT’s core rule: pack the widest air-gap radius your joint shell fits. Strong bare-motor torque trims the gearing needed in Part II.<sup class="fn-ref" id="fnref-ch03-torque-is-cheap-heat-is-expensive-in-2"><a href="#fn-ch03-torque-is-cheap-heat-is-expensive-in-2" role="doc-noteref">2</a></sup></p>
+<h3 id="why-wire-gauge-cannot-cheat-physics">Why Wire Gauge Cannot Cheat Physics</h3>
+<p>Once newcomers grasp <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math>, almost everyone hits the same datasheet trap. On Bench Rig 4, Hannah checks two spec sheets and taps a motor with a huge torque constant <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math>. She assumes twice the torque per amp means half the waste heat.</p>
+<p>Kenji shakes his head and sketches one stator tooth on the whiteboard. Suppose you strip the copper off that stator and rewind the same steel. This time, use wire half as thick in cross-section. You pack twice as many copper turns into the same slot.</p>
+<p>Each amp now circles the tooth twice as often, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math> doubles. You only need half the current (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I/2"><mrow><mi>I</mi><mo>/</mo><mn>2</mn></mrow></math>) to hold the same load. Did you invent free efficiency?</p>
+<p>No. Whenever current flows through resistive copper wire, it turns electrical power into waste heat by Joule’s law:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P_{\text{loss}} = I^2 R"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math></div>
+
+<p>That finer wire has half the cross-sectional area and twice the length. Its electrical resistance therefore quadruples to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4R"><mrow><mn>4</mn><mi>R</mi></mrow></math>. Plug half the current and four times the resistance into Joule’s law. The two changes cancel completely:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\left(\frac{I}{2}\right)^2 (4R) = \frac{I^2}{4} \cdot 4R = I^2 R"><mrow><mo stretchy="true">(</mo><mfrac><mi>I</mi><mn>2</mn></mfrac><msup><mo stretchy="true">)</mo><mn>2</mn></msup><mo>(</mo><mn>4</mn><mi>R</mi><mo>)</mo><mo>=</mo><mfrac><msup><mi>I</mi><mn>2</mn></msup><mn>4</mn></mfrac><mo>·</mo><mn>4</mn><mi>R</mi><mo>=</mo><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math></div>
+
+<p>Changing wire gauge only shifts what voltage and current your drive electronics use. It never cuts a single watt of copper heat at a given torque. You can’t cheat physics by winding finer wire.</p>
+<h3 id="the-motor-constant-an-honest-efficiency-yardstick">The Motor Constant: An Honest Efficiency Yardstick</h3>
+<p>Wire gauge shouldn’t fool your hardware pick. To judge two motor bodies fairly, engineers divide <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math> by the square root of resistance. That ratio is the <strong><a class="glossary-term" href="glossary.html#term-motor-constant" data-term="Motor constant" data-def="A geometry-and-winding efficiency metric (Km = Kt / √R, in N·m/√W) that measures how much torque a motor produces per square root of resistive heat loss.">motor constant</a></strong>, written <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> and measured in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{N}\cdot\text{m}/\sqrt{\text{W}}"><mrow><mtext>N</mtext><mo>·</mo><mtext>m</mtext><mo>/</mo><msqrt><mtext>W</mtext></msqrt></mrow></math>. The <strong>motor constant</strong> measures how well a motor turns resistive heat into shaft torque. It captures the combined quality of the iron, magnets, and copper:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="K_m = \frac{K_T}{\sqrt{R}}"><mrow><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><mfrac><msub><mi>K</mi><mi>T</mi></msub><msqrt><mi>R</mi></msqrt></mfrac></mrow></math></div>
+
+<p>Rewinding doubles <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math> while multiplying <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{R}"><mrow><msqrt><mi>R</mi></msqrt></mrow></math> by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{4} = 2"><mrow><msqrt><mn>4</mn></msqrt><mo>=</mo><mn>2</mn></mrow></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> doesn’t budge. Only real hardware upgrades—wider air-gap radius, stronger magnets, or tighter copper fill—push <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> upward.</p>
+<p>Plug <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I = \tau / K_T"><mrow><mi>I</mi><mo>=</mo><mi>τ</mi><mo>/</mo><msub><mi>K</mi><mi>T</mi></msub></mrow></math> into Joule’s law. Current drops out, leaving the sharpest thermal formula in robot actuator design <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P_{\text{loss}} = I^2 R = \left(\frac{\tau}{K_T}\right)^2 R = \frac{\tau^2}{K_m^2}"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi><mo>=</mo><mo stretchy="true">(</mo><mfrac><mi>τ</mi><msub><mi>K</mi><mi>T</mi></msub></mfrac><msup><mo stretchy="true">)</mo><mn>2</mn></msup><mi>R</mi><mo>=</mo><mfrac><msup><mi>τ</mi><mn>2</mn></msup><msubsup><mi>K</mi><mi>m</mi><mn>2</mn></msubsup></mfrac></mrow></math></div>
+
+<p>Copper heat climbs with the <em>square</em> of torque on top. It drops with the <em>square</em> of the motor constant on the bottom. Every sizing choice on a robot arm either fights that squared fraction or feeds it.</p>
+<p>Let’s see how sharply <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> separates real hardware. Compare two bare brushless stators from our HearthHand Mk1 catalog on Bench Rig 4. Command both bare shafts to hold 2.0 N·m of <a class="glossary-term" href="glossary.html#term-static-torque" data-term="Static torque" data-def="The twisting force required at a joint simply to hold a payload and arm links stationary against gravity, equal to force times perpendicular lever arm.">static torque</a> at 25 °C:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Bare Stator Core</th>
+<th scope="col" style="text-align: right;" class="num"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math> (N·m/A)</th>
+<th scope="col" style="text-align: right;" class="num">Resistance at 25 °C (Ω)</th>
+<th scope="col" style="text-align: right;" class="num">Cold <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{N}\cdot\text{m}/\sqrt{\text{W}}"><mrow><mtext>N</mtext><mo>·</mo><mtext>m</mtext><mo>/</mo><msqrt><mtext>W</mtext></msqrt></mrow></math>)</th>
+<th scope="col" style="text-align: right;" class="num">Current for 2.0 N·m (A)</th>
+<th scope="col" style="text-align: right;" class="num">Copper Heat Loss (W)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Compact mid-size (<code>QDD-M09</code>)</td>
+<td style="text-align: right;" class="num">0.1052</td>
+<td style="text-align: right;" class="num">0.1864</td>
+<td style="text-align: right;" class="num">0.244</td>
+<td style="text-align: right;" class="num">19.0</td>
+<td style="text-align: right;" class="num">67.4</td>
+</tr>
+<tr>
+<td style="text-align: left;">Wide pancake (<code>QDD-S10</code>)</td>
+<td style="text-align: right;" class="num">0.1860</td>
+<td style="text-align: right;" class="num">0.0592</td>
+<td style="text-align: right;" class="num">0.764</td>
+<td style="text-align: right;" class="num">10.8</td>
+<td style="text-align: right;" class="num">6.8</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at the last column. The compact <code>QDD-M09</code> stator draws 19.0 A and dumps 67.4 W of heat. That’s like sealing a bright 60-watt incandescent bulb inside a closed fist of metal. The wider <code>QDD-S10</code> pancake stator more than triples <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math>, from 0.244 to 0.764. Because <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> sits squared on the bottom, holding 2.0 N·m cuts waste heat nearly tenfold, down to 6.8 W.</p>
+<p>With <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g"><mrow><msub><mi>r</mi><mi>g</mi></msub></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> defined, the trade-off between narrow drill motors and wide pancake motors stands out clearly:</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Long, Narrow Drill-Style Motor</div><p><strong>Air-gap lever arm:</strong> Small radius <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g"><mrow><msub><mi>r</mi><mi>g</mi></msub></mrow></math>. Magnetic forces tug close to the shaft center, giving low raw torque per amp.</p>
+<p><strong>Motor constant <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math>:</strong> Modest. Holding steady gravity loads demands high current and heavy copper heat via <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau^2 / K_m^2"><mrow><msup><mi>τ</mi><mn>2</mn></msup><mo>/</mo><msubsup><mi>K</mi><mi>m</mi><mn>2</mn></msubsup></mrow></math>.</p>
+<p><strong>Packaging and routing:</strong> Sticks far out sideways from a joint hinge, widening the limb and blocking internal wire paths.</p>
+<p><strong>Best fit:</strong> High-speed, low-torque tools (drills, spindles, fans) where top RPM matters more than static holding force.</p></div><div class="compare-col compare-right"><div class="compare-title">B · Wide, Flat Pancake Motor</div><p><strong>Air-gap lever arm:</strong> Wide radius <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g"><mrow><msub><mi>r</mi><mi>g</mi></msub></mrow></math>. Magnetic pull along the rim acts on a large lever arm. Raw torque scales steeply with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g^2"><mrow><msubsup><mi>r</mi><mi>g</mi><mn>2</mn></msubsup></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g^3+"><mrow><msubsup><mi>r</mi><mi>g</mi><mn>3</mn></msubsup><mo>+</mo></mrow></math>.</p>
+<p><strong>Motor constant <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math>:</strong> High; delivers each newton-meter of steady twist with a fraction of the copper waste heat.</p>
+<p><strong>Packaging and routing:</strong> Sits flat inside a shoulder, hip, or knee drum. It often leaves a hollow center bore for internal wires.</p>
+<p><strong>Best fit:</strong> Robot joints that must hold gravity loads, reverse cleanly, and survive heat without extreme gearing.</p></div></div>
+
+<h3 id="the-squared-heat-tax-inside-hearthhand-mk1s-torque-budget">The Squared Heat Tax Inside HearthHand Mk1’s Torque Budget</h3>
+<p>That squared torque term exposes the hidden electrical bill inside Chapter 2’s <strong><a class="glossary-term" href="glossary.html#term-torque-budget" data-term="Torque budget" data-def="An itemized accounting of every static gravity load, acceleration load, and friction allowance a joint actuator must supply across its worst-case pose and trajectory.">torque budget</a></strong>. Think back to holding a 5.0 kg cast-iron skillet on a broomstick. Extending the lever arm raises shoulder <strong>static torque</strong> linearly. At HearthHand Mk1’s 0.70 m reach, the 5.0 kg grocery bag alone takes 34.34 N·m. Adding arm links, elbow, and baseline wrist brings total shoulder gravity load to 47.38 N·m.</p>
+<p>Now trace what happens inside the shoulder coils when extra <strong><a class="glossary-term" href="glossary.html#term-distal-mass" data-term="Distal mass" data-def="Weight located far from the base pivot—such as wrist motors, grippers, or payloads—that heavily inflates upstream gravity torque and rotational inertia.">distal mass</a></strong> at the wrist inflates that load. Raise shoulder static torque by a quarter (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.25\times"><mrow><mn>1.25</mn><mo>×</mo></mrow></math>), and copper heating jumps by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1.25^2 = 1.56\times"><mrow><msup><mn>1.25</mn><mn>2</mn></msup><mo>=</mo><mn>1.56</mn><mo>×</mo></mrow></math>. Remember the bloated wrist motor that broke our budget in Chapter 2? If it doubles shoulder torque, copper heating quadruples (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4\times"><mrow><mn>4</mn><mo>×</mo></mrow></math>). Deleting grams at the wrist cools the shoulder motor better than bolting on a bigger fan ever could.</p>
+<p>Yet even a high-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> hockey-puck motor hides a classic datasheet trap. Vendors love printing two bold headline numbers: maximum burst torque and top speed. Spec sheets often imply one motor can deliver both on the same lift.</p>
+<h2 id="sec-torque-speed-envelopes">3.2 Reading Past Datasheet Hype: Torque-Speed Envelopes and Real Ratings</h2>
+<p>Walk into a robotics design review and you’ll watch the same spreadsheet blunder happen live. In an illustrative check on Cedar &amp; Gear Bench Rig 4, Hannah scans a vendor sheet for HearthHand Mk1. Two bold numbers jump off the page: high peak torque and high top RPM. She multiplies them in her head, expecting a fast, heavy lift onto a top shelf. Kenji taps the 48 V DC supply on the rack and slashes a diagonal line across her sketch.</p>
+<p>You can’t pull a motor’s peak torque and top speed at the same moment. Why? Every brushless motor turns into a generator the instant its shaft spins. As rotor magnets sweep past stator coils, they create an internal voltage that pushes back against your battery. Engineers call this opposing push <strong>back-EMF</strong> (back electromotive force).</p>
+<p>The faster the rotor spins, the harder <strong>back-EMF</strong> fights your supply:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="V_{\text{bemf}} = K_e \, \omega"><mrow><msub><mi>V</mi><mtext>bemf</mtext></msub><mo>=</mo><msub><mi>K</mi><mi>e</mi></msub><mspace width="0.2em"/><mi>ω</mi></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\omega"><mrow><mi>ω</mi></mrow></math> is shaft speed in radians per second, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_e"><mrow><msub><mi>K</mi><mi>e</mi></msub></mrow></math> is the back-EMF constant. In SI units, energy balance locks <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_e"><mrow><msub><mi>K</mi><mi>e</mi></msub></mrow></math> equal to your torque constant <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math>. Because back-EMF fights your 48 V supply <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V_{\text{bus}}"><mrow><msub><mi>V</mi><mtext>bus</mtext></msub></mrow></math>, only the leftover voltage pushes current <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math> through resistance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R"><mrow><mi>R</mi></mrow></math>:<sup class="fn-ref" id="fnref-ch03-torque-is-cheap-heat-is-expensive-in-3"><a href="#fn-ch03-torque-is-cheap-heat-is-expensive-in-3" role="doc-noteref">3</a></sup></p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="V_{\text{bus}} = K_T \, \omega + I R"><mrow><msub><mi>V</mi><mtext>bus</mtext></msub><mo>=</mo><msub><mi>K</mi><mi>T</mi></msub><mspace width="0.2em"/><mi>ω</mi><mo>+</mo><mi>I</mi><mi>R</mi></mrow></math></div>
+
+<h3 id="mapping-the-real-48-v-envelope-in-python">Mapping the Real 48 V Envelope in Python</h3>
+<p>Watch what that voltage balance does to your operating map. When the shaft sits still (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\omega = 0"><mrow><mi>ω</mi><mo>=</mo><mn>0</mn></mrow></math>), back-EMF is zero. All 48 V is free to push current through the coils. Torque is capped only by your driver’s current limit and copper heat.</p>
+<p>Now spin the shaft faster. As <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T \omega"><mrow><msub><mi>K</mi><mi>T</mi></msub><mi>ω</mi></mrow></math> climbs toward 48 V, less voltage remains to push current. Once <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T \omega"><mrow><msub><mi>K</mi><mi>T</mi></msub><mi>ω</mi></mrow></math> equals 48 V, current drops to zero. Torque collapses to zero too. That pins the motor at its <strong>no-load speed</strong>, the fastest the unloaded shaft can spin on that supply:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\omega_{\text{no-load}} = \frac{V_{\text{bus}}}{K_T}"><mrow><msub><mi>ω</mi><mtext>no-load</mtext></msub><mo>=</mo><mfrac><msub><mi>V</mi><mtext>bus</mtext></msub><msub><mi>K</mi><mi>T</mi></msub></mfrac></mrow></math></div>
+
+<p>Between stall and no-load speed, bus voltage carves a diagonal wall across the upper-right corner of the chart:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\tau_{\text{volt}}(\omega) = K_T \frac{V_{\text{bus}} - K_T \omega}{R}"><mrow><msub><mi>τ</mi><mtext>volt</mtext></msub><mo>(</mo><mi>ω</mi><mo>)</mo><mo>=</mo><msub><mi>K</mi><mi>T</mi></msub><mfrac><mrow><msub><mi>V</mi><mtext>bus</mtext></msub><mo>−</mo><msub><mi>K</mi><mi>T</mi></msub><mi>ω</mi></mrow><mi>R</mi></mfrac></mrow></math></div>
+
+<p>We can plot the real curves for HearthHand Mk1’s bare shoulder core (<code>QDD-S10</code>) on a 48 V bus. Run the function in <code>companion/ch03/ch03_motor_torque_speed.py</code>. It scales copper resistance to a hot 125 °C stator and enforces both voltage and thermal limits:</p>
+<p><strong>Listing 3.1 — <code>ch03/ch03_motor_torque_speed.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">torque_speed_curve</span><span class="p">(</span>
+    <span class="n">motor</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">v_bus</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">temp_c</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">t_ref_c</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">T_REF_C</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return RPM grid, peak envelope, cont envelope, no-load."""</span>
+    <span class="n">kt</span> <span class="o">=</span> <span class="n">motor</span><span class="p">[</span><span class="s2">"kt"</span><span class="p">]</span>
+    <span class="n">r_hot</span> <span class="o">=</span> <span class="n">motor</span><span class="p">[</span><span class="s2">"r25"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span>
+        <span class="mf">1.0</span> <span class="o">+</span> <span class="n">motor</span><span class="p">[</span><span class="s2">"alpha"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">temp_c</span> <span class="o">-</span> <span class="n">t_ref_c</span><span class="p">)</span>
+    <span class="p">)</span>  <span class="err">①</span>
+    <span class="n">w_nl</span> <span class="o">=</span> <span class="n">v_bus</span> <span class="o">/</span> <span class="n">kt</span>  <span class="err">②</span>
+    <span class="n">rpm_nl</span> <span class="o">=</span> <span class="n">w_nl</span> <span class="o">*</span> <span class="mf">60.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>
+    <span class="n">omega</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">w_nl</span><span class="p">,</span> <span class="mi">400</span><span class="p">)</span>
+    <span class="n">rpm</span> <span class="o">=</span> <span class="n">omega</span> <span class="o">*</span> <span class="mf">60.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>
+    <span class="n">tau_volt</span> <span class="o">=</span> <span class="n">kt</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">v_bus</span> <span class="o">-</span> <span class="n">kt</span> <span class="o">*</span> <span class="n">omega</span><span class="p">)</span> <span class="o">/</span> <span class="n">r_hot</span>
+    <span class="n">tau_peak</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">motor</span><span class="p">[</span><span class="s2">"tau_peak"</span><span class="p">],</span> <span class="n">tau_volt</span><span class="p">)</span>  <span class="err">③</span>
+    <span class="n">tau_cont</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">motor</span><span class="p">[</span><span class="s2">"tau_cont"</span><span class="p">],</span> <span class="n">tau_volt</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="k">return</span> <span class="n">rpm</span><span class="p">,</span> <span class="n">tau_peak</span><span class="p">,</span> <span class="n">tau_cont</span><span class="p">,</span> <span class="n">rpm_nl</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Scales 25 °C resistance upward from <code>t_ref_c = 25.0</code> by copper’s +0.4%/°C drift. The plot then reflects a hot 125 °C stator instead of a cold bench.</li>
+<li><span class="code-ann-badge">2</span> Computes no-load angular speed where back-EMF matches the 48 V bus and shaft torque hits zero.</li>
+<li><span class="code-ann-badge">3</span> Caps burst torque by the lower of peak driver current and the diagonal 48 V voltage ceiling.</li>
+<li><span class="code-ann-badge">4</span> Caps sustained torque at the stator’s thermal ceiling, separating repeatable work from short pulses.</li>
+</ul>
+<p>Running <code>ch03_motor_torque_speed.py</code> prints the bare stator’s verified operating limits and saves the chart:</p>
+<div class="codehilite"><pre><span></span><code>Motor: QDD-S10 bare stator (V_bus = 48.0 V)
+K_T = 0.1860 N*m/A | R_25 = 0.0592 Ohm
+Hot R (125 C) = 0.0829 Ohm (+40.0%)
+K_m (25 C) = 0.764 | K_m (125 C) = 0.646
+Continuous torque: 6.05 N*m (32.5 A, 33.3% of peak)
+Peak burst torque: 18.16 N*m (97.6 A)
+No-load speed:     2464 RPM (258.1 rad/s)
+Peak knee speed:   2049 RPM
+Cont knee speed:   2326 RPM
+42 V sag no-load:  2156 RPM (-308 RPM)
+Saved figure: torque_speed_envelope.svg
+</code></pre></div>
+
+<p>Examine the figure below closely. That dotted gray box links 18.16 N·m peak torque with 2,464 RPM no-load speed, marking the naive datasheet corner. No control algorithm can ever reach that upper-right triangle. Past the 2,049 RPM peak knee speed, back-EMF consumes most of the 48 V bus. Available torque then plunges straight to zero.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch03-torque_speed_envelope.svg" alt="Torque versus RPM line chart for the QDD-S10 bare stator on a 48 V bus, contrasting the 6.05 N*m continuous thermal zone against the 18.16 N*m peak burst ceiling, 2049 RPM peak knee speed, 2464 RPM no-load limit, and dotted unreachable corner." /><figcaption>Figure 3.2: QDD-S10 bare stator envelope at 48 V showing the safe continuous zone, brief burst zone, and unreachable datasheet corner.</figcaption></figure>
+
+<h3 id="continuous-torque-versus-peak-hype-on-real-hardware">Continuous Torque Versus Peak Hype on Real Hardware</h3>
+<p>Even sharper than the back-EMF wall is the vertical gap in the figure above. It separates the amber burst zone from the teal floor. That teal ceiling marks the motor’s <strong><a class="glossary-term" href="glossary.html#term-continuous-torque" data-term="Continuous torque" data-def="The maximum torque an electric motor can sustain indefinitely without exceeding its stator winding insulation or magnet temperature limits.">continuous torque</a></strong>. It is the maximum twisting force a motor can hold indefinitely without overheating windings or magnets.<sup class="fn-ref" id="fnref-ch03-torque-is-cheap-heat-is-expensive-in-4"><a href="#fn-ch03-torque-is-cheap-heat-is-expensive-in-4" role="doc-noteref">4</a></sup></p>
+<p>For our bare <code>QDD-S10</code> stator, <strong>continuous torque</strong> sits at just 6.05 N·m (32.5 A)—a third of its 18.16 N·m peak rating (97.6 A). Watch what hot copper did at 125 °C too. Resistance jumped by a factor of 1.4, from 0.0592 Ω to 0.0829 Ω. That temperature jump pulled <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> down from 0.764 to 0.646 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{N}\cdot\text{m}/\sqrt{\text{W}}"><mrow><mtext>N</mtext><mo>·</mo><mtext>m</mtext><mo>/</mo><msqrt><mtext>W</mtext></msqrt></mrow></math>. Every motor runs less efficiently the hotter it gets.</p>
+<p>That wide gap between peak hype and real sustained torque shows up across commercial hardware. In compact enclosed joints with little airflow, continuous thermal torque usually lands at just 25%–30% of headline peak torque. Compare two real commercial geared actuators against HearthHand Mk1’s bare <code>QDD-S10</code> stator:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Hardware Benchmark</th>
+<th scope="col" style="text-align: right;">Reduction</th>
+<th scope="col" style="text-align: right;" class="num">Mass (g)</th>
+<th scope="col" style="text-align: right;" class="num">Motor-Side <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math> (N·m/A)</th>
+<th scope="col" style="text-align: right;" class="num">Lead-to-Lead <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R"><mrow><mi>R</mi></mrow></math> (mΩ)</th>
+<th scope="col" style="text-align: right;" class="num">Output Cont. (N·m)</th>
+<th scope="col" style="text-align: right;" class="num">Output Peak (N·m)</th>
+<th scope="col" style="text-align: right;" class="num">Cont. Share</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">CubeMars AK80-9 V3.0</td>
+<td style="text-align: right;">9:1</td>
+<td style="text-align: right;" class="num">490</td>
+<td style="text-align: right;" class="num">0.095</td>
+<td style="text-align: right;" class="num">160</td>
+<td style="text-align: right;" class="num">9.0</td>
+<td style="text-align: right;" class="num">22.0</td>
+<td style="text-align: right;" class="num">40.9%</td>
+</tr>
+<tr>
+<td style="text-align: left;">CubeMars AK70-10</td>
+<td style="text-align: right;">10:1</td>
+<td style="text-align: right;" class="num">621</td>
+<td style="text-align: right;" class="num">0.123</td>
+<td style="text-align: right;" class="num">272</td>
+<td style="text-align: right;" class="num">8.3</td>
+<td style="text-align: right;" class="num">24.8</td>
+<td style="text-align: right;" class="num">33.5%</td>
+</tr>
+<tr>
+<td style="text-align: left;">HearthHand <code>QDD-S10</code> (bare)</td>
+<td style="text-align: right;">1:1</td>
+<td style="text-align: right;" class="num">—</td>
+<td style="text-align: right;" class="num">0.186</td>
+<td style="text-align: right;" class="num">59.2</td>
+<td style="text-align: right;" class="num">6.05</td>
+<td style="text-align: right;" class="num">18.16</td>
+<td style="text-align: right;" class="num">33.3%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Check two spreadsheet traps in that table before you trust a vendor PDF. First, both CubeMars modules list bare <em>motor-side</em> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math> beside <em>geared output</em> torque. Divide output torque by reduction and efficiency (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N \eta"><mrow><mi>N</mi><mi>η</mi></mrow></math>) before using <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I = \tau_{\text{motor}} / K_T"><mrow><mi>I</mi><mo>=</mo><msub><mi>τ</mi><mtext>motor</mtext></msub><mo>/</mo><msub><mi>K</mi><mi>T</mi></msub></mrow></math>. Feeding 9.0 N·m straight into AK80-9’s 0.095 N·m/A <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math> overstates current nearly tenfold.</p>
+<p>Second, check how the vendor measured winding resistance. Clip a multimeter across any two of a brushless motor’s three external wires on your bench. You’re measuring two internal coil legs wired in series. Engineers call this <strong>line-to-line resistance</strong>, and it reads double a single coil’s resistance.</p>
+<p>Confusing a single-coil datasheet spec with a two-wire reading immediately doubles or halves your predicted copper heat. Our catalog’s <code>phase_resistance_ohm</code> column stores that two-wire line-to-line resistance (59.2 mΩ for <code>QDD-S10</code>). Watch your current definitions too. Mixing DC-equivalent current with three-phase drive current conventions can skew heat estimates by 1.5× to 3×.</p>
+<h3 id="battery-sag-and-why-stronger-peak-motor-builds-worse-robots">Battery Sag and Why “Stronger Peak Motor” Builds Worse Robots</h3>
+<p>Bench plots assume a stiff power supply locked at 48.0 V. Real mobile humanoids run on battery packs whose voltage sags under load and falling charge. Check the last line of <code>ch03_motor_torque_speed.py</code>. When HearthHand Mk1’s pack sags to 42 V, <code>QDD-S10</code>’s bare no-load speed drops from 2,464 RPM to 2,156 RPM. The arm loses 308 RPM of headroom right when the battery is tired.</p>
+<p>That shrinking real envelope exposes a marketing gap. The late-2025 <em>Human-Level Actuation for Humanoids</em> paper called peak-torque and free-speed headlines misleading <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Watch HearthHand Mk1 hoist a 5.0 kg grocery bag briskly from a kitchen counter onto a high shelf.</p>
+<p>That lift never sits at dead-stall zero RPM, and it never free-spins an empty hand at 2,464 RPM. It cuts straight through the middle of the map. The arm demands steady lifting torque <em>and</em> upward joint speed together, without cooking coils on the tenth bag.</p>
+<p>The authors replaced those marketing extremes with real-motion benchmarks <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. They introduced <strong>Human-Equivalence Envelopes (HEE)</strong> and the <strong>Human-Level Actuation Score (HLAS)</strong>. An HEE maps the simultaneous torque and speed human joints actually use. HLAS scores how much of that working envelope an actuator covers <em>continuously</em> within thermal and efficiency limits. Under HLAS, a motor boasting a flashy peak spike that overheats in half a minute scores poorly.</p>
+<p>This flips one of robotics’ stubbornest myths: a “stronger peak motor” doesn’t build a better robot. Oversizing a motor to chase peak torque adds dead copper and steel to moving limbs. It inflates distal inertia and narrows your usable speed-torque window if voltage or cooling can’t keep up. A robot’s intelligence is capped by its body long before any AI planner runs. Actuator torque density and thermal limits decide which shelf lifts the arm can actually finish.</p>
+<p>To see how fast peak-torque wishful thinking turns into smoke, let’s test HearthHand Mk1’s real load. We’ll put 47.38 N·m onto a peak-sized actuator and watch coil temperature climb second by second.</p>
+<h2 id="sec-wrong-way-peak-burnout">3.3 Wrong Way: How Sizing on Peak Torque Cooks a Motor in Forty Seconds</h2>
+<p>Plug a 1,500-watt toaster oven into a thin household lamp cord, and the wire gets dangerously hot in seconds. Meanwhile, the molded plastic plug and room air still feel cool. Run that same toaster through a heavy-gauge shop cable, and the cable stays cool all afternoon.</p>
+<p>Inside a brushless robot joint, the thin copper windings act just like that lamp cord. The heavy aluminum housing acts like the cool plug and air around it. When a motor holds static gravity torque at zero speed, mechanical output power is zero watts (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau \omega = 0"><mrow><mi>τ</mi><mi>ω</mi><mo>=</mo><mn>0</mn></mrow></math>). Yet current still pours through the stator coils, turning electrical power into resistive <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> heat inside hair-thin copper.<sup class="fn-ref" id="fnref-ch03-torque-is-cheap-heat-is-expensive-in-5"><a href="#fn-ch03-torque-is-cheap-heat-is-expensive-in-5" role="doc-noteref">5</a></sup></p>
+<p>Because heat scales with current squared (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P_{\text{loss}} = I^2 R = \tau^2 / K_m^2"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi><mo>=</mo><msup><mi>τ</mi><mn>2</mn></msup><mo>/</mo><msubsup><mi>K</mi><mi>m</mi><mn>2</mn></msubsup></mrow></math>), running at three times continuous current doesn’t make three times the heat <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. It makes <em>nine times</em> the heat. Worse still, copper resistance climbs as it warms—roughly +0.4% per °C above 25 °C. That +0.4%/°C figure is a slightly conservative nominal rule (exact annealed copper is 0.00385/°C at 25 °C, or 0.00393/°C at 20 °C). At 125 °C, coil resistance is 1.40× higher than cold; at 130 °C, it’s 1.42× higher.</p>
+<p>That creates a brutal positive feedback loop. Hold steady gravity torque, and your drive holds steady current <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math>. As the coils warm, resistance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R"><mrow><mi>R</mi></mrow></math> rises. Higher <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R"><mrow><mi>R</mi></mrow></math> dumps even more <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> watts, driving temperature up faster.</p>
+<h3 id="two-destruction-cliffs-enamel-and-magnets">Two Destruction Cliffs: Enamel and Magnets</h3>
+<p>Left unchecked, that loop races toward two hard destruction cliffs. Standard wire enamel fails near Class F (155 °C) or Class H (180 °C) ratings. Robot designers therefore cap winding limits near 130–150 °C to protect hotter inner slots.</p>
+<p>Standard neodymium (NdFeB) rotor magnets also risk permanent demagnetization around 80–120 °C, while SH and UH grades survive to 150–180 °C. Even below permanent damage, hot NdFeB magnets weaken temporarily by about a tenth of a percent per °C. That flux drop trims <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T"><mrow><msub><mi>K</mi><mi>T</mi></msub></mrow></math> and forces extra current, while peak current pulses on a hot magnet trigger permanent demagnetization even sooner.</p>
+<h3 id="why-the-windings-melt-while-the-housing-feels-cool">Why the Windings Melt While the Housing Feels Cool</h3>
+<p>If a motor is cooking inside, why can’t you just touch the aluminum shell and feel it? Two mismatched clocks set by each part’s <strong><a class="glossary-term" href="glossary.html#term-thermal-time-constant" data-term="Thermal time constant" data-def="The characteristic duration (in seconds) it takes for a motor&#x27;s copper windings or housing to cover about 63% of their temperature rise toward steady state under constant heat load.">thermal time constant</a></strong> explain why. A <strong>thermal time constant</strong> is the time, in seconds, for a body to cover about two-thirds (63%) of its rise toward steady state under fixed heat.</p>
+<p>Stator windings hold very little copper mass (low thermal mass, or heat storage capacity). They also sit wrapped in electrical varnish that slows heat flow to the aluminum shell. As a result, a compact joint’s winding thermal time constant is brutally short—often 25 to 55 seconds. The bulky outer housing and arm links carry far more thermal mass, giving the housing a slow thermal time constant of 4 to 8 minutes.</p>
+<p>Heat therefore bottlenecks right inside the copper slots. In under a minute, buried copper shoots past 130 °C while the outer shell barely warms past skin temperature.</p>
+<h3 id="mandatory-wrong-way-demo-peak-torque-burnout-on-bench-rig-4">Mandatory Wrong-Way Demo: Peak-Torque Burnout on Bench Rig 4</h3>
+<p>Watch how easily a tempting spreadsheet pick triggers that exact burnout. On Cedar &amp; Gear Bench Rig 4, Hannah scans our catalog for a light shoulder actuator to carry HearthHand Mk1’s 47.38 N·m static hold. Her eyes land on <code>QDD-TRAP-82P</code>.</p>
+<p>On paper, <code>QDD-TRAP-82P</code> looks great. It weighs just 0.84 kg and advertises 82.0 N·m of peak torque—nearly double our 47.38 N·m hold. What Hannah skips is the quieter line below it: honest continuous torque is just 21.8 N·m. Its winding thermal time constant is 39.0 s, while its housing time constant is 360.0 s.</p>
+<p>Let’s bolt <code>QDD-TRAP-82P</code> into HearthHand Mk1’s shoulder and hold the 5.0 kg grocery bag straight out at 0.70 m. The two-node solver in <code>companion/ch03/ch03_wrong_peak_torque_burnout.py</code> tracks both winding and housing temperatures step by step as copper resistance climbs:<sup class="fn-ref" id="fnref-ch03-torque-is-cheap-heat-is-expensive-in-6"><a href="#fn-ch03-torque-is-cheap-heat-is-expensive-in-6" role="doc-noteref">6</a></sup></p>
+<p><strong>Listing 3.2 — <code>ch03/ch03_wrong_peak_torque_burnout.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">tau_joint_nm</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">duration_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">55.0</span><span class="p">,</span>
+    <span class="n">dt</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Simulate winding and housing temperature over a hold."""</span>
+    <span class="n">t_amb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">][</span><span class="s2">"ambient_temp_c"</span><span class="p">])</span>
+    <span class="n">th</span> <span class="o">=</span> <span class="n">const</span><span class="p">[</span><span class="s2">"thermal_model"</span><span class="p">]</span>
+    <span class="n">t_rated</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"rated_continuous_winding_temp_c"</span><span class="p">])</span>
+    <span class="n">f_wh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"winding_to_housing_delta_fraction"</span><span class="p">])</span>
+    <span class="n">f_ha</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">th</span><span class="p">[</span><span class="s2">"housing_to_ambient_delta_fraction"</span><span class="p">])</span>
+    <span class="n">alpha</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"copper_temp_coeff_per_c"</span><span class="p">]</span>
+
+    <span class="n">n_eta</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"gear_ratio"</span><span class="p">]</span> <span class="o">*</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"efficiency"</span><span class="p">]</span>
+    <span class="n">i_cont</span> <span class="o">=</span> <span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"continuous_torque_nm"</span><span class="p">]</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">spec</span><span class="p">[</span>
+        <span class="s2">"kt_nm_per_a"</span>
+    <span class="p">]</span>
+    <span class="c1"># phase_resistance_ohm stores line-to-line R_LL at 25 C</span>
+    <span class="n">r_25</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"phase_resistance_ohm"</span><span class="p">]</span>
+    <span class="n">r_rated</span> <span class="o">=</span> <span class="n">r_25</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_rated</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">))</span>
+    <span class="n">p_cont</span> <span class="o">=</span> <span class="p">(</span><span class="n">i_cont</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r_rated</span>  <span class="err">①</span>
+
+    <span class="n">dt_rated</span> <span class="o">=</span> <span class="n">t_rated</span> <span class="o">-</span> <span class="n">T_REF_C</span>
+    <span class="n">r_wh</span> <span class="o">=</span> <span class="p">(</span><span class="n">f_wh</span> <span class="o">*</span> <span class="n">dt_rated</span><span class="p">)</span> <span class="o">/</span> <span class="n">p_cont</span>
+    <span class="n">r_ha</span> <span class="o">=</span> <span class="p">(</span><span class="n">f_ha</span> <span class="o">*</span> <span class="n">dt_rated</span><span class="p">)</span> <span class="o">/</span> <span class="n">p_cont</span>
+    <span class="n">c_w</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"thermal_tau_s"</span><span class="p">]</span> <span class="o">/</span> <span class="n">r_wh</span>  <span class="err">②</span>
+    <span class="n">c_h</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"housing_thermal_tau_s"</span><span class="p">]</span> <span class="o">/</span> <span class="n">r_ha</span>
+
+    <span class="n">i_load</span> <span class="o">=</span> <span class="p">(</span><span class="n">tau_joint_nm</span> <span class="o">/</span> <span class="n">n_eta</span><span class="p">)</span> <span class="o">/</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"kt_nm_per_a"</span><span class="p">]</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">duration_s</span> <span class="o">/</span> <span class="n">dt</span><span class="p">))</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">duration_s</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span>
+    <span class="n">tw</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">t_amb</span><span class="p">)</span>
+    <span class="n">th_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">t_amb</span><span class="p">)</span>
+    <span class="n">p_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">steps</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">r_now</span> <span class="o">=</span> <span class="n">r_25</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">tw</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">))</span>  <span class="err">③</span>
+        <span class="n">p_now</span> <span class="o">=</span> <span class="p">(</span><span class="n">i_load</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r_now</span>
+        <span class="n">p_arr</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">p_now</span>
+        <span class="n">q_wh</span> <span class="o">=</span> <span class="p">(</span><span class="n">tw</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">-</span> <span class="n">th_arr</span><span class="p">[</span><span class="n">k</span><span class="p">])</span> <span class="o">/</span> <span class="n">r_wh</span>
+        <span class="n">q_ha</span> <span class="o">=</span> <span class="p">(</span><span class="n">th_arr</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">-</span> <span class="n">t_amb</span><span class="p">)</span> <span class="o">/</span> <span class="n">r_ha</span>
+        <span class="n">tw</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">tw</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">+</span> <span class="n">dt</span> <span class="o">*</span> <span class="p">(</span><span class="n">p_now</span> <span class="o">-</span> <span class="n">q_wh</span><span class="p">)</span> <span class="o">/</span> <span class="n">c_w</span>  <span class="err">④</span>
+        <span class="n">th_arr</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">th_arr</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">+</span> <span class="n">dt</span> <span class="o">*</span> <span class="p">(</span><span class="n">q_wh</span> <span class="o">-</span> <span class="n">q_ha</span><span class="p">)</span> <span class="o">/</span> <span class="n">c_h</span>
+    <span class="n">p_arr</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">i_load</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">r_25</span> <span class="o">*</span> <span class="p">(</span>
+        <span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">tw</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">t</span><span class="p">,</span> <span class="n">tw</span><span class="p">,</span> <span class="n">th_arr</span><span class="p">,</span> <span class="n">p_arr</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Calibrates steady-state heat at rated continuous current and hot 125 °C resistance, using line-to-line <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R_{LL}"><mrow><msub><mi>R</mi><mrow><mi>L</mi><mi>L</mi></mrow></msub></mrow></math> (<code>phase_resistance_ohm</code>).</li>
+<li><span class="code-ann-badge">2</span> Converts winding and housing thermal time constants into thermal capacitances—the exact thermal mass (heat storage capacity) setting how fast each node heats up per watt.</li>
+<li><span class="code-ann-badge">3</span> Updates copper resistance at every 0.1 s step using the +0.4%/°C coefficient so hot-copper feedback compounds naturally.</li>
+<li><span class="code-ann-badge">4</span> Steps the buried winding node and heavy aluminum housing node together, capturing the thermal lag between them.</li>
+</ul>
+<p>Run <code>ch03_wrong_peak_torque_burnout.py</code>, and the script fails loudly before a single minute passes:</p>
+<div class="codehilite"><pre><span></span><code>Traceback (most recent call last):
+  File "ch03\ch03_wrong_peak_torque_burnout.py", line 216, in &lt;module&gt;
+    main()
+  File "ch03\ch03_wrong_peak_torque_burnout.py", line 208, in main
+    raise ThermalLimitExceededError(
+__main__.ThermalLimitExceededError: QDD-TRAP-82P hit 130 C in 44.4 s (heat 155.3-&gt;220.6 W, housing 36.5 C; 140 C at 49.7 s)!
+</code></pre></div>
+
+<p>Trace every number in the figure below against that failure output. Holding 47.38 N·m forces <code>QDD-TRAP-82P</code> to run at 2.17× its 21.8 N·m continuous rating. Even at cold 25 °C startup, copper waste heat spikes immediately to 155.3 W. As the coils warm, rising resistance drives heat loss straight up to 220.6 W.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch03-peak_torque_burnout.svg" alt="Temperature versus time chart for QDD-TRAP-82P holding 47.4 N*m, showing the red stator winding curve surging steeply past the 130 C limit at 44.4 seconds and 140 C at 49.7 seconds, while the blue outer aluminum housing lags far below at 36.5 C." /><figcaption>Figure 3.3: Wrong-Way thermal runaway: QDD-TRAP-82P crosses the 130 C winding limit at 44.4 s while its outer housing sits at just 36.5 C.</figcaption></figure>
+
+<p>At <strong>44.4 seconds</strong>, stator windings cross the 130 °C limit and raise <code>ThermalLimitExceededError</code>. Check the blue housing curve at that exact second: the outer aluminum shell sits at a deceptive <strong>36.5 °C</strong>—barely warm to your hand. Five seconds later, at <strong>49.7 seconds</strong>, runaway heating pushes the coils past 140 °C toward enamel failure.</p>
+<p>No software tweak can rescue <code>QDD-TRAP-82P</code> from that hold. Gravity doesn’t negotiate with a feedback control-loop gain or a neural policy. Holding 47.38 N·m at 0.70 m demands 50.1 A through those coils, and copper obeys <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I^2 R"><mrow><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math> every millisecond.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Sizing on Peak Torque—and Trusting the Hand-Touch Test</div><div class="callout-body"><p>Sizing a robot joint from peak datasheet torque without thermal modeling is an <strong>outdated, deprecated engineering habit</strong>. Peak ratings only survive brief bursts lasting a couple of seconds, never steady gravity holds. Resting your fingers on the outer housing will also fool you. Housing time constants run 5× to 10× slower than winding time constants, so buried copper can cross 130–140 °C while the shell feels lukewarm. Always monitor internal stator sensors or a calibrated thermal model, and size joints on continuous hot-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> capability.</p></div></aside>
+
+<h3 id="refactored-sizing-continuous-hot-zzzmathmltoken84zzz-and-rms-duty-cycles">Refactored Sizing: Continuous Hot-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> and RMS Duty Cycles</h3>
+<p>Replace that outdated peak-torque shortcut with two disciplined checks: <strong>continuous hot-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> thermal sizing</strong> and <strong>root-mean-square (RMS) torque</strong> duty-cycle verification.</p>
+<p>Real home-helper arms don’t hold a 5.0 kg bag motionless all day. They lift a bag for fifteen seconds, set it down, and reach back empty-handed. Because copper heat scales with torque <em>squared</em>, you can’t use a plain average torque. Instead, average the <em>squared</em> torque and take its square root to find <strong>root-mean-square (RMS) torque</strong>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\tau_{\text{rms}} = \sqrt{\frac{1}{T} \int_0^T \tau(t)^2 \, dt}"><mrow><msub><mi>τ</mi><mtext>rms</mtext></msub><mo>=</mo><msqrt><mrow><mfrac><mn>1</mn><mi>T</mi></mfrac><munderover><mo>∫</mo><mn>0</mn><mi>T</mi></munderover><mi>τ</mi><mo>(</mo><mi>t</mi><msup><mo>)</mo><mn>2</mn></msup><mspace width="0.2em"/><mi>d</mi><mi>t</mi></mrow></msqrt></mrow></math></div>
+
+<p>Test that rule on a real kitchen cycle. Suppose HearthHand Mk1 holds 47.38 N·m for 15 seconds, then rests unloaded (0 N·m) for 45 seconds, repeating every 60 seconds (a quarter active duty):</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\tau_{\text{rms}} = \sqrt{\frac{15 \times (47.38)^2 + 45 \times 0^2}{60}} = \sqrt{0.25} \times 47.38 = 23.69\text{ N}\cdot\text{m}"><mrow><msub><mi>τ</mi><mtext>rms</mtext></msub><mo>=</mo><msqrt><mfrac><mrow><mn>15</mn><mo>×</mo><mo>(</mo><mn>47.38</mn><msup><mo>)</mo><mn>2</mn></msup><mo>+</mo><mn>45</mn><mo>×</mo><msup><mn>0</mn><mn>2</mn></msup></mrow><mn>60</mn></mfrac></msqrt><mo>=</mo><msqrt><mn>0.25</mn></msqrt><mo>×</mo><mn>47.38</mn><mo>=</mo><mn>23.69</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math></div>
+
+<p>Compare that against <code>QDD-TRAP-82P</code>’s 21.8 N·m continuous rating. Even resting three-quarters of the time at zero load, <code>QDD-TRAP-82P</code> <em>still</em> fails!</p>
+<p>Now watch the production edge case that ambushes seasoned engineers too. RMS averaging only approximates peak coil temperature when the <strong>full repeating cycle</strong> is much shorter than the winding time constant (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T \ll \tau_w"><mrow><mi>T</mi><mi>ll</mi><msub><mi>τ</mi><mi>w</mi></msub></mrow></math>, roughly a tenth to a fifth of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau_w"><mrow><msub><mi>τ</mi><mi>w</mi></msub></mrow></math>).</p>
+<p>High-overload bursts break that shortcut well below one full time constant. At 3× continuous torque (9× copper heat), a 10 to 25 s burst—under half of <code>QDD-S10</code>’s 51.5 s time constant—still pushes windings past 130 °C from a warm housing. Never trust RMS averaging alone on an overload pulse. Run a transient thermal check from a warm housing for <em>every</em> burst above continuous torque, even one lasting seconds.</p>
+<p>That’s why HearthHand Mk1’s shoulder must survive a worst-case continuous hold at 47.38 N·m with real headroom. Next, we run four catalog candidates through our thermal solver to see which ones stay cool indefinitely. We’ll also see why no bare motor can pull this job off without a transmission.</p>
+<h2 id="sec-thermal-screening">3.4 Screening HearthHand Mk1 Motors for Continuous Thermal Headroom</h2>
+<p>We’ve seen how fast peak-torque shortcuts cook copper. Now we need an actuator that holds HearthHand Mk1’s 47.38 N·m shoulder load safely. We’ll screen four geared shoulder modules from our Bench Rig 4 catalog with <code>companion/ch03/ch03_thermal_model.py</code>.</p>
+<p>Testing integrated modules also clarifies an earlier number. <code>QDD-S10</code> makes 54.1 N·m at the output here, compared to 6.05 N·m bare in <a class="xref" href="#sec-torque-speed-envelopes" title="Reading Past Datasheet Hype: Torque-Speed Envelopes and Real Ratings">Section 3.2</a>. We’ll leave gearbox selection itself to Part II and focus strictly on thermal survival here.</p>
+<p>We don’t have to guess whether a motor settles or runs away. <code>ch03_thermal_model.py</code> pairs our two-node solver with two analytical helpers. They compute steady-state temperature and hot-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> directly:</p>
+<p><strong>Listing 3.3 — <code>ch03/ch03_thermal_model.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">steady_state_winding_temp</span><span class="p">(</span>
+    <span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">const</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">tau_joint_nm</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Analytical steady-state T_w (None if unstable)."""</span>
+    <span class="n">t_amb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">const</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">][</span><span class="s2">"ambient_temp_c"</span><span class="p">])</span>
+    <span class="n">t_rated</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+        <span class="n">const</span><span class="p">[</span><span class="s2">"thermal_model"</span><span class="p">][</span><span class="s2">"rated_continuous_winding_temp_c"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">alpha</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"copper_temp_coeff_per_c"</span><span class="p">]</span>
+    <span class="n">dt_r</span> <span class="o">=</span> <span class="n">t_rated</span> <span class="o">-</span> <span class="n">T_REF_C</span>
+    <span class="n">rho</span> <span class="o">=</span> <span class="p">(</span><span class="n">tau_joint_nm</span> <span class="o">/</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"continuous_torque_nm"</span><span class="p">])</span> <span class="o">**</span> <span class="mi">2</span>
+    <span class="n">denom</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="n">dt_r</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">rho</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">denom</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">num</span> <span class="o">=</span> <span class="n">rho</span> <span class="o">*</span> <span class="n">dt_r</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_amb</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">t_amb</span> <span class="o">+</span> <span class="n">num</span> <span class="o">/</span> <span class="n">denom</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">hot_km</span><span class="p">(</span>
+    <span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="n">temp_c</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">120.0</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="n">alpha</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"copper_temp_coeff_per_c"</span><span class="p">]</span>
+    <span class="n">r_hot</span> <span class="o">=</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"phase_resistance_ohm"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span>
+        <span class="mf">1.0</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">temp_c</span> <span class="o">-</span> <span class="n">T_REF_C</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">spec</span><span class="p">[</span><span class="s2">"kt_nm_per_a"</span><span class="p">]</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">r_hot</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Look closely at <code>steady_state_winding_temp</code>. The script defines <code>rho</code> as the squared load ratio <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(\tau_{\text{joint}} / \tau_{\text{cont}})^2"><mrow><mo>(</mo><msub><mi>τ</mi><mtext>joint</mtext></msub><mo>/</mo><msub><mi>τ</mi><mtext>cont</mtext></msub><msup><mo>)</mo><mn>2</mn></msup></mrow></math> relative to the motor’s continuous rating. Hot copper raises resistance by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 0.004/\text{°C}"><mrow><mi>α</mi><mo>=</mo><mn>0.004</mn><mo>/</mo><mtext>°C</mtext></mrow></math>, shrinking <code>1.0 + alpha * dt_r * (1.0 - rho)</code> whenever <code>rho</code> exceeds 1.0. Once <code>denom &lt;= 0.0</code>, no finite steady-state temperature exists. Copper heat grows faster than the housing can shed it, locking in thermal runaway.</p>
+<p>We next run <code>ch03_thermal_model.py</code> across four candidates: <code>QDD-TRAP-82P</code>, <code>QDD-E10</code>, <code>QDD-S10</code>, and <code>CYC-S25</code>. The script prints the trade-study table and saves the 10-minute curves:</p>
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 shoulder hold: 47.38 N*m
+ID             Mass  Km120   Cont   T60s     T_ss Status
+QDD-TRAP-82P   0.84  0.404   21.8  158.3  RUNAWAY   FAIL
+QDD-E10        0.98  0.425   29.1   86.5   &gt;180 C   FAIL
+QDD-S10        1.55  0.651   54.1   39.3   95.1 C   PASS
+CYC-S25        1.67  0.289   56.1   38.7   89.1 C   PASS
+Direct-drive gap (QDD-S10 bare stator): 6.05 N*m vs 47.38 N*m (7.8x short)
+Saved figure: thermal_screening_curves.svg
+</code></pre></div>
+
+<p>Compare all four modules against HearthHand Mk1’s 47.38 N·m hold and 130 °C winding limit. The matrix and figure below show the results:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Shoulder Candidate</th>
+<th scope="col" style="text-align: right;" class="num">Module Mass (kg)</th>
+<th scope="col" style="text-align: right;" class="num">Hot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> at 120 °C (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{N}\cdot\text{m}/\sqrt{\text{W}}"><mrow><mtext>N</mtext><mo>·</mo><mtext>m</mtext><mo>/</mo><msqrt><mtext>W</mtext></msqrt></mrow></math>)</th>
+<th scope="col" style="text-align: right;" class="num">Continuous Torque (N·m)</th>
+<th scope="col" style="text-align: right;" class="num">Temp at 60 s (°C)</th>
+<th scope="col" style="text-align: right;">Steady-State Temp (°C)</th>
+<th scope="col" style="text-align: left;">Thermal Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>QDD-TRAP-82P</code></td>
+<td style="text-align: right;" class="num">0.84</td>
+<td style="text-align: right;" class="num">0.404</td>
+<td style="text-align: right;" class="num">21.8</td>
+<td style="text-align: right;" class="num">158.3</td>
+<td style="text-align: right;">RUNAWAY</td>
+<td style="text-align: left;">FAIL (cooks in 44.4 s)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>QDD-E10</code></td>
+<td style="text-align: right;" class="num">0.98</td>
+<td style="text-align: right;" class="num">0.425</td>
+<td style="text-align: right;" class="num">29.1</td>
+<td style="text-align: right;" class="num">86.5</td>
+<td style="text-align: right;">&gt;180 °C</td>
+<td style="text-align: left;">FAIL (deceptive 60 s pass)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>QDD-S10</code></td>
+<td style="text-align: right;" class="num">1.55</td>
+<td style="text-align: right;" class="num">0.651</td>
+<td style="text-align: right;" class="num">54.1</td>
+<td style="text-align: right;" class="num">39.3</td>
+<td style="text-align: right;">95.1 °C</td>
+<td style="text-align: left;">PASS (34.9 °C margin)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CYC-S25</code></td>
+<td style="text-align: right;" class="num">1.67</td>
+<td style="text-align: right;" class="num">0.289</td>
+<td style="text-align: right;" class="num">56.1</td>
+<td style="text-align: right;" class="num">38.7</td>
+<td style="text-align: right;">89.1 °C</td>
+<td style="text-align: left;">PASS (40.9 °C margin)</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="image-figure"><img src="../assets/images/companion-ch03-thermal_screening_curves.svg" alt="Line chart of stator winding temperature versus hold duration from 0 to 600 seconds at 47.4 N*m for four shoulder candidates, showing QDD-TRAP-82P spiking immediately past 130 C, QDD-E10 passing 60 seconds at 86.5 C before crossing 130 C near 130 seconds, and QDD-S10 (95.1 C) plus CYC-S25 (89.1 C) stabilizing safely inside the 80-100 C NdFeB caution band." /><figcaption>Figure 3.4: Ten-minute shoulder thermal screening at 47.4 N*m: QDD-TRAP-82P and QDD-E10 fail while QDD-S10 and CYC-S25 stabilize below 100 C.</figcaption></figure>
+
+<p>Watch the orange dash-dotted curve for <code>QDD-E10</code> in the figure above. At 60 seconds, <code>QDD-E10</code> reads a harmless 86.5 °C—well under the 130 °C trip line. A rushed engineer who runs a one-minute demo would ship a ticking time bomb. Hold that same bag just past two minutes, and <code>QDD-E10</code> blasts through 130 °C toward 180 °C. Why? Because 47.38 N·m is 1.63× its 29.1 N·m continuous rating.</p>
+<p>Only <code>QDD-S10</code> and <code>CYC-S25</code> pass our steady-state screen. <code>QDD-S10</code> carries a high hot motor constant (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m = 0.651\text{ N}\cdot\text{m}/\sqrt{\text{W}}"><mrow><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><mn>0.651</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext><mo>/</mo><msqrt><mtext>W</mtext></msqrt></mrow></math> at 120 °C). It weighs 1.55 kg and settles at 95.1 °C, leaving 34.9 °C of headroom.</p>
+<p><code>CYC-S25</code> settles 6.0 °C cooler at 89.1 °C despite a smaller bare-motor <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> of 0.289. Its higher internal reduction multiplies torque harder, though it adds 0.12 kg and brings dynamic traits we’ll weigh in Part II. Across 2025–2026 designs, commercial humanoid joints standardize on wide-diameter frameless BLDC stators sized on hot-copper continuous ratings.</p>
+<h3 id="four-field-realities-outside-the-lab">Four Field Realities Outside the Lab</h3>
+<p>Before freezing a motor pick for a real home robot, check four field edge cases that eat paper margin:</p>
+<ol>
+<li><strong>Warm rooms cut headroom faster than one-for-one.</strong> Our model starts in 25 °C lab air. Put HearthHand Mk1 in a 40 °C sunlit room (+15 °C ambient), and copper starts hotter with higher resistance. Plugging 40 °C into <code>steady_state_winding_temp</code> lifts <code>QDD-S10</code>’s final winding temperature by +19.2 °C, from 95.1 °C to 114.3 °C. That shrinks its 34.9 °C buffer down to just 15.7 °C.</li>
+<li><strong>Magnets often fail before wire enamel does.</strong> Look at the amber 80–100 °C band in the figure above. Both passing modules settle inside that band (89.1 °C and 95.1 °C). Standard N-grade NdFeB magnets risk permanent demagnetization around 80–120 °C. Real shoulder motors therefore use SH or UH grades (150–180 °C) and budget for heat-driven flux drop.</li>
+<li><strong>Heatsink mounting and cosmetic covers govern cooling.</strong> <code>QDD-S10</code>’s 54.1 N·m continuous rating implies 87.6 W of steady heat rejection at 125 °C. That rating assumes solid bolting to a conductive aluminum arm link or chassis heatsink. Bare free-air convection off a ~120 mm module sheds only 25–35 W. Insulating carbon-fiber or plastic mounts block that heat path. Trapping joints under smooth cosmetic skins does too, demanding heavy continuous-torque derating.</li>
+<li><strong>Educational scripts aren’t safety sign-offs.</strong> HearthHand Mk1’s thermal models are educational tools, never certified compliance. Any real arm lifting 5.0 kg near people requires qualified engineering review and physical thermal and biofidelic tests. It must also pass a formal risk assessment under ISO 10218-1:2025, ISO 10218-2:2025 (absorbing ISO/TS 15066 limits), and ISO 12100 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</li>
+</ol>
+<h3 id="why-we-cannot-skip-the-gearbox">Why We Cannot Skip the Gearbox</h3>
+<p>After watching <code>QDD-S10</code> pass, newcomers often ask a fair question: why use a gearbox at all? Why not bolt a giant bare pancake motor onto the shoulder shaft as a silent, zero-play direct drive?</p>
+<p>Look back at the last line printed by <code>ch03_thermal_model.py</code>. Even our wide, high-<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math> <code>QDD-S10</code> bare stator makes just <strong>6.05 N·m</strong> continuously. That falls far short of HearthHand Mk1’s <strong>47.38 N·m</strong> shoulder hold.</p>
+<p>Apply Section 1’s air-gap radius scaling law (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g^{2.5}"><mrow><msubsup><mi>r</mi><mi>g</mi><mn>2.5</mn></msubsup></mrow></math>, sitting between <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g^2"><mrow><msubsup><mi>r</mi><mi>g</mi><mn>2</mn></msubsup></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_g^3"><mrow><msubsup><mi>r</mi><mi>g</mi><mn>3</mn></msubsup></mrow></math>). We can price bridging that 7.8× gap with bare motor diameter alone:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\frac{r_{g,\text{direct}}}{r_{g,\text{S10}}} \approx 7.8^{1/2.5} \approx 2.27"><mrow><mfrac><msub><mi>r</mi><mrow><mi>g</mi><mo>,</mo><mtext>direct</mtext></mrow></msub><msub><mi>r</mi><mrow><mi>g</mi><mo>,</mo><mtext>S10</mtext></mrow></msub></mfrac><mo>≈</mo><msup><mn>7.8</mn><mrow><mn>1</mn><mo>/</mo><mn>2.5</mn></mrow></msup><mo>≈</mo><mn>2.27</mn></mrow></math></div>
+
+<p>More than doubling air-gap radius turns a trim 10 cm shoulder stator into an unwieldy 23 cm dinner-plate drum. Each joint would weigh several kilograms. Bolting dinner-plate motors onto every hinge ruins torso balance, balloons limb inertia, and blows the hardware parts budget.</p>
+<p>Actuator torque density and copper thermal limits settle the question long before any AI policy runs. Compact human-scale arms <em>must</em> multiply motor torque mechanically.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Copper Heat Scaling and Wrist-Mass Relief</div><div class="callout-body"><p>Put this chapter’s thermal equations and companion scripts to work on two hands-on checks:</p>
+<ol>
+<li><strong>Current-squared copper loss (recall, worked):</strong> Use <code>QDD-S10</code>’s bare stator specs: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_T = 0.186\text{ N}\cdot\text{m/A}"><mrow><msub><mi>K</mi><mi>T</mi></msub><mo>=</mo><mn>0.186</mn><mtext> N</mtext><mo>·</mo><mtext>m/A</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R_{LL} = 0.0592\ \Omega"><mrow><msub><mi>R</mi><mrow><mi>L</mi><mi>L</mi></mrow></msub><mo>=</mo><mn>0.0592</mn><mspace width="0.2em"/><mi>Ω</mi></mrow></math> at 25 °C, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{cont}} = 32.5\text{ A}"><mrow><msub><mi>I</mi><mtext>cont</mtext></msub><mo>=</mo><mn>32.5</mn><mtext> A</mtext></mrow></math>. Compute cold copper Joule heat loss (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P_{\text{loss}} = I^2 R"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mi>I</mi><mn>2</mn></msup><mi>R</mi></mrow></math>) at 1× (<code>32.5 A</code>), 2× (<code>65.0 A</code>), and 3× (<code>97.5 A</code>). Then explain why the windings fail long before the outer housing feels hot.</li>
+<li><strong>Linking Chapter 2 distal mass to winding heat (apply, worked):</strong> Open <code>companion/exercises/ch03/ch03_ex_thermal.py</code> (also at <code>companion/ch03/ch03_ex_thermal.py</code>). It links Chapter 2’s shoulder torque budget to <code>QDD-E10</code> holding a heavy <code>2.75 kg</code> wrist (<code>61.11 N·m</code>) for 60 s. Run it as-is, then set <code>WRIST_REDUCTION_KG = 0.8</code> to shave <code>0.8 kg</code> (<code>1.95 kg</code> wrist) and re-run. Does cutting 0.8 kg keep windings below <code>130 °C</code> for 60 s? Does it qualify <code>QDD-E10</code> for an indefinite hold?</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Worked Solutions &amp; Companion Verification</summary><div class="hint-body"><ol>
+<li><strong>Current-squared copper loss:</strong> At 25 °C (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R_{LL} = 0.0592\ \Omega"><mrow><msub><mi>R</mi><mrow><mi>L</mi><mi>L</mi></mrow></msub><mo>=</mo><mn>0.0592</mn><mspace width="0.2em"/><mi>Ω</mi></mrow></math>):</li>
+<li>1× current (<code>32.5 A</code>): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P_{\text{loss}} = 32.5^2 \times 0.0592 = 62.5\text{ W}"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mn>32.5</mn><mn>2</mn></msup><mo>×</mo><mn>0.0592</mn><mo>=</mo><mn>62.5</mn><mtext> W</mtext></mrow></math>.</li>
+<li>2× current (<code>65.0 A</code>): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P_{\text{loss}} = 65.0^2 \times 0.0592 = 250.1\text{ W}"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mn>65.0</mn><mn>2</mn></msup><mo>×</mo><mn>0.0592</mn><mo>=</mo><mn>250.1</mn><mtext> W</mtext></mrow></math> (4× the 1× heat).</li>
+<li>3× current (<code>97.5 A</code>): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P_{\text{loss}} = 97.5^2 \times 0.0592 = 562.8\text{ W}"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mn>97.5</mn><mn>2</mn></msup><mo>×</mo><mn>0.0592</mn><mo>=</mo><mn>562.8</mn><mtext> W</mtext></mrow></math> (9× the 1× heat). At hot 125 °C resistance (<code>0.0829 Ω</code>), those climb 1.40× to <code>87.6 W</code>, <code>350.3 W</code>, and <code>788.1 W</code>.</li>
+<li><em>Why windings fail first:</em> Stator copper holds low thermal mass behind electrical varnish. That gives a short thermal time constant of tens of seconds. The heavy aluminum housing takes minutes to warm up. Heat therefore traps inside the coils past 130 °C while the shell feels barely warm.</li>
+<li><strong>Shaving 0.8 kg off the wrist (<code>companion/solutions/ch03/ch03_sol_thermal.py</code>):</strong></li>
+<li><em>Before (<code>2.75 kg</code> wrist):</em> Shoulder torque is <code>61.11 N·m</code>; after 60 s, <code>QDD-E10</code> winding hits <code>138.6 °C</code> (housing <code>41.1 °C</code>) → <code>FAIL</code>.</li>
+<li><em>After (<code>1.95 kg</code> wrist):</em> Shaving <code>0.8 kg</code> at <code>0.70 m</code> cuts torque by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.8 \times 9.81 \times 0.70 = 5.49\text{ N}\cdot\text{m}"><mrow><mn>0.8</mn><mo>×</mo><mn>9.81</mn><mo>×</mo><mn>0.70</mn><mo>=</mo><mn>5.49</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math> (<code>-9.0%</code>) to <code>55.62 N·m</code>. Winding temperature at 60 s drops <code>23.7 °C</code> to <code>114.9 °C</code> (housing <code>38.0 °C</code>), leaving <code>15.1 °C</code> of headroom → <code>PASS</code> for 60 s.</li>
+<li><em>Indefinite-hold warning:</em> Passing 60 s doesn’t make <code>QDD-E10</code> safe continuously. <code>55.62 N·m</code> is still nearly double its <code>29.1 N·m</code> continuous rating, so steady holding still overheats it.</li>
+</ol></div></details>
+
+<aside class="callout callout-tip" role="doc-tip"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-2 7.5V11h4V9.5A4 4 0 0 0 8 2zm-1.5 10.5h3v1.3h-3z" fill="currentColor"/></svg>Part I Closer: Engineer&#x27;s Motor Thermal-Screening Checklist</div><div class="callout-body"><p>Before signing off on a robot-joint motor—and before entering Part II’s gearbox trade study—verify five checks:</p>
+<ul>
+<li><strong>Screen on continuous torque and hot <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math>, never peak torque.</strong> Compute <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m = K_T / \sqrt{R}"><mrow><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><msub><mi>K</mi><mi>T</mi></msub><mo>/</mo><msqrt><mi>R</mi></msqrt></mrow></math> at 100–120 °C (+0.4%/°C above 25 °C). Also confirm two-wire line-to-line versus single-coil resistance conventions.</li>
+<li><strong>Map simultaneous torque and speed under sagged battery voltage.</strong> Plot the diagonal back-EMF wall at low charge, such as 42 V on a 48 V pack. Ignore unreachable datasheet corners <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</li>
+<li><strong>Check rapid RMS cycles and simulate every overload burst.</strong> Require <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau_{\text{rms}} \le \tau_{\text{cont}}"><mrow><msub><mi>τ</mi><mtext>rms</mtext></msub><mo>≤</mo><msub><mi>τ</mi><mtext>cont</mtext></msub></mrow></math> for rapid cycles (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="T \ll \tau_w"><mrow><mi>T</mi><mi>ll</mi><msub><mi>τ</mi><mi>w</mi></msub></mrow></math>). Run a transient thermal check from a warm housing for <em>every</em> burst above continuous torque, even brief ones.</li>
+<li><strong>Derate for real rooms, mounting heatsinks, and closed skins.</strong> Budget for warm ambient air and SH/UH magnet grades above 120 °C. Account for insulating carbon-fiber or plastic mounts and blocked airflow under cosmetic covers.</li>
+<li><strong>Cut distal mass before upsizing copper.</strong> Remember <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P_{\text{loss}} = \tau^2 / K_m^2"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mi>τ</mi><mn>2</mn></msup><mo>/</mo><msubsup><mi>K</mi><mi>m</mi><mn>2</mn></msubsup></mrow></math>. Deleting wrist grams cools the shoulder quadratically without adding dead motor weight.</li>
+</ul></div></aside>
+
+<p>That closes Part I’s foundation. HearthHand Mk1 now has an honest <a class="glossary-term" href="glossary.html#term-workspace" data-term="Workspace" data-def="The three-dimensional volume of points that a robot&#x27;s end-effector can physically reach given its link lengths and joint limits.">workspace</a>, a locked 47.38 N·m shoulder torque budget, and a verified thermal screen. Yet even our best pancake motor makes only a few newton-meters continuously on its own. Those bare-motor limits and thermal margins complete Part I’s physical baseline for HearthHand Mk1.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch03-torque-is-cheap-heat-is-expensive-in-1" role="doc-footnote">Real three-phase drives switch current across three leads using field-oriented control (FOC). That alignment holds magnetic pull at 90 degrees to the rotor magnets. Shaft torque and copper heat therefore still follow DC-equivalent $K_T I$ and $I^2 R$ rules. <a class="fn-back" href="#fnref-ch03-torque-is-cheap-heat-is-expensive-in-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-torque-is-cheap-heat-is-expensive-in-2" role="doc-footnote">Widening $r_g$ raises bare rotor inertia as $r_g^3$ for a hollow ring. For a solid cylinder, inertia grows as $r_g^4$. That trade wins once Part II gearing enters, if a hollow ring or &gt;$r_g^2$ torque cuts reduction enough. A solid $r_g^4$ rotor with $r_g^2$ torque merely breaks even. <a class="fn-back" href="#fnref-ch03-torque-is-cheap-heat-is-expensive-in-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-torque-is-cheap-heat-is-expensive-in-3" role="doc-footnote">Equating shaft power ($\tau \omega$) with back-EMF power ($V_{\text{bemf}} I$) locks $K_e = K_T$ in SI units. Three-phase drives also add limits. Space-vector modulation caps phase voltage near $V_{\text{bus}}/\sqrt{3}$, and high-pole stators add inductive drop. Field weakening stretches speed with extra copper heat. On low-voltage or high-resistance setups, <code>ch03_motor_torque_speed.py</code> clamps knee speed at <code>0.0</code>. <a class="fn-back" href="#fnref-ch03-torque-is-cheap-heat-is-expensive-in-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-torque-is-cheap-heat-is-expensive-in-4" role="doc-footnote">The figure above draws the continuous ceiling flat out to 2,326 RPM to isolate copper $I^2 R$ heat. At high RPM, iron core losses, bearing drag, and power-transistor (MOSFET) switching pull that ceiling downward. Also note <code>load_motor_core()</code> divides geared <code>peak_torque_nm</code> by $N \eta$ for bare-stator peak torque. That holds for motor-limited low-ratio drives, whereas many geared actuators hit gear-tooth or flexspline strength limits first. <a class="fn-back" href="#fnref-ch03-torque-is-cheap-heat-is-expensive-in-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-torque-is-cheap-heat-is-expensive-in-5" role="doc-footnote">At stall, your motor drive acts like a step-down buck converter. It draws modest current from the 48 V battery while pushing high phase current (tens of amps) at just a few volts across the stator. Don’t multiply 48 V by phase current for stall heat. True stator heat is $I^2 R$, plus smaller switching losses in the drive. <a class="fn-back" href="#fnref-ch03-torque-is-cheap-heat-is-expensive-in-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch03-torque-is-cheap-heat-is-expensive-in-6" role="doc-footnote">Dividing static holding torque by $N \eta$ models worst-case forward-drive holding (gear friction opposing the motor right after lifting). Passive downward holds get slight friction assist, never enough to save a 2× overloaded coil. Also note our solvers hold $K_T$ constant while modeling rising $R(T)$. When rotor magnets warm to 95–120 °C, roughly a tenth lower $K_T$ adds about a fifth more copper heat. <a class="fn-back" href="#fnref-ch03-torque-is-cheap-heat-is-expensive-in-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch02.html">&larr; Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a><a href="ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

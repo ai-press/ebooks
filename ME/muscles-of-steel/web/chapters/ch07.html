@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html" class="active">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~37 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch07"><div class="part-divider-card"><div class="part-divider-kicker">Part 3</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Real-World Craft: Bones, Hands, and Moving Through the World</div><p style="margin:0;color:var(--muted);">Apply structural mechanics, crossed-roller bearings, hollow-shaft routing, underactuated tendon hands, and legged locomotion energy budgets to build reliable whole-body hardware.</p></div>
+<div class="chapter-kicker">Part 3 · Chapter 7<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="stiffness-beats-strength-structures-bearings-cables-and-fatigue">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</h1>
+<div class="chapter-meta">Estimated reading time: ~37 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Tell stiffness apart from strength and prove why wide tubes beat narrow bars of the same weight for robot links.</li>
+<li>Compute link bending droop and crossed-roller bearing tilting loads for HearthHand Mk1 in Python.</li>
+<li>Spot bearing misalignment, strapped cables, and sharp housing corners before cutting metal.</li>
+</ul></div></aside>
+
+<p>“Wait—the elbow encoder reads flat zero,” Hannah Kowalski says, tapping the screen beside Cedar &amp; Gear Bench Rig 4. “When you hang that 5.0 kg grocery bag out there, why does it sag four millimeters right away and keep bouncing for two seconds?”</p>
+<p>Kenji Sato flicks the 12 mm 4140 alloy-steel bar bolted between HearthHand Mk1’s elbow and the bag. The steel rod bounces like a stiff fishing pole. “Your motor isn’t slipping,” Kenji says. “Your steel is bending.”</p>
+<p>“That’s chromoly steel,” Hannah pushes back. “The yield safety factor is over five. It’s nowhere near snapping.”</p>
+<p>“It doesn’t have to snap to ruin your arm,” Kenji replies, sliding a fat, featherweight tube across the bench. “Arms usually go wrong through bending, sloppy bearings, or tired wires long before a link snaps in half.”</p>
+<p>That quick bench check shows the shift you face once electric drives are locked in. HearthHand Mk1’s <code>QDD-S10</code> shoulder and <code>QDD-E08</code> elbow already give you clean torque. Now you must build the tubes, bearings, wire bores, and bolted housings around them.</p>
+<h2 id="sec-hollow-tubes-vs-solid-bars">7.1 Why Hollow Tubes Outperform Solid Steel Bars</h2>
+<p>Why can a robot forearm made of super-strong steel feel springy and miss its mark when it isn’t close to breaking? The answer splits two words people mix up all the time: strength and stiffness.</p>
+<p>Strength tells you how hard a load can push before metal bends for good or snaps. Stiffness tells you how far a part flexes under an everyday load and springs back. A fiberglass vaulting pole is wildly strong. Nobody builds a precision robot arm out of vaulting poles.</p>
+<p>On a robot link, flex wrecks accuracy in two ways. First, the encoder sits back inside the elbow housing, blind to any bend downstream. Your controller swears the wrist sits level while the gripper hangs four millimeters low.</p>
+<p>Second, springy metal turns a 5.0 kg bag into a bouncing weight on a diving board. Command a brisk move, and the bag overshoots and rings. Software gains won’t fix a bent beam outside the sensor loop. You can’t code away a floppy arm.</p>
+<h3 id="the-soda-can-and-the-metal-ruler">The Soda Can and the Metal Ruler</h3>
+<p>To see why shape beats raw material, grab two things from the kitchen drawer: a thin steel ruler and an empty aluminum soda can.</p>
+<p>Lay the ruler flat and press its middle; it bows easily. Now turn it on its narrow edge and press again. It barely budges. The steel didn’t change—you just moved it farther from the bend line. Flat steel hugs the centerline, where metal barely stretches and sits as dead weight.</p>
+<p>The soda can shows the same rule in round form. Standing on an upright can tests squeezing, so try bending it sideways instead. Though its wall is thinner than a playing card, it resists until a dent forms because all its metal rides at the rim. Crush the can flat, and the same aluminum folds like foil.</p>
+<p>Pushing metal away from the centerline multiplies bending resistance fast.</p>
+<p>Engineers measure that cross-section shape with the <strong>second moment of area</strong>, written <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math>. For a round tube with outer diameter <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_o"><mrow><msub><mi>d</mi><mi>o</mi></msub></mrow></math> and inner diameter <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="d_i"><mrow><msub><mi>d</mi><mi>i</mi></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math> climbs with the <em>fourth power</em> of diameter:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="I = \frac{\pi}{64}\left(d_o^4 - d_i^4\right)"><mrow><mi>I</mi><mo>=</mo><mfrac><mi>π</mi><mn>64</mn></mfrac><mo stretchy="true">(</mo><msubsup><mi>d</mi><mi>o</mi><mn>4</mn></msubsup><mo>−</mo><msubsup><mi>d</mi><mi>i</mi><mn>4</mn></msubsup><mo stretchy="true">)</mo></mrow></math></div>
+
+<p>Check that fourth power. Double a solid bar’s diameter, and its mass grows fourfold (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2^2"><mrow><msup><mn>2</mn><mn>2</mn></msup></mrow></math>). Meanwhile, its bending resistance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math> jumps sixteenfold (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2^4"><mrow><msup><mn>2</mn><mn>4</mn></msup></mrow></math>).</p>
+<p>Better yet, scoop out the lazy core. Cutting a 38 mm bore from a 42 mm solid rod drops over four-fifths of the weight. Yet you still keep nearly a third (33%) of the solid rod’s huge bending resistance.</p>
+<p>Bending stiffness equals $E I$, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="E"><mrow><mi>E</mi></mrow></math> is elastic modulus (how tightly metal resists stretching). Model HearthHand Mk1’s 0.35 m forearm as a cantilever anchored at one end. It carries its own mass <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m"><mrow><mi>m</mi></mrow></math> plus tip force <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_{\text{tip}}"><mrow><msub><mi>F</mi><mtext>tip</mtext></msub></mrow></math> (56.41 N for the bag and wrist):</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\delta = \frac{F_{\text{tip}} L^3}{3 E I} + \frac{m g L^3}{8 E I}"><mrow><mi>δ</mi><mo>=</mo><mfrac><mrow><msub><mi>F</mi><mtext>tip</mtext></msub><msup><mi>L</mi><mn>3</mn></msup></mrow><mrow><mn>3</mn><mi>E</mi><mi>I</mi></mrow></mfrac><mo>+</mo><mfrac><mrow><mi>m</mi><mi>g</mi><msup><mi>L</mi><mn>3</mn></msup></mrow><mrow><mn>8</mn><mi>E</mi><mi>I</mi></mrow></mfrac></mrow></math></div>
+
+<p>Length cubes in the top (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L^3"><mrow><msup><mi>L</mi><mn>3</mn></msup></mrow></math>), so extra arm reach punishes stiffness fast. Put a wide hollow tube in the bottom, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math> shoots up while weight drops.</p>
+<h3 id="specific-stiffness-the-material-surprise">Specific Stiffness: The Material Surprise</h3>
+<p>Once a wide tube maximizes <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math>, which material buys the most stiffness per gram of <a class="glossary-term" href="glossary.html#term-distal-mass" data-term="Distal mass" data-def="Weight located far from the base pivot—such as wrist motors, grippers, or payloads—that heavily inflates upstream gravity torque and rotational inertia.">distal mass</a>? Remember from Chapter 2 how every extra gram out near the wrist multiplies shoulder torque.</p>
+<p>Engineers score link materials by <strong><a class="glossary-term" href="glossary.html#term-specific-stiffness" data-term="Specific stiffness" data-def="A material&#x27;s elastic modulus divided by its density (E / ρ), governing how light a robot link can be while resisting bending deflection under load.">specific stiffness</a></strong>, which is elastic modulus divided by density (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="E / \rho"><mrow><mi>E</mi><mo>/</mo><mi>ρ</mi></mrow></math>, measured in <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{MN}\cdot\text{m/kg}"><mrow><mtext>MN</mtext><mo>·</mo><mtext>m/kg</mtext></mrow></math>). Higher specific stiffness lets you build lighter links for the same bending droop.</p>
+<p>Here’s the twist that surprises almost every new builder. Steel, aluminum, magnesium, and titanium all share nearly the <em>exact same</em> specific stiffness—right around 25.4 to 26.1 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{MN}\cdot\text{m/kg}"><mrow><mtext>MN</mtext><mo>·</mo><mtext>m/kg</mtext></mrow></math>. Steel is almost three times stiffer than aluminum, yet it’s also nearly three times heavier. Titanium lands right between them on both counts.</p>
+<p>So why do real robot arms use hollow aluminum instead of hollow steel? Wall thickness hits a hard floor. Hold mass fixed at 0.25 kg across a 0.35 m tube with a 42 mm outer diameter. Aluminum’s low density buys a solid 2.0 mm wall that shrugs off bumps and accepts bolted end fittings cleanly.</p>
+<p>Match that 0.25 kg mass and 42 mm width in 4140 steel, and the wall shrinks to ~0.70 mm (0.69 mm at 0.247 kg). One counter bump dents and folds that thin shell. Carbon-fiber-reinforced polymer (CFRP) breaks the metal tie: an axial-biased composite hits 67.7 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{MN}\cdot\text{m/kg}"><mrow><mtext>MN</mtext><mo>·</mo><mtext>m/kg</mtext></mrow></math>, over 2.5x any common metal.</p>
+<h3 id="testing-six-forearm-tubes-for-hearthhand-mk1-in-python">Testing Six Forearm Tubes for HearthHand Mk1 in Python</h3>
+<p>Let’s test six 0.35 m forearm sections under HearthHand Mk1’s 56.41 N tip load in <code>companion/ch07/ch07_link_deflection_fatigue.py</code>. We want tip droop under 0.50 mm and bare tube mass under 0.30 kg. That leaves 0.35 kg inside our 0.65 kg forearm budget for clevises—the U-shaped brackets bolting a tube to a joint flange—plus bolts and cable sleeves.</p>
+<p><strong>Listing 7.1 — <code>ch07/ch07_link_deflection_fatigue.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># (label, d_out_m, wall_m [None=solid], E_pa, rho, allow_pa)</span>
+<span class="c1"># allow_pa = yield strength (metals) or fracture allowable (CFRP)</span>
+<span class="c1"># CFRP: ~70% 0 deg axial + ~30% 90 deg hoop plies (no +/-45)</span>
+<span class="n">CANDIDATES</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s2">"Solid 4140 (12 mm)"</span><span class="p">,</span> <span class="mf">0.012</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">205e9</span><span class="p">,</span> <span class="mi">7850</span><span class="p">,</span> <span class="mf">655e6</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Solid Al 7075 (20 mm)"</span><span class="p">,</span> <span class="mf">0.020</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">71.7e9</span><span class="p">,</span> <span class="mi">2810</span><span class="p">,</span> <span class="mf">503e6</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Hollow Mg AZ31B (42x2)"</span><span class="p">,</span> <span class="mf">0.042</span><span class="p">,</span> <span class="mf">0.002</span><span class="p">,</span> <span class="mf">45e9</span><span class="p">,</span> <span class="mi">1770</span><span class="p">,</span> <span class="mf">200e6</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Hollow Al 7075 (42x2)"</span><span class="p">,</span> <span class="mf">0.042</span><span class="p">,</span> <span class="mf">0.002</span><span class="p">,</span> <span class="mf">71.7e9</span><span class="p">,</span> <span class="mi">2810</span><span class="p">,</span> <span class="mf">503e6</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Hollow Ti-6-4 (42x2)"</span><span class="p">,</span> <span class="mf">0.042</span><span class="p">,</span> <span class="mf">0.002</span><span class="p">,</span> <span class="mf">113.8e9</span><span class="p">,</span> <span class="mi">4430</span><span class="p">,</span> <span class="mf">880e6</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Hollow CFRP 0-dom (42x2)"</span><span class="p">,</span> <span class="mf">0.042</span><span class="p">,</span> <span class="mf">0.002</span><span class="p">,</span> <span class="mf">105e9</span><span class="p">,</span> <span class="mi">1550</span><span class="p">,</span> <span class="mf">6e8</span><span class="p">),</span>
+<span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_forearm_load</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Load HearthHand Mk1 forearm length, tip force, and g."""</span>
+    <span class="n">cfg</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">CONSTANTS</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="n">hh</span> <span class="o">=</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"hearthhand_mk1"</span><span class="p">]</span>
+    <span class="n">length</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">])</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">])</span>
+    <span class="n">m_tip</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">])</span>
+        <span class="o">+</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">])</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">length</span><span class="p">,</span> <span class="n">m_tip</span> <span class="o">*</span> <span class="n">g</span><span class="p">,</span> <span class="n">g</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">analyze_section</span><span class="p">(</span>
+    <span class="n">d_out</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">wall</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">e_pa</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">rho</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">allow_pa</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">length</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">f_tip</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">g</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compute cantilever droop, mass, and root stress margin."""</span>
+    <span class="k">if</span> <span class="n">d_out</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="p">(</span><span class="n">wall</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">wall</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"d_out and wall must be positive"</span><span class="p">)</span>
+    <span class="n">d_in</span> <span class="o">=</span> <span class="mf">0.0</span> <span class="k">if</span> <span class="n">wall</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">d_out</span> <span class="o">-</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">wall</span><span class="p">)</span>
+    <span class="n">area</span> <span class="o">=</span> <span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mf">4.0</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">d_out</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="n">d_in</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">i_mom</span> <span class="o">=</span> <span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mf">64.0</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">d_out</span><span class="o">**</span><span class="mi">4</span> <span class="o">-</span> <span class="n">d_in</span><span class="o">**</span><span class="mi">4</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">mass</span> <span class="o">=</span> <span class="n">rho</span> <span class="o">*</span> <span class="n">area</span> <span class="o">*</span> <span class="n">length</span>
+    <span class="n">ei</span> <span class="o">=</span> <span class="n">e_pa</span> <span class="o">*</span> <span class="n">i_mom</span>
+
+    <span class="c1"># Cantilever tip deflection: tip load + uniform self-weight</span>
+    <span class="n">delta_m</span> <span class="o">=</span> <span class="p">(</span><span class="n">f_tip</span> <span class="o">*</span> <span class="n">length</span><span class="o">**</span><span class="mi">3</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">3.0</span> <span class="o">*</span> <span class="n">ei</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span>  <span class="err">②</span>
+        <span class="n">mass</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">length</span><span class="o">**</span><span class="mi">3</span>
+    <span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">8.0</span> <span class="o">*</span> <span class="n">ei</span><span class="p">)</span>
+    <span class="n">m_root</span> <span class="o">=</span> <span class="n">f_tip</span> <span class="o">*</span> <span class="n">length</span> <span class="o">+</span> <span class="n">mass</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="p">(</span><span class="n">length</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+    <span class="n">sigma_pa</span> <span class="o">=</span> <span class="p">(</span><span class="n">m_root</span> <span class="o">*</span> <span class="p">(</span><span class="n">d_out</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">))</span> <span class="o">/</span> <span class="n">i_mom</span>  <span class="err">③</span>
+    <span class="n">sf_allow</span> <span class="o">=</span> <span class="n">allow_pa</span> <span class="o">/</span> <span class="n">sigma_pa</span>
+    <span class="n">spec_stiff</span> <span class="o">=</span> <span class="p">(</span><span class="n">e_pa</span> <span class="o">/</span> <span class="n">rho</span><span class="p">)</span> <span class="o">/</span> <span class="mf">1.0e6</span>  <span class="c1"># MN*m/kg</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"mass_kg"</span><span class="p">:</span> <span class="n">mass</span><span class="p">,</span>
+        <span class="s2">"ei_nm2"</span><span class="p">:</span> <span class="n">ei</span><span class="p">,</span>
+        <span class="s2">"delta_mm"</span><span class="p">:</span> <span class="n">delta_m</span> <span class="o">*</span> <span class="mf">1000.0</span><span class="p">,</span>
+        <span class="s2">"stress_mpa"</span><span class="p">:</span> <span class="n">sigma_pa</span> <span class="o">/</span> <span class="mf">1.0e6</span><span class="p">,</span>
+        <span class="s2">"sf_yield"</span><span class="p">:</span> <span class="n">sf_allow</span><span class="p">,</span>
+        <span class="s2">"spec_stiff"</span><span class="p">:</span> <span class="n">spec_stiff</span><span class="p">,</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Computes the solid or hollow round tube’s second moment of area <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I = \frac{\pi}{64}(d_o^4 - d_i^4)"><mrow><mi>I</mi><mo>=</mo><mfrac><mi>π</mi><mn>64</mn></mfrac><mo>(</mo><msubsup><mi>d</mi><mi>o</mi><mn>4</mn></msubsup><mo>−</mo><msubsup><mi>d</mi><mi>i</mi><mn>4</mn></msubsup><mo>)</mo></mrow></math>.</li>
+<li><span class="code-ann-badge">2</span> Adds tip droop from the 56.41 N wrist-plus-bag load to droop from the tube’s own weight.</li>
+<li><span class="code-ann-badge">3</span> Finds peak outer-skin bending stress at the elbow root so we verify static yield margin beside stiffness.</li>
+</ul>
+<p>Run the script and read the exact mass, tip droop, root stress, safety factor (<code>SF</code>), and specific stiffness (<code>E/rho</code>):</p>
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Forearm Cantilever (L=0.35 m, F_tip=56.41 N)
+Section                    Mass   Droop  Stress     SF  E/rho
+Solid 4140 (12 mm)       0.311k  3.94mm 119.5M   5.5x  26.1
+Solid Al 7075 (20 mm)    0.309k  1.46mm  25.8M  19.5x  25.5
+Hollow Mg AZ31B (42x2)   0.156k  0.36mm   8.3M  24.0x  25.4
+Hollow Al 7075 (42x2)    0.247k  0.23mm   8.4M  59.8x  25.5
+Hollow Ti-6-4 (42x2)     0.390k  0.14mm   8.5M 103.5x  25.7
+Hollow CFRP 0-dom (42x2) 0.136k  0.15mm   8.3M  72.1x  67.7
+Al 7075 clevis fatigue est. (85 MPa, 99% rel) -&gt; Sharp Kf=2.30: 191k cyc | 3 mm fillet Kf=1.30: 144M cyc
+</code></pre></div>
+
+<p><em>(Save that last clevis fatigue line for later in this chapter when we inspect sharp housing corners.)</em></p>
+<figure class="image-figure"><img src="../assets/images/companion-ch07-forearm_stiffness_vs_mass.svg" alt="Two-panel chart from ch07_link_deflection_fatigue.py. Left shows droop falling as outer diameter rises at fixed 0.25 kg mass for Al 7075 and CFRP versus 12 mm solid steel at 3.94 mm droop. Right plots bare link mass versus droop, putting hollow Mg, Al 7075, and CFRP inside the under-0.50 mm droop and under-0.30 kg mass target zone." /><figcaption>Figure 7.2: Left: spreading 0.25 kg of aluminum tube outward cuts droop about eighteenfold (2.22 mm to 0.12 mm). Right: hollow Al 7075 and CFRP hit both mass and droop targets.</figcaption></figure>
+
+<p>Look closely at the figure above and the printed numbers. The solid 12 mm 4140 steel bar passes strength easily. Its 119.5 MPa root stress sits 5.5x below steel’s 655 MPa yield. Yet it weighs 0.311 kg—over our 0.30 kg cap—and droops 3.94 mm. That’s nearly eight times past our 0.50 mm target.</p>
+<p>Geometry fixes what raw steel couldn’t. Switching to a 20 mm solid Al 7075 rod keeps mass almost unchanged (0.309 kg) yet cuts droop more than in half to 1.46 mm. Why? Lower density buys a wider bar.</p>
+<p>Now push that metal outward into a 42 mm by 2.0 mm hollow tube (<code>Hollow Al 7075 (42x2)</code>). Mass <em>drops</em> 62 grams below the 20 mm solid aluminum rod (and 64 grams below the steel bar) to 0.247 kg. Meanwhile, droop plunges to 0.23 mm—over 17 times stiffer than the heavier steel rod, with a 59.8x static yield margin.</p>
+<p>The other hollow options mark the trade edges. <code>Hollow Mg AZ31B (42x2)</code> drops mass to 0.156 kg (0.36 mm droop), yet magnesium chips burn easily and bare parts corrode fast. <code>Hollow Ti-6-4 (42x2)</code> trims droop to 0.14 mm but jumps to 0.390 kg, blowing our distal cap. Meanwhile, <code>Hollow CFRP 0-dom (42x2)</code> hits 0.15 mm pure-bending droop at just 0.136 kg.<sup class="fn-ref" id="fnref-ch07-stiffness-beats-strength-structures-1"><a href="#fn-ch07-stiffness-beats-strength-structures-1" role="doc-noteref">1</a></sup></p>
+<h3 id="picking-the-right-material-beyond-the-spreadsheet">Picking the Right Material Beyond the Spreadsheet</h3>
+<p>If carbon fiber owns the right panel of the figure above, why don’t builders make every link out of composite? Real arms hit doorframes, twist under off-center bags, and bolt straight onto machined metal housings.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Material</th>
+<th scope="col" class="num">Specific Stiffness (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{MN}\cdot\text{m/kg}"><mrow><mtext>MN</mtext><mo>·</mo><mtext>m/kg</mtext></mrow></math>)</th>
+<th scope="col">Impact Behavior</th>
+<th scope="col">Machining &amp; Joining</th>
+<th scope="col">Cost &amp; Best Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Al 6061-T6</td>
+<td class="num">~25.5</td>
+<td>Bends and dents visibly</td>
+<td>Easy CNC, tapping, welding</td>
+<td>Low; covers and light brackets</td>
+</tr>
+<tr>
+<td>Al 7075-T6</td>
+<td class="num">25.5</td>
+<td>High strength (503 MPa yield), but less tough than 6061; cracks sooner</td>
+<td>Crisp CNC bores; poor weld</td>
+<td>Low-mid; joint housings and rugged tubes</td>
+</tr>
+<tr>
+<td>CFRP (0°-biased)</td>
+<td class="num">67.7 (axial)</td>
+<td>Brittle; hidden ply cracks</td>
+<td>No tapped threads; glued inserts</td>
+<td>Mid-high; long, weight-critical forearms</td>
+</tr>
+<tr>
+<td>4140 Steel</td>
+<td class="num">26.1</td>
+<td>Very tough; resists wear</td>
+<td>Hard CNC; heavy in big tubes</td>
+<td>Low; compact shafts, gears, dowel pins</td>
+</tr>
+<tr>
+<td>Ti-6Al-4V</td>
+<td class="num">25.7</td>
+<td>High yield (880 MPa), high life</td>
+<td>Slow, gummy CNC; tool wear</td>
+<td>Very high; extreme-load compact pins</td>
+</tr>
+</tbody>
+</table></div>
+<p>Real fleets split materials along those exact lines. Commercial humanoids and factory arms commonly pair machined aluminum or cast magnesium housings with hollow aluminum or composite links. That keeps distal weight tight while skipping titanium’s shop bill and steel’s thin-wall risk.</p>
+<p>Watch one carbon-fiber trap before ordering tubes. Our <code>Hollow CFRP 0-dom</code> tube hits 105 GPa lengthwise using ~70% axial fibers plus hoop wraps. That resists bending, yet without angled plies it twists easily under off-center wrist torque. Real robot tubes mix axial and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 45^\circ"><mrow><mo>±</mo><msup><mn>45</mn><mi>circ</mi></msup></mrow></math> cross-plies for twist stiffness and bond aluminum end sleeves so bolts never crush fibers. In humid kitchens, isolate conductive carbon from aluminum with a thin fiberglass (E-glass) scrim ply or controlled glue gap to prevent galvanic corrosion.</p>
+<p>For HearthHand Mk1’s 0.35 m links, Hollow Al 7075-T6 (42 mm OD × 2.0 mm wall) wins cleanly at 0.247 kg and 0.23 mm droop. It bolts directly to machined clevises without epoxy jigs and shows clear dents after impacts. Balanced CFRP with bonded sleeves could later save ~70–90 grams, trading glue jigs for slight extra droop.</p>
+<p>With the arm tubes light and stiff, the weak spot moves into the joints, starting with the slim bearing ring inside the shoulder.</p>
+<h2 id="sec-crossed-roller-bearings">7.2 The Hidden Backbone of Every Joint: Crossed-Roller Bearings</h2>
+<p>What actually holds a 5.0 kg grocery bag’s sideways twisting load inside a joint that’s only three centimeters thick?</p>
+<p>Trace HearthHand Mk1’s two-axis shoulder. The upstream torso-mounted ring is the shoulder-pitch bearing (<code>QDD-S10</code>), whose shaft runs sideways out of the torso. When the arm lifts straight ahead, that motor holds the 47.38 N·m gravity torque around its own shaft—just as we budgeted in Chapter 2.</p>
+<p>Now swing the arm 90 degrees out to your side—like a T-pose—on the downstream abduction (side-lift) motor. In that sideways T-pose, the 0.70 m arm points straight along the upstream torso pitch shaft. That torso motor can now only roll the limb—giving zero lift support. Its full 80.2 N weight and 47.38 N·m overhang try to pry that faceplate sideways off the frame.</p>
+<p>Your motor shaft can’t take that pry-bar load. Neither can delicate planetary gear teeth. Every newton-meter of tilting moment flows straight through the main output bearing into the torso frame. If that bearing rocks by even a tenth of a degree, your stiff 42 mm forearm swings over a millimeter off target. The encoder still reads zero.</p>
+<h3 id="why-standard-ball-bearings-struggle-in-slim-joints">Why Standard Ball Bearings Struggle in Slim Joints</h3>
+<p>Newcomers often grab the cheapest catalog ring: a single deep-groove ball bearing. It spins motor rotors smoothly under light radial pulls, yet flops under cantilevered arms.</p>
+<p>Steel balls touch their raceways (the grooved steel tracks) at tiny oval spots, leaving one thin row almost no stance against prying. Bolt a 0.70 m arm to it, and the outer race cocks sideways, binding the gearbox and chewing up the balls.</p>
+<p>Shops usually pair two back-to-back angular-contact ball bearings along 30°–40° contact lines. On a CNC spindle, a wide 36 mm pair (60 × 95 × 36 mm) delivers hefty tilt stiffness—often 50 to 250+ kN·m/rad.</p>
+<p>A humanoid shoulder can’t spare 36 mm of width. Thick joints stick outward, push distal mass away from the torso, and nearly triple bearing weight. Shrink a 60 mm ball pair into a slim 16 mm envelope, and tiny point contacts drop stiffness near 20–30 kN·m/rad (say 24 kN·m/rad). Under our 47.38 N·m load, that slim pair lets the wrist sag 1.38 mm—nearly six times our whole forearm droop!</p>
+<h3 id="enter-the-crossed-roller-bearing">Enter the Crossed-Roller Bearing</h3>
+<p>Modern humanoid and industrial joints solve that packaging crunch with a <strong><a class="glossary-term" href="glossary.html#term-crossed-roller-bearing" data-term="Crossed-roller bearing" data-def="A compact joint bearing with cylindrical rollers oriented at alternating 90-degree angles in a V-raceway to resist radial, axial, and tilting loads in a single slim ring.">crossed-roller bearing</a></strong>. It packs cylindrical steel rollers into one deep V-shaped groove. Each roller sits rotated 90 degrees from its neighbor so alternating rollers brace opposite diagonals.</p>
+<p>Cylinders make wide <em>line contact</em> along the steel track instead of tiny ball <em>point contacts</em>. Because alternating rollers lock radial, axial, and tilting loads together, one slim ring replaces a thick back-to-back ball pair. In the same compact envelope, standard crossed-roller bearings deliver 3x to 4x the tilting stiffness of comparable thin-section angular-contact ball bearings.</p>
+<p>Compare the three joint-bearing families alongside the two official THK crossed-roller rings we’ll check for HearthHand Mk1’s shoulder:<sup class="fn-ref" id="fnref-ch07-stiffness-beats-strength-structures-2"><a href="#fn-ch07-stiffness-beats-strength-structures-2" role="doc-noteref">2</a></sup></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Bearing Architecture / Model</th>
+<th scope="col">Bore × OD × Width</th>
+<th scope="col">Pitch Dia. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_p"><mrow><msub><mi>D</mi><mi>p</mi></msub></mrow></math></th>
+<th scope="col">Static Rating <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C_0"><mrow><msub><mi>C</mi><mn>0</mn></msub></mrow></math></th>
+<th scope="col">Tilt Stiffness <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m"><mrow><msub><mi>K</mi><mi>m</mi></msub></mrow></math></th>
+<th scope="col">Best Role in Robot Joints</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single Deep-Groove Ball</td>
+<td>60 × 95 × 18 mm</td>
+<td>~77 mm</td>
+<td>Low moment capacity</td>
+<td>Very low (rocks)</td>
+<td>Motor rotors; never cantilevered outputs</td>
+</tr>
+<tr>
+<td>Thin-Section Angular-Contact Pair</td>
+<td>60 × 90 × 16 mm</td>
+<td>~75 mm</td>
+<td>Moderate</td>
+<td>~24 kN·m/rad</td>
+<td>Compact light loads; soft under overhang</td>
+</tr>
+<tr>
+<td>RB3010 Crossed-Roller (THK)</td>
+<td>30 × 55 × 10 mm</td>
+<td>41.5 mm</td>
+<td>8,360 N</td>
+<td>22 kN·m/rad</td>
+<td>Compact wrists or light elbow links</td>
+</tr>
+<tr>
+<td>RB6013 Crossed-Roller (THK)</td>
+<td>60 × 90 × 13 mm</td>
+<td>74.0 mm</td>
+<td>24,300 N</td>
+<td>85 kN·m/rad</td>
+<td>Main shoulder/hip joints with wide wire bores</td>
+</tr>
+</tbody>
+</table></div>
+<p>Check that bottom row. An <code>RB6013</code> ring is only 13 mm wide—barely half an inch. Yet it packs 85 kN·m/rad of tilt stiffness (<code>3.5x</code> stiffer than a thin 60 mm ball pair) and opens a 60 mm wire bore.</p>
+<p>That layout powers compact electric humanoids like Unitree’s 35 kg, 1.32 m G1, pairing hollow-shaft QDD drives and dual encoders with crossed-roller rings. Its slim knees are rated at 90 N·m peak (120 N·m peak on G1 EDU). Sustained <a class="glossary-term" href="glossary.html#term-continuous-torque" data-term="Continuous torque" data-def="The maximum torque an electric motor can sustain indefinitely without exceeding its stator winding insulation or magnet temperature limits.">continuous torque</a> sits far lower due to heat—exactly why actuator benchmarks warn against mistaking peak figures for shift-long capacity <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<h3 id="preload-and-flat-housings-zero-play-without-sticky-drag">Preload and Flat Housings: Zero Play Without Sticky Drag</h3>
+<p>Even a crossed-roller ring will rattle if its rollers sit loose in the V-groove. Makers remove that slop with <strong>preload</strong>—building a tiny, controlled interference fit between rollers and tracks so the ring stays snug at zero load.</p>
+<p>It’s like a bicycle headset nut. Too loose, and the fork knocks under braking. Snug past zero play, steering feels crisp. Too tight, and the bars turn gritty and stiff.</p>
+<p>On HearthHand Mk1, heavy bearing drag hurts more than power loss. Remember Chapter 5’s proprioceptive force control? Extra bearing friction acts like thick mud in your current-based force loop. It hides gentle touches and warms the grease.</p>
+<p>Thin 13 mm rings also copy their mounting surface.<sup class="fn-ref" id="fnref-ch07-stiffness-beats-strength-structures-3"><a href="#fn-ch07-stiffness-beats-strength-structures-3" role="doc-noteref">3</a></sup> If a shop cuts an oval bore or leaves a 0.05 mm flange burr, clamp bolts warp the steel ring. That squeeze spikes drag, slashes life, and adds torque ripple software can’t erase.</p>
+<h3 id="sizing-hearthhand-mk1s-shoulder-bearing-static-myth-vs-shock-reality">Sizing HearthHand Mk1’s Shoulder Bearing: Static Myth vs. Shock Reality</h3>
+<p>How do you test whether that abducted torso bearing survives both your bag and a sharp shelf hit? Catalogs combine radial force <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_r"><mrow><msub><mi>F</mi><mi>r</mi></msub></mrow></math>, tilting moment <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="M"><mrow><mi>M</mi></mrow></math>, axial thrust <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_a"><mrow><msub><mi>F</mi><mi>a</mi></msub></mrow></math>, and roller pitch diameter <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_p"><mrow><msub><mi>D</mi><mi>p</mi></msub></mrow></math> (through the roller centers) into one static load <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P_0"><mrow><msub><mi>P</mi><mn>0</mn></msub></mrow></math>:<sup class="fn-ref" id="fnref-ch07-stiffness-beats-strength-structures-4"><a href="#fn-ch07-stiffness-beats-strength-structures-4" role="doc-noteref">4</a></sup></p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P_0 = F_r + \frac{2 M}{D_p} + 0.44 F_a"><mrow><msub><mi>P</mi><mn>0</mn></msub><mo>=</mo><msub><mi>F</mi><mi>r</mi></msub><mo>+</mo><mfrac><mrow><mn>2</mn><mi>M</mi></mrow><msub><mi>D</mi><mi>p</mi></msub></mfrac><mo>+</mo><mn>0.44</mn><msub><mi>F</mi><mi>a</mi></msub></mrow></math></div>
+
+<p>Stare at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{2 M}{D_p}"><mrow><mfrac><mrow><mn>2</mn><mi>M</mi></mrow><msub><mi>D</mi><mi>p</mi></msub></mfrac></mrow></math>. Hanging arm weight <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_r"><mrow><msub><mi>F</mi><mi>r</mi></msub></mrow></math> is tiny: links, elbow (<code>0.874 kg</code>), wrist, and bag total <code>8.174 kg</code> (80.2 N). Dividing twice our 47.38 N·m moment by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_p"><mrow><msub><mi>D</mi><mi>p</mi></msub></mrow></math> dwarfs hanging weight by over tenfold.</p>
+<p>Watch what happens when a builder sizes on static loads alone—then hits an overhead cabinet.</p>
+<h4 id="static-only-sizing-trap-the-small-rb3010-ring">Static-Only Sizing Trap: The Small RB3010 Ring</h4>
+<p>Suppose you want a light joint and pick the 30 mm-bore <code>RB3010</code> ring (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_p = 0.0415\text{ m}"><mrow><msub><mi>D</mi><mi>p</mi></msub><mo>=</mo><mn>0.0415</mn><mtext> m</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C_0 = 8,360\text{ N}"><mrow><msub><mi>C</mi><mn>0</mn></msub><mo>=</mo><mn>8</mn><mo>,</mo><mn>360</mn><mtext> N</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m = 22\text{ kN}\cdot\text{m/rad}"><mrow><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><mn>22</mn><mtext> kN</mtext><mo>·</mo><mtext>m/rad</mtext></mrow></math>). Under static hold (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_r = 80.2\text{ N}"><mrow><msub><mi>F</mi><mi>r</mi></msub><mo>=</mo><mn>80.2</mn><mtext> N</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="M_{\text{static}} = 47.38\text{ N}\cdot\text{m}"><mrow><msub><mi>M</mi><mtext>static</mtext></msub><mo>=</mo><mn>47.38</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F_a = 0"><mrow><msub><mi>F</mi><mi>a</mi></msub><mo>=</mo><mn>0</mn></mrow></math>), equivalent static load is:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P_{0,\text{static}} = 80.2 + \frac{2 \times 47.38}{0.0415} = 80.2 + 2,283.3 = 2,363.5\text{ N}"><mrow><msub><mi>P</mi><mrow><mn>0</mn><mo>,</mo><mtext>static</mtext></mrow></msub><mo>=</mo><mn>80.2</mn><mo>+</mo><mfrac><mrow><mn>2</mn><mo>×</mo><mn>47.38</mn></mrow><mn>0.0415</mn></mfrac><mo>=</mo><mn>80.2</mn><mo>+</mo><mn>2</mn><mo>,</mo><mn>283.3</mn><mo>=</mo><mn>2</mn><mo>,</mo><mn>363.5</mn><mtext> N</mtext></mrow></math></div>
+
+<p>Divide 8,360 N by 2,363.5 N, and you get a 3.54x safety factor. Its 22 kN·m/rad stiffness lets the wrist sag 1.51 mm, yet on a static strength sheet it looks fine.</p>
+<h4 id="what-one-overhead-shelf-hit-does-to-rb3010">What One Overhead Shelf Hit Does to RB3010</h4>
+<p>Real home arms hit overhead cabinets during upward lifts. Suppose the downstream abduction motor swings the sideways arm into a shelf. That reaction adds Chapter 4’s braced QDD hit onto gravity at the torso ring. A 283.2 N tip hit across 0.70 m adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="M_{\text{shock}} = 198.24\text{ N}\cdot\text{m}"><mrow><msub><mi>M</mi><mtext>shock</mtext></msub><mo>=</mo><mn>198.24</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math>. Peak moment reaches 245.62 N·m, and radial force hits 363.4 N.</p>
+<p>Plug that hit into <code>RB3010</code>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P_{0,\text{peak}} = 363.4 + \frac{2 \times 245.62}{0.0415} = 363.4 + 11,837.0 = 12,200.4\text{ N}"><mrow><msub><mi>P</mi><mrow><mn>0</mn><mo>,</mo><mtext>peak</mtext></mrow></msub><mo>=</mo><mn>363.4</mn><mo>+</mo><mfrac><mrow><mn>2</mn><mo>×</mo><mn>245.62</mn></mrow><mn>0.0415</mn></mfrac><mo>=</mo><mn>363.4</mn><mo>+</mo><mn>11</mn><mo>,</mo><mn>837.0</mn><mo>=</mo><mn>12</mn><mo>,</mo><mn>200.4</mn><mtext> N</mtext></mrow></math></div>
+
+<p>Safety factor crashes to 0.69x—a flat fail. Pushing 12,200.4 N through an 8,360 N track causes <strong>brinelling</strong>: steel rollers punch permanent microscopic dents into the V-groove. One bump, and your shoulder clicks and grinds on every turn.</p>
+<h4 id="stepping-up-to-the-60-mm-bore-rb6013-ring">Stepping Up to the 60 mm-Bore RB6013 Ring</h4>
+<p>Now step up to the 60 mm-bore <code>RB6013</code> ring (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_p = 0.074\text{ m}"><mrow><msub><mi>D</mi><mi>p</mi></msub><mo>=</mo><mn>0.074</mn><mtext> m</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C_0 = 24,300\text{ N}"><mrow><msub><mi>C</mi><mn>0</mn></msub><mo>=</mo><mn>24</mn><mo>,</mo><mn>300</mn><mtext> N</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m = 85\text{ kN}\cdot\text{m/rad}"><mrow><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><mn>85</mn><mtext> kN</mtext><mo>·</mo><mtext>m/rad</mtext></mrow></math>). Widening pitch diameter from 41.5 mm to 74.0 mm slashes moment load nearly in half while nearly tripling capacity.</p>
+<p>Under static hold, <code>RB6013</code> sees 1,360.7 N (17.86x margin). Tilt sag at 0.70 m drops to 0.39 mm—<code>3.9x</code> stiffer than <code>RB3010</code> (1.51 mm) and <code>3.5x</code> stiffer than our thin ball pair (1.38 mm). Compliance still stacks: forearm droop (0.23 mm) and shoulder tilt (0.39 mm) add to upper-arm bend, elbow tilt, and QDD <a class="glossary-term" href="glossary.html#term-backlash" data-term="Backlash" data-def="The small mechanical dead-zone or free play between meshing gear teeth that causes lost motion whenever a joint reverses direction.">backlash</a> (~0.4–0.8 mm tip play without output encoders).</p>
+<p>Under the same 283.2 N braced QDD shock (245.62 N·m peak moment):</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="P_{0,\text{peak}} = 363.4 + \frac{2 \times 245.62}{0.074} = 363.4 + 6,638.3 = 7,001.7\text{ N}"><mrow><msub><mi>P</mi><mrow><mn>0</mn><mo>,</mo><mtext>peak</mtext></mrow></msub><mo>=</mo><mn>363.4</mn><mo>+</mo><mfrac><mrow><mn>2</mn><mo>×</mo><mn>245.62</mn></mrow><mn>0.074</mn></mfrac><mo>=</mo><mn>363.4</mn><mo>+</mo><mn>6</mn><mo>,</mo><mn>638.3</mn><mo>=</mo><mn>7</mn><mo>,</mo><mn>001.7</mn><mtext> N</mtext></mrow></math></div>
+
+<p>That gives a 3.47x shock safety factor, cleanly clearing our 3.0x anti-brinelling floor.</p>
+<h3 id="how-reflected-inertia-hammers-bearings-too">How Reflected Inertia Hammers Bearings Too</h3>
+<p>Transmission choice and bearing survival tie straight together. Suppose someone kept our <code>RB6013</code> torso bearing, yet swapped the lifting drive for Chapter 4’s 100:1 rigid harmonic trap (<code>HARM-S100-TRAP</code>). That’s the high-ratio family on industrial arms like the 20.6 kg Universal Robots UR5e (~101:1 ratio, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="N^2 \approx 10,201\times"><mrow><msup><mi>N</mi><mn>2</mn></msup><mo>≈</mo><mn>10</mn><mo>,</mo><mn>201</mn><mo>×</mo></mrow></math>).</p>
+<p>Under that upward cabinet hit, Chapter 4’s script showed the 100:1 rotor spiking impact to 787.3 N. Across 0.70 m, peak shoulder moment rockets to 598.49 N·m. That drives <code>RB6013</code>’s load to 17,042.9 N and crushes its safety factor to 1.43x—a clear fail.</p>
+<p>High <a class="glossary-term" href="glossary.html#term-reflected-inertia" data-term="Reflected inertia" data-def="The apparent rotational inertia of a motor rotor as felt at the joint output shaft, magnified by the square of the gear ratio (N² × Jm).">reflected inertia</a> hammers gears and bearings in the same millisecond. That shock problem pushed Agility Robotics’ Digit 5 to proprietary cycloidal leg drives, lifting repetitive payload 40% to 50 lbs (22.7 kg). Meanwhile, arm joints pair low-inertia drives with sturdy crossed-roller rings <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Size HearthHand Mk1&#x27;s Shoulder Bearing</div><div class="callout-body"><p>Open <code>companion/exercises/ch07/ch07_ex_bearing_loads.py</code> (mirrored at <code>companion/ch07/ch07_ex_bearing_loads.py</code>). It loads Chapter 2’s static moment (47.38 N·m) and arm weight (80.2 N). Starter constants model <code>RB3010</code> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_p = 41.5\text{ mm}"><mrow><msub><mi>D</mi><mi>p</mi></msub><mo>=</mo><mn>41.5</mn><mtext> mm</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C_0 = 8,360\text{ N}"><mrow><msub><mi>C</mi><mn>0</mn></msub><mo>=</mo><mn>8</mn><mo>,</mo><mn>360</mn><mtext> N</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m = 22\text{ kN}\cdot\text{m/rad}"><mrow><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><mn>22</mn><mtext> kN</mtext><mo>·</mo><mtext>m/rad</mtext></mrow></math>) with zero shock.</p>
+<ol>
+<li>Run it as-is to see the misleading 3.54x static margin (<code>P0 = 2,363.5 N</code>) and 1.51 mm tip sag.</li>
+<li>Plug in Chapter 4’s braced QDD hit (<code>283.2 N</code>) plus <code>RB6013</code> specs (<code>0.074 m</code>, <code>24,300 N</code>, <code>85,000 N·m/rad</code>) from the table above.</li>
+<li>Verify 17.86x static margin, 3.47x shock margin, and 0.39 mm sag against <code>companion/solutions/ch07/ch07_sol_bearing_loads.py</code>. Bonus: set <code>AXIAL_LOAD_N = 100.0</code> to see shock margin dip lightly to 3.45x (<code>P0 = 7,045.7 N</code>).</li>
+</ol></div></aside>
+
+<p>Picking the 60 mm-bore <code>RB6013</code> ring solved two jobs at once. It locked our shoulder against tilt and shock dents. It also carved a wide tunnel straight through the joint for HearthHand Mk1’s wiring.</p>
+<h2 id="sec-cable-routing-wire-fatigue">7.3 Where Robots Actually Die in the Field: Cable Routing and Wire Fatigue</h2>
+<p>Why do more field-deployed robots die from broken wires and pinched connectors than from snapped aluminum arms?</p>
+<p>Check any robot repair bay’s scrap bin after six months. You’ll rarely find a snapped aluminum tube. You’ll find frayed harnesses, dead encoders, charred pins, and copper snapped inside intact sleeves.</p>
+<p>Software teams miss this early because a fresh bench arm works great on day one. Every wire passes continuity, and the arm clears fifty demo lifts. Then real work starts. Swing an elbow 120 degrees thousands of times a week, and copper fatigue starts ticking.</p>
+<h3 id="why-external-zip-tied-harnesses-are-an-outdated-prototype-habit">Why External Zip-Tied Harnesses Are an Outdated Prototype Habit</h3>
+<p>Watch a rushed Friday-night prototype. The team bolts HearthHand Mk1’s <code>QDD-E08</code> elbow on, realizes 48 V power and CAN-FD data must cross the hinge, and straps the loom outside with zip ties.</p>
+<p>External cable harnesses strapped outside moving links are an <strong>outdated, deprecated prototype habit</strong> for production arms. Bolting wiring onto finished metal fails for three physical reasons.</p>
+<p>First, copper work-hardens—bend a paperclip in one sharp crease and it snaps quickly. A zip tie beside a hinge forces every 120-degree swing into a 10 mm bend. Strands break inside the sleeve, resistance climbs, and the elbow drops offline.</p>
+<p>Second, outside loops act like snag hooks. Reach past a cabinet pull or rack, and a loose loom rips headers off the PCB.</p>
+<p>Third, external loops shrink your Chapter 1 <a class="glossary-term" href="glossary.html#term-workspace" data-term="Workspace" data-def="The three-dimensional volume of points that a robot&#x27;s end-effector can physically reach given its link lengths and joint limits.">workspace</a>, forcing artificial software stops so the arm won’t pinch its own wires.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Zip-Tying 48 V Leads Outside a Moving Joint</div><div class="callout-body"><p>Even on a “temporary” overnight bench run, external zip-tied looms fail silently and invite snags. Under ISO 10218-1/-2:2025 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>, an intermittent power drop or garbled encoder reading on a human-adjacent arm is a functional safety fault. That applies to both robot hardware (Part 1) and collaborative integration (Part 2)—never treat wiring as a minor tidy-up chore.</p></div></aside>
+
+<h3 id="hollow-shaft-routing-turning-sharp-bends-into-gentle-twists">Hollow-Shaft Routing: Turning Sharp Bends Into Gentle Twists</h3>
+<p>Production humanoids and factory arms fix wire fatigue inside CAD using <strong><a class="glossary-term" href="glossary.html#term-hollow-shaft-routing" data-term="Hollow-shaft routing" data-def="Passing power and data cables straight through the open center bore of a joint motor and bearing so wires twist gently rather than bending tightly outside the arm.">hollow-shaft routing</a></strong>. Hollow-shaft routing sends power and data cables straight down the open center bore of a joint’s motor, gearbox, and crossed-roller bearing. Joint rotation then twists the bundle gently along a loose axial loop instead of bending it sharply outside the shell.</p>
+<p>Remember that 60 mm bore we got from <code>RB6013</code>? Pair it with a frameless stator, a hollow rotor shaft, and an open planetary carrier. Now you’ve got a smooth 20 mm to 25 mm tunnel right down the rotation centerline.</p>
+<p>Trace how torque, tilting loads, dual encoders, and protected wires split inside one slim three-centimeter joint in <a class="xref" href="#fig-hollow-shaft-joint" title="Load, torque, feedback, and internal cable paths inside HearthHand Mk1&#x27;s hollow-shaft joint.">Figure 7.2</a>:</p>
+<figure class="diagram-figure" id="fig-hollow-shaft-joint"><img src="../assets/diagrams/fig-ch07-stiffness-beats-strength-structures-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch07-stiffness-beats-strength-structures-01.svg" data-dark-src="../assets/diagrams/fig-ch07-stiffness-beats-strength-structures-01-dark.svg" alt="Branching architectural diagram of a compact hollow-shaft robot joint. Stationary Housing and Frameless Stator branches into two parallel mechanical paths: electromagnetic torque drives the Hollow Rotor and Low-Ratio Planetary into the Output Flange, while tilting and shock loads bypass the gears through the RB6013 Crossed-Roller Bearing to the same Output Flange. The Output Flange drives the 42x2 mm Arm Tube and feeds Dual Encoders, while a protected hollow-rotor bore routes 48 V power and shielded data through an Axial Service Loop with strain relief directly into the 42x2 mm Arm Tube." /><figcaption>Figure 7.1: Load, torque, feedback, and internal cable paths inside HearthHand Mk1&#x27;s hollow-shaft joint.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Branching architectural diagram of a compact hollow-shaft robot joint. Stationary Housing and Frameless Stator branches into two parallel mechanical paths: electromagnetic torque drives the Hollow Rotor and Low-Ratio Planetary into the Output Flange, while tilting and shock loads bypass the gears through the RB6013 Crossed-Roller Bearing to the same Output Flange. The Output Flange drives the 42x2 mm Arm Tube and feeds Dual Encoders, while a protected hollow-rotor bore routes 48 V power and shielded data through an Axial Service Loop with strain relief directly into the 42x2 mm Arm Tube.</p></details></figure>
+
+<p>Notice one split in <a class="xref" href="#fig-hollow-shaft-joint" title="Load, torque, feedback, and internal cable paths inside HearthHand Mk1&#x27;s hollow-shaft joint.">Figure 7.2</a> between roll and hinge joints. On a <em>coaxial roll joint</em>, clevises, plugs, and strain reliefs eat 60–100 mm of the 350 mm tube. That leaves ~250 mm of free span. Splitting a 120-degree turn (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 60^\circ"><mrow><mo>±</mo><msup><mn>60</mn><mi>circ</mi></msup></mrow></math>) across 0.25 m hits <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 240^\circ"><mrow><mo>±</mo><msup><mn>240</mn><mi>circ</mi></msup></mrow></math>/m. That exceeds standard <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 180^\circ"><mrow><mo>±</mo><msup><mn>180</mn><mi>circ</mi></msup></mrow></math>/m cable ratings, so spec high-torsion cable rated to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 360^\circ"><mrow><mo>±</mo><msup><mn>360</mn><mi>circ</mi></msup></mrow></math>/m.</p>
+<p>On a <em>perpendicular hinge joint</em> (<code>QDD-E08</code> elbow or shoulder pitch), the bore sits 90 degrees to the tube and runs only ~40–60 mm deep. Clamping a jacketed cable down the forearm kinks the exit. Instead, coil a flat clockspring service loop or loose PTFE (Teflon-like low-friction) wires inside the cavity so they uncoil smoothly.</p>
+<p>That internal-routing move defines 2025–2026 commercial humanoids. Boston Dynamics retired hydraulic Atlas in April 2024 and unveiled production all-electric Atlas at CES in January 2026. The electric platform packs 56 DoF into a 1.9 m tall frame with 2.3 m reach (30 kg sustained / 50 kg momentary lift).</p>
+<p>Swapping stiff external oil hoses for clean internal wiring removed snag points and opened 360-degree rotating joints at Hyundai’s Robotics Metaplant Application Center (RMAC)<sup class="fn-ref" id="fnref-ch07-stiffness-beats-strength-structures-5"><a href="#fn-ch07-stiffness-beats-strength-structures-5" role="doc-noteref">5</a></sup>. Unitree’s 35 kg, 1.32 m G1 routes wiring through hollow-shaft QDD joints too, so arms swing cleanly with zero hanging loops.</p>
+<h3 id="stranding-seals-and-48-v-emi-inside-the-bore">Stranding, Seals, and 48 V EMI Inside the Bore</h3>
+<p>Routing wires down the bore solves the big geometry. Four shop-floor details still decide if HearthHand Mk1 runs ten weeks or ten years.</p>
+<h4 id="ultra-fine-stranding-and-strain-relief">Ultra-Fine Stranding and Strain Relief</h4>
+<p>Never pull solid-core wire or stiff shop cable through a moving joint. High-flex robotic cable packs dozens of hair-thin copper strands inside a slick PTFE or tough polyurethane (TPU) jacket. Those fine strands slide smoothly past each other instead of kinking.</p>
+<p>Clamp both ends of the twist zone with rounded elastomer strain-relief collars, keeping bend radii at least 7.5 to 10 times cable diameter. Never let flex start next to solder. Liquid solder wicks up copper strands into a brittle needle where fatigue snaps the wire first.</p>
+<h4 id="ip-sealing-versus-proprioceptive-drag">IP Sealing Versus Proprioceptive Drag</h4>
+<p>Electric Atlas carries an IP67 rating (dust-tight and safe under brief water dips) so factory grit never reaches bearings or coils. Sealing a spinning joint takes elastomer lip seals or V-rings across the housing-to-flange gap. Add O-rings under every cover plate too.</p>
+<p>Watch the hidden trade for HearthHand Mk1. Tight rubber lip seals block kitchen flour and splashes, yet rubber rubbing on a spinning 75 mm flange adds drag right outside the gearbox. On a low-ratio QDD relying on Chapter 5’s proprioceptive current sensing, heavy lip seals dull light touch feel. Use low-friction PTFE-lipped seals or slim labyrinth shields (non-contact maze-like dust guards) on indoor arms where IP54 dust and splash protection suffices. Save heavy double-lip IP67 seals for wet factory floors.</p>
+<h4 id="48-v-electromagnetic-interference-emi-and-the-integrated-drive-shortcut">48 V Electromagnetic Interference (EMI) and the Integrated-Drive Shortcut</h4>
+<p>Packing power and data inside one 22 mm bore brings an electrical headache. Motor phases carry 48 V pulse-width modulation (PWM), switching on and off at 20–40 kHz with sharp spikes. Run unshielded 3.3 V encoder lines beside raw phases, and <strong>electromagnetic interference (EMI)</strong>—stray noise jumping across wires—corrupts counts. Your arm twitches or trips safety faults with no broken metal.</p>
+<p>The cleanest shop fix keeps noisy phases out of the bore. Mount the motor-driver PCB <em>inside</em> each joint housing behind the stator, like modern integrated QDD modules <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Deleting long noisy motor-phase runs cuts glitches and cable bulk together.</p>
+<p>Now only quiet bus cables cross the bore: filtered 48 V DC power plus a shielded differential data bus (paired wires canceling shared noise). CAN-FD needs one twisted pair, while standard 100BASE-TX EtherCAT needs two pairs (four wires for transmit and receive).<sup class="fn-ref" id="fnref-ch07-stiffness-beats-strength-structures-6"><a href="#fn-ch07-stiffness-beats-strength-structures-6" role="doc-noteref">6</a></sup></p>
+<p>On human-adjacent arms built to ISO 10218-1/-2:2025 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>, leave bore room for a safety channel too. That means either a hardware Safe Torque Off (STO) wire or a certified safety bus like FailSafe over EtherCAT (FSoE).</p>
+<p>Use flexible spiral-wrapped metal shielding—tight woven copper braid binds and snaps under twist. Clamp that shield 360 degrees around both metal plug shells. Switching noise then drains into the aluminum frame like rain off a gutter. Leave one end loose, and the shield acts like a noise antenna.<sup class="fn-ref" id="fnref-ch07-stiffness-beats-strength-structures-7"><a href="#fn-ch07-stiffness-beats-strength-structures-7" role="doc-noteref">7</a></sup></p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Audit an External-Harness Prototype Elbow</div><div class="callout-body"><p>Say a teammate brings you a 2-DoF arm whose elbow driver sits back inside the torso. Three unshielded 48 V PWM motor phase leads and a four-wire Serial Peripheral Interface (SPI) encoder cable exit the torso and loop outside the elbow housing. Two tight zip ties lock the bundle right beside the hinge. The arm drops encoder counts mid-swing and blew an open motor phase after 1,400 lab cycles.</p>
+<p>Write a four-point hollow-shaft redesign plan:</p>
+<ol>
+<li>Name the two mechanical failure modes and one electrical noise trap in the current wiring.</li>
+<li>Explain how that outside loop shrinks the arm’s usable Chapter 1 workspace and hard stops.</li>
+<li>Show how moving the motor-driver PCB and adding a hollow-shaft loop fixes both copper fatigue and encoder noise.</li>
+<li>Pick two shop checks (wire stranding, strain relief, or sealing) required before a 100,000-cycle endurance run.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Audit Checklist &amp; Redesign Check</summary><div class="hint-body"><p>Two mechanical faults and one electrical trap explain the failure. Tight zip ties beside the hinge fold copper sharply until strands snap at 1,400 cycles, while the outside loop invites snags on nearby fixtures. Running 48 V PWM phase leads beside an unshielded single-ended SPI cable injects switching noise straight into encoder ticks.</p>
+<p>External slack also eats into your Chapter 1 workspace. You have to tighten hard stops or software caps so the arm can’t fold or swing past neutral without pinching its own loom.</p>
+<p>To fix both roots, mount the driver PCB inside the elbow so noisy phases stay short and still. Route filtered 48 V DC, a spiral-shielded data bus (1-pair CAN-FD or 2-pair EtherCAT), and any STO/FSoE safety line down the bore. Coil a clockspring or loose PTFE loop inside the cavity and clamp the shield around both plug shells.</p>
+<p>Before a 100,000-cycle test, swap in ultra-fine-strand high-flex cable with zero soldered flex zones. Clamp both twist ends with smooth elastomer strain reliefs (keeping bend radii at least 7.5–10x cable OD). Chamfer bore edges against chafing, and add low-drag dust seals.</p></div></details>
+
+<p>Now our arm tubes are stiff, our crossed-roller shoulder survives collision shocks, and our 48 V bus runs cleanly inside the bore. One quiet structural killer still hides inside the aluminum housings themselves: tiny cracks that wait ten thousand cycles before snapping without warning.</p>
+<h2 id="sec-fatigue-corners-fasteners">7.4 Designing for Ten Million Cycles: Fatigue, Corners, and Fasteners</h2>
+<p>Why can a joint housing survive fifty heavy lifts on the bench and then crack cleanly on lift ten thousand?</p>
+<p>The culprit is <strong><a class="glossary-term" href="glossary.html#term-fatigue-life" data-term="Fatigue life" data-def="The number of repeated load cycles a metal housing, gear tooth, or cable conductor can survive before microscopic cracks grow into structural fracture.">fatigue life</a></strong>—the number of repeated load cycles a metal part survives before tiny cracks grow into sudden fracture. That snapping happens even when every load stays far below static breaking strength.</p>
+<p>Pull a paperclip once, and it holds. Bend it repeatedly far below its snapping pull, and tiny skin cracks unzip across the metal until it pops. Every clevis, gear root, and bolt on an arm lifting a 5.0 kg bag faces that same countdown.</p>
+<h3 id="why-steel-has-an-endurance-floor-and-aluminum-doesnt">Why Steel Has an Endurance Floor and Aluminum Doesn’t</h3>
+<p>Engineers track cyclic life on a stress-versus-cycles (S-N) curve: repeating stress height on the vertical axis against cycles to failure on the horizontal axis. Compare steel and aluminum there, and one split jumps out.</p>
+<p>Most structural steels—including 4140—have a flat <strong>endurance limit</strong> in dry service below <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="10^7"><mrow><msup><mn>10</mn><mn>7</mn></msup></mrow></math> cycles. Stay below that floor, and a well-finished steel shaft resists cracking across normal service lives. Even steel loses that flat floor under corrosion or gigacycle loading above <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="10^8"><mrow><msup><mn>10</mn><mn>8</mn></msup></mrow></math> cycles.</p>
+<p>Aluminum alloys like 7075-T6 have <em>no</em> true infinite-life floor. Their S-N curve keeps sloping down past ten million and half a billion cycles. Every load reversal spends a slice of life. Instead of “forever,” size local stresses low enough to clear ten million to one hundred million cycles—well past the robot’s service life.</p>
+<h3 id="how-a-02-mm-inside-corner-cuts-life-by-750x">How a 0.2 mm Inside Corner Cuts Life by 750x</h3>
+<p>Remember that last printed line from <code>ch07_link_deflection_fatigue.py</code> back in <a class="xref" href="#sec-hollow-tubes-vs-solid-bars" title="Why Hollow Tubes Outperform Solid Steel Bars">Section 7.1</a>? Now look at what that single line proves about real CNC housings.</p>
+<p>Say Rami Al-Mansoor inspects the machined Al 7075-T6 clevis ear bolting HearthHand Mk1’s hollow forearm tube to the elbow flange. Under bidirectional start-stop arm reversals, the clevis neck sees fully reversed cyclic bending of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 85\text{ MPa}"><mrow><mo>±</mo><mn>85</mn><mtext> MPa</mtext></mrow></math> alternating stress amplitude (equal push and pull, load ratio <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R = -1"><mrow><mi>R</mi><mo>=</mo><mo>−</mo><mn>1</mn></mrow></math>). Against Al 7075-T6’s 503 MPa static yield, a static spreadsheet reports a comfy 5.9x safety factor.</p>
+<h4 id="why-a-sharp-02-mm-step-cracks-early">Why a Sharp 0.2 mm Step Cracks Early</h4>
+<p>To save a tool change or leave a washer ledge, the CAD file leaves a sharp 0.2 mm inside corner at the flange step. Stress lines flowing through metal act like fast river water hitting a square pier: they crowd violently at the sharp corner.</p>
+<p>That tiny 0.2 mm step creates a geometric stress multiplier of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_t = 3.0"><mrow><msub><mi>K</mi><mi>t</mi></msub><mo>=</mo><mn>3.0</mn></mrow></math>. With aluminum’s notch sensitivity—how strongly it reacts to sharp corners (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q = 0.65"><mrow><mi>q</mi><mo>=</mo><mn>0.65</mn></mrow></math>)—the fatigue multiplier hits <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_f = 1 + q(K_t - 1) = 2.30"><mrow><msub><mi>K</mi><mi>f</mi></msub><mo>=</mo><mn>1</mn><mo>+</mo><mi>q</mi><mo>(</mo><msub><mi>K</mi><mi>t</mi></msub><mo>−</mo><mn>1</mn><mo>)</mo><mo>=</mo><mn>2.30</mn></mrow></math>. Right at the corner root, your “safe” <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 85\text{ MPa}"><mrow><mo>±</mo><mn>85</mn><mtext> MPa</mtext></mrow></math> stress silently spikes to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 195.5\text{ MPa}"><mrow><mo>±</mo><mn>195.5</mn><mtext> MPa</mtext></mrow></math>.</p>
+<p>Plug 195.5 MPa into our illustrative 99%-reliability Al 7075-T6 Basquin curve (a log-log straight-line fatigue fit) in <code>ch07_link_deflection_fatigue.py</code><sup class="fn-ref" id="fnref-ch07-stiffness-beats-strength-structures-8"><a href="#fn-ch07-stiffness-beats-strength-structures-8" role="doc-noteref">8</a></sup>. Estimated life plunges to just 191,000 cycles (<code>191k cyc</code>). On a busy shift running 500 cycles a day, that “nearly 6x static safety factor” elbow cracks in barely a year. That same sharp-root spike cracks ~101:1 harmonic flexsplines—like on the 20.6 kg UR5e—when sudden stops hammer thin gear roots.</p>
+<h4 id="how-one-30-mm-fillet-multiplies-fatigue-life">How One 3.0 mm Fillet Multiplies Fatigue Life</h4>
+<p>Now change one line in CAD. Replace that 0.2 mm step with a smooth 3.0 mm radius fillet (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_t = 1.35"><mrow><msub><mi>K</mi><mi>t</mi></msub><mo>=</mo><mn>1.35</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="q = 0.85 \implies K_f = 1.2975"><mrow><mi>q</mi><mo>=</mo><mn>0.85</mn><mi>implies</mi><msub><mi>K</mi><mi>f</mi></msub><mo>=</mo><mn>1.2975</mn></mrow></math>, printed as 1.30). Local corner stress drops from 195.5 MPa down to 110.3 MPa.</p>
+<p>Because fatigue life scales as a steep inverse power of stress, that drop stretches estimated 99%-reliability life from 191,000 cycles to 144 million cycles (<code>144M cyc</code>). That’s over a 750-fold jump in life for zero extra grams and zero extra dollars. No control code can heal a cracked clevis; one generous fillet fixes it in metal before the first chip flies.</p>
+<h3 id="keeping-bolted-joints-tight-preload-dowel-pins-and-threadlocker">Keeping Bolted Joints Tight: Preload, Dowel Pins, and Threadlocker</h3>
+<p>Even smooth 3.0 mm fillets won’t save a joint that shakes loose at the bolt circle. Every time HearthHand Mk1 starts, stops, or bumps a counter, torque tries to slide the forearm flange sideways across the <code>RB6013</code> output ring.</p>
+<p>New builders often assume steel M4 or M5 screws act like sideways pegs catching that shear directly. That mistake breaks bolts fast. Standard clearance holes have slop. If flanges slip even a hundredth of a millimeter against threads, the screws bend cyclically at the thread roots. Soon they back out and shear off.</p>
+<p>Solid robot joints split clamping and shear into two jobs. First, torque every screw to its target <strong>bolt preload</strong>. That stretches the bolt like a stiff spring so face friction between the clamped aluminum flanges carries normal torque.</p>
+<p>Second, don’t trust bolts alone to center a bearing bore or catch a 283.2 N hit. Drop two hardened steel <strong>dowel pins</strong> into reamed holes across the flange—or cut a circular register spigot (a raised lip inside a matched pocket). Those solid metal shoulders carry collision shear and lock alignment dead true.</p>
+<p>Third, guard threads against vibration and teardowns. Bare bolts in soft aluminum strip fast and buzz loose under motor ripple. Install stainless-steel wire thread inserts (often called Helicoils) with coated Class 10.9 or 12.9 alloy bolts, hardened washers, and degreased blue threadlocker<sup class="fn-ref" id="fnref-ch07-stiffness-beats-strength-structures-9"><a href="#fn-ch07-stiffness-beats-strength-structures-9" role="doc-noteref">9</a></sup>. Add a torque-stripe paint mark across each head so slip shows at a glance.</p>
+<p>Compare how each joint-retention feature carries its share of the load:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Joint-Retention Feature</th>
+<th scope="col">Primary Job</th>
+<th scope="col">Shock &amp; Vibration Defense</th>
+<th scope="col">Serviceability</th>
+<th scope="col">Classic Failure If Misused</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Preloaded Bolts Alone</td>
+<td>Clamp flanges via face friction</td>
+<td>Moderate; slips if peak hit beats friction</td>
+<td>High</td>
+<td>Loose preload lets flanges slip and shear threads</td>
+</tr>
+<tr>
+<td>Dowel Pins / Spigot</td>
+<td>Lock alignment; catch shock shear</td>
+<td>High; rigid metal shoulder takes impact</td>
+<td>High (slip/press fit)</td>
+<td>3+ tight pins over-constrain and bind assembly</td>
+</tr>
+<tr>
+<td>Blue Threadlocker</td>
+<td>Fill thread gaps against buzz</td>
+<td>High against cyclic micro-slip</td>
+<td>High (hand-removable)</td>
+<td>Oily threads or passive metal without primer stops cure</td>
+</tr>
+<tr>
+<td>Stainless Inserts</td>
+<td>Reinforce soft aluminum threads</td>
+<td>High; spreads clamp load evenly</td>
+<td>Very high (repeat swaps)</td>
+<td>Pairing with stainless bolts causes galling (cold-welding)</td>
+</tr>
+</tbody>
+</table></div>
+<p>That four-layer fastening plan fits our mechanical rulebook. Clean spigots, generous fillets, hollow wire bores, crossed-roller rings, and hollow tubes add almost zero mass, yet stop the hardware failures that park real fleets long before any AI policy hits its limit.</p>
+<p><em>Engineering safety note: Every tube, bearing, and fatigue number here is an educational model, not certified sign-off. Real human-adjacent robots require qualified review, endurance and biofidelic impact tests, and formal risk assessment under ISO 10218-1/-2:2025 and ISO 12100 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Domestic personal-care arms must also track ISO 13482 as it transitions to its 2026 revision aligned with EU Machinery Regulation (EU) 2023/1230.</em></p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">HearthHand Mk1 Structural &amp; Mechanical Reliability Checklist</div><p>Before releasing HearthHand Mk1’s shoulder-and-elbow drawings to the CNC shop, verify all five gates:</p>
+<ul>
+<li>Confirm hollow Al 7075-T6 tubes (42 mm OD × 2.0 mm wall, 0.247 kg, 0.23 mm droop under 56.41 N) stay below our 0.30 kg cap and 0.50 mm droop limit.</li>
+<li>Verify the 60 mm-bore <code>RB6013</code> shoulder bearing (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="D_p = 74.0\text{ mm}"><mrow><msub><mi>D</mi><mi>p</mi></msub><mo>=</mo><mn>74.0</mn><mtext> mm</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C_0 = 24,300\text{ N}"><mrow><msub><mi>C</mi><mn>0</mn></msub><mo>=</mo><mn>24</mn><mo>,</mo><mn>300</mn><mtext> N</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_m = 85\text{ kN}\cdot\text{m/rad}"><mrow><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><mn>85</mn><mtext> kN</mtext><mo>·</mo><mtext>m/rad</mtext></mrow></math>) clears 0.39 mm tilt sag and 3.47x shock margin under 283.2 N. Bolt it to flat, round bores with controlled preload.</li>
+<li>Mount joint drivers inside each module. Route filtered 48 V DC, a spiral-shielded bus (1-pair CAN-FD or 2-pair EtherCAT), and any STO/FSoE safety line through the bore. Use <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 360^\circ"><mrow><mo>±</mo><msup><mn>360</mn><mi>circ</mi></msup></mrow></math>/m torsion cable across the ~250 mm free roll span, and coiled loops inside hinges.</li>
+<li>Audit every aluminum clevis step for <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ge 3.0\text{ mm}"><mrow><mo>≥</mo><mn>3.0</mn><mtext> mm</mtext></mrow></math> fillets (raising estimated 99%-reliability life from 191k to 144M cycles at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\pm 85\text{ MPa}"><mrow><mo>±</mo><mn>85</mn><mtext> MPa</mtext></mrow></math>) with zero sharp inside corners.</li>
+<li>Let precision spigots or two dowel pins carry collision shear. Clamp Class 10.9 or non-electrolytic zinc-flake Class 12.9 bolts with hardened washers into stainless inserts (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\ge 1.5\text{–}2.0\times"><mrow><mo>≥</mo><mn>1.5</mn><mtext>–</mtext><mn>2.0</mn><mo>×</mo></mrow></math> diameter engagement), adding primed blue threadlocker and torque stripes.</li>
+</ul></aside>
+
+<p>We kept our arm links light and stiff. How do we add fingers at the far end of HearthHand Mk1 without undoing all our mass savings?</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch07-stiffness-beats-strength-structures-1" role="doc-footnote">Beam theory ignores wall shear. Extra shear droop scales as $\delta_s/\delta_b = 3 E I / (\kappa G A L^2)$. Isotropic thin-walled Al 7075 ($\kappa \approx 0.53$, $G \approx 27$ GPa) adds ~2.5%. Orthotropic $0^\circ$-dominated CFRP ($\kappa \approx 0.50$, $G \approx 4\text{–}5$ GPa) adds ~20–25% (~0.19 mm total); $\pm 45^\circ$ plies shrink that gap. <a class="fn-back" href="#fnref-ch07-stiffness-beats-strength-structures-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-stiffness-beats-strength-structures-2" role="doc-footnote">Scripts use exact THK catalog specs for <code>RB3010</code> ($D_p = 41.5\text{ mm}, C_0 = 8,360\text{ N}$) and <code>RB6013</code> ($D_p = 74.0\text{ mm}, C_0 = 24,300\text{ N}$). Tilt stiffnesses ($K_m = 22$ and $85\text{ kN}\cdot\text{m/rad}$) are assumed teaching values. A wide 36 mm spindle ball pair (7012-series) hits ~50–250+ kN·m/rad; a thin 60 mm pair sits near 20–30 kN·m/rad. Aluminum housings drop mounted crossed-roller stiffness 30–50% below steel-housing charts. <a class="fn-back" href="#fnref-ch07-stiffness-beats-strength-structures-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-stiffness-beats-strength-structures-3" role="doc-footnote">Standard RB-series crossed-roller rings split the outer race for inner-ring rotation. RE-series rings split the inner race for outer-ring rotation, and RU-series rings add bolt holes with solid one-piece races. Always match the split style to your rotating flange so tilting loads never pry the split apart. <a class="fn-back" href="#fnref-ch07-stiffness-beats-strength-structures-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-stiffness-beats-strength-structures-4" role="doc-footnote">On our abducted torso ring, gravity and hits act as shear ($F_r$) and moment ($M$), with $F_a = 0$. Our 0.70 m model omits ~50–80 mm of clevis stackup and the ~1.55 kg abduction motor (+15.2 N shear, +1 N·m moment—still well inside <code>RB6013</code>’s 3.47x shock margin). Adding gravity straight to impact skips inertial relief; vertical turrets load $F_a$ (0.44 factor). Full sizing checks $L_{10} = (C/P)^{10/3}$ life and false brinelling. <a class="fn-back" href="#fnref-ch07-stiffness-beats-strength-structures-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-stiffness-beats-strength-structures-5" role="doc-footnote">A twisted axial service loop handles finite travel like $\pm 180^\circ$ with zero sliding wear. Unlimited continuous 360-degree rotation—like electric Atlas’s major body axes—needs a hollow-bore rotary slip ring or non-contact coupler inside the axis. Otherwise fixed wires wind tight and snap. <a class="fn-back" href="#fnref-ch07-stiffness-beats-strength-structures-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-stiffness-beats-strength-structures-6" role="doc-footnote">Standard 100BASE-TX EtherCAT needs two pairs (<code>TX+/-</code>, <code>RX+/-</code>). Emerging 100BASE-T1 Single-Pair Ethernet (SPE) trims Ethernet to one pair like CAN-FD. <a class="fn-back" href="#fnref-ch07-stiffness-beats-strength-structures-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-stiffness-beats-strength-structures-7" role="doc-footnote">If two housings sit at slightly different voltages, bonding both ends can drive stray DC down the shield. Tie one end straight to chassis metal and the far end through a tiny capacitor to block DC while draining switching noise. <a class="fn-back" href="#fnref-ch07-stiffness-beats-strength-structures-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-stiffness-beats-strength-structures-8" role="doc-footnote"><code>basquin_cycles_al7075()</code> anchors ASM’s fully reversed ($R = -1$) rotating-beam strength (159 MPa at $5 \times 10^8$ cycles) with Marin surface, size, and 99%-reliability knockdowns (99.0 MPa ref). One-way gravity lifts ($R = 0$) carry $\sigma_a = \sigma_m = \sigma_{\max}/2$ and need a Modified Goodman mean-stress adjustment. Production housings require coupon testing and fracture checks. <a class="fn-back" href="#fnref-ch07-stiffness-beats-strength-structures-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-stiffness-beats-strength-structures-9" role="doc-footnote">Five traps: (1) Stainless bolts in stainless inserts gall; use Class 10.9/12.9 alloy bolts. (2) At 60–80 °C, aluminum expands ~2x faster than steel; use hardened washers and $\ge 1.5\text{–}2.0\times$ diameter engagement against embedding. (3) Bare/black-oxide Class 12.9 bolts rust, while electroplating (even unbaked ISO 4042 zinc-nickel) risks delayed hydrogen embrittlement on &gt;39 HRC Class 12.9 steel. Pick non-electrolytic zinc-flake (Geomet, ISO 10683) for 12.9, or Class 10.9 with certified baked zinc-nickel. (4) Passive stainless/anodized aluminum need primer. (5) Wet threadlocker lowers $K$-factor, risking over-tension. <a class="fn-back" href="#fnref-ch07-stiffness-beats-strength-structures-9" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch06.html">&larr; Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a><a href="ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

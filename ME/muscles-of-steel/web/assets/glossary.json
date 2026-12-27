@@ -1,0 +1,242 @@
+[
+  {
+    "term": "Actuator bandwidth",
+    "slug": "term-actuator-bandwidth",
+    "definition": "The highest frequency at which an actuator can accurately track commanded torque or motion changes before rotor inertia, inductance, compliance, or bus delay cause lag."
+  },
+  {
+    "term": "Artificial muscle",
+    "slug": "term-artificial-muscle",
+    "definition": "A soft or non-electromagnetic actuator—such as a pneumatic braided sleeve or electrostatic pouch—that contracts like biological tissue, currently limited by efficiency or high-voltage needs."
+  },
+  {
+    "term": "Backdrivability",
+    "slug": "term-backdrivability",
+    "definition": "The ease with which an external force pushing on a robot limb can spin the transmission and motor rotor backward without locking up or damaging gear teeth."
+  },
+  {
+    "term": "Backlash",
+    "slug": "term-backlash",
+    "definition": "The small mechanical dead-zone or free play between meshing gear teeth that causes lost motion whenever a joint reverses direction."
+  },
+  {
+    "term": "Bill of materials",
+    "slug": "term-bill-of-materials",
+    "definition": "The complete itemized list of parts, raw materials, electronics, and subassemblies—and their unit costs—required to build one robot."
+  },
+  {
+    "term": "Center of mass",
+    "slug": "term-center-of-mass",
+    "definition": "The single balance point where a robot's entire mass can be treated as concentrated for analyzing gravity stability and whole-body tipping."
+  },
+  {
+    "term": "Collaborative application",
+    "slug": "term-collaborative-application",
+    "definition": "Under ISO 10218-2:2025, the complete integrated system—robot, gripper, payload, motion speeds, and workspace geometry—that must be risk-assessed together for safe human proximity."
+  },
+  {
+    "term": "Continuous torque",
+    "slug": "term-continuous-torque",
+    "definition": "The maximum torque an electric motor can sustain indefinitely without exceeding its stator winding insulation or magnet temperature limits."
+  },
+  {
+    "term": "Cost of transport",
+    "slug": "term-cost-of-transport",
+    "definition": "A dimensionless measure of locomotion energy efficiency equal to energy consumed divided by robot weight times distance traveled."
+  },
+  {
+    "term": "Crossed-roller bearing",
+    "slug": "term-crossed-roller-bearing",
+    "definition": "A compact joint bearing with cylindrical rollers oriented at alternating 90-degree angles in a V-raceway to resist radial, axial, and tilting loads in a single slim ring."
+  },
+  {
+    "term": "Degree of freedom",
+    "slug": "term-degree-of-freedom",
+    "definition": "An independent direction of motion—rotation or translation—that a robot mechanism can move along or around."
+  },
+  {
+    "term": "Design for manufacturing",
+    "slug": "term-design-for-manufacturing",
+    "definition": "Engineering parts and assemblies so they can be cast, machined, assembled, and serviced reliably at low cost across thousands of units rather than one hand-built prototype."
+  },
+  {
+    "term": "Distal mass",
+    "slug": "term-distal-mass",
+    "definition": "Weight located far from the base pivot—such as wrist motors, grippers, or payloads—that heavily inflates upstream gravity torque and rotational inertia."
+  },
+  {
+    "term": "Fatigue life",
+    "slug": "term-fatigue-life",
+    "definition": "The number of repeated load cycles a metal housing, gear tooth, or cable conductor can survive before microscopic cracks grow into structural fracture."
+  },
+  {
+    "term": "Gear ratio",
+    "slug": "term-gear-ratio",
+    "definition": "The ratio (N) of input motor rotations to one output joint rotation, multiplying output torque roughly by N while dividing output speed by N."
+  },
+  {
+    "term": "Hollow-shaft routing",
+    "slug": "term-hollow-shaft-routing",
+    "definition": "Passing power and data cables straight through the open center bore of a joint motor and bearing so wires twist gently rather than bending tightly outside the arm."
+  },
+  {
+    "term": "Hydraulic actuation",
+    "slug": "term-hydraulic-actuation",
+    "definition": "Powering robot joints with pressurized oil pumped through hoses and servo valves—historically used for high force density, now largely replaced in commercial humanoids by electric drives."
+  },
+  {
+    "term": "Impact load",
+    "slug": "term-impact-load",
+    "definition": "A sharp, millisecond-scale force spike transmitted through feet, legs, and gear teeth when a walking or running robot strikes the ground."
+  },
+  {
+    "term": "Impact mitigation factor",
+    "slug": "term-impact-mitigation-factor",
+    "definition": "A dimensionless metric comparing how much a joint's reflected rotor inertia contributes to collision impulse relative to the bare link mass alone."
+  },
+  {
+    "term": "Modular joint",
+    "slug": "term-modular-joint",
+    "definition": "A self-contained actuator unit combining frameless motor, reducer, bearings, encoders, and driver electronics so one standardized design can serve multiple joints across a robot fleet."
+  },
+  {
+    "term": "Motor constant",
+    "slug": "term-motor-constant",
+    "definition": "A geometry-and-winding efficiency metric (Km = Kt / √R, in N·m/√W) that measures how much torque a motor produces per square root of resistive heat loss."
+  },
+  {
+    "term": "Parallel mechanism",
+    "slug": "term-parallel-mechanism",
+    "definition": "A closed-loop linkage where multiple actuators share load paths to move a single platform, trading workspace size for higher stiffness and lower moving mass."
+  },
+  {
+    "term": "Parasitic pump loss",
+    "slug": "term-parasitic-pump-loss",
+    "definition": "Continuous electrical or fuel power wasted keeping a hydraulic pump pressurized and overcoming valve pressure drops even when robot joints are barely moving."
+  },
+  {
+    "term": "Physical control envelope",
+    "slug": "term-physical-control-envelope",
+    "definition": "The combined mechanical boundary of continuous torque, speed, bandwidth, stiffness, thermal headroom, and safety limits inside which any AI or control policy must operate."
+  },
+  {
+    "term": "Power and force limiting",
+    "slug": "term-power-and-force-limiting",
+    "definition": "A safety method that caps robot speed, effective mass, motor force, and contact pressure so incidental human contact stays below biomechanical pain and injury thresholds."
+  },
+  {
+    "term": "Proprioceptive actuation",
+    "slug": "term-proprioceptive-actuation",
+    "definition": "Using a transparent, low-friction drivetrain to sense and control external contact forces directly from motor electrical current without dedicated wrist force sensors."
+  },
+  {
+    "term": "Proximal actuation",
+    "slug": "term-proximal-actuation",
+    "definition": "Relocating heavy drive motors up toward the forearm, shoulder, or torso to keep distal wrists and fingers light and agile."
+  },
+  {
+    "term": "Quasi-direct drive",
+    "slug": "term-quasi-direct-drive",
+    "definition": "An actuator pairing a high-torque-density pancake electric motor with a low-ratio (typically 5:1 to 15:1) transparent gearbox to keep reflected inertia low and backdrivability high."
+  },
+  {
+    "term": "Quasi-static clamping",
+    "slug": "term-quasi-static-clamping",
+    "definition": "A constrained pinch or crush hazard where a robot presses a person's body part against a rigid fixture such as a table or wall, often far more dangerous than free impact."
+  },
+  {
+    "term": "Reflected inertia",
+    "slug": "term-reflected-inertia",
+    "definition": "The apparent rotational inertia of a motor rotor as felt at the joint output shaft, magnified by the square of the gear ratio (N² × Jm)."
+  },
+  {
+    "term": "Rotational inertia",
+    "slug": "term-rotational-inertia",
+    "definition": "A body's resistance to angular acceleration around a pivot, scaling with mass times the square of its distance from the joint axis (m × r²)."
+  },
+  {
+    "term": "Serial mechanism",
+    "slug": "term-serial-mechanism",
+    "definition": "An open-chain robot linkage where joints and links connect end-to-end like a human arm, so each upstream joint carries the weight of every downstream joint."
+  },
+  {
+    "term": "Series elastic actuator",
+    "slug": "term-series-elastic-actuator",
+    "definition": "An actuator that places a deliberate mechanical spring between the gearhead and the output link so impacts are cushioned and joint force can be inferred from spring deflection."
+  },
+  {
+    "term": "Sim-to-real gap",
+    "slug": "term-sim-to-real-gap",
+    "definition": "The mismatch between how a robot behaves inside a physics simulator and how real hardware behaves under friction, thermal drift, backlash, and latency."
+  },
+  {
+    "term": "Specific power",
+    "slug": "term-specific-power",
+    "definition": "The continuous mechanical power output an actuator or power system delivers per kilogram of its own mass (W/kg)."
+  },
+  {
+    "term": "Specific stiffness",
+    "slug": "term-specific-stiffness",
+    "definition": "A material's elastic modulus divided by its density (E / ρ), governing how light a robot link can be while resisting bending deflection under load."
+  },
+  {
+    "term": "Static torque",
+    "slug": "term-static-torque",
+    "definition": "The twisting force required at a joint simply to hold a payload and arm links stationary against gravity, equal to force times perpendicular lever arm."
+  },
+  {
+    "term": "Tendon drive",
+    "slug": "term-tendon-drive",
+    "definition": "A transmission that pulls flexible steel cables or polymer fibers over pulleys to transmit motion from remote motors into compact fingers or joints."
+  },
+  {
+    "term": "Thermal time constant",
+    "slug": "term-thermal-time-constant",
+    "definition": "The characteristic duration (in seconds) it takes for a motor's copper windings or housing to cover about 63% of their temperature rise toward steady state under constant heat load."
+  },
+  {
+    "term": "Tolerance stackup",
+    "slug": "term-tolerance-stackup",
+    "definition": "The cumulative dimensional error that builds up when multiple machined parts bolt together, potentially causing bearing bind, gear misalignment, or extra friction."
+  },
+  {
+    "term": "Torque budget",
+    "slug": "term-torque-budget",
+    "definition": "An itemized accounting of every static gravity load, acceleration load, and friction allowance a joint actuator must supply across its worst-case pose and trajectory."
+  },
+  {
+    "term": "Torque constant",
+    "slug": "term-torque-constant",
+    "definition": "The electromagnetic proportionality factor (Kt, in N·m/A) that relates motor phase current to output shaft torque."
+  },
+  {
+    "term": "Torque saturation",
+    "slug": "term-torque-saturation",
+    "definition": "The hard physical ceiling reached when a controller asks for more torque than current limits, bus voltage, or thermal foldback allow the actuator to produce."
+  },
+  {
+    "term": "Transient impact",
+    "slug": "term-transient-impact",
+    "definition": "A brief, unconstrained collision (typically under 50 milliseconds) where a struck body part can recoil freely away from the moving robot."
+  },
+  {
+    "term": "Underactuation",
+    "slug": "term-underactuation",
+    "definition": "Designing a gripper or mechanism with fewer motors than degrees of freedom so passive linkages or springs let fingers wrap naturally around varied object shapes."
+  },
+  {
+    "term": "Workspace",
+    "slug": "term-workspace",
+    "definition": "The three-dimensional volume of points that a robot's end-effector can physically reach given its link lengths and joint limits."
+  },
+  {
+    "term": "Wrist crosstalk",
+    "slug": "term-wrist-crosstalk",
+    "definition": "Unintended motion coupling where flexing a wrist pulls or slackens finger tendons that cross the wrist joint, requiring mechanical compensation or control offsets."
+  },
+  {
+    "term": "Zero moment point",
+    "slug": "term-zero-moment-point",
+    "definition": "The point on the ground where net horizontal tipping moments from gravity and motion cancel to zero; keeping it inside the foot support polygon prevents tipping."
+  }
+]

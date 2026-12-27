@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget — Muscles of Steel</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Muscles of Steel</a></div>
+<div class="book-subtitle">The Mechanical Design of Modern Robots and Humanoids</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Anatomy, Forces, and the Heat Wall</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a></li>
+<li><a href="../chapters/ch02.html" class="active">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</a></li>
+<li><a href="../chapters/ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Transmissions, Compliance, and Power Sources</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">The Gearbox Bargain: Transmissions, Backlash, and the N-Squared Inertia Trap</a></li>
+<li><a href="../chapters/ch05.html">Muscles That Can Feel: Quasi-Direct Drives and Series Elastic Actuators</a></li>
+<li><a href="../chapters/ch06.html">Why Atlas Went Electric: Hydraulics, Pneumatics, and Artificial Muscles</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft: Bones, Hands, and Moving Through the World</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">Stiffness Beats Strength: Structures, Bearings, Cables, and Fatigue</a></li>
+<li><a href="../chapters/ch08.html">Clever Fingers Without Heavy Wrists: Hands, Tendons, and Underactuation</a></li>
+<li><a href="../chapters/ch09.html">Falling Forward on Purpose: Legged Locomotion, Impact Loads, and Battery Reality</a></li>
+</ul>
+<div class="toc-part">Part 4: Going Further &amp; Synthesis: Safety, Scale, and the Body-AI Boundary</div><ul class="toc-list">
+<li><a href="../chapters/ch10.html">Safe Enough to Bump Into: ISO 10218:2025, Impact Physics, and Real Risk Assessment</a></li>
+<li><a href="../chapters/ch11.html">From Prototype to Ten Thousand Units: Design for Manufacturing and Fleet Cost</a></li>
+<li><a href="../chapters/ch12.html">Where the Code Hits Steel: How Mechanics Constrains Learned Control and AI Policies</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~34 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/muscles-of-steel-the-mechanical-design-of-modern-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch02"><div class="chapter-kicker">Part 1 · Chapter 2<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="why-every-gram-at-the-wrist-costs-you-twice-statics-inertia-and-the-torque-budget">Why Every Gram at the Wrist Costs You Twice: Statics, Inertia, and the Torque Budget</h1>
+<div class="chapter-meta">Estimated reading time: ~34 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain why static holding torque depends on lever arm distance, not just payload weight.</li>
+<li>Build a full shoulder-and-elbow torque budget for HearthHand Mk1 covering payload, arm links, and lifting acceleration.</li>
+<li>Prove why bolting extra mass onto a robot wrist triggers a shoulder torque and inertia snowball.</li>
+<li>Verify HearthHand Mk1’s baseline torque targets in Python before picking motors in the next chapter.</li>
+</ul></div></aside>
+
+<p>Grab a 5 kg cast-iron skillet and hold it tight against your chest. Your shoulders barely notice the weight. You could stand there chatting for 5 minutes. Now bolt that same 5 kg skillet to the tip of a broomstick and hold the handle straight out in front of you. Not a single gram changed, yet your shoulder shakes within 20 seconds and quits soon after.</p>
+<p>Robot arms live inside that exact same trap. Because a humanoid arm is an open-chain <a class="glossary-term" href="glossary.html#term-serial-mechanism" data-term="Serial mechanism" data-def="An open-chain robot linkage where joints and links connect end-to-end like a human arm, so each upstream joint carries the weight of every downstream joint.">serial mechanism</a>, each upstream joint carries everything hanging past it. When HearthHand Mk1 reaches out 0.70 m to lift a 5.0 kg grocery bag off a kitchen counter, its shoulder fights gravity across the full arm. Before you pick a motor, bearing, or gearbox, you need exact torque targets for both the shoulder and the elbow.</p>
+<h2 id="sec-static-torque">2.1 Zero Motion, Maximum Struggle: Why Lever Arm Rules Static Torque</h2>
+<p>On a rainy morning at Cedar &amp; Gear Robotics, an illustrative test on Bench Rig 4 surprises a newcomer. Hannah Kowalski commands HearthHand Mk1’s shoulder to hold a 5.0 kg bag straight out and freeze. On her screen, joint speed reads <code>0.00 rad/s</code> (radians per second, where one radian is roughly 57 degrees). Yet the power supply amps jump up. Kenji Sato’s thermal camera shows the motor shell warming fast while the bag hangs completely still.</p>
+<p>Hannah frowns at the plot. Basic physics defines mechanical work as force times distance moved. If the arm moves zero meters, it does zero mechanical work. Why is the shoulder burning power just to stand still?</p>
+<p>That question splits two ideas that look alike on paper but clash on real hardware. Mechanical work tracks energy turned into motion. By contrast, <strong><a class="glossary-term" href="glossary.html#term-static-torque" data-term="Static torque" data-def="The twisting force required at a joint simply to hold a payload and arm links stationary against gravity, equal to force times perpendicular lever arm.">static torque</a></strong> is the twisting force a joint must push just to hold a load and arm links still against gravity.</p>
+<p>Your shoulder muscles burn energy while holding a still bag because fibers keep firing to hold tension. An electric robot joint pays that same bill in electrical current. Even at zero speed, the motor pushes steady current through copper wire. That current dumps power straight into heat.</p>
+<p>This trap explains why veteran builders distrust flashy headline numbers on spec sheets. Recent humanoid actuator studies show that peak torque and no-load speed misread real holding capacity <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.<sup class="fn-ref" id="fnref-ch02-why-every-gram-at-the-wrist-costs-yo-1"><a href="#fn-ch02-why-every-gram-at-the-wrist-costs-yo-1" role="doc-noteref">1</a></sup> A joint that looks strong during a half-second burst can overheat during a calm hold. Honest sizing always starts with steady gravity torque.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Zero Mechanical Work Does Not Mean Zero Heat</div><div class="callout-body"><p>Newcomers from software often treat a still arm as “resting” because mechanical power equals torque times speed (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="P_{\text{mech}} = \tau \cdot \omega = 0"><mrow><msub><mi>P</mi><mtext>mech</mtext></msub><mo>=</mo><mi>τ</mi><mo>·</mo><mi>ω</mi><mo>=</mo><mn>0</mn></mrow></math>). On real hardware, zero shaft speed only means no energy leaves as motion. Unless a physical brake locks the joint, the motor still pulls full holding current to fight gravity. Nearly all electrical power entering the motor terminals turns straight into winding heat, with a small extra share lost inside the driver electronics. Don’t size a holding joint by mechanical output power alone.</p></div></aside>
+
+<h3 id="why-angle-controls-the-lever-arm">Why Angle Controls the Lever Arm</h3>
+<p>Go back to the skillet on the broomstick and strip out every detail except geometry. Gravity pulls straight down on any mass <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m"><mrow><mi>m</mi></mrow></math> with force <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F = m \cdot g"><mrow><mi>F</mi><mo>=</mo><mi>m</mi><mo>·</mo><mi>g</mi></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="g = 9.81\text{ m/s}^2"><mrow><mi>g</mi><mo>=</mo><mn>9.81</mn><msup><mtext> m/s</mtext><mn>2</mn></msup></mrow></math>. For a 5.0 kg grocery bag, gravity pulls down with:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="F_{\text{bag}} = 5.0\text{ kg} \times 9.81\text{ m/s}^2 = 49.05\text{ N}"><mrow><msub><mi>F</mi><mtext>bag</mtext></msub><mo>=</mo><mn>5.0</mn><mtext> kg</mtext><mo>×</mo><mn>9.81</mn><msup><mtext> m/s</mtext><mn>2</mn></msup><mo>=</mo><mn>49.05</mn><mtext> N</mtext></mrow></math></div>
+
+<p>Gravity doesn’t care where the bag sits, so that downward force stays 49.05 N everywhere. What changes at the shoulder is the horizontal reach from the pivot axis to that vertical line of pull. Engineers call that straight-across distance the perpendicular lever arm, written <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\perp}"><mrow><msub><mi>r</mi><mi>perp</mi></msub></mrow></math>.</p>
+<p>Think of pushing open a heavy shop door. Pushing right next to the hinges takes a huge shove. Pushing at the far outer edge takes one finger. The door didn’t get lighter; your lever arm got longer.</p>
+<p>Gravity uses that exact same lever arm against a robot shoulder. When an arm hangs straight down (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta = 0^\circ"><mrow><mi>θ</mi><mo>=</mo><msup><mn>0</mn><mi>circ</mi></msup></mrow></math>), the bag sits directly under the shoulder shaft. The lever arm <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\perp}"><mrow><msub><mi>r</mi><mi>perp</mi></msub></mrow></math> is zero. Gravity pulls straight along the metal tube and creates zero twisting load.</p>
+<p>Swing that straight arm outward by an angle <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta"><mrow><mi>θ</mi></mrow></math> from straight down. The bag moves away from the vertical centerline. Simple right-triangle math gives the horizontal lever arm:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="r_{\perp} = r \cdot \sin(\theta)"><mrow><msub><mi>r</mi><mi>perp</mi></msub><mo>=</mo><mi>r</mi><mo>·</mo><mi mathvariant="normal">sin</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></math></div>
+
+<p>Multiply downward weight by that horizontal lever arm. You get the core static holding formula for one mass at distance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> from a joint axis:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\tau_{\text{static}} = m \cdot g \cdot r \cdot \sin(\theta)"><mrow><msub><mi>τ</mi><mtext>static</mtext></msub><mo>=</mo><mi>m</mi><mo>·</mo><mi>g</mi><mo>·</mo><mi>r</mi><mo>·</mo><mi mathvariant="normal">sin</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau_{\text{static}}"><mrow><msub><mi>τ</mi><mtext>static</mtext></msub></mrow></math> is static torque in newton-meters (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{N}\cdot\text{m}"><mrow><mtext>N</mtext><mo>·</mo><mtext>m</mtext></mrow></math>), <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m"><mrow><mi>m</mi></mrow></math> is mass (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{kg}"><mrow><mtext>kg</mtext></mrow></math>), and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="g"><mrow><mi>g</mi></mrow></math> is gravity (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="9.81\text{ m/s}^2"><mrow><mn>9.81</mn><msup><mtext> m/s</mtext><mn>2</mn></msup></mrow></math>). Radius <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> is the distance along the arm from pivot to mass (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{m}"><mrow><mtext>m</mtext></mrow></math>). Angle <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta"><mrow><mi>θ</mi></mrow></math> measures how far the arm lifts from straight down.</p>
+<p>Watch how fast the load climbs from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0^\circ"><mrow><msup><mn>0</mn><mi>circ</mi></msup></mrow></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="90^\circ"><mrow><msup><mn>90</mn><mi>circ</mi></msup></mrow></math>. At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="30^\circ"><mrow><msup><mn>30</mn><mi>circ</mi></msup></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sin(30^\circ) = 0.50"><mrow><mi mathvariant="normal">sin</mi><mo>(</mo><msup><mn>30</mn><mi>circ</mi></msup><mo>)</mo><mo>=</mo><mn>0.50</mn></mrow></math>, so the shoulder pays half its worst-case bill. By <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="60^\circ"><mrow><msup><mn>60</mn><mi>circ</mi></msup></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sin(60^\circ) \approx 0.866"><mrow><mi mathvariant="normal">sin</mi><mo>(</mo><msup><mn>60</mn><mi>circ</mi></msup><mo>)</mo><mo>≈</mo><mn>0.866</mn></mrow></math>, putting the arm near 87% of its peak load.</p>
+<p>At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="90^\circ"><mrow><msup><mn>90</mn><mi>circ</mi></msup></mrow></math>, the arm lies flat horizontal and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sin(90^\circ) = 1.00"><mrow><mi mathvariant="normal">sin</mi><mo>(</mo><msup><mn>90</mn><mi>circ</mi></msup><mo>)</mo><mo>=</mo><mn>1.00</mn></mrow></math>. The lever arm hits full length <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math>. Lifting higher past horizontal shrinks <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sin(\theta)"><mrow><mi mathvariant="normal">sin</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></math> again because the bag moves back toward the shoulder line. Dead horizontal is always the worst static pose.</p>
+<p>Now run the real numbers for HearthHand Mk1. Its upper arm measures <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L_1 = 0.35\text{ m}"><mrow><msub><mi>L</mi><mn>1</mn></msub><mo>=</mo><mn>0.35</mn><mtext> m</mtext></mrow></math> from shoulder to elbow. Its forearm measures <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L_2 = 0.35\text{ m}"><mrow><msub><mi>L</mi><mn>2</mn></msub><mo>=</mo><mn>0.35</mn><mtext> m</mtext></mrow></math> from elbow to grip center, giving <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.70\text{ m}"><mrow><mn>0.70</mn><mtext> m</mtext></mrow></math> of full reach. Compare two common poses holding the same 5.0 kg grocery bag:</p>
+<ol>
+<li>Tucked carry pose: The upper arm hangs straight down (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta_1 = 0^\circ"><mrow><msub><mi>θ</mi><mn>1</mn></msub><mo>=</mo><msup><mn>0</mn><mi>circ</mi></msup></mrow></math>), and the elbow bends <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="90^\circ"><mrow><msup><mn>90</mn><mi>circ</mi></msup></mrow></math> forward. The bag sits <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.35\text{ m}"><mrow><mn>0.35</mn><mtext> m</mtext></mrow></math> in front of the shoulder axis.
+   
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\tau_{\text{shoulder, tucked}} = 5.0 \times 9.81 \times 0.35 = 17.17\text{ N}\cdot\text{m}"><mrow><msub><mi>τ</mi><mtext>shoulder, tucked</mtext></msub><mo>=</mo><mn>5.0</mn><mo>×</mo><mn>9.81</mn><mo>×</mo><mn>0.35</mn><mo>=</mo><mn>17.17</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math></div>
+</li>
+<li>Full horizontal reach: Both links point straight out flat (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta = 90^\circ"><mrow><mi>θ</mi><mo>=</mo><msup><mn>90</mn><mi>circ</mi></msup></mrow></math>). The bag now sits <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.70\text{ m}"><mrow><mn>0.70</mn><mtext> m</mtext></mrow></math> out from the shoulder shaft.
+   
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\tau_{\text{shoulder, extended}} = 5.0 \times 9.81 \times 0.70 = 34.34\text{ N}\cdot\text{m}"><mrow><msub><mi>τ</mi><mtext>shoulder, extended</mtext></msub><mo>=</mo><mn>5.0</mn><mo>×</mo><mn>9.81</mn><mo>×</mo><mn>0.70</mn><mo>=</mo><mn>34.34</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math></div>
+</li>
+</ol>
+<p>Tucking the elbow cuts shoulder payload torque right in half, from 34.34 N·m down to 17.17 N·m. You didn’t drop a single apple from the bag. Notice the catch, though: because the forearm stays horizontal in that tucked pose, the elbow still bears its full 17.17 N·m payload load (20.86 N·m total with the forearm and wrist). Only the shoulder gets relief. That’s why you pull a heavy box against your ribs before climbing stairs.</p>
+<p>Yet 34.34 N·m isn’t the whole bill. A robot arm isn’t a weightless tube. Because HearthHand Mk1 is a serial mechanism, the shoulder also lifts the upper arm, the elbow motor, the forearm, and the wrist. Every part adds its own <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot g \cdot r \cdot \sin(\theta)"><mrow><mi>m</mi><mo>·</mo><mi>g</mi><mo>·</mo><mi>r</mi><mo>·</mo><mi mathvariant="normal">sin</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></math> term.</p>
+<p>To keep the math clean without 3D tensors, we place each link’s mass at its midpoint and each motor at its mount radius. Model codes like <code>QDD-E08</code> below come from our companion parts catalog (we examine their motor and drive internals in Chapters 3 and 4). At the horizontal worst case (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta = 90^\circ"><mrow><mi>θ</mi><mo>=</mo><msup><mn>90</mn><mi>circ</mi></msup></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sin\theta = 1"><mrow><mi mathvariant="normal">sin</mi><mi>θ</mi><mo>=</mo><mn>1</mn></mrow></math>), HearthHand Mk1’s shoulder static load adds up piece by piece:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Component</th>
+<th scope="col" style="text-align: center;" class="num">Mass (kg)</th>
+<th scope="col" style="text-align: center;" class="num">Distance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> (m)</th>
+<th scope="col" style="text-align: center;" class="num">Shoulder Static Torque (N·m)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Upper arm link (midpoint)</td>
+<td style="text-align: center;" class="num">0.90</td>
+<td style="text-align: center;" class="num">0.175</td>
+<td style="text-align: center;" class="num">1.55</td>
+</tr>
+<tr>
+<td style="text-align: left;">Elbow actuator (<code>QDD-E08</code>)</td>
+<td style="text-align: center;" class="num">0.874</td>
+<td style="text-align: center;" class="num">0.350</td>
+<td style="text-align: center;" class="num">3.00</td>
+</tr>
+<tr>
+<td style="text-align: left;">Forearm link (midpoint)</td>
+<td style="text-align: center;" class="num">0.65</td>
+<td style="text-align: center;" class="num">0.525</td>
+<td style="text-align: center;" class="num">3.35</td>
+</tr>
+<tr>
+<td style="text-align: left;">Baseline wrist &amp; hand</td>
+<td style="text-align: center;" class="num">0.75</td>
+<td style="text-align: center;" class="num">0.700</td>
+<td style="text-align: center;" class="num">5.15</td>
+</tr>
+<tr>
+<td style="text-align: left;">Grocery bag payload</td>
+<td style="text-align: center;" class="num">5.00</td>
+<td style="text-align: center;" class="num">0.700</td>
+<td style="text-align: center;" class="num">34.34</td>
+</tr>
+<tr>
+<td style="text-align: left;">Total Shoulder Static Load</td>
+<td style="text-align: center;" class="num">8.174</td>
+<td style="text-align: center;" class="num">—</td>
+<td style="text-align: center;" class="num">47.38</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look closely at row four. The baseline wrist and hand weigh just 0.75 kg. That’s lighter than the 0.90 kg upper arm and lighter than the 0.874 kg elbow unit.</p>
+<p>Yet out at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r = 0.70\text{ m}"><mrow><mi>r</mi><mo>=</mo><mn>0.70</mn><mtext> m</mtext></mrow></math>, that light wrist costs 5.15 N·m at the shoulder. That’s more than triple the 1.55 N·m cost of the heavier upper arm. Overall, the arm’s own hardware eats 13.04 N·m before lifting a single item, or 27.5% of the 47.38 N·m total.</p>
+<p>Now step outward to the elbow joint. The elbow sits past the upper arm and right on its own shaft (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\text{elbow}} = 0"><mrow><msub><mi>r</mi><mtext>elbow</mtext></msub><mo>=</mo><mn>0</mn></mrow></math>), so it ignores both weights. Its static load sums three downstream pieces: the forearm (0.65 kg at 0.175 m, or 1.12 N·m), the wrist (0.75 kg at 0.35 m, or 2.58 N·m), and the 5.0 kg bag (0.35 m, or 17.17 N·m). Together, worst-case elbow static torque totals 20.86 N·m.</p>
+<figure class="diagram-figure" id="chart-ch02-why-every-gram-at-the-wrist-costs-yo-01"><img src="../assets/diagrams/chart-ch02-why-every-gram-at-the-wrist-costs-yo-01.svg" class="theme-svg" data-light-src="../assets/diagrams/chart-ch02-why-every-gram-at-the-wrist-costs-yo-01.svg" data-dark-src="../assets/diagrams/chart-ch02-why-every-gram-at-the-wrist-costs-yo-01-dark.svg" alt="Line chart showing HearthHand Mk1 static torque rising along a sine curve from 0 N·m at 0 degrees to 47.38 N·m at the shoulder and 20.86 N·m at the elbow at 90 degrees." /><figcaption>Figure 2.2: Straight-arm shoulder and elbow static gravity torque for HearthHand Mk1 holding a 5.0 kg payload across angles from hanging down (0 deg) to full horizontal reach (90 deg).</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Line chart: HearthHand Mk1 Static Gravity Torque vs. Arm Elevation Angle. Series &#x27;Shoulder Static Torque (N·m)&#x27; — 0: 0, 15: 12.3, 30: 23.7, 45: 33.5, 60: 41, 75: 45.8, 90: 47.4. Series &#x27;Elbow Static Torque (N·m)&#x27; — 0: 0, 15: 5.4, 30: 10.4, 45: 14.8, 60: 18.1, 75: 20.1, 90: 20.9.</p></details></figure>
+
+<p>Both curves climb fast at low angles and flatten near horizontal. Between <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="60^\circ"><mrow><msup><mn>60</mn><mi>circ</mi></msup></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="90^\circ"><mrow><msup><mn>90</mn><mi>circ</mi></msup></mrow></math>, the shoulder stays above 41.03 N·m. An arm working across a waist-high counter spends most of its shift near its gravity ceiling. Static gravity alone sets a floor of 47.38 N·m at the shoulder and 20.86 N·m at the elbow. And the arm hasn’t even moved yet.</p>
+<h2 id="sec-rotational-inertia">2.2 The r-Squared Penalty: Moving Mass Is Worse Than Holding It</h2>
+<p>Holding a grocery bag still is only half the task. The moment HearthHand Mk1 lifts that bag, swings toward a shelf, or brakes for a pet, gravity gets a tougher partner. Every moving gram resists changes in spin speed. The farther out that gram sits, the harder it fights back.</p>
+<p>Try one quick test with a heavy umbrella or mop. Grip it right next to the heavy head and flick your wrist back and forth. It snaps fast with almost no effort.</p>
+<p>Now flip it around, grip the light handle tip, and whip the heavy end at the same pace. Your wrist stalls right away. Total weight didn’t change by a gram, yet moving mass at the far tip feels brutally heavy.</p>
+<p>Physics calls that resistance <strong><a class="glossary-term" href="glossary.html#term-rotational-inertia" data-term="Rotational inertia" data-def="A body&#x27;s resistance to angular acceleration around a pivot, scaling with mass times the square of its distance from the joint axis (m × r²).">rotational inertia</a></strong>, a body’s opposition to angular acceleration around a pivot. For a point mass <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m"><mrow><mi>m</mi></mrow></math> swinging at radius <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> from a joint shaft, rotational inertia equals mass times radius squared:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="I = m \cdot r^2"><mrow><mi>I</mi><mo>=</mo><mi>m</mi><mo>·</mo><msup><mi>r</mi><mn>2</mn></msup></mrow></math></div>
+
+<p>Look at that exponent. Gravity scales linearly with distance (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math>). Starting and stopping a limb scales with distance squared (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r^2"><mrow><msup><mi>r</mi><mn>2</mn></msup></mrow></math>). That square isn’t textbook trivia; two physical penalties multiply at once.</p>
+<h3 id="why-distance-gets-squared">Why Distance Gets Squared</h3>
+<p>First, doubling distance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> doubles the circular arc a mass travels per turn. Angular acceleration <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha"><mrow><mi>α</mi></mrow></math> uses <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{rad/s}^2"><mrow><msup><mtext>rad/s</mtext><mn>2</mn></msup></mrow></math>, where <code>3.0 rad/s^2</code> ramps from rest to a quarter-turn per second in 0.52 s (or finishes a rest-to-rest quarter-turn in 1.45 s). A mass twice as far out needs twice the linear acceleration (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="a = r \cdot \alpha"><mrow><mi>a</mi><mo>=</mo><mi>r</mi><mo>·</mo><mi>α</mi></mrow></math>). By Newton’s law (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F = m \cdot a"><mrow><mi>F</mi><mo>=</mo><mi>m</mi><mo>·</mo><mi>a</mi></mrow></math>), speeding it up takes twice the push force (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F = m \cdot r \cdot \alpha"><mrow><mi>F</mi><mo>=</mo><mi>m</mi><mo>·</mo><mi>r</mi><mo>·</mo><mi>α</mi></mrow></math>).</p>
+<p>Second, that doubled force pushes back on the shoulder across twice the lever arm (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math>). Multiply force by lever arm, and both factors of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> combine into <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r^2"><mrow><msup><mi>r</mi><mn>2</mn></msup></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\tau_{\text{accel}} = F \cdot r = (m \cdot r \cdot \alpha) \cdot r = (m \cdot r^2) \cdot \alpha = I \cdot \alpha"><mrow><msub><mi>τ</mi><mtext>accel</mtext></msub><mo>=</mo><mi>F</mi><mo>·</mo><mi>r</mi><mo>=</mo><mo>(</mo><mi>m</mi><mo>·</mo><mi>r</mi><mo>·</mo><mi>α</mi><mo>)</mo><mo>·</mo><mi>r</mi><mo>=</mo><mo>(</mo><mi>m</mi><mo>·</mo><msup><mi>r</mi><mn>2</mn></msup><mo>)</mo><mo>·</mo><mi>α</mi><mo>=</mo><mi>I</mi><mo>·</mo><mi>α</mi></mrow></math></div>
+
+<p>That <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r^2"><mrow><msup><mi>r</mi><mn>2</mn></msup></mrow></math> law explains why builders fight <strong><a class="glossary-term" href="glossary.html#term-distal-mass" data-term="Distal mass" data-def="Weight located far from the base pivot—such as wrist motors, grippers, or payloads—that heavily inflates upstream gravity torque and rotational inertia.">distal mass</a></strong>, which is weight placed far from the base pivot like wrist motors or grippers. Every extra gram at the wrist hits the shoulder twice. You pay once through gravity (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot g \cdot r"><mrow><mi>m</mi><mo>·</mo><mi>g</mi><mo>·</mo><mi>r</mi></mrow></math>). Then you pay far harder through inertia (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot r^2"><mrow><mi>m</mi><mo>·</mo><msup><mi>r</mi><mn>2</mn></msup></mrow></math>) every time the arm speeds up or stops.</p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Static Gravity Penalty (Scales with r)</div><ul>
+<li>Formula: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau_{\text{static}} = m \cdot g \cdot r \cdot \sin(\theta)"><mrow><msub><mi>τ</mi><mtext>static</mtext></msub><mo>=</mo><mi>m</mi><mo>·</mo><mi>g</mi><mo>·</mo><mi>r</mi><mo>·</mo><mi mathvariant="normal">sin</mi><mo>(</mo><mi>θ</mi><mo>)</mo></mrow></math></li>
+<li>Double the reach (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2r"><mrow><mn>2</mn><mi>r</mi></mrow></math>): Torque doubles (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2\times"><mrow><mn>2</mn><mo>×</mo></mrow></math>).</li>
+<li>Quadruple the reach (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4r"><mrow><mn>4</mn><mi>r</mi></mrow></math>): Torque quadruples (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4\times"><mrow><mn>4</mn><mo>×</mo></mrow></math>).</li>
+<li>When you pay it: Every second away from vertical, even at zero speed.</li>
+<li>Main cost: Steady holding current and copper heat.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">B · Rotational Inertia Penalty (Scales with r^2)</div><ul>
+<li>Formula: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau_{\text{accel}} = m \cdot r^2 \cdot \alpha"><mrow><msub><mi>τ</mi><mtext>accel</mtext></msub><mo>=</mo><mi>m</mi><mo>·</mo><msup><mi>r</mi><mn>2</mn></msup><mo>·</mo><mi>α</mi></mrow></math></li>
+<li>Double the reach (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2r"><mrow><mn>2</mn><mi>r</mi></mrow></math>): Inertia quadruples (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4\times"><mrow><mn>4</mn><mo>×</mo></mrow></math>).</li>
+<li>Quadruple the reach (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4r"><mrow><mn>4</mn><mi>r</mi></mrow></math>): Inertia jumps sixteenfold (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="16\times"><mrow><mn>16</mn><mo>×</mo></mrow></math>).</li>
+<li>When you pay it: Every lift start, fast swing, or hard brake.</li>
+<li>Main cost: Sharp torque spikes, slow starts, and higher impact energy.</li>
+</ul></div></div>
+
+<p>Put real numbers on that trade-off. Suppose you mount a 1.00 kg part on HearthHand Mk1, and the shoulder lifts at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 3.0\text{ rad/s}^2"><mrow><mi>α</mi><mo>=</mo><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math>. Watch the cost jump as you move that 1.00 kg from the upper arm (0.175 m) to the elbow (0.350 m) and out to the wrist (0.700 m):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Mounting Location</th>
+<th scope="col" style="text-align: center;" class="num">Radius <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> (m)</th>
+<th scope="col" style="text-align: center;" class="num">Static Torque at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="90^\circ"><mrow><msup><mn>90</mn><mi>circ</mi></msup></mrow></math> (N·m)</th>
+<th scope="col" style="text-align: center;" class="num">Gravity Ratio</th>
+<th scope="col" style="text-align: center;" class="num">Inertia <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I"><mrow><mi>I</mi></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{kg}\cdot\text{m}^2"><mrow><mtext>kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>)</th>
+<th scope="col" style="text-align: center;" class="num">Inertia Ratio</th>
+<th scope="col" style="text-align: center;" class="num">Accel Torque at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="3.0\text{ rad/s}^2"><mrow><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math> (N·m)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Upper arm midpoint</td>
+<td style="text-align: center;" class="num">0.175</td>
+<td style="text-align: center;" class="num">1.72</td>
+<td style="text-align: center;" class="num"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1\times"><mrow><mn>1</mn><mo>×</mo></mrow></math></td>
+<td style="text-align: center;" class="num">0.0306</td>
+<td style="text-align: center;" class="num"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1\times"><mrow><mn>1</mn><mo>×</mo></mrow></math></td>
+<td style="text-align: center;" class="num">0.09</td>
+</tr>
+<tr>
+<td style="text-align: left;">Elbow pivot</td>
+<td style="text-align: center;" class="num">0.350</td>
+<td style="text-align: center;" class="num">3.43</td>
+<td style="text-align: center;" class="num"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2\times"><mrow><mn>2</mn><mo>×</mo></mrow></math></td>
+<td style="text-align: center;" class="num">0.1225</td>
+<td style="text-align: center;" class="num"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4\times"><mrow><mn>4</mn><mo>×</mo></mrow></math></td>
+<td style="text-align: center;" class="num">0.37</td>
+</tr>
+<tr>
+<td style="text-align: left;">Wrist tip</td>
+<td style="text-align: center;" class="num">0.700</td>
+<td style="text-align: center;" class="num">6.87</td>
+<td style="text-align: center;" class="num"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="4\times"><mrow><mn>4</mn><mo>×</mo></mrow></math></td>
+<td style="text-align: center;" class="num">0.4900</td>
+<td style="text-align: center;" class="num"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="16\times"><mrow><mn>16</mn><mo>×</mo></mrow></math></td>
+<td style="text-align: center;" class="num">1.47</td>
+</tr>
+</tbody>
+</table></div>
+<p>A kilogram near the shoulder barely shows up during a lift, adding only 0.09 N·m at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="3.0\text{ rad/s}^2"><mrow><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math>. Bolt that same kilogram onto the wrist, and its inertia jumps sixteenfold to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.4900\text{ kg}\cdot\text{m}^2"><mrow><mn>0.4900</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>. Now it demands 1.47 N·m of lift torque on top of 6.87 N·m of steady gravity.</p>
+<p>That’s why modern humanoid hands rarely pack twenty motors inside the fingers or palm. Teams instead mount drive motors up in the forearm or torso and pull fingers with thin cables over pulleys. That swap trades distal inertia for routing hassles like cable stretch, routine re-tensioning, and pulley wear. Every real arm picks its spot on that trade-off curve.</p>
+<p>Before we compute HearthHand Mk1’s full dynamic load, test your gut on the bare arm alone with no bag in its hand.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Which Part Dominates Arm Hardware Inertia?</div><div class="callout-body"><p>Leave out the 5.0 kg grocery bag and look at HearthHand Mk1’s four bare parts at full reach:
+- Upper arm link: 0.90 kg at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r = 0.175\text{ m}"><mrow><mi>r</mi><mo>=</mo><mn>0.175</mn><mtext> m</mtext></mrow></math>
+- Elbow actuator (<code>QDD-E08</code>): 0.874 kg at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r = 0.350\text{ m}"><mrow><mi>r</mi><mo>=</mo><mn>0.350</mn><mtext> m</mtext></mrow></math>
+- Forearm link: 0.65 kg at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r = 0.525\text{ m}"><mrow><mi>r</mi><mo>=</mo><mn>0.525</mn><mtext> m</mtext></mrow></math>
+- Baseline wrist and hand: 0.75 kg at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r = 0.700\text{ m}"><mrow><mi>r</mi><mo>=</mo><mn>0.700</mn><mtext> m</mtext></mrow></math></p>
+<p>The wrist is lighter than both the upper arm and the elbow motor. Still, what share of the bare arm’s shoulder inertia comes from that 0.75 kg wrist: roughly a fifth, roughly a third, or more than half?</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>Compute <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot r^2"><mrow><mi>m</mi><mo>·</mo><msup><mi>r</mi><mn>2</mn></msup></mrow></math> for each part and add them up:
+- Upper arm: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.90 \times 0.175^2 = 0.0276\text{ kg}\cdot\text{m}^2"><mrow><mn>0.90</mn><mo>×</mo><msup><mn>0.175</mn><mn>2</mn></msup><mo>=</mo><mn>0.0276</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>
+- Elbow actuator: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.874 \times 0.350^2 = 0.1071\text{ kg}\cdot\text{m}^2"><mrow><mn>0.874</mn><mo>×</mo><msup><mn>0.350</mn><mn>2</mn></msup><mo>=</mo><mn>0.1071</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>
+- Forearm: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.65 \times 0.525^2 = 0.1792\text{ kg}\cdot\text{m}^2"><mrow><mn>0.65</mn><mo>×</mo><msup><mn>0.525</mn><mn>2</mn></msup><mo>=</mo><mn>0.1792</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>
+- Wrist and hand: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.75 \times 0.700^2 = 0.3675\text{ kg}\cdot\text{m}^2"><mrow><mn>0.75</mn><mo>×</mo><msup><mn>0.700</mn><mn>2</mn></msup><mo>=</mo><mn>0.3675</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math></p>
+<p>Bare hardware inertia totals <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.6813\text{ kg}\cdot\text{m}^2"><mrow><mn>0.6813</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>. The 0.75 kg wrist is only 23.6% of the hardware weight, yet it drives 53.9% of the bare arm’s rotational inertia. That’s over thirteen times the inertia of the heavier upper arm.</p></div></details>
+
+<p>Now combine static gravity and lift acceleration into one clean 2D planar equation. When one joint accelerates from rest at a time in a vertical plane, its torque equals gravity plus inertia times acceleration <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha"><mrow><mi>α</mi></mrow></math>:<sup class="fn-ref" id="fnref-ch02-why-every-gram-at-the-wrist-costs-yo-2"><a href="#fn-ch02-why-every-gram-at-the-wrist-costs-yo-2" role="doc-noteref">2</a></sup></p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\tau_{\text{joint}} = \sum_{i} \left(m_i \cdot g \cdot r_i \cdot \sin\theta\right) + \left(\sum_{i} m_i \cdot r_i^2\right) \cdot \alpha"><mrow><msub><mi>τ</mi><mtext>joint</mtext></msub><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><mo stretchy="true">(</mo><msub><mi>m</mi><mi>i</mi></msub><mo>·</mo><mi>g</mi><mo>·</mo><msub><mi>r</mi><mi>i</mi></msub><mo>·</mo><mi mathvariant="normal">sin</mi><mi>θ</mi><mo stretchy="true">)</mo><mo>+</mo><mo stretchy="true">(</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>m</mi><mi>i</mi></msub><mo>·</mo><msubsup><mi>r</mi><mi>i</mi><mn>2</mn></msubsup><mo stretchy="true">)</mo><mo>·</mo><mi>α</mi></mrow></math></div>
+
+<p>Add the 5.0 kg grocery bag at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r = 0.70\text{ m}"><mrow><mi>r</mi><mo>=</mo><mn>0.70</mn><mtext> m</mtext></mrow></math> to HearthHand Mk1’s shoulder sum. The bag alone adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{payload}} = 5.0 \times 0.70^2 = 2.4500\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>I</mi><mtext>payload</mtext></msub><mo>=</mo><mn>5.0</mn><mo>×</mo><msup><mn>0.70</mn><mn>2</mn></msup><mo>=</mo><mn>2.4500</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>. Combine that with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.6813\text{ kg}\cdot\text{m}^2"><mrow><mn>0.6813</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math> of arm hardware. Loaded shoulder inertia reaches <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_{\text{shoulder}} = 3.1313\text{ kg}\cdot\text{m}^2"><mrow><msub><mi>I</mi><mtext>shoulder</mtext></msub><mo>=</mo><mn>3.1313</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>. Here is the full breakdown at horizontal reach (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\theta = 90^\circ"><mrow><mi>θ</mi><mo>=</mo><msup><mn>90</mn><mi>circ</mi></msup></mrow></math>) during a brisk lift (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 3.0\text{ rad/s}^2"><mrow><mi>α</mi><mo>=</mo><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math>):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Component</th>
+<th scope="col" style="text-align: center;" class="num">Mass (kg)</th>
+<th scope="col" style="text-align: center;" class="num">Radius <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r"><mrow><mi>r</mi></mrow></math> (m)</th>
+<th scope="col" style="text-align: center;" class="num">Shoulder Inertia <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I_i"><mrow><msub><mi>I</mi><mi>i</mi></msub></mrow></math> (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{kg}\cdot\text{m}^2"><mrow><mtext>kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>)</th>
+<th scope="col" style="text-align: center;" class="num">Dynamic Torque at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="3.0\text{ rad/s}^2"><mrow><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math> (N·m)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Upper arm link</td>
+<td style="text-align: center;" class="num">0.90</td>
+<td style="text-align: center;" class="num">0.175</td>
+<td style="text-align: center;" class="num">0.0276</td>
+<td style="text-align: center;" class="num">0.08</td>
+</tr>
+<tr>
+<td style="text-align: left;">Elbow actuator (<code>QDD-E08</code>)</td>
+<td style="text-align: center;" class="num">0.874</td>
+<td style="text-align: center;" class="num">0.350</td>
+<td style="text-align: center;" class="num">0.1071</td>
+<td style="text-align: center;" class="num">0.32</td>
+</tr>
+<tr>
+<td style="text-align: left;">Forearm link</td>
+<td style="text-align: center;" class="num">0.65</td>
+<td style="text-align: center;" class="num">0.525</td>
+<td style="text-align: center;" class="num">0.1792</td>
+<td style="text-align: center;" class="num">0.54</td>
+</tr>
+<tr>
+<td style="text-align: left;">Baseline wrist &amp; hand</td>
+<td style="text-align: center;" class="num">0.75</td>
+<td style="text-align: center;" class="num">0.700</td>
+<td style="text-align: center;" class="num">0.3675</td>
+<td style="text-align: center;" class="num">1.10</td>
+</tr>
+<tr>
+<td style="text-align: left;">Grocery bag payload</td>
+<td style="text-align: center;" class="num">5.00</td>
+<td style="text-align: center;" class="num">0.700</td>
+<td style="text-align: center;" class="num">2.4500</td>
+<td style="text-align: center;" class="num">7.35</td>
+</tr>
+<tr>
+<td style="text-align: left;">Total Shoulder Loaded</td>
+<td style="text-align: center;" class="num">8.174</td>
+<td style="text-align: center;" class="num">—</td>
+<td style="text-align: center;" class="num">3.1313</td>
+<td style="text-align: center;" class="num">9.39</td>
+</tr>
+</tbody>
+</table></div>
+<p>Add that dynamic torque to the 47.38 N·m static load from <a class="xref" href="#sec-static-torque" title="Zero Motion, Maximum Struggle: Why Lever Arm Rules Static Torque">Section 2.1</a>. Lifting the 5.0 kg bag flat at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 3.0\text{ rad/s}^2"><mrow><mi>α</mi><mo>=</mo><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math> takes 56.77 N·m at the shoulder. Now isolate the elbow while the shoulder stays stationary:</p>
+<ul>
+<li>Forearm inertia (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.65 \times 0.175^2"><mrow><mn>0.65</mn><mo>×</mo><msup><mn>0.175</mn><mn>2</mn></msup></mrow></math>): 0.0199 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{kg}\cdot\text{m}^2"><mrow><mtext>kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>, plus wrist (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.75 \times 0.35^2"><mrow><mn>0.75</mn><mo>×</mo><msup><mn>0.35</mn><mn>2</mn></msup></mrow></math>): 0.0919 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{kg}\cdot\text{m}^2"><mrow><mtext>kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>, plus bag (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="5.0 \times 0.35^2"><mrow><mn>5.0</mn><mo>×</mo><msup><mn>0.35</mn><mn>2</mn></msup></mrow></math>): 0.6125 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{kg}\cdot\text{m}^2"><mrow><mtext>kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>, totaling 0.7243 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{kg}\cdot\text{m}^2"><mrow><mtext>kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>.</li>
+<li>Swinging the forearm up at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="3.0\text{ rad/s}^2"><mrow><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math> adds 2.17 N·m onto its 20.86 N·m static load, reaching 23.03 N·m.<sup class="fn-ref" id="fnref-ch02-why-every-gram-at-the-wrist-costs-yo-3"><a href="#fn-ch02-why-every-gram-at-the-wrist-costs-yo-3" role="doc-noteref">3</a></sup></li>
+</ul>
+<p>On Bench Rig 4, Hannah checks one harsher edge case. Suppose the extended arm swings downward at 1.0 m/s when a person enters the <a class="glossary-term" href="glossary.html#term-workspace" data-term="Workspace" data-def="The three-dimensional volume of points that a robot&#x27;s end-effector can physically reach given its link lengths and joint limits.">workspace</a>. Stopping within 0.143 s (7.1 cm of constant-deceleration travel) demands <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = v / (r \cdot \Delta t) = 1.0 / (0.70 \times 0.143) \approx 10.0\text{ rad/s}^2"><mrow><mi>α</mi><mo>=</mo><mi>v</mi><mo>/</mo><mo>(</mo><mi>r</mi><mo>·</mo><mi>Δ</mi><mi>t</mi><mo>)</mo><mo>=</mo><mn>1.0</mn><mo>/</mo><mo>(</mo><mn>0.70</mn><mo>×</mo><mn>0.143</mn><mo>)</mo><mo>≈</mo><mn>10.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math>. Braking against gravity adds 31.31 N·m of dynamic torque, pushing total shoulder demand to 78.69 N·m.<sup class="fn-ref" id="fnref-ch02-why-every-gram-at-the-wrist-costs-yo-4"><a href="#fn-ch02-why-every-gram-at-the-wrist-costs-yo-4" role="doc-noteref">4</a></sup></p>
+<p>Hannah asks if a smarter controller or AI policy can mask a heavy wrist by cranking up how aggressively the software fights position error. Kenji taps the aluminum tube and shakes his head. Software can’t conjure torque past what copper, steel, and motor driver electronics can hold.</p>
+<p>Worse, distal mass pumps up collision energy during a bump. That pushes impact forces toward the human-contact limits in ISO 10218-2:2025 <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. A robot’s intelligence is capped by its body. No line of code can repeal <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I = m \cdot r^2"><mrow><mi>I</mi><mo>=</mo><mi>m</mi><mo>·</mo><msup><mi>r</mi><mn>2</mn></msup></mrow></math>.</p>
+<h2 id="sec-heavy-wrist">2.3 Wrong Way: How One Heavy Wrist Motor Doubles Your Shoulder Load</h2>
+<p>Every hardware team learns the distal mass rule the hard way at least once. During an illustrative design review at Bench Rig 4, Hannah pitches a tempting upgrade. If HearthHand Mk1 already lifts groceries, why not bolt a beefy powered wrist onto the tip so it can twist stuck jar lids too?</p>
+<p>In our companion parts catalog sits a heavy rotary module with model code <code>QDD-WRIST-HVY25</code>. It weighs 2.48 kg—roughly one thick textbook—and packs plenty of wrist twist. On a spreadsheet, adding 2.48 kg to an 8.2 kg loaded arm-plus-bag stack sounds modest. Yet it nearly equals the entire 3.2 kg bare moving arm!</p>
+<p>Kenji won’t touch a wrench until they test that swap in HearthHand Mk1’s <strong><a class="glossary-term" href="glossary.html#term-torque-budget" data-term="Torque budget" data-def="An itemized accounting of every static gravity load, acceleration load, and friction allowance a joint actuator must supply across its worst-case pose and trajectory.">torque budget</a></strong>. A torque budget is an itemized tally of every static gravity load, dynamic lift load, and friction loss a joint must handle.</p>
+<p>Bolting 2.48 kg onto the baseline 0.75 kg wrist at full reach (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r = 0.70\text{ m}"><mrow><mi>r</mi><mo>=</mo><mn>0.70</mn><mtext> m</mtext></mrow></math>) doesn’t just tweak one line item. It breaks the elbow, breaks the shoulder, and forces a full arm rebuild. Let’s run that test in <code>ch02_wrong_heavy_wrist.py</code>. First, see how <code>evaluate_arm</code> splits arm hardware load from the 5.0 kg grocery bag:</p>
+<p><strong>Listing 2.1 — <code>ch02/ch02_wrong_heavy_wrist.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">evaluate_arm</span><span class="p">(</span>
+    <span class="n">m_upper</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">m_elbow</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">m_forearm</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">m_wrist</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">m_payload</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">l1</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">l2</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">g</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="n">r1</span><span class="p">,</span> <span class="n">r_e</span> <span class="o">=</span> <span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">l1</span>
+    <span class="n">r2</span><span class="p">,</span> <span class="n">r_w</span> <span class="o">=</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span>
+    <span class="n">hw_parts</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="n">m_upper</span><span class="p">,</span> <span class="n">r1</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">m_elbow</span><span class="p">,</span> <span class="n">r_e</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">m_forearm</span><span class="p">,</span> <span class="n">r2</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">m_wrist</span><span class="p">,</span> <span class="n">r_w</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="n">hw_static</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">hw_parts</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">sh_static</span> <span class="o">=</span> <span class="n">hw_static</span> <span class="o">+</span> <span class="n">m_payload</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">r_w</span>
+    <span class="n">hw_inertia</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">r</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">hw_parts</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">sh_inertia</span> <span class="o">=</span> <span class="n">hw_inertia</span> <span class="o">+</span> <span class="n">m_payload</span> <span class="o">*</span> <span class="n">r_w</span> <span class="o">*</span> <span class="n">r_w</span>
+    <span class="n">sh_lift</span> <span class="o">=</span> <span class="n">sh_static</span> <span class="o">+</span> <span class="n">sh_inertia</span> <span class="o">*</span> <span class="n">alpha</span>
+    <span class="n">el_static</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">m_forearm</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="p">(</span><span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="n">m_wrist</span> <span class="o">+</span> <span class="n">m_payload</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">l2</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"hw_static"</span><span class="p">:</span> <span class="n">hw_static</span><span class="p">,</span>
+        <span class="s2">"sh_static"</span><span class="p">:</span> <span class="n">sh_static</span><span class="p">,</span>
+        <span class="s2">"hw_inertia"</span><span class="p">:</span> <span class="n">hw_inertia</span><span class="p">,</span>
+        <span class="s2">"sh_inertia"</span><span class="p">:</span> <span class="n">sh_inertia</span><span class="p">,</span>
+        <span class="s2">"sh_lift"</span><span class="p">:</span> <span class="n">sh_lift</span><span class="p">,</span>
+        <span class="s2">"el_static"</span><span class="p">:</span> <span class="n">el_static</span><span class="p">,</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>hw_static</code> adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot g \cdot r"><mrow><mi>m</mi><mo>·</mo><mi>g</mi><mo>·</mo><mi>r</mi></mrow></math> across only the four arm parts, showing how much torque the shoulder spends carrying itself.</li>
+<li><span class="code-ann-badge">2</span> <code>hw_inertia</code> adds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot r^2"><mrow><mi>m</mi><mo>·</mo><msup><mi>r</mi><mn>2</mn></msup></mrow></math> across those same four parts, capturing the quadratic tax paid during every start and stop.</li>
+</ul>
+<p>Next, the script tests three setups. First comes the lean baseline (<code>0.75 kg</code> wrist). Second comes the direct bolt-on adding <code>QDD-WRIST-HVY25</code> (<code>+2.48 kg</code> at the wrist). Third comes the snowball cascade after a team tries to “fix” the overload with bigger parts. They swap in a heavier catalog elbow unit (<code>HARM-S120</code> plus mounting bracket, <code>2.42 kg</code>), thicken the forearm (<code>1.45 kg</code>) and upper arm (<code>1.85 kg</code>), and add a heavy wrist collar and harness (<code>+0.85 kg</code>):</p>
+<p><strong>Listing 2.2 — <code>ch02/ch02_wrong_heavy_wrist.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="n">el_cap</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="s2">"QDD-E08"</span><span class="p">][</span><span class="s2">"cont_nm"</span><span class="p">]</span>
+    <span class="n">m_el_base</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="s2">"QDD-E08"</span><span class="p">][</span><span class="s2">"mass_kg"</span><span class="p">]</span>
+    <span class="n">m_hvy</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="s2">"QDD-WRIST-HVY25"</span><span class="p">][</span><span class="s2">"mass_kg"</span><span class="p">]</span>
+    <span class="n">m_el_up</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="s2">"HARM-S120"</span><span class="p">][</span><span class="s2">"mass_kg"</span><span class="p">]</span> <span class="o">+</span> <span class="mf">0.55</span>
+
+    <span class="n">m_w_base</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">]</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">evaluate_arm</span><span class="p">(</span>
+        <span class="n">arm</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">],</span> <span class="n">m_el_base</span><span class="p">,</span>
+        <span class="n">arm</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">],</span> <span class="n">m_w_base</span><span class="p">,</span>
+        <span class="n">m_pay</span><span class="p">,</span> <span class="n">l1</span><span class="p">,</span> <span class="n">l2</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">direct</span> <span class="o">=</span> <span class="n">evaluate_arm</span><span class="p">(</span>
+        <span class="n">arm</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">],</span> <span class="n">m_el_base</span><span class="p">,</span>
+        <span class="n">arm</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">],</span>
+        <span class="n">m_w_base</span> <span class="o">+</span> <span class="n">m_hvy</span><span class="p">,</span>  <span class="err">③</span>
+        <span class="n">m_pay</span><span class="p">,</span> <span class="n">l1</span><span class="p">,</span> <span class="n">l2</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">snowball</span> <span class="o">=</span> <span class="n">evaluate_arm</span><span class="p">(</span>
+        <span class="mf">1.85</span><span class="p">,</span> <span class="n">m_el_up</span><span class="p">,</span> <span class="mf">1.45</span><span class="p">,</span>
+        <span class="n">m_w_base</span> <span class="o">+</span> <span class="n">m_hvy</span> <span class="o">+</span> <span class="mf">0.85</span><span class="p">,</span>
+        <span class="n">m_pay</span><span class="p">,</span> <span class="n">l1</span><span class="p">,</span> <span class="n">l2</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">plot_snowball</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">direct</span><span class="p">,</span> <span class="n">snowball</span><span class="p">,</span> <span class="n">sh_cap</span><span class="p">)</span>
+
+    <span class="nb">print</span><span class="p">(</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">3</span> Bolting <code>QDD-WRIST-HVY25</code> onto the baseline wrist jumps distal tip mass from <code>0.75 kg</code> to <code>3.23 kg</code> at the full <code>0.70 m</code> reach.</li>
+</ul>
+<p>Running <code>ch02_wrong_heavy_wrist.py</code> rejects the build right away and raises <code>TorqueBudgetExceededError</code>:</p>
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Wrong-Way Demo: Heavy Wrist Snowball
+Baseline | hw=13.04 Nm | sh=47.38 Nm | el=20.86 Nm | I_hw=0.681 kg*m^2
+Bolt-On  | hw=30.07 Nm | sh=64.41 Nm | el=29.37 Nm | I_hw=1.896 kg*m^2
+Snowball | hw=46.96 Nm | sh=81.29 Nm | el=33.67 Nm | I_hw=2.752 kg*m^2
+Bolt-On vs Base : hw_torque=2.31x, I_hw=2.78x
+Snowball vs Base: hw_torque=3.60x, sh_lift=1.71x (56.77 -&gt; 96.90 Nm)
+Traceback (most recent call last):
+  File "ch02\ch02_wrong_heavy_wrist.py", line 230, in &lt;module&gt;
+    main()
+  File "ch02\ch02_wrong_heavy_wrist.py", line 218, in main
+    raise TorqueBudgetExceededError(
+__main__.TorqueBudgetExceededError: QDD-WRIST-HVY25 (2.48 kg) pushes shoulder static torque to 64.41 Nm (limit 54.12 Nm) and elbow to 29.37 Nm (limit 24.95 Nm); cascade hits 81.29 Nm static / 96.90 Nm lift.
+</code></pre></div>
+
+<p>Read those lines carefully. Before you touch a single upstream bolt, one 2.48 kg wrist module triggers three instant failures:</p>
+<ol>
+<li>Arm-hardware shoulder torque more than doubles. Carrying the bare arm jumps from <code>13.04 N·m</code> to <code>30.07 N·m</code>—a 2.31x surge from one part.</li>
+<li>Both upstream joints blow past their sustained limits. Shoulder static load jumps from <code>47.38 N·m</code> to <code>64.41 N·m</code>, crossing the <code>54.12 N·m</code> steady limit by over <code>10 N·m</code>. Elbow static torque jumps from <code>20.86 N·m</code> to <code>29.37 N·m</code>, crossing its <code>24.95 N·m</code> ceiling.</li>
+<li>Arm-hardware inertia nearly triples. Bare-arm shoulder inertia leaps from <code>0.681 kg·m²</code> to <code>1.896 kg·m²</code> (2.78x). The arm becomes sluggish to start and far harder to stop safely near people.</li>
+</ol>
+<p>Now look at row three (<code>Snowball</code>). That’s what happens when a team refuses to drop the heavy wrist and chases the failure with bigger upstream motors. You can see both torque and inertia explode in the heavy-wrist snowball plot below.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch02-heavy_wrist_snowball.svg" alt="Two-panel bar chart showing shoulder static torque rising from 47.38 to 64.41 and 81.29 N·m, while arm hardware inertia rises from 0.681 to 1.896 and 2.752 kg·m^2." /><figcaption>Figure 2.3: Baseline, direct heavy-wrist bolt-on (+2.48 kg), and upstream snowball cascade on HearthHand Mk1 shoulder static torque and rotational inertia.</figcaption></figure>
+
+<p>That second jump exposes the nastiest spiral in robotics hardware: the proximal (closer-to-shoulder) weight snowball. Answering extra distal mass with bigger upstream parts creates a self-feeding loop, shown in <a class="xref" href="#fig-snowball-loop" title="The proximal weight snowball triggered when extra distal mass at the wrist is answered with larger upstream actuators instead of mass subtraction.">Figure 2.3</a>.</p>
+<figure class="diagram-figure" id="fig-snowball-loop"><img src="../assets/diagrams/fig-ch02-why-every-gram-at-the-wrist-costs-yo-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch02-why-every-gram-at-the-wrist-costs-yo-01.svg" data-dark-src="../assets/diagrams/fig-ch02-why-every-gram-at-the-wrist-costs-yo-01-dark.svg" alt="Five-node feedback loop diagram showing Heavy Wrist Mass feeding Bigger Elbow and Stiffer Forearm, feeding Bigger Shoulder Motor, feeding Heavier Frame and Battery, feeding Higher Cost and Impact Energy, and looping back to further structural growth." /><figcaption>Figure 2.1: The proximal weight snowball triggered when extra distal mass at the wrist is answered with larger upstream actuators instead of mass subtraction.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Five-node feedback loop diagram showing Heavy Wrist Mass feeding Bigger Elbow and Stiffer Forearm, feeding Bigger Shoulder Motor, feeding Heavier Frame and Battery, feeding Higher Cost and Impact Energy, and looping back to further structural growth.</p></details></figure>
+
+<p>Trace <a class="xref" href="#fig-snowball-loop" title="The proximal weight snowball triggered when extra distal mass at the wrist is answered with larger upstream actuators instead of mass subtraction.">Figure 2.3</a> against our script’s output. Because the heavy wrist broke the elbow at <code>29.37 N·m</code>, the team bolted in a larger elbow drive and thick mounting bracket (<code>2.42 kg</code> at <code>0.35 m</code>). Because the heavier end bent the forearm tube, they doubled wall thickness on both tubes (<code>1.45 kg</code> forearm, <code>1.85 kg</code> upper arm). Routing thicker cables and a heavier collar to the wrist added another <code>0.85 kg</code> at full reach.</p>
+<p>After just one pass around that loop, bare-arm static load hit <code>46.96 N·m</code> (3.60x baseline). Hardware inertia quadrupled to <code>2.752 kg·m²</code>, and total static shoulder load climbed 1.72x to <code>81.29 N·m</code>. Brisk lifting torque (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 3.0\text{ rad/s}^2"><mrow><mi>α</mi><mo>=</mo><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math>) jumped 1.71x from <code>56.77 N·m</code> to <code>96.90 N·m</code>. Now the shoulder needs a bigger drive, the torso needs thicker plates, and the battery must grow just to haul the arm’s own metal.</p>
+<p>Holding <code>81.29 N·m</code> instead of <code>47.38 N·m</code> nearly triples electrical heating inside the shoulder’s copper windings (since coil heat rises with torque squared). That’s why modern actuator benchmarks reject peak bursts in favor of sustained holding envelopes <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. A snowballed arm cooks itself just holding up its own frame.</p>
+<p>How do veteran hardware teams break out of this trap? They follow one strict rule: subtract distal hardware first, and push every remaining gram as close to the shoulder as geometry allows.</p>
+<p>On HearthHand Mk1, that refactored fix takes three clear steps:</p>
+<ol>
+<li>Cut needless wrist hardware. Skip the <code>2.48 kg</code> module and keep a lean <code>0.75 kg</code> wrist package (like catalog model <code>QDD-W06</code> at <code>0.382 kg</code> paired with light fingers). Deleting <code>2.48 kg</code> at <code>0.70 m</code> cuts <code>17.03 N·m</code> of static shoulder load and <code>1.215 kg·m²</code> of inertia in one stroke. That saves more torque than swapping an entire aluminum tube for carbon fiber.</li>
+<li>Move motors up toward the shoulder and torso. When a hand truly needs extra axes, don’t stack motors in the palm. Modern humanoids keep wrists slim by housing finger motors in the forearm or torso and pulling joints with light cables. Cable routing brings real upkeep costs—stretch, routine re-tensioning, pulley fraying, and wrist-angle coupling. Only pay that complexity when the job demands it.</li>
+<li>Keep primary link tubes stiff instead of starving the base. One sneaky edge case catches teams who shave metal blindly everywhere. Trimming <code>150 g</code> off the upper arm near the shoulder barely cuts inertia (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.15 \times 0.175^2 = 0.0046\text{ kg}\cdot\text{m}^2"><mrow><mn>0.15</mn><mo>×</mo><msup><mn>0.175</mn><mn>2</mn></msup><mo>=</mo><mn>0.0046</mn><mtext> kg</mtext><mo>·</mo><msup><mtext>m</mtext><mn>2</mn></msup></mrow></math>). Yet thin tube walls let the whole arm bounce like a fishing rod. Always cut wrist mass first, where each gram saves sixteen times the inertia of a gram near the upper arm.</li>
+</ol>
+<p>There is our contrarian thesis proved in plain newton-meters. More axes and bigger motors at the tip make a robot heavier, slower, hotter, and less safe. Subtracting distal mass keeps HearthHand Mk1 lean enough to lift a 5.0 kg bag without becoming a factory crane. If subtracting distal mass keeps our shoulder torque budget sane, what happens when we hand those newton-meter numbers to a real electric motor?</p>
+<h2 id="sec-torque-budget">2.4 Building the HearthHand Mk1 Torque Budget in Python</h2>
+<p>With the heavy-wrist trap off the table, Kenji and Hannah need one clean Python script for HearthHand Mk1’s final torque targets. Those numbers become the spec sheet we carry into motor selection next chapter.</p>
+<p>First, look at why a naive two-line prototype fails. A rushed builder multiplies bag weight by gravity and full reach (<code>5.0 * 9.81 * 0.70</code>), jots down <code>34.34 N·m</code> for the shoulder and <code>17.17 N·m</code> for the elbow, and orders motors. On Bench Rig 4, that shortcut misses four real loads. It skips arm hardware (<code>+13.04 N·m</code>), seal and bearing drag (<code>+1.50 N·m</code> shoulder, <code>+0.80 N·m</code> elbow), lifting inertia (<code>+9.39 N·m</code>), and peak design margin.</p>
+<p>A solid torque budget splits two separate operating regimes cleanly:</p>
+<ul>
+<li>Steady holding load: Worst-case flat gravity plus bearing and seal friction.<sup class="fn-ref" id="fnref-ch02-why-every-gram-at-the-wrist-costs-yo-5"><a href="#fn-ch02-why-every-gram-at-the-wrist-costs-yo-5" role="doc-noteref">5</a></sup> The joint must hold this load nonstop without overheating while pausing over a counter.<sup class="fn-ref" id="fnref-ch02-why-every-gram-at-the-wrist-costs-yo-6"><a href="#fn-ch02-why-every-gram-at-the-wrist-costs-yo-6" role="doc-noteref">6</a></sup></li>
+<li>Peak dynamic load: Steady holding load plus acceleration torque (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="I \cdot \alpha"><mrow><mi>I</mi><mo>·</mo><mi>α</mi></mrow></math>), scaled by a 20% design margin (<code>1.20x</code>). We track both a brisk lift (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 3.0\text{ rad/s}^2"><mrow><mi>α</mi><mo>=</mo><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math>) and a hard emergency stop (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 10.0\text{ rad/s}^2"><mrow><mi>α</mi><mo>=</mo><mn>10.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math>).</li>
+</ul>
+<p>Splitting steady holds from short peaks stops you from buying a joint rated for brief 2-second bursts that overheats in under a minute during real holds <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Here is the complete <code>compute_torque_budget</code> function from <code>ch02_torque_budget.py</code>. It loads HearthHand Mk1’s baseline geometry and <code>QDD-E08</code> elbow mass from our shared data files:</p>
+<p><strong>Listing 2.3 — <code>ch02/ch02_torque_budget.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">compute_torque_budget</span><span class="p">(</span>
+    <span class="n">arm</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">m_elbow</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">alpha_lift</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span><span class="p">,</span>
+    <span class="n">alpha_estop</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">,</span>
+    <span class="n">peak_margin</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.20</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+    <span class="n">l1</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"upper_arm_length_m"</span><span class="p">]</span>
+    <span class="n">l2</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"forearm_length_m"</span><span class="p">]</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"gravity_m_s2"</span><span class="p">]</span>
+    <span class="n">m1</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"upper_arm_mass_kg"</span><span class="p">]</span>
+    <span class="n">m2</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"forearm_mass_kg"</span><span class="p">]</span>
+    <span class="n">mw</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"baseline_wrist_hand_mass_kg"</span><span class="p">]</span>
+    <span class="n">mp</span> <span class="o">=</span> <span class="n">arm</span><span class="p">[</span><span class="s2">"payload_mass_kg"</span><span class="p">]</span>
+
+    <span class="n">sh_parts</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="n">m1</span><span class="p">,</span> <span class="n">l1</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">m_elbow</span><span class="p">,</span> <span class="n">l1</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">m2</span><span class="p">,</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">mw</span><span class="p">,</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">mp</span><span class="p">,</span> <span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="n">el_parts</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="n">m2</span><span class="p">,</span> <span class="n">l2</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">mw</span><span class="p">,</span> <span class="n">l2</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">mp</span><span class="p">,</span> <span class="n">l2</span><span class="p">),</span>
+    <span class="p">]</span>
+
+    <span class="n">sh_pay</span> <span class="o">=</span> <span class="n">mp</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="p">(</span><span class="n">l1</span> <span class="o">+</span> <span class="n">l2</span><span class="p">)</span>
+    <span class="n">sh_static</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">sh_parts</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">sh_hw</span> <span class="o">=</span> <span class="n">sh_static</span> <span class="o">-</span> <span class="n">sh_pay</span>
+    <span class="n">sh_inertia</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">r</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">sh_parts</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">sh_fric</span> <span class="o">=</span> <span class="mf">1.50</span>
+    <span class="n">sh_hold</span> <span class="o">=</span> <span class="n">sh_static</span> <span class="o">+</span> <span class="n">sh_fric</span>
+    <span class="n">sh_dyn_lift</span> <span class="o">=</span> <span class="n">sh_inertia</span> <span class="o">*</span> <span class="n">alpha_lift</span>
+    <span class="n">sh_lift</span> <span class="o">=</span> <span class="p">(</span><span class="n">sh_hold</span> <span class="o">+</span> <span class="n">sh_dyn_lift</span><span class="p">)</span> <span class="o">*</span> <span class="n">peak_margin</span>  <span class="err">③</span>
+    <span class="n">sh_estop</span> <span class="o">=</span> <span class="p">(</span><span class="n">sh_hold</span> <span class="o">+</span> <span class="n">sh_inertia</span> <span class="o">*</span> <span class="n">alpha_estop</span><span class="p">)</span> <span class="o">*</span> <span class="n">peak_margin</span>
+
+    <span class="n">el_pay</span> <span class="o">=</span> <span class="n">mp</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">l2</span>
+    <span class="n">el_static</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">el_parts</span><span class="p">)</span>
+    <span class="n">el_hw</span> <span class="o">=</span> <span class="n">el_static</span> <span class="o">-</span> <span class="n">el_pay</span>
+    <span class="n">el_inertia</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">r</span> <span class="o">*</span> <span class="n">r</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">el_parts</span><span class="p">)</span>
+    <span class="n">el_fric</span> <span class="o">=</span> <span class="mf">0.80</span>
+    <span class="n">el_hold</span> <span class="o">=</span> <span class="n">el_static</span> <span class="o">+</span> <span class="n">el_fric</span>
+    <span class="n">el_dyn_lift</span> <span class="o">=</span> <span class="n">el_inertia</span> <span class="o">*</span> <span class="n">alpha_lift</span>
+    <span class="n">el_lift</span> <span class="o">=</span> <span class="p">(</span><span class="n">el_hold</span> <span class="o">+</span> <span class="n">el_dyn_lift</span><span class="p">)</span> <span class="o">*</span> <span class="n">peak_margin</span>
+    <span class="n">el_estop</span> <span class="o">=</span> <span class="p">(</span><span class="n">el_hold</span> <span class="o">+</span> <span class="n">el_inertia</span> <span class="o">*</span> <span class="n">alpha_estop</span><span class="p">)</span> <span class="o">*</span> <span class="n">peak_margin</span>
+    <span class="n">m21</span> <span class="o">=</span> <span class="n">el_inertia</span> <span class="o">+</span> <span class="n">l1</span> <span class="o">*</span> <span class="nb">sum</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">d</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">el_parts</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="n">el_coup_lift</span> <span class="o">=</span> <span class="p">(</span><span class="n">el_hold</span> <span class="o">+</span> <span class="n">m21</span> <span class="o">*</span> <span class="n">alpha_lift</span><span class="p">)</span> <span class="o">*</span> <span class="n">peak_margin</span>
+    <span class="n">el_coup_estop</span> <span class="o">=</span> <span class="p">(</span><span class="n">el_hold</span> <span class="o">+</span> <span class="n">m21</span> <span class="o">*</span> <span class="n">alpha_estop</span><span class="p">)</span> <span class="o">*</span> <span class="n">peak_margin</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"shoulder"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"pay_static"</span><span class="p">:</span> <span class="n">sh_pay</span><span class="p">,</span>
+            <span class="s2">"hw_static"</span><span class="p">:</span> <span class="n">sh_hw</span><span class="p">,</span>
+            <span class="s2">"static"</span><span class="p">:</span> <span class="n">sh_static</span><span class="p">,</span>
+            <span class="s2">"friction"</span><span class="p">:</span> <span class="n">sh_fric</span><span class="p">,</span>
+            <span class="s2">"hold_req"</span><span class="p">:</span> <span class="n">sh_hold</span><span class="p">,</span>
+            <span class="s2">"inertia"</span><span class="p">:</span> <span class="n">sh_inertia</span><span class="p">,</span>
+            <span class="s2">"dyn_lift"</span><span class="p">:</span> <span class="n">sh_dyn_lift</span><span class="p">,</span>
+            <span class="s2">"lift_budget"</span><span class="p">:</span> <span class="n">sh_lift</span><span class="p">,</span>
+            <span class="s2">"estop_budget"</span><span class="p">:</span> <span class="n">sh_estop</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"elbow"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"pay_static"</span><span class="p">:</span> <span class="n">el_pay</span><span class="p">,</span>
+            <span class="s2">"hw_static"</span><span class="p">:</span> <span class="n">el_hw</span><span class="p">,</span>
+            <span class="s2">"static"</span><span class="p">:</span> <span class="n">el_static</span><span class="p">,</span>
+            <span class="s2">"friction"</span><span class="p">:</span> <span class="n">el_fric</span><span class="p">,</span>
+            <span class="s2">"hold_req"</span><span class="p">:</span> <span class="n">el_hold</span><span class="p">,</span>
+            <span class="s2">"inertia"</span><span class="p">:</span> <span class="n">el_inertia</span><span class="p">,</span>
+            <span class="s2">"dyn_lift"</span><span class="p">:</span> <span class="n">el_dyn_lift</span><span class="p">,</span>
+            <span class="s2">"lift_budget"</span><span class="p">:</span> <span class="n">el_lift</span><span class="p">,</span>
+            <span class="s2">"estop_budget"</span><span class="p">:</span> <span class="n">el_estop</span><span class="p">,</span>
+            <span class="s2">"m21"</span><span class="p">:</span> <span class="n">m21</span><span class="p">,</span>
+            <span class="s2">"coup_lift"</span><span class="p">:</span> <span class="n">el_coup_lift</span><span class="p">,</span>
+            <span class="s2">"coup_estop"</span><span class="p">:</span> <span class="n">el_coup_estop</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> <code>sh_static</code> sums <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot g \cdot r"><mrow><mi>m</mi><mo>·</mo><mi>g</mi><mo>·</mo><mi>r</mi></mrow></math> across all five masses at horizontal reach, separating arm hardware (<code>sh_hw</code>) from the <code>5.0 kg</code> bag (<code>sh_pay</code>).</li>
+<li><span class="code-ann-badge">2</span> <code>sh_inertia</code> sums <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="m \cdot r^2"><mrow><mi>m</mi><mo>·</mo><msup><mi>r</mi><mn>2</mn></msup></mrow></math> across those same five masses so lift and e-stop peaks share the exact same arm model.</li>
+<li><span class="code-ann-badge">3</span> Both brisk lifting (<code>3.0 rad/s^2</code>) and emergency braking (<code>10.0 rad/s^2</code>) apply a <code>1.20x</code> margin over static gravity, friction, and inertia.</li>
+<li><span class="code-ann-badge">4</span> <code>m21</code> captures multi-joint inertial coupling on a locked straight arm when the shoulder itself accelerates, lifting the elbow’s coupled e-stop peak to <code>43.61 N·m</code> (well inside <code>QDD-E08</code>’s <code>73.52 N·m</code> peak rating).</li>
+</ul>
+<p>Running <code>ch02_torque_budget.py</code> prints the full spec alongside a real-world commercial sanity check:</p>
+<div class="codehilite"><pre><span></span><code>HearthHand Mk1 Torque Budget (5.0 kg @ 0.70 m)
+Naive payload-only : sh=34.34 Nm | el=17.17 Nm
+Shoulder steady    : 47.38 static + 1.50 fric = 48.88 Nm
+Shoulder lift peak : 69.93 Nm (3 rad/s^2, 1.2x) | e-stop: 96.23 Nm
+Elbow steady       : 20.86 static + 0.80 fric = 21.66 Nm
+Elbow lift peak    : 28.60 Nm (decoupled) | e-stop: 34.68 Nm
+Elbow coupled peak : 31.28 Nm (M21=1.4685) | e-stop: 43.61 Nm
+UR5e sanity check  : 5.0 kg @ 0.85 m payload-only = 41.69 Nm (vs HearthHand 34.34 Nm)
+</code></pre></div>
+
+<p>Compare that naive line against the finished budget. The payload-only guess (<code>34.34 N·m</code>) under-sizes steady shoulder hold (<code>48.88 N·m</code>) by nearly 30%, and misses brisk lifting peak (<code>69.93 N·m</code>) by more than half. The script also saves the torque-budget plot below so you can inspect both the elevation curve and the stacked cost of each term.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch02-torque_budget_breakdown.svg" alt="Two-panel plot: left panel shows unmargined shoulder lift peaking at 58.27 N·m, shoulder steady hold at 48.88 N·m, and elbow lift rising from 0 to 90 degrees; right panel shows margined stacked bars totaling 69.93 N·m at the shoulder and 28.60 N·m at the elbow." /><figcaption>Figure 2.4: HearthHand Mk1 angle curves showing unmargined lift (58.27 N·m peak, left) beside itemized shoulder-vs-elbow budgets including 20% peak margin (69.93 N·m, right).</figcaption></figure>
+
+<p>Inspect the stacked bars in the torque-budget plot above and check every row of our locked baseline budget:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Budget Line Item</th>
+<th scope="col" style="text-align: center;" class="num">Shoulder (N·m)</th>
+<th scope="col" style="text-align: center;" class="num">Elbow (N·m)</th>
+<th scope="col" style="text-align: left;">Physical Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">5.0 kg grocery payload (static)</td>
+<td style="text-align: center;" class="num">34.34</td>
+<td style="text-align: center;" class="num">17.17</td>
+<td style="text-align: left;">Useful task load against gravity</td>
+</tr>
+<tr>
+<td style="text-align: left;">Arm links, elbow &amp; wrist (static)</td>
+<td style="text-align: center;" class="num">13.04</td>
+<td style="text-align: center;" class="num">3.69</td>
+<td style="text-align: left;">Serial open-chain self-weight tax</td>
+</tr>
+<tr>
+<td style="text-align: left;">Seal &amp; bearing friction</td>
+<td style="text-align: center;" class="num">1.50</td>
+<td style="text-align: center;" class="num">0.80</td>
+<td style="text-align: left;">Slow-lift &amp; breakaway joint drag</td>
+</tr>
+<tr>
+<td style="text-align: left;">Steady Holding Target</td>
+<td style="text-align: center;" class="num">48.88</td>
+<td style="text-align: center;" class="num">21.66</td>
+<td style="text-align: left;">Sustained thermal floor</td>
+</tr>
+<tr>
+<td style="text-align: left;">Brisk lift inertia (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 3.0\text{ rad/s}^2"><mrow><mi>α</mi><mo>=</mo><mn>3.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math>, single-joint)</td>
+<td style="text-align: center;" class="num">9.39</td>
+<td style="text-align: center;" class="num">2.17</td>
+<td style="text-align: left;">Smooth counter-to-shelf lift</td>
+</tr>
+<tr>
+<td style="text-align: left;">20% peak design margin</td>
+<td style="text-align: center;" class="num">11.65</td>
+<td style="text-align: center;" class="num">4.77</td>
+<td style="text-align: left;">Headroom for bag shift &amp; wear</td>
+</tr>
+<tr>
+<td style="text-align: left;">Brisk Lifting Peak Target (decoupled / coupled)</td>
+<td style="text-align: center;" class="num">69.93</td>
+<td style="text-align: center;" class="num">28.60 / 31.28</td>
+<td style="text-align: left;">Everyday dynamic start/stop target</td>
+</tr>
+<tr>
+<td style="text-align: left;">Emergency Braking Peak (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 10.0\text{ rad/s}^2"><mrow><mi>α</mi><mo>=</mo><mn>10.0</mn><msup><mtext> rad/s</mtext><mn>2</mn></msup></mrow></math>, decoupled / coupled)</td>
+<td style="text-align: center;" class="num">96.23</td>
+<td style="text-align: center;" class="num">34.68 / 43.61</td>
+<td style="text-align: left;">Short-burst deceleration ceiling</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sanity-checking-against-real-hardware">Sanity-Checking Against Real Hardware</h3>
+<p>Before trusting any home-built script, check it against shipped hardware. Take the widely deployed Universal Robots UR5e arm. It carries the same 5 kg payload across a longer 0.85 m reach.</p>
+<p>As our script shows, 5.0 kg at 0.85 m creates <code>41.69 N·m</code> of payload-only shoulder torque before counting arm links. HearthHand Mk1’s <code>34.34 N·m</code> payload load at <code>0.70 m</code> sits comfortably below the UR5e’s <code>41.69 N·m</code> payload demand. Staying <code>0.15 m</code> shorter saves <code>7.36 N·m</code> of gravity torque (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="5.0 \times 9.81 \times 0.15"><mrow><mn>5.0</mn><mo>×</mo><mn>9.81</mn><mo>×</mo><mn>0.15</mn></mrow></math>) and trims payload inertia by nearly a third (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="0.70^2 / 0.85^2 = 0.68"><mrow><msup><mn>0.70</mn><mn>2</mn></msup><mo>/</mo><msup><mn>0.85</mn><mn>2</mn></msup><mo>=</mo><mn>0.68</mn></mrow></math>).</p>
+<p>Its mass split also tracks 2025–2026 commercial humanoid arms, which keep actuator weight proximal near the shoulder and upper arm while trimming the outer wrist to a lean fraction of arm mass. HearthHand Mk1 holds 76.4% (<code>2.42 kg</code>) of its <code>3.17 kg</code> bare moving arm inboard across the upper arm, elbow, and forearm, leaving only <code>0.75 kg</code> (<code>23.6%</code>) at the wrist.</p>
+<p>Real kitchens add two messy edge cases that explain our 20% peak margin (<code>1.20x</code>). First, a grocery bag isn’t a bolted steel block. Handles stretch, milk jugs slide, and a swinging bag spikes torque right as the arm lifts. Second, real seals and grease drag harder in a cold garage than in a warm lab. Without that peak cushion, a robot that passes cleanly on Bench Rig 4 stalls when a bag swings out five centimeters.</p>
+<p>Notice how steady holds and peak rows guide two different motor checks next chapter.<sup class="fn-ref" id="fnref-ch02-why-every-gram-at-the-wrist-costs-yo-7"><a href="#fn-ch02-why-every-gram-at-the-wrist-costs-yo-7" role="doc-noteref">7</a></sup> Steady holding targets govern winding heat over minutes of kitchen work. Peak targets govern short-burst current limits and gear tooth strength.</p>
+<p>These Python scripts provide educational torque sizing only, while Chapter 10 covers formal ISO human-proximity safety validation.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Audit Lever Arm and Distal Mass Savings</div><div class="callout-body"><p>Work through these hands-on checks using this chapter’s formulas and companion scripts:</p>
+<ol>
+<li>Tucked vs. extended carry (recall): Compute the payload-only shoulder torque drop between holding HearthHand Mk1’s <code>5.0 kg</code> bag tucked at <code>0.35 m</code> versus straight out at <code>0.70 m</code>.</li>
+<li>Relocate wrist mass (apply): Open <code>companion/ch02/ch02_ex_torque.py</code>, which starts with a heavy <code>1.95 kg</code> wrist. Change <code>SHIFTED_MASS_KG</code> from <code>0.0</code> to <code>1.2</code> to move <code>1.2 kg</code> into the shoulder housing (<code>r = 0.0 m</code>) without cutting total weight. Run it and record the drop in static torque, inertia, and lifting torque (<code>3.0 rad/s^2</code>).</li>
+<li>Test longer reach (apply): In <code>companion/ch02/ch02_torque_budget.py</code>, link lengths load from <code>companion/data/actuator_physics_constants.json</code>. Right after <code>arm, m_elbow = load_arm_and_elbow()</code> inside <code>main()</code>, temporarily add <code>arm["upper_arm_length_m"] = 0.425</code> and <code>arm["forearm_length_m"] = 0.425</code> (<code>0.85 m</code> total reach) without editing the shared JSON file. Run the script and record the new shoulder static, steady, inertia, and brisk lifting peak figures.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Worked Solutions &amp; Companion Verification</summary><div class="hint-body"><ol>
+<li>Tucked vs. extended carry: At <code>0.35 m</code>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau_{\text{tucked}} = 5.0 \times 9.81 \times 0.35 = 17.17\text{ N}\cdot\text{m}"><mrow><msub><mi>τ</mi><mtext>tucked</mtext></msub><mo>=</mo><mn>5.0</mn><mo>×</mo><mn>9.81</mn><mo>×</mo><mn>0.35</mn><mo>=</mo><mn>17.17</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math>. At <code>0.70 m</code>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\tau_{\text{extended}} = 5.0 \times 9.81 \times 0.70 = 34.34\text{ N}\cdot\text{m}"><mrow><msub><mi>τ</mi><mtext>extended</mtext></msub><mo>=</mo><mn>5.0</mn><mo>×</mo><mn>9.81</mn><mo>×</mo><mn>0.70</mn><mo>=</mo><mn>34.34</mn><mtext> N</mtext><mo>·</mo><mtext>m</mtext></mrow></math>. Tucking the elbow saves <code>17.17 N·m</code> at the shoulder (cutting payload torque in half), while the horizontal forearm keeps elbow payload load at <code>17.17 N·m</code>.</li>
+<li>Relocating 1.2 kg to the shoulder (<code>companion/solutions/ch02/ch02_sol_torque.py</code>): Moving <code>1.2 kg</code> from <code>0.70 m</code> to <code>0.0 m</code> cuts wrist mass from <code>1.95 kg</code> to <code>0.75 kg</code>. Shoulder static torque drops from <code>55.62 N·m</code> to <code>47.38 N·m</code> (<code>-8.24 N·m</code>, or <code>-14.8%</code>). Loaded inertia drops from <code>3.719 kg·m²</code> to <code>3.131 kg·m²</code> (<code>-0.588 kg·m²</code>, or <code>-15.8%</code>). Brisk lifting torque falls from <code>66.78 N·m</code> to <code>56.77 N·m</code> (<code>-10.00 N·m</code>, or <code>-15.0%</code>). Because zero grams left the robot overall, upstream torso, waist, and leg joints on a full humanoid still carry those <code>1.2 kg</code>, even though the shoulder is freed.</li>
+<li>Testing 0.85 m reach (<code>l1 = l2 = 0.425 m</code>): Extending both links by 21.4% lifts shoulder static gravity torque from <code>47.38 N·m</code> to <code>57.53 N·m</code> and steady holding torque (with <code>1.50 N·m</code> friction) from <code>48.88 N·m</code> to <code>59.03 N·m</code> (<code>+10.15 N·m</code>, or <code>+20.8%</code>). Loaded rotational inertia jumps from <code>3.131</code> to <code>4.617 kg·m²</code> (<code>+47.4%</code>), driving the brisk lifting peak budget from <code>69.93 N·m</code> up to <code>87.46 N·m</code>. In practice, <code>87.46 N·m</code> is a pure geometric lower bound: longer arm tubes add metal weight and need stiffer cross-sections because cantilever bending deflection scales with length cubed (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="L^3"><mrow><msup><mi>L</mi><mn>3</mn></msup></mrow></math>).</li>
+</ol></div></details>
+
+<p>With HearthHand Mk1’s <code>47.38 N·m</code> static gravity load (<code>48.88 N·m</code> with unloaded seal drag) locked in, the hard mechanical truth is ready for real copper and magnets. Next chapter, we put this static shoulder budget onto actual electric motors and watch how fast steady holding current cooks an under-sized winding from the inside out.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch02-why-every-gram-at-the-wrist-costs-yo-1" role="doc-footnote">Modern benchmarks like Human-Equivalence Envelopes (HEE) and the Human-Level Actuation Score (HLAS) test joints on sustained torque, speed, efficiency, and heat together [@src-22]. Peak specs alone hide thermal failure. <a class="fn-back" href="#fnref-ch02-why-every-gram-at-the-wrist-costs-yo-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-why-every-gram-at-the-wrist-costs-yo-2" role="doc-footnote">Placing uniform link masses at their midpoints keeps our 2D math clear and matches our Python scripts. A uniform rod also adds a tiny $\frac{1}{12} m L^2$ term around its midpoint. On HearthHand Mk1, that adds under $0.02\text{ kg}\cdot\text{m}^2$, or less than 0.6% of total loaded inertia. <a class="fn-back" href="#fnref-ch02-why-every-gram-at-the-wrist-costs-yo-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-why-every-gram-at-the-wrist-costs-yo-3" role="doc-footnote">That 2.17 N·m figure assumes the shoulder holds still while only the elbow moves. When the shoulder accelerates a locked straight arm, the moving elbow pivot pulls the forearm too ($M_{21} = I_{\text{elbow}} + L_1 \sum m_i d_i = 1.4685\text{ kg}\cdot\text{m}^2$). A <code>3.0 rad/s^2</code> shoulder lift then puts <code>4.41 N·m</code> dynamic torque on the elbow; a <code>10.0 rad/s^2</code> e-stop puts <code>14.68 N·m</code> (<code>35.54 N·m</code> bare; <code>43.61 N·m</code> margined). Our script in @sec-torque-budget tracks both values. <a class="fn-back" href="#fnref-ch02-why-every-gram-at-the-wrist-costs-yo-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-why-every-gram-at-the-wrist-costs-yo-4" role="doc-footnote">That 7.1 cm figure is a constant-deceleration ideal ($0.5 \cdot v \cdot \Delta t$). Under real safety standards (ISO 10218 and ISO 13855), total stopping distance also adds sensor and drive reaction delay ($v \cdot t_{\text{react}}$), and smooth jerk-limited ramps demand even higher peak deceleration torque than the average $\Delta \omega / \Delta t$. <a class="fn-back" href="#fnref-ch02-why-every-gram-at-the-wrist-costs-yo-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-why-every-gram-at-the-wrist-costs-yo-5" role="doc-footnote">At true zero speed, static seal friction helps hold a load against gravity. Adding <code>+1.50 N·m</code> (shoulder) and <code>+0.80 N·m</code> (elbow) covers slow upward lift and breakaway. During downward braking, sliding friction also assists deceleration ($\tau = \tau_g + I\alpha - \tau_f$). Keeping <code>+friction</code> is therefore conservative for downward stops and exact for a sudden <code>10.0 rad/s^2</code> upward evasive lift (an upward stop is helped by gravity and drops to <code>17.6 N·m</code>). <a class="fn-back" href="#fnref-ch02-why-every-gram-at-the-wrist-costs-yo-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-why-every-gram-at-the-wrist-costs-yo-6" role="doc-footnote">Flat drag (<code>1.50 N·m</code>) covers only unloaded seals and bearings. Once you pick a gearbox, load-dependent meshing loss scales with torque—adding about <code>5.56 N·m</code> motor-side equivalent at <code>47.38 N·m</code> on an 89.5%-efficient drive like <code>QDD-S10</code>—alongside internal rotor spin-up inertia (both modeled in Chapter 4). <a class="fn-back" href="#fnref-ch02-why-every-gram-at-the-wrist-costs-yo-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-why-every-gram-at-the-wrist-costs-yo-7" role="doc-footnote">Sizing on a nonstop horizontal hold is conservative for brief reaches, since real motor sizing averages squared current over a task duty cycle (modeled in Chapter 3). Meanwhile, our steady row carries no explicit margin for an overpacked bag or a warm 35 °C kitchen. Chapter 3 therefore checks extra sustained headroom on every candidate motor. <a class="fn-back" href="#fnref-ch02-why-every-gram-at-the-wrist-costs-yo-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch01.html">&larr; The Skeleton Beneath the Skin: Links, Joints, and Honest Kinematics</a><a href="ch03.html">Torque Is Cheap, Heat Is Expensive: Inside Brushless Electric Motors &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>
