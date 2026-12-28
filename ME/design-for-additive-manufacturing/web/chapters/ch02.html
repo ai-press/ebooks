@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Choosing the Right Process Family Without Guesswork — Design for Additive Manufacturing</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Design for Additive Manufacturing</a></div>
+<div class="book-subtitle">Thinking in Layers, from Prototype to Production Part</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Deciding When to Print and How Layers Behave</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Should You Print This Part at All? The Redesign-or-Lose Economics</a></li>
+<li><a href="../chapters/ch02.html" class="active">Choosing the Right Process Family Without Guesswork</a></li>
+<li><a href="../chapters/ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a></li>
+<li><a href="../chapters/ch05.html">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</a></li>
+<li><a href="../chapters/ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a></li>
+<li><a href="../chapters/ch08.html">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a></li>
+<li><a href="../chapters/ch09.html">Production Economics, Digital Inventory, and Honest Sustainability</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~34 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/design-for-additive-manufacturing-thinking-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch02"><div class="chapter-kicker">Part 1 · Chapter 2<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="choosing-the-right-process-family-without-guesswork">Choosing the Right Process Family Without Guesswork</h1>
+<div class="chapter-meta">Estimated reading time: ~34 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Tell all seven ISO/ASTM 52900 process families apart by feedstock, bonding physics, detail, and post-print work.</li>
+<li>Pick a polymer or metal process and alloy for a real part using hard load, channel, and volume rules.</li>
+<li>See why common CNC alloys crack under a laser and why AlSi10Mg fits Kestrel-1’s hydraulic loads.</li>
+<li>Spot metal powder fire risks and apply the core shop rules in NFPA 660 Chapter 22.</li>
+</ul></div></aside>
+
+<p>Kestrel-6 passed Chapter 1’s screen. Now Hannah Kowalski makes a move almost every CAD designer tries first. She prints a one-piece test bracket overnight on her office filament machine. By morning, she holds a neat PLA model with 1.6 mm walls, 20% sparse infill, and snap-off supports.</p>
+<p>In a shop review at Redwood Precision Works, Hannah sets that plastic model beside a thick aluminum build plate. Rough gray aluminum manifolds sit welded straight to the plate. She asks Rajesh Subramanian to quote Kestrel-1 for 210-bar oil duty at 80 to 150 units per year.</p>
+<p>Rajesh flips the plastic part over and taps its flat bottom. “You brought me a desktop habit,” he says. “Run this same wall logic in metal, and you’ll leak oil at 210 bar. Worse, you’ll jam a powder wiper by layer forty.”</p>
+<p>That quick bench check reveals a costly trap. Calling every machine “3D printing” hides a wide range of shop-floor physics. Pick the wrong process family, and you’ll waste weeks of CAD time before a single real layer sticks.</p>
+<h2 id="sec-iso-52900-families">2.1 Seven Ways to Build in Layers: Mapping ISO/ASTM 52900</h2>
+<p>Why do habits learned on a desktop filament printer fail the moment you quote a real polymer or metal build? Look at where factory money actually goes today. The old slogan that <em>“AM is only for prototypes”</em> is outdated and misses how modern shops work.</p>
+<p>In the 2026 Wohlers Report, global additive sales hit \$24.2 billion, up 10.9% over the year before <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Services hold nearly half the market (48%) and grew much faster than machine sales <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.<sup class="fn-ref" id="fnref-ch02-choosing-the-right-process-family-wi-1"><a href="#fn-ch02-choosing-the-right-process-family-wi-1" role="doc-noteref">1</a></sup> Production shops don’t bet on one do-it-all printer. They run multi-process fleets. No single machine builds clear lenses, plane ducts, oil manifolds, and giant forged repairs alike.</p>
+<p>To keep shop drawings and quotes clear, the global standard <strong><a class="glossary-term" href="glossary.html#term-iso-astm-52900" data-term="ISO/ASTM 52900" data-def="The international standard that defines additive manufacturing vocabulary and classifies all AM technologies into seven formal process families.">ISO/ASTM 52900</a></strong> sorts every layer-by-layer process into seven formal families. Each group is defined by its raw feedstock and how one slice bonds to the next.</p>
+<p>Think of those seven families like cooking dough with seven kitchen heat methods: baking, searing, steaming, frying, broiling, poaching, or dehydrating. Each method gives you a different crust, shrink rate, and cleanup job—and your hardware choice also locks in which plastics or metals you can load.</p>
+<h3 id="extruded-cured-and-jetted-plastics-mex-vpp-and-mjt">Extruded, Cured, and Jetted Plastics: MEX, VPP, and MJT</h3>
+<p>You probably first met 3D printing through Material Extrusion (MEX). A hot nozzle pushes soft plastic filament or pellets along a coded path. Desktop units print cheap PLA or PETG for quick fit checks. Industrial MEX ovens run past 150 °C to print tough aerospace plastics.</p>
+<p>Airbus shows what industrial extrusion ships at scale. Per public Stratasys and Airbus program reports, Airbus builds over 25,000 flight-ready ULTEM 9085 parts per year, with over 200,000 parts flying on A320, A350, and A400M jets.</p>
+<p>Those parts cover secondary, non-structural cabin brackets and ducts rather than primary load-bearing airframe structure. Still, the shift cut lead times by 85% and saved up to 43% in weight on key A350 pieces. Extruded walls show clear step lines and weaker seams between slices, and you pay for support removal or wash baths downstream.</p>
+<p>Vat Photopolymerization (VPP) swaps melted filament for a tank of liquid resin. A UV laser (SLA) or light panel (DLP) cures one thin slice at a time. Light holds crisp edges down to tens of micrometers, making VPP ideal for clear optical test lenses and fine fluid blocks.</p>
+<p>Every VPP print still comes out dripping with harsh resin. You must wash it in solvent, UV post-cure it, and snip off tree-like struts. Most cured resins also creep under steady load or turn brittle when warm.</p>
+<p>Material Jetting (MJT) works like a 3D inkjet printer. Tiny nozzles spray drops of photopolymer resin cured by UV lamps, or molten casting wax that solidifies as it cools. MJT mixes rigid, rubbery, and full-color zones inside one part.</p>
+<p>Surgeons use MJT for vivid heart models, and foundries use it for smooth wax patterns. Yet jetted resins stay too soft for the load-bearing brackets you bolt onto a rig. Worse, you still have to wash or melt away dense wax or gel supports.</p>
+<h3 id="powder-bed-fusion-polymer-cakes-vs-metal-laser-beds">Powder Bed Fusion: Polymer Cakes vs. Metal Laser Beds</h3>
+<p>When your parts need real strength or curved inner ducts, powder beds take over. Powder Bed Fusion (PBF) spreads a flat coat of fine dust and fuses each slice with heat. Don’t lump nylon PBF and metal PBF into one rulebook. Their build physics and shop bills couldn’t be further apart.</p>
+<p>In polymer PBF (SLS or MJF), heaters warm PA12 or PA11 nylon powder just short of melting. Lasers or lamps then fuse your part outline. That warm surrounding cake holds overhangs cleanly, so you can pack dozens of housings in 3D with zero solid supports. Cleanup covers cooling, brushing out dust, media blasting, and optional vapor smoothing.</p>
+<p>Metal <strong>Laser Powder Bed Fusion (LPBF)</strong>—our main route for dense metal parts—runs under far tougher rules. Inside a sealed box flushed with high-purity argon (or nitrogen for compatible aluminum and steel, never titanium or magnesium), a <strong>recoater blade</strong> (a flat powder wiper—either stiff metal/ceramic or a flexible silicone or carbon-fiber brush) sweeps dust across an alloy-matched build plate.</p>
+<p>That build plate uses aluminum for AlSi10Mg, titanium for Ti-6Al-4V, and steel for steels or nickel alloys. Melting aluminum or titanium onto steel forms brittle compounds that crack straight off the plate. Each 30 to 60 micrometer slice is thinner than a human hair.<sup class="fn-ref" id="fnref-ch02-choosing-the-right-process-family-wi-2"><a href="#fn-ch02-choosing-the-right-process-family-wi-2" role="doc-noteref">2</a></sup></p>
+<p>Next, fiber lasers trace the part outline and melt the dust into solid metal welded to the slice below. The plate drops by one slice. The recoater blade wipes fresh powder across, and the loop repeats thousands of times.</p>
+<h3 id="why-the-recoater-blade-locks-in-metal-supports">Why the Recoater Blade Locks In Metal Supports</h3>
+<p>Desktop habits fail fast once you step into a metal bed. Loose metal dust holds no weight and traps heat. As hot aluminum or titanium cools and pulls tight, flat ledges curl up like dry leaves. If a curled lip pokes even slightly above the dust bed, the stiff recoater blade slams into it. That crash snaps the wiper or rips your part off the plate.</p>
+<p>To survive that wiper pass, LPBF parts stay welded straight to the alloy-matched build plate with solid metal supports. That reality drives Chapter 1’s <a class="glossary-term" href="glossary.html#term-post-processing-cost-burden" data-term="Post-Processing Cost Burden" data-def="The share of total finished-part cost spent after printing ends, including powder removal, heat treatment, build-plate separation, support removal, finish machining, and inspection.">post-processing cost burden</a>. Precision hydraulic parts like Kestrel-1 need on-plate furnace stress relief, wire EDM cutoff, support grinding, and 5-axis CNC cuts on tight bores and O-ring faces. Simpler LPBF brackets often come off with a bandsaw and need only 3-axis milling—or stay as-built on non-mating faces.</p>
+<h3 id="binder-jetting-directed-energy-and-stacked-foils">Binder Jetting, Directed Energy, and Stacked Foils</h3>
+<p><strong>Binder Jetting (BJT)</strong> also wipes a flat dust bed, yet skips the laser altogether. Instead, a fast inkjet head glues metal, sand, or ceramic grains together with liquid binder at room temperature. No laser means no curling stress and no welded supports, so you can stack parts in 3D for brisk batch runs.</p>
+<p>The catch hits right after printing. A fresh “green” metal BJT part crumbles like dry chalk. You gently brush off loose powder, drive out the glue, and sinter the part in a hot furnace until grains fuse. Inside that furnace, metal BJT parts shrink by roughly one-sixth to one-fifth linearly. Wide ledges sag unless you prop them on ceramic setters, and tight oil ports drift out of round.</p>
+<p><strong>Directed Energy Deposition (DED)</strong> skips powder beds completely. It blows metal dust or feeds wire into a laser, electron beam, or arc melt pool. Think of robotic multi-axis welding guided by your CAD paths.</p>
+<p>DED lays down kilograms of metal per hour. It shines when you need 1.5-meter aerospace blanks or worn turbine-blade repairs. Yet wide weld beads can’t form fine oil paths, and rough blanks always need heavy 5-axis CNC milling.</p>
+<p>Sheet Lamination (SHL) stacks thin sheets of paper, plastic, or metal foil. It bonds each layer with glue or ultrasonic waves (Ultrasonic Additive Manufacturing, UAM) while a cutter trims the shape. Cool ultrasonic foil bonding lets you embed live wires or sensors inside solid aluminum or build laminated dies. Still, flat sheets fight curved inner channels, and peel strength depends heavily on clean foil faces.</p>
+<h3 id="comparing-all-seven-isoastm-52900-families">Comparing All Seven ISO/ASTM 52900 Families</h3>
+<p>Put every family side by side below so you can compare them at a glance. Splitting polymer PBF from metal LPBF keeps their sharply separate support rules and post-print costs plain to see.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Process Family (ISO/ASTM 52900)</th>
+<th scope="col" style="text-align: left;">Feedstock &amp; Typical Materials</th>
+<th scope="col" style="text-align: left;">Detail &amp; Tolerance</th>
+<th scope="col" style="text-align: left;">Supports &amp; Post-Print</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Material Extrusion (MEX)</td>
+<td style="text-align: left;">Melted filament or pellets via nozzle (PLA, PETG, PA, ULTEM 9085, PEEK)</td>
+<td style="text-align: left;">Fair (±0.2–0.5 mm); visible steps</td>
+<td style="text-align: left;">Breakaway or soluble plastic; snap-off or wash bath, light sanding</td>
+</tr>
+<tr>
+<td style="text-align: left;">Vat Photo-polymer (VPP)</td>
+<td style="text-align: left;">UV laser/light curing liquid resin (tough, clear, castable, ceramic)</td>
+<td style="text-align: left;">Very high (±0.05–0.15 mm); smooth</td>
+<td style="text-align: left;">Thin tree struts; solvent wash, UV post-cure, snip, sand</td>
+</tr>
+<tr>
+<td style="text-align: left;">Material Jetting (MJT)</td>
+<td style="text-align: left;">Inkjet UV-cured resin or wax drops (full-color rigid/rubber resins, wax)</td>
+<td style="text-align: left;">Very high (±0.05–0.1 mm); smooth</td>
+<td style="text-align: left;">Dense wax or gel fill; water-jet, melt, or bath washout</td>
+</tr>
+<tr>
+<td style="text-align: left;">Powder Bed Fusion — Polymer</td>
+<td style="text-align: left;">Warm powder bed + laser or IR lamps (PA12, PA11, TPU, filled nylon)</td>
+<td style="text-align: left;">Good (±0.2–0.3 mm); matte skin</td>
+<td style="text-align: left;">None (powder cake holds part); cool-down, brush dust, blast, smooth</td>
+</tr>
+<tr>
+<td style="text-align: left;">Powder Bed Fusion — Metal (LPBF)</td>
+<td style="text-align: left;">30–60 µm metal dust + fiber laser (AlSi10Mg, Ti-6Al-4V, 316L, IN718)</td>
+<td style="text-align: left;">High for metal (±0.1–0.2 mm); fine ducts</td>
+<td style="text-align: left;">Welded metal anchors; depowder, stress relief, wire EDM, grind, CNC</td>
+</tr>
+<tr>
+<td style="text-align: left;">Binder Jetting (BJT)</td>
+<td style="text-align: left;">Inkjet glue on flat powder bed (316L, 17-4PH steel, sand, ceramic)</td>
+<td style="text-align: left;">Fair post-sinter (shrinkage spread)</td>
+<td style="text-align: left;">None in print (furnace setters); depowder, debind, sinter, CNC</td>
+</tr>
+<tr>
+<td style="text-align: left;">Directed Energy Deposition (DED)</td>
+<td style="text-align: left;">Blown powder/wire + laser, arc, e-beam (Ti-6Al-4V, steel, IN718, Al wire)</td>
+<td style="text-align: left;">Low (±0.5–2.0 mm); coarse weld beads</td>
+<td style="text-align: left;">None (multi-axis) + base plate; heavy 5-axis CNC finish, stress relief</td>
+</tr>
+<tr>
+<td style="text-align: left;">Sheet Lamination (SHL)</td>
+<td style="text-align: left;">Glue or ultrasonic foil bonding (Al, Cu, Ti foils, composites)</td>
+<td style="text-align: left;">Good on milled faces; stepped Z</td>
+<td style="text-align: left;">Trimmed excess foil; built-in or post CNC cuts, waste peeling</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Carrying Support-Free Polymer Habits into Metal Prints</div><div class="callout-body"><p>Teams often test a manifold in nylon SLS, where the warm powder cake holds every overhang with zero supports. Then they send that exact CAD file to metal LPBF or metal BJT. That handoff fails fast.</p>
+<p>Metal LPBF needs welded metal anchors so curled edges don’t smash the recoater blade. Metal BJT needs ceramic setters and big shrink offsets to survive oven contraction. Always match your CAD model and finishing budget to one exact ISO/ASTM 52900 family first.</p></div></aside>
+
+<p>Mapping ISO/ASTM 52900 strips away the vague tag “3D printing” and ties every design choice you make to real shop work. For Kestrel-1’s 210-bar oil loads and stiff mounting clevis, every plastic route hits a hard strength ceiling. That narrows our call to the metal families, where laser beds, binder jets, and high-rate deposition compete head-to-head.</p>
+<h2 id="sec-metal-am-scoring">2.2 Metal AM Head-to-Head and Scoring Kestrel-1 in Python</h2>
+<p>When should a metal part go to Laser Powder Bed Fusion over Binder Jetting or Directed Energy Deposition? And how does Kestrel-1 score across all families?</p>
+<p>Once plastics drop out under heavy load or high pressure, newcomers often assume metal 3D printing means one kind of machine. On a real shop floor, metal LPBF, metal BJT, and metal DED work like three separate trades. Pick the wrong one, and a smart consolidation turns into scrap.</p>
+<h3 id="lpbf-vs-bjt-vs-ded-three-distinct-metal-trades">LPBF vs. BJT vs. DED: Three Distinct Metal Trades</h3>
+<p>Metal LPBF wins when detail and curved internal passages rule the drawing. A tight fiber laser melts 30 to 60 micrometer dust slices straight to near-full density. Molten metal still shrinks one to two parts per hundred as it freezes. LPBF machines offset that contraction with XY scale factors and fresh dust layers. That leaves roughly 0.1–0.5% net post-stress-relief distortion while holding 0.6–1.0 mm walls.</p>
+<p>The trade-off is slower build speed, modest box size, welded supports, and extra cutting. At 80 to 150 units per year, LPBF sits right inside its target run size.</p>
+<p>Metal BJT flips that speed-versus-detail trade. Because an inkjet head glues dust cold with no laser supports, BJT packs hundreds of small steel gears or valve spools inside one print box. That makes BJT strong for medium batches of compact, solid steel parts.</p>
+<p>The risk hits inside the sintering oven. Industrial metal BJT shops pre-scale green CAD models by ~18–25% (often anisotropically with sintering simulation) to offset ~15–20% linear furnace contraction. Even after pre-scaling, setter-friction drag and gravity sag on unsupported curved oil channels leave roughly 1–3%+ residual distortion (2.5% on our benchmark manifold), pushing tight ports out of round and scrapping roughly 1 in 7 manifolds in our catalog. Worse, mature metal BJT lines focus mostly on dense steels like 316L and 17-4PH, not light aluminum.</p>
+<p>Metal DED owns the big-and-fast end of the floor. Blown dust or welding wire lays down kilograms of metal per hour onto large tables or worn shafts. If you need a 1.5-meter aerospace blank or a repaired turbine blade, DED wins easily. DED easily hits high strength in 316L, titanium, or T6-tempered aluminum. Ask it to print Kestrel-1’s 4.0 mm curved oil channels, though, and its wide weld bead smears ports shut while piling up heavy 5-axis milling.</p>
+<p>Before writing code, trace the fast shop filter in <a class="xref" href="#fig-process-tree" title="Fast process-selection decision tree from load and thermal duty to the ISO/ASTM 52900 families.">Figure 2.1</a>. Start with load and service temperature, then branch on channel detail and batch size to rule out dead ends fast.</p>
+<figure class="diagram-figure" id="fig-process-tree"><img src="../assets/diagrams/fig-ch02-choosing-the-right-process-family-wi-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch02-choosing-the-right-process-family-wi-01.svg" data-dark-src="../assets/diagrams/fig-ch02-choosing-the-right-process-family-wi-01-dark.svg" alt="Flowchart branching from load and thermal duty into polymer routes (VPP, MJT, Polymer PBF, MEX) and metal routes (LPBF for fine internal channels versus BJT, DED, and SHL)." /><figcaption>Figure 2.1: Fast process-selection decision tree from load and thermal duty to the ISO/ASTM 52900 families.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart branching from load and thermal duty into polymer routes (VPP, MJT, Polymer PBF, MEX) and metal routes (LPBF for fine internal channels versus BJT, DED, and SHL).</p></details></figure>
+
+<h3 id="why-naive-averages-lieand-how-to-gate-your-pick">Why Naive Averages Lie—and How to Gate Your Pick</h3>
+<p>On her first spreadsheet try, Hannah does what many teams do. She grades each process from 0 to 5 on five traits—strength, inner channels, size stability, low weight, and batch fit—then takes a weighted mean.</p>
+<p>That naive average hides a lethal flaw. Polymer PA12 PBF scores 75.3 out of 100 because it nails low mass, smooth ducts, and fast 0.9-hour cleanup. Bolt that nylon winner onto a 210-bar hydraulic rig, and it swells and bursts at once. A raw average lets a great weight score cover up a fatal strength failure.</p>
+<p>Rajesh fixes that bug with a two-stage gate-and-score script in <code>companion/ch02/ch02_process_selector.py</code>. It grades explicit <code>(process, alloy)</code> pairs so alloy choice never hides process physics. Stage one checks Kestrel-1’s hard limits: 200 MPa yield strength (the stress before metal permanently bends), 60 GPa stiffness, and a 500 g mass cap at 116.5 cm³.</p>
+<p>It also checks a 4.0 mm printable bore, low net distortion, and solid Z-axis pressure sealing.<sup class="fn-ref" id="fnref-ch02-choosing-the-right-process-family-wi-3"><a href="#fn-ch02-choosing-the-right-process-family-wi-3" role="doc-noteref">3</a></sup> Any pair that breaks one rule gets marked <code>FAIL</code>, no matter how high its score climbs.</p>
+<p>Stage two computes a 0–100 weighted score. Strength and channels get a quarter weight each, stability gets a fifth, and weight and batch fit get 0.15 each. The script also reads finishing hours and scrap rates from our 48-part shop CSV (<code>kestrel6_am_benchmark_catalog.csv</code>). Even if you rarely write Python, these two functions read like a plain checklist.</p>
+<p><strong>Listing 2.1 — <code>ch02/ch02_process_selector.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">check_gates</span><span class="p">(</span><span class="n">proc</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return list of failed Kestrel-1 hard engineering gates."""</span>
+    <span class="n">fails</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"yield_mpa"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">GATES</span><span class="p">[</span><span class="s2">"min_yield_mpa"</span><span class="p">]:</span>
+        <span class="n">fails</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Yield&lt;200MPa"</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="k">if</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"modulus_gpa"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">GATES</span><span class="p">[</span><span class="s2">"min_modulus_gpa"</span><span class="p">]:</span>
+        <span class="n">fails</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Modulus&lt;60GPa"</span><span class="p">)</span>
+    <span class="n">mass_g</span> <span class="o">=</span> <span class="n">TARGET_VOLUME_CM3</span> <span class="o">*</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"density_g_cm3"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">mass_g</span> <span class="o">&gt;</span> <span class="n">GATES</span><span class="p">[</span><span class="s2">"max_mass_g"</span><span class="p">]:</span>
+        <span class="n">fails</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mass(</span><span class="si">{</span><span class="n">mass_g</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">g)&gt;500g"</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="k">if</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"min_bore_mm"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">GATES</span><span class="p">[</span><span class="s2">"max_min_bore_mm"</span><span class="p">]:</span>
+        <span class="n">fails</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Bore(</span><span class="si">{</span><span class="n">proc</span><span class="p">[</span><span class="s1">'min_bore_mm'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">mm)&gt;4mm"</span><span class="p">)</span>  <span class="err">③</span>
+    <span class="k">if</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"net_distort_pct"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">GATES</span><span class="p">[</span><span class="s2">"max_distort_pct"</span><span class="p">]:</span>
+        <span class="n">fails</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Distort(</span><span class="si">{</span><span class="n">proc</span><span class="p">[</span><span class="s1">'net_distort_pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"z_pressure_ok"</span><span class="p">]:</span>
+        <span class="n">fails</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"ZPeelRisk"</span><span class="p">)</span>  <span class="err">④</span>
+    <span class="k">return</span> <span class="n">fails</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">weighted_score</span><span class="p">(</span><span class="n">proc</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compute 0-100 weighted engineering suitability score."""</span>
+    <span class="k">assert</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">WEIGHTS</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">abs_tol</span><span class="o">=</span><span class="mf">1e-9</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">v</span> <span class="o">&lt;=</span> <span class="mf">5.0</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"scores"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">WEIGHTS</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">*</span> <span class="n">proc</span><span class="p">[</span><span class="s2">"scores"</span><span class="p">][</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">WEIGHTS</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">round</span><span class="p">((</span><span class="n">raw</span> <span class="o">/</span> <span class="mf">5.0</span><span class="p">)</span> <span class="o">*</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>  <span class="err">⑤</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Flags any material below 200 MPa yield (and checks 60 GPa stiffness next), screening out every plastic route.</li>
+<li><span class="code-ann-badge">2</span> Enforces Kestrel-1’s 500 g mass cap directly from volume times density, catching heavy 316L steel (~931 g) even on LPBF.</li>
+<li><span class="code-ann-badge">3</span> Checks physical minimum printable bore diameter against Kestrel-1’s 4.0 mm curved oil channels (plus net distortion on the next line).</li>
+<li><span class="code-ann-badge">4</span> Flags Z-axis interlaminar peel risk on ultrasonic foil stacks (SHL) under 210-bar hydraulic pressure.</li>
+<li><span class="code-ann-badge">5</span> Turns the five weighted 0–5 grades into a 0–100 score after verifying that all weights sum to 1.0.</li>
+</ul>
+<h3 id="reading-kestrel-1s-captured-screening-results">Reading Kestrel-1’s Captured Screening Results</h3>
+<p>Run <code>python ch02/ch02_process_selector.py</code> from <code>companion/</code>. The gate-and-score printout ends the guesswork right away:</p>
+<div class="codehilite"><pre><span></span><code>KESTREL-1 PROCESS-ALLOY SCREENING (ISO/ASTM 52900)
+------------------------------------------------------------------
+Process (Alloy)      Score Gate   PP(h)   Scrap  Notes
+------------------------------------------------------------------
+LPBF (AlSi10Mg)       91.0 PASS    5.4    4.5%   All gates met
+LPBF (316L Steel)     83.2 FAIL     --      --   Mass(931g)&gt;500g
+PBF (Polymer PA12)    75.3 FAIL    0.9    3.2%   Yield&lt;200MPa, Modulus&lt;60GPa
+VPP (Eng. Resin)      70.3 FAIL    1.3*   3.5%*  Yield&lt;200MPa, Modulus&lt;60GPa
+MJT (Photopolymer)    64.9 FAIL    1.3*   6.1%*  Yield&lt;200MPa, Modulus&lt;60GPa
+BJT (316L Steel)      62.6 FAIL    6.8   13.5%   Mass(931g)&gt;500g, Bore(5.5mm)&gt;4mm, Distort(2.5%)
+MEX (ULTEM 9085)      61.8 FAIL    1.7*   2.8%*  Yield&lt;200MPa, Modulus&lt;60GPa, Bore(5.0mm)&gt;4mm
+DED (AlSi10Mg T6)     58.1 FAIL   11.4    9.5%   Bore(8.0mm)&gt;4mm
+SHL (Al Foil)         57.0 FAIL    8.5*   5.3%*  Bore(6.0mm)&gt;4mm, ZPeelRisk
+------------------------------------------------------------------
+* Non-K1 catalog proxy geometry; '--' = unquoted.
+LOCKED PROCESS: LPBF (AlSi10Mg) (score 91.0/100)
+Saved figure: ch02_process_scores.svg
+</code></pre></div>
+
+<p>The script also saves a two-panel plot. Panel A ranks every <code>(process, alloy)</code> contender, while Panel B splits metal finishing hours and scrap rate onto clean left and right axes:</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch02-ch02_process_scores.svg" alt="Two-panel chart showing LPBF AlSi10Mg winning at 91.0 PASS on the left and a dual-axis comparison of finishing hours and scrap rates for LPBF, BJT, and DED on the right." /><figcaption>Figure 2.2: Kestrel-1 weighted scores across ISO/ASTM 52900 contenders (Panel A) and dual-axis metal finishing hours versus scrap rate (Panel B).</figcaption></figure>
+
+<p>Look closely at those captured numbers. Metal LPBF in AlSi10Mg takes first place at 91.0/100 and stands as the <em>only</em> contender marked <code>PASS</code>. Notice our runner-up, LPBF in 316L stainless steel at 83.2. It clears yield, stiffness, and bore detail, yet fails the 500 g mass gate hard at 931 g. Its finishing and scrap cells show <code>--</code> because we didn’t quote 316L on Kestrel-1’s shape, while starred <code>*</code> cells mark proxy rows from other catalog parts.</p>
+<p>Every plastic route—including PA12 PBF at 75.3 and VPP resin at 70.3—fails both yield and stiffness. Their short cleanup times (0.9 hours on Kestrel-1’s PA12 fit check, and 1.3–1.7 hours on proxy parts) make plastics great buys for light ducts or fit checks. Yet fast cleanup can’t buy metal stiffness.</p>
+<p>Now check the other metal contenders. Metal BJT (316L steel) drops to 62.6 (<code>FAIL</code>) on mass (931 g), coarse 5.5 mm bores, and 2.5% post-compensation sinter distortion—carrying 6.8 hours of finishing and high sag scrap. Metal DED (T6 AlSi10Mg) clears yield, stiffness, and mass, yet fails on its 8.0 mm coarse bore limit at 58.1 (<code>FAIL</code>). Its rough weld blank also piles up 11.4 hours of 5-axis milling, more than double LPBF’s 5.4 hours. Sheet Lamination (SHL) lands last at 57.0 (<code>FAIL</code>) on 6.0 mm bores and Z-axis foil peel risk at 210 bar.</p>
+<p>That contrast drives home our core thesis: printing pays off only when geometry, alloy, and process physics match. Even winning LPBF AlSi10Mg still carries 5.4 hours of post-print work and 4.5% scrap that we’ll design down across the next five chapters.</p>
+<p>Locking the process narrows our field to metal LPBF. Yet you still can’t print Kestrel-1 from standard 6061-T6 bar—so why do familiar shop alloys crack under a laser?</p>
+<h2 id="sec-alloy-selection">2.3 Why You Cannot Just Print Any Alloy: Weldability, Powders, and Picking AlSi10Mg</h2>
+<p>Why can you mill 6061-T6 aluminum all day on a CNC, yet melting it in a standard laser powder bed splits it open?</p>
+<p>When Hannah updates Kestrel-1’s drawing from CNC to LPBF, she keeps a habit almost every designer shares. She leaves 6061-T6 aluminum right in the title block. After all, Kestrel-6 passed years of oil and rust tests in 6061-T6, and every machine shop stocks bar at \$8.20/kg.</p>
+<p>Rajesh crosses out 6061-T6 in red ink before anyone slices the file. A mill cuts cold, pre-forged bar with a spinning tool. A metal laser printer is a fast micro-welder. Every LPBF alloy must pass two tough tests bar stock never sees. First, it must form fine round dust; second, it must freeze cleanly from a molten pool in milliseconds.</p>
+<h3 id="powder-atomization-why-dust-costs-ten-times-bar-stock">Powder Atomization: Why Dust Costs Ten Times Bar Stock</h3>
+<p>Before a laser fires, bulk metal must turn into fine spheres that flow like dry sand. Makers create that feedstock through <strong>powder atomization</strong>. They melt solid alloy and blast the liquid stream with high-pressure inert gas. Most LPBF alloys use 15 to 45 micrometer balls. Commercial AlSi10Mg often ships as 20 to 63 micrometers to boost flow and limit reactive sub-20-micrometer fines.</p>
+<p>Round shape matters on every single slice. Jagged or clumpy flakes drag under the recoater blade, leaving bare gaps that turn into pores inside your part. Sieving out coarse and ultra-fine dust to hit that narrow size band burns heavy energy and cuts yield.</p>
+<p>Our companion benchmark CSV (<code>kestrel6_am_benchmark_catalog.csv</code>) illustrates that price gap in plain dollars. Wrought 6061-T6 bar runs \$8.20/kg in our catalog. Gas-atomized AlSi10Mg LPBF powder runs \$78.00/kg—nearly ten times more per kilogram.</p>
+<p>Titanium jumps even steeper, from \$58–\$65/kg in CNC bar to \$255–\$355/kg as round LPBF powder. That feedstock gap shows why printing a heavy CNC block unchanged loses cash. You beat cheap bar only when redesign cuts dead mass and wipes out chip waste.</p>
+<h3 id="solidification-hot-cracking-why-6061-t6-tears-under-a-laser">Solidification Hot-Cracking: Why 6061-T6 Tears Under a Laser</h3>
+<p>Even if you atomize 6061-T6 into pristine spheres, laser melting triggers <strong>hot-cracking</strong>. That weld flaw tears cooling metal along weak grain edges while thin films of liquid still sit between freezing crystals.</p>
+<p>Picture freezing a thin puddle of salty slush on a cold steel slab. Classic wrought alloys like 6061 and 7075 freeze over a wide temperature band. Long column-shaped crystals solidify first and shrink tight while liquid films still coat their sides. Because cold metal below pins the slice flat, shrinkage stress rips those half-frozen seams open.</p>
+<p>Print standard 6061-T6 on a normal LPBF machine, and your manifold fills with internal cracks that leak oil on cycle one. That same physics disqualifies most classic wrought alloys (like 7075 aluminum or high-carbon tool steels) from standard LPBF menus.</p>
+<p>Printable alloys beat cracking in two main ways. AlSi10Mg holds roughly 10% silicon—a balanced, <em>near-eutectic</em> mix that melts and freezes cleanly over a tight band, much like solder. Its fluid liquid backfills shrinking gaps before cracks open. Ti-6Al-4V and 316L steel also freeze cleanly across tight spans.</p>
+<p>On a high-heat jet-engine bracket, nickel superalloy Inconel 718 follows a different metallurgical path. Because its strengthening crystals grow slowly during cooling and reheating, it avoids solid-state strain-age cracking that splits faster-hardening superalloys. It still needs tuned laser scans to prevent tiny melt-pool micro-cracks, followed by a high-heat furnace soak (or <strong>Hot Isostatic Pressing (HIP)</strong>—a high-pressure hot-gas oven cycle that squeezes shut closed internal pores) to dissolve brittle pockets before a cooler hardening bake.</p>
+<h3 id="specialty-aluminum-alloys-vs-proven-alsi10mg">Specialty Aluminum Alloys vs. Proven AlSi10Mg</h3>
+<p>Sharp engineers often ask a fair question: <em>“Didn’t powder makers fix 6061 cracking with nanoparticle coatings?”</em> Yes—two real niche options exist. Specialty vendors either coat 6061 or 7075 spheres with trace zirconium seeds, or supply pre-alloyed scandium-zirconium grades like Scalmalloy. Both paths sprout tiny round grains instead of tearing columns, stopping hot-cracking.</p>
+<p>Before chasing an exotic blend for a 100-unit manifold, check the shop bill. Specialty aerospace aluminum powders often cost two to four times standard AlSi10Mg. They also narrow your supplier pool and add steep custom qualification bills.<sup class="fn-ref" id="fnref-ch02-choosing-the-right-process-family-wi-4"><a href="#fn-ch02-choosing-the-right-process-family-wi-4" role="doc-noteref">4</a></sup> For Kestrel-1, AlSi10Mg flows smoothly and prints crack-free at dozens of bureaus. In a direct-aged or low-temperature stress-relieved (~200–250 °C) or T6 condition, it reaches ~240–250 MPa yield at 70 GPa stiffness (whereas heavier 270–300 °C stress relief softens vertical Z yield closer to ~200–220 MPa).<sup class="fn-ref" id="fnref-ch02-choosing-the-right-process-family-wi-5"><a href="#fn-ch02-choosing-the-right-process-family-wi-5" role="doc-noteref">5</a></sup></p>
+<h3 id="comparing-candidate-materials-for-kestrel-1">Comparing Candidate Materials for Kestrel-1</h3>
+<p>Set the main material picks side by side against our catalog prices, Kestrel-1’s 500 g mass cap, and its 210-bar oil duty.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Material &amp; Process</th>
+<th scope="col" style="text-align: left;" class="num">Density (g/cm³)</th>
+<th scope="col" style="text-align: left;">Catalog Stock / Powder (\$/kg)</th>
+<th scope="col" style="text-align: left;">LPBF Printability &amp; Crack Risk</th>
+<th scope="col" style="text-align: left;">Typical Yield / Stiffness</th>
+<th scope="col" style="text-align: left;">Kestrel-1 Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Al 6061-T6 (Wrought CNC / Standard LPBF)</td>
+<td style="text-align: left;" class="num">2.70</td>
+<td style="text-align: left;">\$8.20 bar</td>
+<td style="text-align: left;">Severe hot-cracking in standard LPBF</td>
+<td style="text-align: left;">~276 MPa / 69 GPa (wrought)</td>
+<td style="text-align: left;">Great CNC baseline; fails standard LPBF printing</td>
+</tr>
+<tr>
+<td style="text-align: left;">AlSi10Mg (Metal LPBF)</td>
+<td style="text-align: left;" class="num">2.67</td>
+<td style="text-align: left;">\$78.00 powder</td>
+<td style="text-align: left;">Smooth flow; near-eutectic crack-free fill</td>
+<td style="text-align: left;">~240 MPa (direct-aged/T6; ~200–220 MPa Z at 270–300 °C SR) / 70 GPa</td>
+<td style="text-align: left;">Winner: clears pressure, stiffness, and 500 g cap</td>
+</tr>
+<tr>
+<td style="text-align: left;">316L Stainless (Metal LPBF / BJT)</td>
+<td style="text-align: left;" class="num">7.99</td>
+<td style="text-align: left;">\$64.00–\$66.83 powder</td>
+<td style="text-align: left;">Strong LPBF weldability; mature BJT</td>
+<td style="text-align: left;">~450 MPa (LPBF) / ~230 MPa (BJT) / 190 GPa</td>
+<td style="text-align: left;">Rejected: 3x density blows 500 g cap (~931 g body)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Ti-6Al-4V (Metal LPBF)</td>
+<td style="text-align: left;" class="num">4.43</td>
+<td style="text-align: left;">\$255–\$355 powder</td>
+<td style="text-align: left;">Proven aerospace LPBF; high curl stress</td>
+<td style="text-align: left;">~950 MPa / 114 GPa</td>
+<td style="text-align: left;">Rejected: 3–4x powder cost and heavier than Al</td>
+</tr>
+<tr>
+<td style="text-align: left;">PA12 / ULTEM 9085 (Polymer PBF / MEX)</td>
+<td style="text-align: left;" class="num">1.01–1.34</td>
+<td style="text-align: left;">\$74.00 / \$213.48</td>
+<td style="text-align: left;">Mature production plastic catalogs</td>
+<td style="text-align: left;">48–69 MPa in-plane (ULTEM Z ~33–42 MPa) / 1.8–2.2 GPa</td>
+<td style="text-align: left;">Rejected for manifold: fails load &amp; stiffness gates</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice how cleanly those numbers split the field. Switching to 316L steel trims powder cost slightly (\$64–\$67/kg vs. \$78/kg). Yet tripling density pushes Kestrel-1’s body to 931 g—heavier than the six-part bolted stack we want to beat. Ti-6Al-4V brings huge strength, yet its 4.43 g/cm³ density still adds weight unless walls get razor-thin. It also quadruples dust cost and slows CNC bore cuts.</p>
+<p>Don’t write off production plastics just because they can’t hold 210-bar oil. On control boxes, air ducts, sensor covers, and jigs, PA12 PBF and ULTEM 9085 MEX beat metal on weight and finishing cost. Airbus proves that across 25,000 non-structural flight parts every year.</p>
+<div class="callout callout-important"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12.1 3.8 14.4l.8-4.7-3.4-3.3 4.7-.7z" fill="currentColor"/></svg>Key Rule</div><div class="callout-body"><p>Avoid an Outdated Material Habit: Don’t plug wrought bar allowables straight into an as-built AlSi10Mg stress check. Printed metal cools with directional grains, tiny pores, and rough skins that cut high-cycle fatigue strength (for example, at <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="10^7"><mrow><msup><mn>10</mn><mn>7</mn></msup></mrow></math> cycles, since FCC aluminum alloys have no true infinite-life endurance limit) by 50% to 70% versus wrought bar—which can slash cyclic fatigue life (cycles to failure) by orders of magnitude. For a 210-bar cyclic manifold, internal pores risk leakage or fracture. Hot Isostatic Pressing (HIP—the high-pressure hot-gas furnace cycle that closes internal pores) can’t seal surface-connected pores or smooth raw oil bores, and X-ray Computed Tomography (XCT) needs flaws spanning 7 to 17 times the linear 3D image pixel (voxel) size to hit 90% Probability of Detection <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. We’ll tackle these limits head-on in Chapters 3, 7, and 8.</p></div></div>
+
+<p>Locking AlSi10Mg LPBF gives Kestrel-1 a light, crack-free, widely stocked alloy. Yet fine aluminum powder brings a serious shop-floor fire hazard you must control before anyone opens a bottle.</p>
+<h2 id="sec-powder-safety">2.4 Safety Before Geometry: Combustible Metal Powders and NFPA 660</h2>
+<p>Before a single layer melts, why can a spilled scoop of fine aluminum or titanium dust trigger a flash blast that water makes violently worse?</p>
+<p>Hold a solid aluminum block in your hand, and it feels harmless. Hit it with grinder sparks all day, and it won’t light because solid metal drains warmth away fast. Atomize that same aluminum or titanium into 15 to 63 micrometer spheres, and the physics flips. Those grains sit an order of magnitude below NFPA 660’s 500-micrometer combustible-dust screening threshold. Blast severity climbs sharply below 50 to 75 micrometers, while coarser 45 to 150 micrometer DED and EBM powders remain explosible too.</p>
+<p>Grinding metal into fine spheres multiplies its exposed surface area enormously. Ignition sensitivity—measured as Minimum Ignition Energy (MIE), the smallest spark energy in millijoules that lights a dust cloud—varies by alloy and particle cut. Fine Ti-6Al-4V (&lt;25 µm) and ultrafine or flake aluminum can drop below 5 to 10 mJ. That’s less static than a winter shock from your finger to a doorknob.</p>
+<p>Commercial spherical LPBF AlSi10Mg carries a native oxide skin and typically tests in the tens to hundreds of millijoules. Yet that threshold drops sharply as sub-20-micrometer fines build up during sieving and reuse. Both ranges sit inside everyday static and tool-spark risks, which is why NFPA 660 mandates lot-specific testing.</p>
+<p>Worse yet, burning aluminum, titanium, or magnesium runs blazing hot. It rips oxygen straight out of water (<code>H2O</code>) and common dry chemicals. Spray water onto a metal dust fire, and you free explosive hydrogen gas. Even at room temperature, fine aluminum sitting submerged in unvented water slowly reacts (<code>2Al + 6H2O -&gt; 2Al(OH)3 + 3H2</code>) to build explosive hydrogen gas.</p>
+<h3 id="the-2013-powderpart-inc-metal-dust-explosion">The 2013 Powderpart Inc. Metal Dust Explosion</h3>
+<p>Metal dust blasts aren’t theory. On November 5, 2013, at Powderpart Inc. in Woburn, Massachusetts, a worker handling fine titanium and aluminum dust suffered third-degree burns in a dust fire and blast.</p>
+<p>OSHA inspected the site and issued 1 willful citation and 9 serious citations with a \$64,400 penalty. Inspectors traced the blast to three reckless shortcuts. First, the shop had no Class D metal fire extinguishers—water and ABC units react violently with burning titanium and aluminum. Second, unapproved electrical gear ran inside dust zones beside live ignition risks. Third, workers handled fine dust with no hazard training and no flame-resistant, static-safe gear.</p>
+<p>That real blast draws a bright line across process selection. Specifying metal LPBF or metal BJT means funding strict dust controls. That holds whether you run a printer in-house or audit a shop like Redwood Precision Works.</p>
+<h3 id="moving-past-outdated-nfpa-484-audits-to-nfpa-660-chapter-22">Moving Past Outdated NFPA 484 Audits to NFPA 660 Chapter 22</h3>
+<p>Older additive books cite standalone NFPA 484 (<em>Standard for Combustible Metals</em>) on every safety page. Auditing solely against standalone NFPA 484 is now an outdated practice. Hand a fire marshal or OSHA inspector an expired NFPA 484 binder in 2026, and your shop audit fails on day one.</p>
+<p>The National Fire Protection Association retired standalone NFPA 484 and folded its metal-dust rules into NFPA 660 (2025 Edition). NFPA 660 pairs core dust rules in Chapters 1–10 with Combustible Metals rules in Chapter 22. Legacy NFPA 484 links now serve only for checking older shop SOPs.<sup class="fn-ref" id="fnref-ch02-choosing-the-right-process-family-wi-6"><a href="#fn-ch02-choosing-the-right-process-family-wi-6" role="doc-noteref">6</a></sup></p>
+<p>The backbone of NFPA 660 is a formal <strong>Dust Hazard Analysis (DHA)</strong>. A DHA is a written audit mapping where dust can spill, float, or spark. It pairs that map with lab explosibility tests (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_{st}"><mrow><msub><mi>K</mi><mrow><mi>s</mi><mi>t</mi></mrow></msub></mrow></math> blast-rate and lot-specific MIE data). Under NFPA 660, shops can’t file a DHA and walk away. They must revalidate it at least every 5 years and whenever they add a new alloy or sieve station.</p>
+<div class="callout callout-warning"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Watch Out</div><div class="callout-body"><p>Combustible Metal Powder Hazard: Reactive metal dusts (AlSi10Mg, Ti-6Al-4V, Mg) sit well below NFPA 660’s 500 µm screening limit, and fine Ti or ultrafine Al can ignite below 5–10 mJ. Never spray water or ABC extinguishers on burning aluminum or titanium. Never clean spills with an unrated shop vac, never blow dust with compressed air, and never seal wet aluminum sludge in an unvented bin.</p></div></div>
+
+<p>By gating explicit <code>(process, alloy)</code> pairs across ISO/ASTM 52900’s families, you lock near-eutectic <strong>AlSi10Mg LPBF</strong> (91.0/100 <code>PASS</code>) for Kestrel-1. That choice avoids 6061-T6 hot-cracking, 316L’s 931 g mass overrun, BJT’s 2.5% sinter distortion, DED’s 8.0 mm bores, and SHL’s Z-axis peel risk.</p>
+<p>Even in AlSi10Mg LPBF, Chapter 1’s drop-in CNC print still lost badly (\$2,648.56 vs. \$972.88). Flat ledges and bulky walls inflated supports, drove finishing to 46.3% of cost, and pushed curl scrap to 19.5%. Before you redesign a single wall, though, your shop must clear the powder-safety rules below.</p>
+<h3 id="kestrel-1s-pre-build-nfpa-660-chapter-22-safety-checklist">Kestrel-1’s Pre-Build NFPA 660 Chapter 22 Safety Checklist</h3>
+<p>Before Rajesh loads AlSi10Mg dust for Kestrel-1 at Redwood Precision Works, every print bay and cleanup bench clears six checks comparing bad shortcuts against NFPA 660 Chapter 22:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Safety Domain</th>
+<th scope="col" style="text-align: left;">Wrong-Way Shortcut (Failure Risk)</th>
+<th scope="col" style="text-align: left;">Mandatory NFPA 660 Ch. 22 Control</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Hazard Audit &amp; Testing</td>
+<td style="text-align: left;">Citing retired standalone NFPA 484 once with no new alloy tests</td>
+<td style="text-align: left;">Keep an active Dust Hazard Analysis (DHA) with lot-specific MIE and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_{st}"><mrow><msub><mi>K</mi><mrow><mi>s</mi><mi>t</mi></mrow></msub></mrow></math> data; revalidate every 5 years</td>
+</tr>
+<tr>
+<td style="text-align: left;">Chamber Atmosphere</td>
+<td style="text-align: left;">Treating nitrogen as inert for titanium/magnesium, or skipping O2 checks</td>
+<td style="text-align: left;">Use high-purity argon for Ti-6Al-4V and Mg (N2 forms brittle TiN and feeds Ti/Mg fires); argon or N2 allowed for AlSi10Mg and steels per OEM qualification, with O2 interlocks and e-stops</td>
+</tr>
+<tr>
+<td style="text-align: left;">Static &amp; Electrical Gear</td>
+<td style="text-align: left;">Ungrounded sieves, plastic scoops, or standard outlets in dust zones</td>
+<td style="text-align: left;">Bond and ground all sieves, frames, and printers; use Class II, Division 1, Group E dust-ignitionproof electrical gear (NEC 500.5(C)(1) has no Division 2 for conductive metal dust; use ATEX/IECEx Zone 20/21 Group IIIC internationally) and conductive tools</td>
+</tr>
+<tr>
+<td style="text-align: left;">Housekeeping &amp; Cleanup</td>
+<td style="text-align: left;">Unrated shop vacs (motor-brush sparks), compressed air, or sealed wet Al bins</td>
+<td style="text-align: left;">Use mineral-oil immersion-separator vacs (managed for flash point/disposal) or certified Class II Div 1 Group E dust-ignitionproof metal-dust vacs; if water immersion is used for Al, enforce continuous H2 venting, pH control, and end-of-shift sludge removal</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fire Suppression</td>
+<td style="text-align: left;">Water hoses or standard ABC units mounted by the printer door</td>
+<td style="text-align: left;">Stage dedicated Class D metal fire extinguishers rated for aluminum and titanium fires</td>
+</tr>
+<tr>
+<td style="text-align: left;">Operator PPE (Personal Protective Equipment) &amp; Health</td>
+<td style="text-align: left;">Cotton hoodies, sneakers, and paper masks during depowdering</td>
+<td style="text-align: left;">Require flame-resistant, static-dissipative suits, grounded boots, goggles, nitrile gloves, and HEPA respirators</td>
+</tr>
+</tbody>
+</table></div>
+<p>Even if you outsource every metal print to a bureau, this checklist guards your program. A shop that skips grounding, alloy-matched gas interlocks, or compliant dust collection doesn’t just risk an OSHA shutdown or fire. Sloppy gas control and dirty sieves also taint your AlSi10Mg dust with oxides and moisture, ruining part density and fatigue life downstream.</p>
+<p>Test your own process, alloy, and safety judgment on three shop-floor drills below.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Match Processes, Audit Powder Safety, and Score a Pump Impeller</div><div class="callout-body"><ol>
+<li>Process-Family Matching Drill (Recall — Worked): Match these 7 part briefs to their best ISO/ASTM 52900 family and give one clear reason for each pick:
+   a. A clear optical test lens needing smooth sub-0.1 mm detail.
+   b. A flight-certified aircraft cabin air duct in ULTEM 9085.
+   c. A pressurized titanium hydraulic manifold with curved inner passages.
+   d. A 1.5-meter aerospace structural repair blank built onto an old forging.
+   e. A batch of 400 small sintered stainless steel gears.
+   f. A full-color, mixed rigid-and-rubbery surgical heart model.
+   g. A laminated metal forming die with built-in wire temperature sensors.</li>
+<li>NFPA 660 Lab Safety Audit (Apply — Worked): A startup plans an AlSi10Mg LPBF room with four flaws: (i) an unrated wet/dry shop vac for dust cleanup, (ii) a standard ABC extinguisher beside the printer door, (iii) an ungrounded sieve station, and (iv) an older SOP citing only standalone NFPA 484. List every NFPA 660 Chapter 22 violation and its required fix.</li>
+<li>Companion Screening Script (Apply — Worked): Open <code>companion/exercises/ch02/ch02_exercise_screening.py</code> and finish <code>evaluate_impeller()</code>. Filter the hard gates (<code>min_yield_mpa = 180.0</code>, <code>min_channel_res = 3.5</code>, <code>max_distort_pct = 2.0</code>) and score a shrouded pump impeller (60 units/yr) across PA12 PBF, 316L LPBF, 316L BJT, and 316L DED. Check your printout against <code>companion/solutions/ch02/ch02_solution_screening.py</code>.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Worked Answers (Exercises 2.1–2.2 &amp; Checkpoints for 2.3)</summary><div class="hint-body"><p>Exercise 2.1 polymer &amp; resin matches:
+- a. Optical lens → Vat Photopolymerization (VPP): UV light cures clear resin with crisp ±0.05–0.15 mm walls.
+- b. ULTEM 9085 air duct → Material Extrusion (MEX): hot industrial chambers build flight-ready ducts, as Airbus proves at &gt;25,000 non-structural parts/year.
+- f. Full-color surgical model → Material Jetting (MJT): UV jetting blends full color with rigid and rubbery zones in one build.</p>
+<p>Exercise 2.1 metal matches:
+- c. Titanium hydraulic manifold → Metal LPBF: holds dense walls and curved inner ducts with ~0.1–0.5% post-compensation distortion.
+- d. 1.5-meter repair blank → Directed Energy Deposition (DED): high kilogram-per-hour metal build directly onto large blanks or worn parts.
+- e. 400 sintered steel gears → Binder Jetting (BJT): support-free 3D bed packing fits medium runs of small stainless steel shapes.
+- g. Sensor-embedded laminated die → Sheet Lamination (SHL / UAM): cool ultrasonic foil bonding traps live wires inside solid metal.</p>
+<p>Exercise 2.2 safety fixes (equipment &amp; suppression):
+- (i) Unrated wet/dry shop vac breaks NFPA 660 because motor sparks can ignite airborne AlSi10Mg dust and trapped wet aluminum evolves explosive H2 gas. Swap in a mineral-oil immersion-separator vac (managed for flash point and disposal) or a certified Class II Div 1 Group E bonded metal-dust vac. If water-immersion collection is used, enforce continuous H2 venting, pH control, and end-of-shift sludge removal, and ban air blowdowns.
+- (ii) Standard ABC extinguishers fail on—and react violently with—burning aluminum. Stage dedicated Class D metal fire extinguishers instead.</p>
+<p>Exercise 2.2 safety fixes (grounding &amp; SOPs):
+- (iii) An ungrounded sieve builds static charge right inside dust clouds. Bond and ground every sieve, scoop, and frame, and enforce flame-resistant static-safe suits plus HEPA respirators.
+- (iv) Standalone NFPA 484 is retired. Update SOPs to NFPA 660 (2025 Edition, Chapters 1–10 and Chapter 22), run lot-specific MIE/<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="K_{st}"><mrow><msub><mi>K</mi><mrow><mi>s</mi><mi>t</mi></mrow></msub></mrow></math> testing, and maintain a Dust Hazard Analysis (DHA) revalidated every 5 years.</p>
+<p>Exercise 2.3 checkpoints: Your script should print <code>Metal LPBF (316L)</code> first at 87.8 PASS (<code>All gates met</code>). Next come <code>Metal BJT (316L)</code> at 75.2 FAIL (<code>ShroudedVanes, Distort(2.5%)</code>), <code>PBF Polymer (PA12)</code> at 73.0 FAIL (<code>Yield&lt;180MPa</code>), and <code>Metal DED (316L)</code> at 61.2 FAIL (<code>ShroudedVanes</code>).</p></div></details>
+
+<p>With AlSi10Mg LPBF and your shop’s NFPA 660 controls locked in, Kestrel-1 has a printable alloy and a safe build bay. In Chapter 3, you’ll solve the layer-physics puzzle of why this alloy holds strong along one axis yet cracks or curls ninety degrees away.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch02-choosing-the-right-process-family-wi-1" role="doc-footnote">In the 2026 Wohlers Report, services grew more than four times faster than hardware system sales. Asia-Pacific led regional growth ahead of the Americas and EMEA [@src-10]. <a class="fn-back" href="#fnref-ch02-choosing-the-right-process-family-wi-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-choosing-the-right-process-family-wi-2" role="doc-footnote">ISO/ASTM 52900 metal PBF also covers Electron Beam Powder Bed Fusion (PBF-EB or EBM). Its vacuum bed preheat is programmable by alloy (~600–1,000 °C for titanium and nickel superalloys, where a sintered cake holds parts with near-zero curl). Even at lower aluminum-compatible preheats below AlSi10Mg’s ~557 °C solidus (~596 °C liquidus), commercial aluminum EBM stays impractical because light oxide-coated grains suffer electrostatic scattering (“smoke” events), magnesium boils off in vacuum, and tough Al2O3 skins (~2,072 °C) cause balling and lack-of-fusion. <a class="fn-back" href="#fnref-ch02-choosing-the-right-process-family-wi-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-choosing-the-right-process-family-wi-3" role="doc-footnote">Kestrel-1’s 200 MPa yield and 60 GPa stiffness floors keep the clevis stiff under peak load. The seal flag screens out ultrasonic foil peel along Z at 210 bar. Equal-volume mass (<code>116.5 cm³ * density &lt;= 500 g</code>) catches steel on LPBF without assuming a thinner-wall redesign. Even stronger alloys like Ti-6Al-4V (516 g, 3.2% over cap) hit hard limits around fixed O-ring ports and minimum leak-tight printable walls. <a class="fn-back" href="#fnref-ch02-choosing-the-right-process-family-wi-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-choosing-the-right-process-family-wi-4" role="doc-footnote">Keep the two specialty paths straight. Scalmalloy is a pre-alloyed Al-Mg-Sc-Zr (5xxx-series) alloy where costly scandium drives primary <code>Al3(Sc,Zr)</code> grain refinement and strength. Zr-inoculated 6061/7075 powders instead add trace zirconium seeds to wrought-style chemistries. Both shine on racing, satellite, or defense brackets where every saved gram pays for custom qualification. <a class="fn-back" href="#fnref-ch02-choosing-the-right-process-family-wi-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-choosing-the-right-process-family-wi-5" role="doc-footnote">AlSi10Mg yield depends strongly on furnace temper and build direction. Standard 270–300 °C stress relief softens AlSi10Mg toward ~200–220 MPa along Z (right near our 200 MPa floor), while direct-aged / ~200–250 °C stress relief or T6 holds ~240–260 MPa. Drawings must lock the exact thermal cycle and use statistical B- or S-basis allowables, not nominal averages. Also watch for argon blistering: ambient-pressure &gt;500 °C high-heat soaking (or unpressurized reheating after HIP) can expand trapped argon inside pores unless shops use lower-temperature stress relief, direct aging, or integrated high-pressure cycles. <a class="fn-back" href="#fnref-ch02-choosing-the-right-process-family-wi-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch02-choosing-the-right-process-family-wi-6" role="doc-footnote">Production metal AM plants pair NFPA 660 Chapter 22 safety rules with site quality tracking under ISO/ASTM 52920. Spaceflight builds add NASA-STD-6030 (revalidated April 2026), which splits flight qualification into Foundational Process Controls (FPCs) and Part Production Controls (PPCs). <a class="fn-back" href="#fnref-ch02-choosing-the-right-process-family-wi-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch01.html">&larr; Should You Print This Part at All? The Redesign-or-Lose Economics</a><a href="ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

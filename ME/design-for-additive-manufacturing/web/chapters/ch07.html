@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing — Design for Additive Manufacturing</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Design for Additive Manufacturing</a></div>
+<div class="book-subtitle">Thinking in Layers, from Prototype to Production Part</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Deciding When to Print and How Layers Behave</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Should You Print This Part at All? The Redesign-or-Lose Economics</a></li>
+<li><a href="../chapters/ch02.html">Choosing the Right Process Family Without Guesswork</a></li>
+<li><a href="../chapters/ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a></li>
+<li><a href="../chapters/ch05.html">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</a></li>
+<li><a href="../chapters/ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html" class="active">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a></li>
+<li><a href="../chapters/ch08.html">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a></li>
+<li><a href="../chapters/ch09.html">Production Economics, Digital Inventory, and Honest Sustainability</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~39 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/design-for-additive-manufacturing-thinking-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch07"><div class="part-divider-card"><div class="part-divider-kicker">Part 3</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><p style="margin:0;color:var(--muted);">Part III brings Kestrel-1 into real factory production using a problem-first approach: sequencing post-processing and hybrid CNC machining, solving AM fatigue and XCT qualification limits under 2025-2026 standards, and defending the full break-even cost, lifecycle energy, and digital-inventory business case.</p></div>
+<div class="chapter-kicker">Part 3 · Chapter 7<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="the-printer-is-only-the-middle-third-post-processing-and-hybrid-manufacturing">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</h1>
+<div class="chapter-meta">Estimated reading time: ~39 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Order the metal and polymer AM finishing chain—depowdering, on-plate thermal stress relief, cutoff, support removal, HIP, and surface finishing—and see what breaks when you swap steps.</li>
+<li>Judge when Hot Isostatic Pressing (HIP) restores fatigue life versus when it fails to heal rough skins or risks pore blistering in aluminum.</li>
+<li>Add hybrid features—datum pads, sacrificial clamping tabs, and machining stock—so an organic printed part clamps cleanly in a five-axis mill.</li>
+</ul></div></aside>
+
+<p>Four fresh Kestrel-1 manifolds sit welded to a <code>25 mm</code> aluminum build plate at Redwood Precision Works. Each part still faces \$454.53 in post-print and QC work. The lasers turned off two hours ago, and the <code>AlSi10Mg</code> build ran clean with zero blade strikes. Yet you still can’t thread a single oil fitting into any port.</p>
+<p>Every bore is <code>10–40+ µm</code> rough, slightly small, and packed with loose aluminum dust. Thin support fins weld each <code>45°</code> tilted body to the plate. Seven shop steps still wait ahead, eating <code>5.2 hours</code>—<code>50.7%</code> of Kestrel-1’s \$897.14 final bill.</p>
+<p>With Part I’s layer physics and Part II’s geometry locked, turning this plate into finished manifolds starts on the shop traveler.</p>
+<h2 id="sec-kestrel1-shop-traveler">7.1 The Freshly Printed Kestrel-1 Problem: Auditing the Post-Print Shop Traveler</h2>
+<p>Kestrel-1 just left the printer. Why does Redwood’s shop traveler (its step-by-step routing sheet) still list seven pricey steps before an oil fitting fits?</p>
+<p>A crew frames a timber house in a week, yet plumbing, wiring, and drywall take more trades and cash before move-in. On a metal LPBF floor, shutting off the laser only finishes that bare frame.</p>
+<p>Industry numbers prove how big that bill gets. Across all polymer and metal AM jobs, Wohlers Associates ties about <code>26–27%</code> of unit cost to post-print work <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Narrow the view to metal LPBF, and your <a class="glossary-term" href="glossary.html#term-post-processing-cost-burden" data-term="Post-Processing Cost Burden" data-def="The share of total finished-part cost spent after printing ends, including powder removal, heat treatment, build-plate separation, support removal, finish machining, and inspection.">Post-Processing Cost Burden</a> jumps fast. Analyses including NextGenAM show pre- and post-print steps routinely take <code>25–50%</code> of unit cost. Serial aerospace and auto lines climb to <code>60–70%</code>, while standard CNC spends just <code>5–15%</code> there <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a> <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.<sup class="fn-ref" id="fnref-ch07-the-printer-is-only-the-middle-third-1"><a href="#fn-ch07-the-printer-is-only-the-middle-third-1" role="doc-noteref">1</a></sup></p>
+<h3 id="outdated-habits-that-wreck-production-quotes">Outdated Habits That Wreck Production Quotes</h3>
+<p>That invoice exposes two outdated habits that still derail quoting reviews. First, calling AM “only for prototypes” doesn’t match today’s factory floor. Global AM sales hit \$24.2 billion in the 2026 Wohlers Report (<code>10.9%</code> YoY growth). Services took <code>48%</code> of that market and grew <code>15.5%</code> a year versus <code>3.6%</code> for hardware sales <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<p>Second, quoting metal AM on raw laser hours alone—ignoring post-print and QC costs—is an outdated habit that busts budgets. Repeating “complexity is free” hides real shop labor. Simple CNC metal parts break even around <code>1–5</code> units (<code>10–50</code> in plastics) once \$200–\$2,000+ of fixture NRE amortizes <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. AM stays ahead only when consolidation or internal paths keep machining out. Every overhang, blind pocket, or tight O-ring groove adds another work order downstream.</p>
+<h3 id="walking-kestrel-1-across-seven-shop-stations">Walking Kestrel-1 Across Seven Shop Stations</h3>
+<p>At Redwood Precision Works, Hannah Kowalski and Rajesh Subramanian won’t guess where money leaks. Back in Chapter 1, your five-gate screen used one blended rate and priced Kestrel-1 at \$895.60 (\$372.79 finishing, or <code>41.6%</code>, plus \$80.20 for QC). That worked for an early Go/No-Go call. Before you release 100 pilot parts a year, you need an itemized traveler.</p>
+<p>Walk Kestrel-1’s four-part plate across Redwood’s floor, and you pass seven work centers. Each station bills its own hourly rate plus a <code>1.5%</code> downstream scrap buffer so minor rework enters every line.</p>
+<p>First, a tech loads the welded plate into an inert glove box (\$55/hr). Vacuuming and shaking clear loose <code>AlSi10Mg</code> dust from oil paths and <code>9.0 mm</code> Gyroid pockets (<code>0.50 hr/part</code>). Next, the welded plate rides into a stress-relief furnace (\$92/hr) to relax locked thermal tension. That <code>1.00 hr/part</code> splits roughly four hours of oven time (ramp-up, two-hour soak, cooldown) across four parts.</p>
+<p>Once cool, wire EDM (\$95/hr) slices all four relaxed manifolds off the reusable <code>25 mm</code> aluminum plate (<code>0.60 hr/part</code>). A tech then strips the last <code>4.8 cm²</code> of exterior <a class="glossary-term" href="glossary.html#term-sacrificial-support-structure" data-term="Sacrificial Support Structure" data-def="Temporary scaffold geometry printed beneath shallow overhangs and flat faces to anchor parts against thermal curling, conduct laser heat into the build plate, and later get cut away.">Sacrificial Support Structure</a> and bead-blasts rough crust (\$60/hr, <code>0.60 hr/part</code>).</p>
+<p>Even now, you can’t seal hydraulic oil in Kestrel-1. No spin cutter can bend through curved internal channels. So a flow rig (\$75/hr, <code>0.70 hr/part</code>) pumps grit-loaded putty through rough-opened ports—abrasive flow machining, unpacked later—and runs ultrasonic flushing.</p>
+<p>Next, a five-axis mill (\$115/hr, <code>0.90 hr/part</code>) skims the four port faces, O-ring grooves, threads, and clevis bore clean. Last, QC (\$88/hr, <code>0.90 hr/part</code>) probes all five cut faces on a coordinate measuring machine (CMM). Techs then pressure-test for leaks and pull lot samples for X-ray Computed Tomography (XCT).</p>
+<h3 id="auditing-three-shop-routes-in-python">Auditing Three Shop Routes in Python</h3>
+<p>Now run <code>ch07_postproc_router.py</code> to see how your CAD choices move that bill. The script pulls Chapter 1’s upstream print, powder, support, and NRE numbers for <code>AlSi10Mg</code> at 100 units/year, then prices three routes side by side.</p>
+<p><strong>Drop-In AM</strong> prints the old six-part Kestrel-6 shape without DfAM changes (<code>68.5 cm²</code> of supports, 10 tight faces, hand grinding, and 3-axis CNC). <strong>Organic (No Ears)</strong> prints Kestrel-1’s clean Chapter 4–6 body (<code>4.8 cm²</code> supports, five tight faces) without flat clamping tabs or datum pads. That forces custom soft jaws—contoured vise inserts cut to hug curved arms—and drives CNC time to <code>2.80 hr/part</code>.</p>
+<p><strong>Hybrid DfAM</strong> refactors that clean body with two compact sacrificial clamping ears and flat datum pads. Standard vise jaws grip the blank solid so one five-axis setup cuts all five tight faces in <code>0.90 hr</code>. A fast trim pass then removes the ears.</p>
+<p>Before you read the code, trace the math inside <code>evaluate_route</code>. Each station multiplies shop hours by its hourly rate and scales by <code>POST_YIELD_MULT = 1 / (1 - 0.015)</code> for <code>1.5%</code> scrap. Scaling all seven stations uniformly conservatively assumes that <code>1.5%</code> downstream scrap isn’t caught until final QC rather than earlier mid-chain. Hands-on finishing stays separate from QC (<code>qc_inspect</code>), then both add to upstream print cost for both downstream shares.</p>
+<p><strong>Listing 7.1 — <code>ch07/ch07_postproc_router.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">evaluate_route</span><span class="p">(</span>
+    <span class="n">upstream_usd</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">hours_map</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compute step costs, total shop hours, and cost shares."""</span>
+    <span class="k">if</span> <span class="n">upstream_usd</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"upstream_usd must be non-negative"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">hr</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">for</span> <span class="n">hr</span> <span class="ow">in</span> <span class="n">hours_map</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"operation hours must be non-negative"</span><span class="p">)</span>
+    <span class="n">step_usd</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">op</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">hr</span> <span class="o">*</span> <span class="n">SHOP_RATES</span><span class="p">[</span><span class="n">op</span><span class="p">]</span> <span class="o">*</span> <span class="n">POST_YIELD_MULT</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">op</span><span class="p">,</span> <span class="n">hr</span> <span class="ow">in</span> <span class="n">hours_map</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>  <span class="err">①</span>
+    <span class="n">post_ops</span> <span class="o">=</span> <span class="p">[</span><span class="n">op</span> <span class="k">for</span> <span class="n">op</span> <span class="ow">in</span> <span class="n">hours_map</span> <span class="k">if</span> <span class="n">op</span> <span class="o">!=</span> <span class="s2">"qc_inspect"</span><span class="p">]</span>
+    <span class="n">post_hr</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">hours_map</span><span class="p">[</span><span class="n">op</span><span class="p">]</span> <span class="k">for</span> <span class="n">op</span> <span class="ow">in</span> <span class="n">post_ops</span><span class="p">),</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">total_hr</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">hours_map</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">post_usd</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">step_usd</span><span class="p">[</span><span class="n">op</span><span class="p">]</span> <span class="k">for</span> <span class="n">op</span> <span class="ow">in</span> <span class="n">post_ops</span><span class="p">),</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">qc_usd</span> <span class="o">=</span> <span class="n">step_usd</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"qc_inspect"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">downstream_usd</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">post_usd</span> <span class="o">+</span> <span class="n">qc_usd</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">total_usd</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">upstream_usd</span> <span class="o">+</span> <span class="n">downstream_usd</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">total_usd</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"total_usd must be positive"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"upstream_usd"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">upstream_usd</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+        <span class="o">**</span><span class="n">step_usd</span><span class="p">,</span>
+        <span class="s2">"post_hr"</span><span class="p">:</span> <span class="n">post_hr</span><span class="p">,</span>
+        <span class="s2">"total_hr"</span><span class="p">:</span> <span class="n">total_hr</span><span class="p">,</span>
+        <span class="s2">"post_usd"</span><span class="p">:</span> <span class="n">post_usd</span><span class="p">,</span>
+        <span class="s2">"downstream_usd"</span><span class="p">:</span> <span class="n">downstream_usd</span><span class="p">,</span>
+        <span class="s2">"total_usd"</span><span class="p">:</span> <span class="n">total_usd</span><span class="p">,</span>
+        <span class="s2">"post_share_pct"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="mf">100.0</span> <span class="o">*</span> <span class="n">post_usd</span> <span class="o">/</span> <span class="n">total_usd</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"downstream_share_pct"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span>
+            <span class="mf">100.0</span> <span class="o">*</span> <span class="n">downstream_usd</span> <span class="o">/</span> <span class="n">total_usd</span><span class="p">,</span> <span class="mi">1</span>
+</code></pre></div>
+
+<ul>
+<li><code>&lt;1&gt;</code> Scale each station’s hours by its hourly rate and the <code>1.5%</code> scrap factor so rework shows up in every line.</li>
+<li><code>&lt;2&gt;</code> Keep hands-on finishing (steps 1–6) apart from QC (<code>qc_inspect</code>), then sum them into total downstream cost.</li>
+<li><code>&lt;3&gt;</code> Add Chapter 1’s upstream print, powder, support, and NRE cost, then compute both downstream shares.</li>
+</ul>
+<p>Run <code>ch07_postproc_router.py</code> to print every hour and dollar on Redwood’s sheet and plot Kestrel-1 against metal LPBF benchmarks.</p>
+<div class="codehilite"><pre><span></span><code>=== Kestrel-1 Post-Print Shop Traveler Audit ===
+Route                Hrs    Upstr   PostPr      QC    Total  Post%
+-----------------------------------------------------------------
+Drop-In AM          15.7  1287.14  1221.53  134.01  2642.68  51.3%
+Organic (No Ears)    7.1   442.61   595.94   80.41  1118.96  60.4%
+Hybrid DfAM          5.2   442.61   374.12   80.41   897.14  50.7%
+
+--- Hybrid DfAM Step Breakdown (Kestrel-1) ---
+  depowder      : 0.50 hr | $ 27.92 ( 3.1% of unit cost)
+  stress_relief : 1.00 hr | $ 93.40 (10.4% of unit cost)
+  wire_edm      : 0.60 hr | $ 57.87 ( 6.5% of unit cost)
+  support_trim  : 0.60 hr | $ 36.55 ( 4.1% of unit cost)
+  afm_polish    : 0.70 hr | $ 53.30 ( 5.9% of unit cost)
+  cnc_finish    : 0.90 hr | $105.08 (11.7% of unit cost)
+  qc_inspect    : 0.90 hr | $ 80.41 ( 9.0% of unit cost)
+
+Clamping-ear delta vs Organic: -1.90 hr (-$221.82/part)
+Saved figure: ch07_postproc_breakdown.svg
+</code></pre></div>
+
+<figure class="image-figure"><img src="../assets/images/companion-ch07-ch07_postproc_breakdown.svg" alt="Two-panel chart generated by ch07_postproc_router.py comparing stacked unit costs for Drop-In AM ($2,643), Organic without clamping ears ($1,119), and Hybrid DfAM ($897) on the left, and plotting Kestrel-1 Hybrid DfAM&#x27;s four benchmarked post-print shares totaling 47.6 percent (excluding 3.1 percent depowdering) against industrial metal LPBF ranges on the right." /><figcaption>Figure 7.2: Kestrel-1 unit cost across three shop routes (left) and four benchmarked post-print cost shares totaling 47.6%—plus 3.1% depowdering—inside metal LPBF ranges (right).</figcaption></figure>
+
+<h3 id="reading-the-bill-where-upfront-dfam-cuts-shop-hours">Reading the Bill: Where Upfront DfAM Cuts Shop Hours</h3>
+<p>Check two numbers first. Your itemized Hybrid DfAM traveler totals \$897.14 (\$374.12 finishing plus \$80.41 QC), within \$1.54 (<code>0.17%</code>) of Chapter 1’s \$895.60 blended screen. That proves your early business case holds up on a real factory floor.</p>
+<p>Next, check the right-hand chart panel. Every Kestrel-1 bucket lands inside published metal LPBF bands <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Stress relief takes <code>10.4%</code> (<code>10–15%</code> band), wire EDM plus support trim take <code>10.5%</code> (<code>10–20%</code>), CNC plus flow polish take <code>17.7%</code> (<code>0–30%</code>), and QC takes <code>9.0%</code> (<code>5–15%</code>). Those four plotted bands sum to <code>47.6%</code>, and depowdering (<code>3.1%</code>) lifts total downstream cost to <code>50.7%</code>.</p>
+<p>Even after four chapters of smart DfAM, the printer isn’t Redwood’s biggest check. Downstream work and QC still eat \$454.53 (<code>50.7%</code>) of every shippable manifold. Compare all three routes below to see which CAD choices turn a losing print into a shop-floor win.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Routing Option</th>
+<th scope="col" style="text-align: left;">Upstream Print &amp; NRE</th>
+<th scope="col" style="text-align: left;">Wire EDM &amp; Support Trim</th>
+<th scope="col" style="text-align: left;">CNC Skim &amp; Flow Polish</th>
+<th scope="col" style="text-align: left;" class="num">Total Post + QC Hours</th>
+<th scope="col" style="text-align: left;">Unit Cost (Downstream Share)</th>
+<th scope="col" style="text-align: left;">Primary Shop-Floor Cost Trap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Drop-In AM (Unredesigned)</td>
+<td style="text-align: left;">\$1,287.14</td>
+<td style="text-align: left;">6.00 hr (\$415.23)</td>
+<td style="text-align: left;">5.40 hr (\$589.85)</td>
+<td style="text-align: left;" class="num">15.7 hr</td>
+<td style="text-align: left;">\$2,642.68 (51.3%)</td>
+<td style="text-align: left;">Heavy <code>68.5 cm²</code> overhangs and 10 tight faces blow up grinding and 3-axis CNC hours.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Organic Kestrel-1 (No Clamping Ears)</td>
+<td style="text-align: left;">\$442.61</td>
+<td style="text-align: left;">1.20 hr (\$94.42)</td>
+<td style="text-align: left;">3.50 hr (\$380.20)</td>
+<td style="text-align: left;" class="num">7.1 hr</td>
+<td style="text-align: left;">\$1,118.96 (60.4%)</td>
+<td style="text-align: left;">Curved arms won’t sit in a standard vise, forcing soft jaws and <code>2.80 hr</code> of CNC setups.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hybrid DfAM Kestrel-1 (With Clamping Ears)</td>
+<td style="text-align: left;">\$442.61</td>
+<td style="text-align: left;">1.20 hr (\$94.42)</td>
+<td style="text-align: left;">1.60 hr (\$158.38)</td>
+<td style="text-align: left;" class="num">5.2 hr</td>
+<td style="text-align: left;">\$897.14 (50.7%)</td>
+<td style="text-align: left;">Two vise tabs and Chapter 4 slopes cut <code>1.90 hr</code> and \$221.82 off the Organic route.</td>
+</tr>
+</tbody>
+</table></div>
+<p>That middle row blindsides teams on their first organic metal build. Chapter 3’s <code>45°</code> tilt and Chapter 4’s teardrop channels already cut wire EDM and grinding from <code>6.00 hr</code> to <code>1.20 hr</code> (\$320.81 saved per part). Yet sending an organic Chapter 5 shape to the mill without flat clamping ears drives downstream cost to <code>60.4%</code> (\$1,118.96). That puts Kestrel-1 \$146.08 <em>above</em> Chapter 1’s \$972.88 six-part CNC assembly, killing your business case.</p>
+<p>Two compact clamping ears (<code>5–10 cm³</code> total) inside Kestrel-1’s Z-height cost roughly \$10–\$20 in powder and laser time.<sup class="fn-ref" id="fnref-ch07-the-printer-is-only-the-middle-third-2"><a href="#fn-ch07-the-printer-is-only-the-middle-third-2" role="doc-noteref">2</a></sup> Standard vise clamping then drops five-axis CNC time from <code>2.80 hr</code> to <code>0.90 hr</code>. You save <code>1.90 hr</code> and \$221.82 gross per part (still over \$200 net). Two plain vise blocks flip a \$146.08 loser into an \$897.14 winner, beating six-part CNC by \$75.74 a unit.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Quoting Metal AM on Printer Hours Alone</div><div class="callout-body"><p>Don’t sign off on a metal AM quote from raw build-plate hours alone. On Redwood’s traveler, Kestrel-1’s powder, laser time, supports, and NRE total just \$442.61. That’s under half its \$897.14 final bill, and under a fifth of the \$2,642.68 Drop-In failure. Price all seven downstream steps before picking AM over CNC or casting <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a>.</p></div></aside>
+
+<p>The router script just put a steep price tag on every post-print step. What breaks if a hurried shop cuts Kestrel-1 off its aluminum plate before furnace stress relief?</p>
+<h2 id="sec-why-order-matters">7.2 Why Order Matters: Stress Relief, Build-Plate Cutoff, and Polymer Finishing Chains</h2>
+<p>Why does slicing a metal part off its build plate before furnace stress relief bend tight bores out of round mid-cut?</p>
+<p>Say a rushed shop planner tries to win back one day on Kestrel-1’s schedule. All four <code>AlSi10Mg</code> manifolds look crisp on the thick aluminum plate. So the planner skips the oven queue and bolts the plate straight into the wire EDM tank. Halfway through the first manifold’s base supports, the brass wire snaps with a sharp pop and halts the cut.</p>
+<p>When the tech lifts the plate out, the cut half of Kestrel-1 has curled upward by more than a millimeter. The wire didn’t hit a hidden void or bad metal. The part itself sprang upward and pinched the moving wire shut like spring-loaded pliers.</p>
+<h3 id="tracing-springback-warp-back-to-chapter-3">Tracing Springback Warp Back to Chapter 3</h3>
+<p>That ruined plate comes straight from Chapter 3’s <a class="glossary-term" href="glossary.html#term-residual-stress" data-term="Residual Stress" data-def="Internal tension and compression locked inside a printed part when newly melted layers cool and shrink against colder solid material underneath, driving warping and cracking.">Residual Stress</a> physics. Each time the laser melts a <code>50 µm</code> layer of <code>AlSi10Mg</code> and moves on, hot liquid cools and tries to shrink. Cooler solid metal below fights that pull. Heavy tensile tension locks into upper layers while lower metal stays compressed.</p>
+<p>Think of stretched rubber bands glued flat along a stiff steel ruler. While the glue holds, the ruler sits dead flat. On an LPBF bed, the <code>25 mm</code> alloy-matched aluminum plate (<code>Al 6061</code> or <code>Al 5083</code>) and welded support fins act as that rigid ruler.</p>
+<p>LPBF always matches plate alloy to powder—aluminum for <code>AlSi10Mg</code>, titanium for <code>Ti-6Al-4V</code>, steel for stainless and nickel alloys. Melting aluminum onto a steel plate forms brittle iron-aluminum compounds and a <code>~2x</code> expansion mismatch. Those mismatched welds crack during printing or during the <code>280–300 °C</code> oven soak.</p>
+<p>Slice those welds before relaxing the metal, and the rigid anchor vanishes mid-cut. Stretched upper layers snap inward right away, curling corners upward. Kestrel-1’s clevis bore twists out of line with its four oil port faces. Even if the wire survives, a bent part won’t clean up inside its <code>1.0 mm</code> finish stock. Your \$442.61 printed blank drops straight into the scrap bin.</p>
+<h3 id="why-depowdering-and-on-plate-stress-relief-come-first">Why Depowdering and On-Plate Stress Relief Come First</h3>
+<p>To unlock that spring force without bending your part, metal LPBF uses <strong><a class="glossary-term" href="glossary.html#term-thermal-stress-relief" data-term="Thermal Stress Relief" data-def="A controlled furnace heating and cooling cycle performed while a metal part is still anchored to the build plate to relax locked-in residual stress before cutoff.">Thermal Stress Relief</a></strong>. You bake the printed build inside an oven <em>while it stays welded to its rigid build plate</em> so locked stress relaxes in place. Holding an alloy-tuned temperature lets strained atoms creep and shed tension. Controlled cooling then prevents fresh thermal gradients from locking back in.</p>
+<p>Because the heavy aluminum plate pins Kestrel-1 flat while heat softens the metal, tension fades without twisting your bores. For <code>AlSi10Mg</code>, Redwood runs ASTM F3318 Condition SR1 (<code>~285 °C ± 14 °C</code>, <code>2 hr</code>) inside a forced-convection four-hour slot (\$93.40 per part across four manifolds). Reactive <code>Ti-6Al-4V</code> and high-temp <code>IN718</code> strictly need vacuum or pure argon ovens so hot air won’t form a brittle crust.<sup class="fn-ref" id="fnref-ch07-the-printer-is-only-the-middle-third-3"><a href="#fn-ch07-the-printer-is-only-the-middle-third-3" role="doc-noteref">3</a></sup></p>
+<p>One step still comes <em>before</em> you latch the oven door: full depowdering. Under Chapter 4’s NFPA 660 (Chapter 22) dust rules, Redwood’s tech clears loose <code>AlSi10Mg</code> dust inside an inert cabinet. Vacuuming and shaking drain both oil paths and <code>9.0 mm</code> Gyroid pockets. Skip that step, and oven heat bakes trapped dust into a hard cake that plugs curved oil lines.</p>
+<p><a class="xref" href="#fig-postproc-sequence" title="Mandatory metal LPBF post-processing order showing why inert depowdering and on-plate thermal stress relief must precede plate cutoff, followed by an alloy-based HIP gate before finishing and QC.">Figure 7.2</a> maps this strict metal LPBF order from powder bed to QC, including the alloy-driven HIP gate you’ll evaluate next.</p>
+<figure class="diagram-figure" id="fig-postproc-sequence"><img src="../assets/diagrams/fig-ch07-the-printer-is-only-the-middle-third-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch07-the-printer-is-only-the-middle-third-01.svg" data-dark-src="../assets/diagrams/fig-ch07-the-printer-is-only-the-middle-third-01-dark.svg" alt="Flowchart of metal LPBF post-processing stages: depowder in an inert cabinet while welded to the plate, run on-plate thermal stress relief, perform wire EDM cutoff and support trim, evaluate a fatigue-critical pore decision gate branching to HIP plus heat treatment for Ti-6Al-4V or IN718 or direct heat treatment for AlSi10Mg, and converge on internal channel polishing, five-axis CNC finishing, and QC." /><figcaption>Figure 7.1: Mandatory metal LPBF post-processing order showing why inert depowdering and on-plate thermal stress relief must precede plate cutoff, followed by an alloy-based HIP gate before finishing and QC.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart of metal LPBF post-processing stages: depowder in an inert cabinet while welded to the plate, run on-plate thermal stress relief, perform wire EDM cutoff and support trim, evaluate a fatigue-critical pore decision gate branching to HIP plus heat treatment for Ti-6Al-4V or IN718 or direct heat treatment for AlSi10Mg, and converge on internal channel polishing, five-axis CNC finishing, and QC.</p></details></figure>
+
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Wrong Order: Cut Off Plate First</div><p>Slicing an as-built metal part off its plate before oven relief frees locked tension all at once. Corners spring up by <code>&gt; 1 mm</code>, pinching the EDM wire, bending bores, and blowing past Kestrel-1’s <code>1.0 mm</code> finish stock.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Right Order: Bake On Plate First</div><p>Depowdering first clears curved oil paths and Gyroid bays before heat can bake dust solid. Baking Kestrel-1 welded to its thick aluminum plate relaxes stress flat, so wire EDM frees parts safely inside <code>1.0 mm</code> stock.</p></div></div>
+
+<h3 id="build-plate-cutoff-and-support-removal-wire-edm-versus-bandsaw">Build-Plate Cutoff and Support Removal: Wire EDM Versus Bandsaw</h3>
+<p>Once the oven cools and tension drops, Kestrel-1 can finally leave its plate. Metal shops pick between two cutoff tools, and each fits a clear role.</p>
+<p>Wire EDM feeds a charged brass wire through deionized water, cutting with near-zero push force. Its narrow <code>~0.25–0.35 mm</code> kerf (cut width) wastes almost no riser metal and leaves the pricey plate flat for light re-grinding. Spark cutting does leave a thin (<code>~5–25 µm</code>) re-melted, brittle recast skin. That’s harmless on sacrificial risers trimmed off later, though unacceptable unmachined on a fatigue-critical face. On Redwood’s traveler, wire EDM bills \$95/hr and takes <code>0.60 hr</code> per part.</p>
+<p>A horizontal bandsaw slices aluminum supports off prototype plates in minutes. Yet saw teeth hammer heavy shake into thin ribs, chew a wide kerf that needs taller risers, and scar reusable plates fast. On tough <code>Ti-6Al-4V</code> and <code>IN718</code>—or tight hydraulic parts like Kestrel-1—wire EDM is your production workhorse.</p>
+<p>Next, techs strip the last Sacrificial Support Structure with cutters, chisels, burrs, and bead blasting. Here’s where your Chapter 4 design pays off twice. On the Drop-In route in <a class="xref" href="#sec-kestrel1-shop-traveler" title="The Freshly Printed Kestrel-1 Problem: Auditing the Post-Print Shop Traveler">Section 7.1</a>, <code>68.5 cm²</code> of steep overhangs trapped techs in <code>4.60 hr</code> of hand grinding (\$280.20 per part). Your <code>45°</code> tilt and self-supporting teardrops shrank supports to <code>4.8 cm²</code> and cut trim time to <code>0.60 hr</code> (\$36.55). That saves \$243.65 per manifold in grinding alone.</p>
+<p>Watch one severe hydraulic trap during support removal: never allow breakaway supports inside oil or air paths. Even if a tech pokes a chisel down a bore and snaps most of a fin loose, jagged stubs stay welded inside. Under pulsing oil pressure, one loose aluminum flake can shear off and jam a flight valve. That’s why Chapter 4 turned Kestrel-1’s oil lines into self-supporting teardrops with zero internal supports.</p>
+<h3 id="parallel-polymer-am-chains-why-finishing-bills-diverge">Parallel Polymer AM Chains: Why Finishing Bills Diverge</h3>
+<p>Not every printed part arrives welded to a metal plate. Polymer AM skips oven stress relief and wire EDM completely. That explains why Wohlers Associates pegs the all-AM finishing share near <code>26–27%</code> <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>. Metal LPBF alone runs <code>25–50%</code> and climbs to <code>60–70%</code> on aerospace builds <a class="cite-ref" href="references.html#ref-03" role="doc-biblioref">[3]</a> <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>.</p>
+<p>Even so, polymer builds warp or fail fast if you scramble the order. In polymer Powder Bed Fusion (PBF)—like <code>PA12</code> or <code>PA11</code> nylon—let the warm powder cake cool slowly before breakout. Pulling hot nylon straight into cool shop air warps flat flanges just like metal springback.</p>
+<p>Once cool, brush and bead-blast off chalky dust. For sealed, colored nylon, run chemical vapor smoothing <em>before</em> pressurized hot-water deep dyeing (standard across DyeMansion Powerfuse S → DM60 and AMT PostPro lines). Sealing porous nylon first gives uniform, deeper molecular dye diffusion. Dyeing or wetting raw nylon first causes dye bleed and solvent-chamber contamination.</p>
+<p>In Vat Photopolymerization (VPP), step order protects fine ports and crisp edges. Fresh resin prints leave the bed coated in sticky liquid. Always solvent-wash and dry parts <em>before</em> UV and heat post-curing, or UV light hardens wet blobs inside tiny ports and threads.</p>
+<p>Support timing matters in VPP too. On brittle or filled resins, clip light support tips before curing to stop chipped edges. Keep supports attached through post-cure only for thin, warp-prone shapes.</p>
+<p>In Material Extrusion (MEX), finishing stays light but splits by plastic class. Shop <code>PETG-CF</code> jigs often use soluble wash supports and brass heat-set inserts. Flight <code>ULTEM 9085</code> air ducts instead use warm-chamber cooldown, breakaway supports, and qualified ultrasonic or potted inserts.</p>
+<p>Compare all four process families below before you write a shop routing sheet.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Process Family</th>
+<th scope="col" style="text-align: left;">Build-Plate Bond</th>
+<th scope="col" style="text-align: left;">First Thermal or Cure Step</th>
+<th scope="col" style="text-align: left;">Standard Downstream Chain</th>
+<th scope="col" style="text-align: left;">Post-Print Cost Share</th>
+<th scope="col" style="text-align: left;">Top Order-of-Operations Mistake</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Metal LPBF (<code>AlSi10Mg</code>, <code>Ti-6Al-4V</code>, <code>IN718</code>)</td>
+<td style="text-align: left;">Welded solid to alloy-matched plate</td>
+<td style="text-align: left;">On-plate Thermal Stress Relief <em>after</em> depowdering</td>
+<td style="text-align: left;">Depowder → stress relief → wire EDM → support trim → HIP/heat treat → AFM &amp; CNC → QC</td>
+<td style="text-align: left;"><code>25–50%+</code> (up to <code>60–70%</code> aerospace)</td>
+<td style="text-align: left;">Cutting off the plate before stress relief (springback warp) or baking dust inside oil lines.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Polymer PBF (<code>PA12</code>, <code>PA11</code> Nylon)</td>
+<td style="text-align: left;">Free-floating in loose powder cake</td>
+<td style="text-align: left;">Slow in-cake cooldown before breakout</td>
+<td style="text-align: left;">Cool cake → depowder &amp; bead blast → optional vapor smooth → optional deep dye → QC</td>
+<td style="text-align: left;">Low-to-moderate (anchors <code>~26–27%</code> all-AM blend)</td>
+<td style="text-align: left;">Breaking hot parts out early (warped flanges) or dyeing/wetting parts before vapor smoothing (dye bleed and chamber contamination).</td>
+</tr>
+<tr>
+<td style="text-align: left;">Polymer VPP (Resins)</td>
+<td style="text-align: left;">Light breakaway pins on platform</td>
+<td style="text-align: left;">Solvent wash <em>before</em> UV + heat post-cure</td>
+<td style="text-align: left;">Drain → solvent wash → clip light supports (brittle resins) → UV/heat post-cure → QC</td>
+<td style="text-align: left;">Low-to-moderate</td>
+<td style="text-align: left;">UV curing before solvent wash, hardening sticky resin inside small ports and threads.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Polymer MEX (<code>ULTEM 9085</code>, <code>PETG-CF</code>)</td>
+<td style="text-align: left;">Build sheet or breakaway raft</td>
+<td style="text-align: left;">Warm chamber cooldown (high-temp plastics)</td>
+<td style="text-align: left;">Bed release → soluble wash (<code>PETG</code>) or breakaway (<code>ULTEM</code>) → seam trim → inserts → QC</td>
+<td style="text-align: left;">Lowest of the four</td>
+<td style="text-align: left;">Skipping warm cooldown on high-temp ducts or tapping screws into bare plastic walls.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every row proves that print time alone never defines a shop traveler. Putting depowdering, on-plate Thermal Stress Relief, wire EDM, and light support trim in strict order keeps Kestrel-1 flat and clean. Now Hannah and Dr. Mei-Lin Zhou face the next thermal choice: paying for Hot Isostatic Pressing or routing straight to standard heat treatment.</p>
+<h2 id="sec-heat-treatment-and-hip">7.3 Heat Treatment and HIP: What Pressure Can Fix and What It Cannot</h2>
+<p>If Hot Isostatic Pressing squeezes internal pores shut, why can a HIP-treated bracket still fail early in cyclic fatigue?</p>
+<p>At Redwood Precision Works, Hannah asks Dr. Mei-Lin Zhou that exact question right after Kestrel-1 clears wire EDM. A vendor flyer in her inbox claims one high-pressure oven cycle pushes printed metal to <code>99.9%</code> density—making it “as strong as machined wrought bar.”</p>
+<p>Dr. Zhou slides two <code>Ti-6Al-4V</code> fatigue bars across the bench. Both printed on the same laser plate and rode through the same high-pressure run. One lasted ten million load cycles, matching wrought titanium bar stock. Its twin snapped early under the exact same cyclic load. The only difference sat on the outer skin: the survivor was machined smooth, while the broken bar kept its rough <code>10–40+ µm</code> as-built surface.</p>
+<p>Assuming wrought billet allowables apply straight to as-built printed metal is an outdated, unsafe habit. As-built metal PBF skins hold half-melted grains and stair steps with <code>Ra</code> roughness of <code>10–40+ µm</code>. Those tiny valleys act like starter notches, cutting high-cycle fatigue strength by <code>50%</code> to <code>70%</code> compared with wrought metal <a class="cite-ref" href="references.html#ref-17" role="doc-biblioref">[17]</a> <a class="cite-ref" href="references.html#ref-18" role="doc-biblioref">[18]</a>. High furnace pressure fixes only half of that threat.</p>
+<h3 id="how-hot-isostatic-pressing-closes-buried-poresand-ignores-open-ones">How Hot Isostatic Pressing Closes Buried Pores—and Ignores Open Ones</h3>
+<p><strong>Hot Isostatic Pressing (HIP)</strong> seals metal parts inside a pressure vessel filled with inert argon gas. The unit heats parts below melting and squeezes evenly from all sides at <code>100–200 MPa</code> (one to two thousand times air pressure). At that heat, solid metal softens enough to creep slowly under load.</p>
+<p>When solid walls wrap a buried void—like Chapter 3’s <a class="glossary-term" href="glossary.html#term-lack-of-fusion-porosity" data-term="Lack-of-Fusion Porosity" data-def="Irregular, flat internal voids formed when laser energy fails to fully melt and fuse adjacent scan tracks or consecutive layers, acting as sharp crack starters under load.">Lack-of-Fusion Porosity</a>—gas pressure crushes the walls shut. Metal atoms bond across the gap, lifting density toward <code>~99.9%</code> and wiping out buried crack starters <a class="cite-ref" href="references.html#ref-18" role="doc-biblioref">[18]</a>. That helps inspection too. X-ray Computed Tomography (XCT) needs flaws spanning <code>7</code> to <code>17</code> times the linear voxel (3D image pixel) size to hit <code>90%</code> Probability of Detection (PoD—the chance of reliably catching a flaw) <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. Crushing tiny buried pores clears defects that slip under an X-ray scan’s floor.</p>
+<p>So why can’t HIP close a flaw touching the outer skin? Deep underwater, a sealed soda can crushes flat, whereas a punctured can floods and balances pressure inside and out. Inside a HIP vessel, high-pressure argon floods any surface crack or valley, propping the gap open instead of smoothing it flat.</p>
+<p>Fatigue data confirms that limit cleanly. Even when HIP lifts buried metal to <code>~99.9%</code> density, you get little fatigue gain unless you machine or polish off the <code>10–40+ µm</code> skin afterward <a class="cite-ref" href="references.html#ref-17" role="doc-biblioref">[17]</a> <a class="cite-ref" href="references.html#ref-18" role="doc-biblioref">[18]</a>. Mandatory HIP also hits your budget and power bill hard. Thermal and HIP steps take <code>10–15%</code> of unit cost <a class="cite-ref" href="references.html#ref-04" role="doc-biblioref">[4]</a>, while wire EDM plus HIP can add <code>36%</code> to nearly <code>50%</code> to build energy <a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">[21]</a>. Only buy HIP when your alloy and load case truly earn it.</p>
+<h3 id="ti-6al-4v-versus-alsi10mg-why-kestrel-1-skips-hip">Ti-6Al-4V Versus AlSi10Mg: Why Kestrel-1 Skips HIP</h3>
+<p>Choosing a branch at the gate in <a class="xref" href="#fig-postproc-sequence" title="Mandatory metal LPBF post-processing order showing why inert depowdering and on-plate thermal stress relief must precede plate cutoff, followed by an alloy-based HIP gate before finishing and QC.">Figure 7.2</a> comes down to metallurgy, not habit. Put two common LPBF alloys side by side to see why copying a titanium spec onto aluminum backfires.</p>
+<p>On a rotating aerospace <code>Ti-6Al-4V</code> bracket—or an <code>IN718</code> turbine nozzle—HIP plus surface finishing is the gold standard. Fast laser cooling traps brittle needle-like grains and heavy stress in as-built <code>Ti-6Al-4V</code>. Off-plate HIP near <code>900–920 °C</code> and <code>~100 MPa</code> crushes buried pores and turns brittle needles into tougher grains. Static yield dips slightly as grains grow, yet once CNC or polishing strips the rough skin, fatigue life matches wrought titanium <a class="cite-ref" href="references.html#ref-17" role="doc-biblioref">[17]</a>.</p>
+<p>Watch one fixturing trap at those temperatures (<code>900–920 °C</code> for <code>Ti-6Al-4V</code>, <code>1120–1185 °C</code> for <code>IN718</code>). Unsupported thin walls or overhangs can sag during off-plate HIP. Shops cradle parts on inert high-purity ceramic setters (alumina, zirconia, or yttria-coated fixtures) or inert ceramic beads.</p>
+<p>Never set bare <code>Ti-6Al-4V</code> (or <code>IN718</code>) directly on graphite trays without ceramic barriers. Above <code>~600–700 °C</code>, carbon diffuses into titanium, forming brittle titanium carbide (<code>TiC</code>) and bonding the part to the tray. Don’t pack parts in metal feedstock powder either, since it sinters solid in HIP.</p>
+<h3 id="the-aluminum-trap-coarse-silicon-and-argon-blisters">The Aluminum Trap: Coarse Silicon and Argon Blisters</h3>
+<p>Copy that titanium routine onto Kestrel-1’s <code>AlSi10Mg</code> manifold, and Dr. Zhou flags two severe shop traps—even after lowering furnace heat well below <code>AlSi10Mg</code>’s <code>~557–596 °C</code> melting range. First comes silicon coarsening and quench warp. As-built <code>AlSi10Mg</code> gets much of its strength from a fine cellular silicon mesh frozen by fast laser cooling. Heating aluminum near <code>500–520 °C</code> in HIP breaks that fine mesh into coarse silicon islands, sharply cutting yield strength.</p>
+<p>Winning that static strength back forces a full T6 heat treat: solution heating, a cold water plunge, and aging. Dunking Kestrel-1’s hollow oil paths and <code>0.73 mm</code> Gyroid walls into cold water risks severe warp. That destroys the flat bores that on-plate stress relief just protected.</p>
+<p>Second comes trapped-argon pore <strong>blisters</strong>. LPBF builds under argon gas, and argon won’t dissolve into solid aluminum. When HIP crushes a buried argon pocket at <code>100 MPa</code>, trapped gas stays squeezed into a tight bubble beneath the skin. Reheat that manifold later in a normal-pressure T6 oven, and soft aluminum can’t hold the bubble back. The pore swells open and pops raised blisters across thin walls.<sup class="fn-ref" id="fnref-ch07-the-printer-is-only-the-middle-third-4"><a href="#fn-ch07-the-printer-is-only-the-middle-third-4" role="doc-noteref">4</a></sup></p>
+<h3 id="kestrel-1s-aluminum-verdict-and-the-alloy-thermal-matrix">Kestrel-1’s Aluminum Verdict and the Alloy Thermal Matrix</h3>
+<p>Dr. Zhou’s call on Kestrel-1 is crisp. Pulsing oil loads and clevis stresses stay safely inside stress-relieved, flow-polished <code>AlSi10Mg</code> fatigue allowables—which you’ll verify on fatigue-life curves in Chapter 8. Skipping HIP and running on-plate Thermal Stress Relief (<code>~285 °C</code>, <code>2 hr</code>) keeps the silicon mesh fine and blocks argon blisters. It also protects thin Gyroid walls from quench warp and holds Redwood’s oven bill at \$93.40 (<code>10.4%</code> of unit cost).</p>
+<p>Before you freeze a drawing note on any new metal build, match the oven route to the alloy instead of pasting titanium boilerplate onto every part.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">LPBF Alloy</th>
+<th scope="col" style="text-align: left;">Default On-Plate Step</th>
+<th scope="col" style="text-align: left;">When HIP Adds Real Value</th>
+<th scope="col" style="text-align: left;">Key Microstructure or Shop Edge Case</th>
+<th scope="col" style="text-align: left;">Mandatory Follow-On for Fatigue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>Ti-6Al-4V</code></td>
+<td style="text-align: left;">Vacuum stress relief (<code>~650–730 °C</code>)</td>
+<td style="text-align: left;">Rotating or high-cycle parts hiding pores below XCT limits</td>
+<td style="text-align: left;">Modest yield dip; oxygen leak forms brittle alpha case; cradle thin overhangs on inert ceramic setters (never bare graphite)</td>
+<td style="text-align: left;">CNC skimming or chemical/abrasive polish to strip <code>10–40+ µm</code> skin</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>IN718</code> Superalloy</td>
+<td style="text-align: left;">Stress relief; solution + two-step aging <em>after</em> cutoff (and post-HIP)</td>
+<td style="text-align: left;">Hot-section turbine hardware needing wrought creep and fatigue life</td>
+<td style="text-align: left;">Needs vacuum/inert gas and ceramic-isolated HIP setters at <code>1120–1185 °C</code>; post-HIP solution and aging restore strength</td>
+<td style="text-align: left;">Finish milling on seals plus automated internal-channel smoothing</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>AlSi10Mg</code> (Kestrel-1)</td>
+<td style="text-align: left;">Thermal Stress Relief (SR1 <code>~285 °C</code>, <code>2 hr</code>)</td>
+<td style="text-align: left;">Rarely default; only severe-fatigue aluminum using rapid-quench (URQ) HIP</td>
+<td style="text-align: left;">SR1 cuts yield <code>~20–35%</code> and ultimate tensile strength <code>~30–38%</code> (SR2 <code>~190 °C</code> keeps strength yet gives only partial stress relief); HIP coarsens silicon and T6 risks blisters/warp</td>
+<td style="text-align: left;">CNC skimming on ports/bores plus internal flow polish and leak test</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>316L</code> Stainless</td>
+<td style="text-align: left;">Stress relief (when warp risk is high)</td>
+<td style="text-align: left;">Pressure or cyclic parts needing near-zero internal porosity</td>
+<td style="text-align: left;">High-temp HIP (<code>~1050–1150 °C</code>) erases sub-grain cell walls, cutting yield <code>~20–35%</code> while raising ductility</td>
+<td style="text-align: left;">Finish machining or electropolishing on wetted sealing faces</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Auditing a Bad Aluminum HIP Note</div><div class="callout-body"><p>Say a new designer pastes this note onto Kestrel-1’s drawing: <em>“HIP all manifolds per titanium aerospace cycle, then T6 water quench; leave internal oil paths as-built because HIP removes fatigue risk.”</em> Spot the three technical flaws packed inside that note.</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><ol>
+<li>Wrong heat window: Standard <code>Ti-6Al-4V</code> HIP (<code>~900–920 °C</code>) exceeds <code>AlSi10Mg</code>’s <code>~557–596 °C</code> melting range, turning your manifolds into molten puddles.</li>
+<li>Blistering and quench warp: Even at aluminum HIP heat (<code>~500–520 °C</code>), adding an atmospheric T6 soak and cold water quench risks coarse silicon, trapped-argon pore blisters, and warped <code>0.73 mm</code> Gyroid walls.</li>
+<li>Unhealed rough skin: HIP can’t close surface-connected flaws or flatten <code>10–40+ µm</code> walls inside untouched oil paths, leaving the <code>50–70%</code> fatigue drop intact.</li>
+</ol></div></details>
+
+<p>Match each thermal step to the alloy’s actual physics instead of pasting titanium defaults across every print. Buy high-pressure densification where cyclic titanium or nickel loads need <code>~99.9%</code> density. Skip risky extra cycles where aluminum stress relief and clean skins win.</p>
+<p>Closing internal pores in a high-pressure furnace still leaves rough skin and curved organic faces. How does a five-axis machinist clamp and skim Kestrel-1 to hydraulic O-ring tolerance?</p>
+<h2 id="sec-designing-for-the-mill">7.4 Designing for the Mill: Hybrid Datums, 3MF CAM Handoff, and Internal Channel Finishing</h2>
+<p>How does a five-axis machinist clamp an organic printed manifold without crushing it, and how do you polish oil paths no cutter can reach?</p>
+<p>Recall the cost trap from <a class="xref" href="#sec-kestrel1-shop-traveler" title="The Freshly Printed Kestrel-1 Problem: Auditing the Post-Print Shop Traveler">Section 7.1</a>. Printing Kestrel-1’s curved Chapter 5 shape without flat vise pads left Redwood’s machinist nowhere solid to grip. Clamping onto sloped arms risked crushing <code>9.0 mm</code> Gyroid bays or shifting the part mid-cut. Beyond soft-jaw NRE, slow multi-setup probing ate <code>2.80 hr</code> and \$326.90 per part. Unit cost hit \$1,118.96—\$146.08 <em>above</em> Chapter 1’s six-part CNC baseline.</p>
+<p>The production answer is <strong><a class="glossary-term" href="glossary.html#term-hybrid-manufacturing" data-term="Hybrid Manufacturing" data-def="A combined production workflow that pairs additive manufacturing&#x27;s geometric freedom with subtractive CNC machining to achieve tight tolerances and smooth finishes on critical mating faces.">Hybrid Manufacturing</a></strong>. You print the complex near-net shape—curved oil paths, organic arms, and drained lattice bays—via AM. Then you use CNC milling to cut tight faces, threads, O-ring grooves, and bearing bores.<sup class="fn-ref" id="fnref-ch07-the-printer-is-only-the-middle-third-5"><a href="#fn-ch07-the-printer-is-only-the-middle-third-5" role="doc-noteref">5</a></sup> Hybrid AM-plus-CNC routes can cut lifecycle impact by <code>~49%</code> and raw steel use by up to <code>70%</code> versus billet milling <a class="cite-ref" href="references.html#ref-21" role="doc-biblioref">[21]</a>.</p>
+<h3 id="building-machinability-into-organic-geometry">Building Machinability Into Organic Geometry</h3>
+<p>Precision CNC mills run on <strong>GD&amp;T (geometric dimensioning and tolerancing)</strong>. That drawing grammar ties every bore, flatness limit, and thread back to three square reference planes called datums. On a rectangular billet from Chapter 1, finding those datums takes seconds. You press three flat sides against vise parallels and probe zero.</p>
+<p>An organic printed blank has zero flat edges unless you model them in before printing. To lock any 3D shape repeatably in space, machinists use the <strong>3-2-1 datum scheme</strong>. Three spaced flat pads on one face lock height and tilt (Datum A: <code>A1–A3</code>). Two side pads stop spin and lock one edge (Datum B: <code>B1–B2</code>). One end pad locks the last slide axis (Datum C: <code>C1</code>).</p>
+<p>Revisiting Chapter 5’s human-in-the-loop rule, Hannah upgrades the raw printed solid with three hybrid features. Together, they cut soft jaws and save <code>1.90 hr</code> (\$221.82 gross CNC cost) per part.</p>
+<p>First, she adds two compact sacrificial clamping ears on solid bosses outside oil paths and Gyroid bays. In Operation 1, standard vise jaws grip those ears while the five-axis mill cuts all four ports, O-ring glands, threads, and the clevis bore (<code>0.90 hr</code>). In Operation 2, the machinist re-clamps on Kestrel-1’s fresh functional datums—clear of O-ring grooves—and mills off the ears.</p>
+<p>Second, she adds six spaced GD&amp;T datum target pads (<code>A1–A3</code>, <code>B1–B2</code>, <code>C1</code>) under ASME Y14.5 clear of support scars. Those small flat bosses give the spindle probe wide, repeatable touch points so extra metal centers evenly across all five cut faces.</p>
+<h3 id="specifying-machining-stock-allowances">Specifying Machining Stock Allowances</h3>
+<p>Third, Hannah adds a <strong><a class="glossary-term" href="glossary.html#term-machining-stock-allowance" data-term="Machining Stock Allowance" data-def="Extra sacrificial material (typically 0.5 to 2.0 mm) intentionally added onto critical printed faces, bores, and datum pads so a CNC cutter can skim them down to final drawing tolerance.">Machining Stock Allowance</a></strong>—<code>0.5–2.0 mm</code> of extra metal modeled onto every precision CAD face before printing. That extra skin guarantees the cutter always bites clean solid metal. On Kestrel-1, you add <code>1.0 mm</code> of stock on all four hydraulic ports and the clevis bore.</p>
+<p>Why <code>1.0 mm</code> instead of <code>0.2 mm</code>? As-built LPBF faces carry <code>10–40+ µm</code> roughness, wire-EDM ripple, and slight stress-relief shift. Too little stock leaves a rough pit right across an O-ring gland, causing an instant leak. Too much stock (<code>3–4 mm</code>) wastes powder, slows printing, and forces extra roughing passes.</p>
+<p>Follow one parallel rule on holes too: never print fine metal threads. Print pilot bores <code>2.0 mm</code> undersized in diameter (<code>1.0 mm</code> radial stock), then bore, ream, or thread-mill them clean.</p>
+<h3 id="passing-datum-intent-through-step-ap242-and-3mf">Passing Datum Intent Through STEP AP242 and 3MF</h3>
+<p>Even smart clamping tabs fail if CAD intent gets lost between your desk and the CAM room. Shipping a legacy STL mesh—an outdated habit for production AM—strips away units, build tilt, alloy tags, and which faces carry <code>1.0 mm</code> of stock.</p>
+<p>Redwood splits the handoff across two complementary files <a class="cite-ref" href="references.html#ref-10" role="doc-biblioref">[10]</a>. A <strong>STEP AP242</strong> solid goes to CAM with finished surfaces and machine-readable GD&amp;T datums. An ISO/IEC 25422:2025 (3MF) archive goes to the LPBF printer, locking millimeter units, <code>AlSi10Mg</code>, and the <code>45°</code> tilt. For open multi-laser scan vectors, Redwood pairs 3MF with the 3MF Consortium’s Toolpath Extension v1.0.0. That companion spec is slated for future ISO/IEC 25422 integration and drives the laser, not the CNC spindle.</p>
+<p>Your CAM programmer imports the pre-machined 3MF or STEP blank as exact rough stock around the finished STEP AP242 model. Seeing that <code>1.0 mm</code> stock skin and all six datum pads lets CAM build safe toolpaths before powder hits the bed.</p>
+<h3 id="polishing-passages-no-cutter-can-reach">Polishing Passages No Cutter Can Reach</h3>
+<p>Five-axis milling takes Kestrel-1’s outer port faces and clevis bore from <code>10–40+ µm</code> down to <code>0.4–1.6 µm Ra</code>. What about Kestrel-1’s sweeping internal oil channels? No endmill can bend around a <code>90°</code> turn inside a sealed <code>8 mm</code> bore. Leaving hidden walls <code>10–40+ µm</code> rough spikes pressure drop and keeps the <code>50–70%</code> fatigue drop wide open <a class="cite-ref" href="references.html#ref-18" role="doc-biblioref">[18]</a>.</p>
+<p>To polish sealed channels, Redwood uses <strong>abrasive flow machining (AFM)</strong>. A hydraulic rig pumps thick, grit-loaded polymer putty back and forth through internal passages like liquid sandpaper. Under pressure, grit shears down rough metal peaks and pulls roughness toward <code>0.8–3.2 µm Ra</code>.</p>
+<p>Watch three shop-floor AFM rules before you release a manifold drawing. First, never pump grit putty through finished threads or O-ring mouths. Flowing grit rounds sealing edges, erodes thread crests, and traps stray grit in thread roots that can wreck hydraulic valves.</p>
+<p>On Kestrel-1, Redwood rough-opens ports (sealed with elastomeric pads or rough-facing) and runs AFM <em>before</em> Op 1 CNC cuts threads and glands. Intermediate turbulent ultrasonic flushing strips grit—including grains that embed in soft <code>AlSi10Mg</code>—away from CNC tooling. After Op 2 ear cutoff, deburring, final turbulent ultrasonic washing, and ISO 4406 hydraulic particle-count certification clear chips and coolant before leak testing.<sup class="fn-ref" id="fnref-ch07-the-printer-is-only-the-middle-third-6"><a href="#fn-ch07-the-printer-is-only-the-middle-third-6" role="doc-noteref">6</a></sup> Running AFM after CNC requires hardened shrouds plus final flushing.</p>
+<p>Second, watch uneven branches. When oil lines split into unequal widths or lengths, putty rushes down the widest, shortest bore and skips narrow branches. Shops plug main ports in turns so every branch polishes evenly. Third, keep oil walls sturdy (<code>&gt;= 2.0 mm</code> on Kestrel-1), since grit cuts fastest at narrow throats and tight elbows.</p>
+<h3 id="automated-surface-finishing-at-2026-serial-volumes">Automated Surface Finishing at 2026 Serial Volumes</h3>
+<p>At 100 units/year, AFM fits Kestrel-1’s budget (<code>0.70 hr</code>, \$53.30 per part). At serial scale—Airbus printing <code>&gt; 25,000</code> flight-ready polymer (<code>ULTEM 9085</code>) parts yearly, or GE Aerospace investing \$1 billion/year in the U.S. (<code>EUR 110 million</code> in Europe) across AM and engine factories <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>—manual rigs bottleneck faster printers.</p>
+<p>AMUG 2026 (Reno) and RAPID + TCT 2026 (Boston) underscored that shift <a class="cite-ref" href="references.html#ref-05" role="doc-biblioref">[5]</a>. Equispheres paired engineered non-explosible aluminum powder with high-power lasers and beam shaping to print up to <code>9x</code> faster (not a powder-only swap on legacy <code>400 W</code> printers). Siemens Energy also scaled <code>IN718</code> turbine production to tens of thousands of parts <a class="cite-ref" href="references.html#ref-05" role="doc-biblioref">[5]</a>.</p>
+<p>To keep finishing ahead of those fast lines, Siemens Energy’s <code>500,000 sq ft</code> Winston-Salem AM hub pairs warp tuning with two automated methods <a class="cite-ref" href="references.html#ref-05" role="doc-biblioref">[5]</a> <a class="cite-ref" href="references.html#ref-06" role="doc-biblioref">[6]</a>. For deep curved passages and fine lattices, fluid-based <strong>chemical polishing</strong> dissolves rough peaks with zero mechanical force. Watch one sizing catch: uniform dissolution strips <code>~50–150+ µm</code> per side (<code>100–300+ µm</code> total). Pre-compensate <code>0.73 mm</code> Gyroid struts in CAD before printing.</p>
+<p>For open exteriors and wide cavities, <strong>isotropic superfinishing (ISF)</strong>—chemically accelerated vibratory media—wipes away softened peaks for smooth, non-directional skins. Because ISF relies on solid vibratory stones, it can’t enter <code>8 mm</code> curved channels or fragile <code>0.73 mm</code> lattices without damaging thin struts. Factories pair chemical polishing for hidden cores with ISF for accessible outer faces.</p>
+<p>Match each finishing method below to your exact features instead of paying for one costly process everywhere.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Finishing Method</th>
+<th scope="col" style="text-align: left;">Internal-Channel Reach</th>
+<th scope="col" style="text-align: left;">Achievable Roughness (<code>Ra</code>)</th>
+<th scope="col" style="text-align: left;">Size Control &amp; Trade-Offs</th>
+<th scope="col" style="text-align: left;">Cost &amp; Production Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Five-Axis CNC Skimming</td>
+<td style="text-align: left;">None (line-of-sight faces &amp; straight bores only)</td>
+<td style="text-align: left;"><code>0.4–1.6 µm</code></td>
+<td style="text-align: left;">Tightest accuracy (<code>±0.01–0.05 mm</code>); needs <code>0.5–2.0 mm</code> stock, 6-pad GD&amp;T datums, and clamp ears</td>
+<td style="text-align: left;">Moderate-high (<code>11.7%</code> of Kestrel-1); mandatory for O-ring glands, threads, and bores</td>
+</tr>
+<tr>
+<td style="text-align: left;">Media / Bead Blasting</td>
+<td style="text-align: left;">Shallow (<code>&lt; 1–2</code> bore widths at open mouths)</td>
+<td style="text-align: left;"><code>6–15 µm</code></td>
+<td style="text-align: left;">Strips powder crust fast with tiny stock loss; won’t erase deep stair steps</td>
+<td style="text-align: left;">Low; default cleanup after support trim on metal LPBF and polymer PBF</td>
+</tr>
+<tr>
+<td style="text-align: left;">Mass Tumbling / Vibratory</td>
+<td style="text-align: left;">Minimal (wide open slots bigger than stones)</td>
+<td style="text-align: left;"><code>2–6 µm</code></td>
+<td style="text-align: left;">Cheap batch smoothing for outer skins; rounds edges and can wedge stones in ports</td>
+<td style="text-align: left;">Low (batch shared); great for non-critical outer looks and deburring</td>
+</tr>
+<tr>
+<td style="text-align: left;">Abrasive Flow Machining (AFM)</td>
+<td style="text-align: left;">High (curved sealed oil bores; plug branches in turns)</td>
+<td style="text-align: left;"><code>0.8–3.2 µm</code></td>
+<td style="text-align: left;">Smooths hidden walls and boosts fatigue; run before final threads (or with shrouds) + ultrasonic flush</td>
+<td style="text-align: left;">Moderate (<code>5.9%</code> of Kestrel-1); workhorse for low-to-medium volume manifolds</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fluid-Based Chemical Polishing (CP)</td>
+<td style="text-align: left;">Very high (deep <code>8 mm</code> curved paths &amp; <code>0.73 mm</code> lattices)</td>
+<td style="text-align: left;"><code>0.4–2.0 µm</code></td>
+<td style="text-align: left;">Zero mechanical push force, yet strips <code>~50–150+ µm</code>/side; pre-compensate thin struts in CAD and tune alloy baths</td>
+<td style="text-align: left;">Moderate-high setup, low unit cost at volume; leading 2026 automated internal process</td>
+</tr>
+<tr>
+<td style="text-align: left;">Isotropic Superfinishing (ISF)</td>
+<td style="text-align: left;">Low (open exteriors &amp; wide cavities; stones won’t enter narrow bores)</td>
+<td style="text-align: left;"><code>0.2–1.0 µm</code></td>
+<td style="text-align: left;">Chemically accelerated vibratory media removes directional marks; stones can harm fine lattices</td>
+<td style="text-align: left;">Moderate setup, low unit cost at volume; leading 2026 automated exterior process</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="kestrel-1s-completed-hybrid-routing-checklist">Kestrel-1’s Completed Hybrid Routing Checklist</h3>
+<p>With clamping ears, six datum pads, <code>1.0 mm</code> stock, STEP AP242 + 3MF handoff, and pre-thread AFM locked in, Hannah and Rajesh freeze Kestrel-1’s routing sheet. Final cost holds at \$897.14 (<code>5.2 hr</code> downstream), beating Chapter 1’s \$972.88 six-part CNC assembly by \$75.74:</p>
+<ul>
+<li>[ ] Step 1 — Inert Depowdering (<code>0.50 hr</code>, \$27.92): Drain all <code>AlSi10Mg</code> dust from oil paths and <code>9.0 mm</code> Gyroid pockets inside an inert cabinet under NFPA 660 (Chapter 22) rules <em>before</em> heating.</li>
+<li>[ ] Step 2 — On-Plate Thermal Stress Relief (<code>1.00 hr</code>, \$93.40): Bake all four manifolds still welded to the <code>25 mm</code> aluminum plate (ASTM F3318 SR1 <code>~285 °C</code>, <code>2 hr</code> soak + forced-air cool in a ~<code>4 hr</code> cycle) so tension relaxes flat.</li>
+<li>[ ] Step 3 — Wire EDM Cutoff (<code>0.60 hr</code>, \$57.87): Slice relaxed parts off the reusable plate through base risers with narrow kerf and zero push force.</li>
+<li>[ ] Step 4 — Support Trim &amp; Bead Blast (<code>0.60 hr</code>, \$36.55): Strip <code>4.8 cm²</code> of outer supports, blast crust clean, and confirm zero internal supports.</li>
+<li>[ ] Step 5 — Thermal Gate (<code>AlSi10Mg</code> Skip-HIP): Keep SR1 stress-relieved temper; skip <code>500–520 °C</code> HIP plus water-quench T6 to avoid coarse silicon, argon blisters, and Gyroid warp.</li>
+<li>[ ] Step 6 — Internal AFM &amp; Media Purge (<code>0.70 hr</code>, \$53.30): Seal rough-opened ports with elastomeric pads (or rough-facing), flow-polish curved channels (<code>&lt;= 3.2 µm Ra</code>, plugging uneven branches in turns), and run turbulent ultrasonic purging to strip grit <em>before</em> CNC.</li>
+<li>[ ] Step 7 — Five-Axis CNC, Final Clean &amp; QC (<code>0.90 hr</code> CNC \$105.08 + <code>0.90 hr</code> QC \$80.41): In Op 1, clamp both ears, probe six 3-2-1 datum pads (<code>A1–A3</code>, <code>B1–B2</code>, <code>C1</code>) via STEP AP242 + 3MF stock, and skim <code>1.0 mm</code> off ports, glands, threads, and the clevis bore. In Op 2, re-clamp on cut datums (clear of O-ring grooves) to trim off the ears. Deburr, run final turbulent ultrasonic washing, certify ISO 4406 fluid cleanliness, and finish with CMM, leak test, and lot-sampled XCT.</li>
+</ul>
+<p>Every dollar saved on Redwood’s floor came from designing upfront for the oven, wire tank, flow rig, and five-axis vise. Additive manufacturing pays off only when you redesign for the whole factory downstream.</p>
+<h3 id="hands-on-hybrid-routing-and-cost-practice">Hands-On Hybrid Routing and Cost Practice</h3>
+<p>Put your post-processing judgment to work on four transfer tasks covering datum fixturing, HIP metallurgy, Python routing costs, and Chapter 6 lattice drainage.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Hybrid Routing, HIP Judgment, and Cost Modeling</div><div class="callout-body"><ol>
+<li>Titanium Actuator Housing Checklist (Transfer — retrieves Chapters 4 &amp; 5): Take a topology-optimized <code>Ti-6Al-4V</code> actuator housing from Chapter 5 with three critical bore faces and curved oil paths. Draft its CAD-agnostic hybrid checklist specifying (a) six 3-2-1 GD&amp;T datum pads and clamping bosses, (b) <code>1.0 mm</code> stock on bores and faces, (c) exact order of depowdering, vacuum stress relief, cutoff, support trim, and HIP, and (d) internal and exterior finishing methods.</li>
+<li>HIP Go / No-Go Alloy Call (Transfer — retrieves Chapter 3): Decide whether to specify HIP for two LPBF parts—an <code>AlSi10Mg</code> hydraulic manifold and a <code>Ti-6Al-4V</code> rotating aerospace bracket. Justify each call with pore closure (<code>~99.9%</code> density), alloy and blistering risks, and mandatory surface finishing.</li>
+<li>Post-Processing Route Script (Transfer — retrieves Chapters 1 &amp; 4): Open <code>companion/exercises/ch07/ch07_exercise_datums.py</code> and finish both <code>TODO</code> functions (<code>compute_route_totals</code> and <code>postproc_cost_share_pct</code>). Compare two shop routes for a <code>Ti-6Al-4V</code> actuator housing (\$740.00 upstream print + powder + NRE)—hand support grinding plus 3-axis CNC versus self-supporting geometry plus five-axis hybrid datums—on total hours and post-processing share. Check your output against <code>companion/solutions/ch07/ch07_solution_datums.py</code>.</li>
+<li>Gyroid Drain &amp; Chemical Polish Check (Interleaved — retrieves Chapter 6): Why did Kestrel-1’s <code>9.0 mm</code> open-cell TPMS Gyroid pockets need paired drain ports before stress relief, and why would a closed-cell lattice fail both depowdering and chemical polishing?</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Worked Answers (Exercises 1–4)</summary><div class="hint-body"><ul>
+<li>Exercise 1 (<code>Ti-6Al-4V</code> Housing): Add two flat tabs on solid bosses outside Keep-Out Zones (Chapter 5) and six 3-2-1 datum pads (<code>A1–A3</code>, <code>B1–B2</code>, <code>C1</code>) clear of support scars. Add <code>1.0 mm</code> face stock and <code>2.0 mm</code> undersized pilot bores (<code>1.0 mm</code> radial stock); thread-mill fine threads on the CNC. Sequence: inert depowdering via paired <code>&gt;= 3–5 mm</code> ports (Chapter 4) → on-plate vacuum stress relief (<code>~650–730 °C</code>) on titanium plate → wire EDM → support trim → off-plate HIP (<code>~900–920 °C</code>, <code>~100 MPa</code> argon, on inert ceramic setters or ceramic beads—never bare graphite) → AFM or chemical polish (pre-compensating <code>50–150+ µm</code>/side wall loss) plus turbulent grit purge → Op 1 five-axis CNC → Op 2 tab trim on machined datums → deburr, turbulent ultrasonic wash, ISO 4406 / SAE AS4059 check → CMM, leak test, and XCT.</li>
+<li>Exercise 2 (HIP Call): For the <code>Ti-6Al-4V</code> rotating bracket, <em>specify HIP plus surface finishing</em>. Cyclic loads can’t risk buried Lack-of-Fusion Porosity (Chapter 3) below XCT limits. Off-plate HIP (<code>~900–920 °C</code>, <code>~100 MPa</code>) closes pores to <code>~99.9%</code> density, provided CNC or polishing removes the <code>10–40+ µm</code> skin causing a <code>50–70%</code> fatigue drop. For the <code>AlSi10Mg</code> manifold, <em>skip standard HIP</em> and run SR1 Thermal Stress Relief (<code>~285 °C</code>, <code>2 hr</code>) plus AFM and CNC skimming; aluminum HIP coarsens silicon, and T6 water quenching risks argon blisters and warp.</li>
+<li>Exercise 3 (Python Routes): <code>companion/solutions/ch07/ch07_solution_datums.py</code> prints <code>Manual + 3-Axis</code>: <code>13.0 hr</code>, \$1,224.87 post, \$1,964.87 total (<code>62.3%</code> share) versus <code>Hybrid + 5-Axis</code>: <code>6.5 hr</code>, \$638.58 post, \$1,378.58 total (<code>46.3%</code> share). Self-supporting slopes (Chapter 4) and hybrid tabs save <code>6.5 hr</code> and \$586.29/part (<code>-16.0</code> pp), proving Chapter 1’s redesign math on the floor.</li>
+<li>Exercise 4 (Chapter 6 Check): Paired drain/vent ports prevent air lock and powder bridging so loose dust clears before oven heat sinters it solid; closed cells trap powder permanently and block chemical-polishing fluid, while viscous AFM putty stays reserved for thicker-walled bores.</li>
+</ul></div></details>
+
+<p>With machining and polishing done, Kestrel-1’s next gate is proving cyclic fatigue life and internal X-ray flaw limits.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch07-the-printer-is-only-the-middle-third-1" role="doc-footnote">Energy follows cost right down the floor. Wire EDM cutoff and mandatory Hot Isostatic Pressing (HIP) cycles can add <code>36%</code> to nearly <code>50%</code> to build energy [@src-43]. Hybrid AM-plus-CNC routes still cut lifecycle impact by roughly <code>49%</code> and raw steel use by up to <code>70%</code> versus billet milling [@src-43]. That gain holds only when high billet scrap or lighter flight weight beats LPBF’s heavy powder and laser draw. <a class="fn-back" href="#fnref-ch07-the-printer-is-only-the-middle-third-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-the-printer-is-only-the-middle-third-2" role="doc-footnote">Keep tabs inside the Z-envelope so they don’t add layers or cut nesting. Under Chapter 1’s <code>AlSi10Mg</code> model (<code>80 cm³/hr</code>, \$135/hr, \$78/kg, <code>1.15x</code> powder loss, <code>1.063x</code> yield), printed metal costs <code>~$2.05/cm³</code>. Two ears totaling <code>5–10 cm³</code> add <code>~$10–$20</code> (<code>10–20 cm³</code> adds <code>~$20–$41</code>, still far below \$221.82 saved). <code>ch07_postproc_router.py</code> holds upstream cost at \$442.61 across both routes because Chapter 1’s <code>8%</code> stock allowance roughly offsets avoided soft-jaw NRE. <a class="fn-back" href="#fnref-ch07-the-printer-is-only-the-middle-third-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-the-printer-is-only-the-middle-third-3" role="doc-footnote">Under ASTM F3318 SR1 (<code>285 °C ± 14 °C</code>, <code>2 hr</code>, air cool or faster), <code>AlSi10Mg</code> runs in air or inert ovens. Forced-convection cooling prevents passive slow cooling on a <code>25 mm</code> plate from stretching past <code>4 hr</code> and over-aging the alloy. Vacuum or pure argon is mandatory for <code>Ti-6Al-4V</code> (blocking brittle alpha case) and <code>IN718</code>. SR1 cuts <code>AlSi10Mg</code> yield <code>~20–35%</code> and ultimate tensile strength <code>~30–38%</code> (while boosting ductility). SR2 (<code>~190 °C</code>) keeps more strength yet relaxes less stress, raising springback risk on stiff parts. <a class="fn-back" href="#fnref-ch07-the-printer-is-only-the-middle-third-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-the-printer-is-only-the-middle-third-4" role="doc-footnote">This pore regrowth—Thermally Induced Porosity (TIP)—isn’t unique to <code>AlSi10Mg</code>. Any argon-LPBF alloy (<code>Ti-6Al-4V</code>, <code>IN718</code>, <code>316L</code>) can re-open trapped argon pockets if reheated at <code>1 atm</code>. Moisture or hydrogen adds gas-pore risk in aluminum too. Modern HIP vessels with Uniform Rapid Quenching (URQ) combine densification and pressurized gas quenching in one cycle. URQ curbs warp and TIP, though it remains scarcer and costlier than standard furnaces. <a class="fn-back" href="#fnref-ch07-the-printer-is-only-the-middle-third-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-the-printer-is-only-the-middle-third-5" role="doc-footnote">Hybrid shops run two setups. <em>Sequential hybrid</em> (Kestrel-1’s route) builds on an LPBF printer, stress-relieves, and moves to a five-axis mill. <em>In-machine hybrid</em> mounts a Directed Energy Deposition (DED) head inside a five-axis mill to alternate buildup and cutting on large frames or blades. <a class="fn-back" href="#fnref-ch07-the-printer-is-only-the-middle-third-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch07-the-printer-is-only-the-middle-third-6" role="doc-footnote">ISO 4406 certifies flush-out hydraulic fluid cleanliness on test stands; flight hydraulics often specify SAE AS4059, and component extraction uses ISO 16232 or VDA 19.1. Because hard SiC grit can embed in soft aluminum, high-velocity turbulent flushing and borescope/particle verification are essential beyond a passive ultrasonic bath. <a class="fn-back" href="#fnref-ch07-the-printer-is-only-the-middle-third-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch06.html">&larr; Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a><a href="ch08.html">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

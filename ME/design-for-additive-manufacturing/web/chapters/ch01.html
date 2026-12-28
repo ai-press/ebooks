@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Should You Print This Part at All? The Redesign-or-Lose Economics — Design for Additive Manufacturing</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Design for Additive Manufacturing</a></div>
+<div class="book-subtitle">Thinking in Layers, from Prototype to Production Part</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Deciding When to Print and How Layers Behave</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html" class="active">Should You Print This Part at All? The Redesign-or-Lose Economics</a></li>
+<li><a href="../chapters/ch02.html">Choosing the Right Process Family Without Guesswork</a></li>
+<li><a href="../chapters/ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a></li>
+<li><a href="../chapters/ch05.html">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</a></li>
+<li><a href="../chapters/ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a></li>
+<li><a href="../chapters/ch08.html">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a></li>
+<li><a href="../chapters/ch09.html">Production Economics, Digital Inventory, and Honest Sustainability</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~30 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/design-for-additive-manufacturing-thinking-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch01"><div class="part-divider-card"><div class="part-divider-kicker">Part 1</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Foundations: Deciding When to Print and How Layers Behave</div><p style="margin:0;color:var(--muted);">Part I builds the economic and physical foundation of additive manufacturing: deciding when a part should stay on a CNC mill, navigating all seven ISO/ASTM 52900 process families safely, and understanding how layer orientation, anisotropy, and thermal stress govern every geometry you design.</p></div>
+<div class="chapter-kicker">Part 1 · Chapter 1<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="should-you-print-this-part-at-all-the-redesign-or-lose-economics">Should You Print This Part at All? The Redesign-or-Lose Economics</h1>
+<div class="chapter-meta">Estimated reading time: ~30 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain why printing a legacy CNC part unchanged loses on unit cost, weight, and post-print work.</li>
+<li>Screen candidate parts for 3D printing using part count, internal passages, batch size, and raw-stock waste.</li>
+<li>Spot why outdated slogans like “AM is only for prototypes” and “complexity is free” wreck real shop budgets.</li>
+</ul></div></aside>
+
+<p>Two outdated myths still burn through factory budgets. The first claims 3D printing belongs strictly in a prototype lab. Real market data says otherwise.</p>
+<p>In the 31st Wohlers Report (2026), global additive revenue hit \$24.2 billion—up 10.9% over the prior year <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Printing services now make up 48% of the market and grew 15.5%. Hardware sales grew just 3.6% <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.<sup class="fn-ref" id="fnref-ch01-should-you-print-this-part-at-all-th-1"><a href="#fn-ch01-should-you-print-this-part-at-all-th-1" role="doc-noteref">1</a></sup> Factories aren’t buying printers for trade-show mockups anymore. They’re running installed fleets to ship production hardware.</p>
+<p>The second myth costs even more when engineers price their first metal print. It assumes you can take a proven mill drawing, export it straight to a metal printer, and collect a cheaper, lighter part. That drop-in move fails almost every time. Most parts on a real machine belong on a mill, a lathe, or a casting line. Printing pays off only when you redesign the part around what layer-by-layer building does well.</p>
+<h2 id="sec-drop-in-trap">1.1 Why Printing a CNC Part Unchanged Almost Always Loses Money</h2>
+<p>What happens to your bill and your part mass when you send a ready-to-mill aluminum bracket straight to a metal printing shop? Follow an illustrative review between Hannah Kowalski and Rajesh Subramanian at Redwood Precision Works. Hannah brings in the Kestrel-6, a hydraulic pitch-control assembly built at 80 to 150 units per year.</p>
+<p>Right now, Kestrel-6 uses six separate 6061-T6 aluminum blocks cut on three- and five-axis mills. They include a main valve block, two brackets, two side port flanges, and a static bolted sensor adapter cap. The pressure sensor itself threads in for easy field service. Fourteen stainless bolts, four O-ring seals, and seven cross-drilled sealing plugs hold the stack at 835.6 g.</p>
+<p>Hannah’s team faces two hard targets: cut mass below 500.0 g and trim lead time without blowing unit cost. Her first idea matches what thousands of CAD designers try on day one. She merges the six blocks into one solid CAD file and leaves every flat shelf and drilled hole untouched. Then she asks Rajesh for a metal laser powder bed fusion (LPBF) quote. That process spreads thin layers of fine metal powder and melts each slice with a laser.</p>
+<h3 id="the-stone-arch-bridge-trap">The Stone-Arch Bridge Trap</h3>
+<p>Rajesh doesn’t need to slice the file to spot the trap. Printing a mill-ready CAD part unchanged is like building a stone-arch bridge shape out of braided steel cables. A Roman stone arch needs thick blocks in compression because stone snaps under tension.</p>
+<p>Pile costly steel cables into that same bulky arch outline, and you spend a fortune for a heavy, clumsy bridge. You waste what steel actually does best. To earn the price of cables, you redesign the span as a lean suspension bridge.</p>
+<p>That shift is <strong>Design for Additive Manufacturing (DfAM)</strong>. It means shaping walls, passages, and joints for layer-by-layer printing rather than copying geometry forced by spinning cutters. Every flat underside, sharp corner, and straight drilled bore on Kestrel-6 exists because a rigid drill cuts straight from the outside in. Hand those cutting-tool leftovers to a metal laser printer, and four cost traps strike at once.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">CNC Leftover</th>
+<th scope="col" style="text-align: left;">What Happens on a Metal Laser Printer</th>
+<th scope="col" style="text-align: left;">Cost &amp; Quality Hit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Flat horizontal undersides</td>
+<td style="text-align: left;">Hot melted metal shrinks and curls upward unless welded to the plate with dense metal supports</td>
+<td style="text-align: left;">Extra metal supports to print, cut off, and grind away</td>
+</tr>
+<tr>
+<td style="text-align: left;">Thick billet-friendly walls</td>
+<td style="text-align: left;">Laser spends hours melting pricey metal powder that carries zero real load</td>
+<td style="text-align: left;">Slower builds and fewer parts per build plate</td>
+</tr>
+<tr>
+<td style="text-align: left;">Straight cross-drilled holes</td>
+<td style="text-align: left;">Bores meet at sharp 90-degree junctions; wide horizontal holes (&gt;6–8 mm in AlSi10Mg, a printable aluminum alloy) need crown supports</td>
+<td style="text-align: left;">Extra plugs, leak paths, and manual cleanup</td>
+</tr>
+<tr>
+<td style="text-align: left;">Rough as-printed faces</td>
+<td style="text-align: left;">Gritty, slightly warped mating faces can’t seal O-rings or locate tight pins</td>
+<td style="text-align: left;">Part still goes back onto a 5-axis mill anyway</td>
+</tr>
+</tbody>
+</table></div>
+<p>Across real shop quotes, 1-to-1 drop-in printing of legacy CNC drawings routinely costs two to five times more than milling. Worse, the printed part weighs roughly the same—or more—and still needs secondary machining on every mating face.</p>
+<h3 id="running-wrong-way-demo-1-in-python">Running Wrong-Way Demo #1 in Python</h3>
+<p>You don’t have to take Rajesh’s word on faith. You can test the exact math with this book’s companion Python scripts. If you’re a CAD designer with no NumPy or SciPy experience, you’re still in good hands. Every chapter walks through the math in plain English first, so every script makes sense even if you never run code.</p>
+<p>To run the scripts yourself, open a terminal in <code>companion/</code> and run <code>pip install -r requirements.txt</code> once. Then execute <code>python ch01/&lt;script_name&gt;.py</code>. Tweak top-level variables like <code>ANNUAL_VOLUME</code> or <code>TARGET_MASS_BUDGET_G</code> to test your own parts.</p>
+<p>Before reading the listing, trace what it computes. The shared helper <code>kestrel_dataset.py</code> loads a 48-part shop table (<code>kestrel6_am_benchmark_catalog.csv</code>). For the six-part Kestrel-6 CNC baseline at 100 units per year, it adds bar stock, spindle hours across six blocks, deburring, and coating. It also adds hardware (14 bolts, four O-rings, seven plugs), spread fixture fees, and final leak checks.</p>
+<p>For the drop-in metal print (<code>K6-DROPIN-LPBF</code>), the script prices that same bulky volume in AlSi10Mg powder. It adds 44.5 cm³ of supports under 68.5 cm² of flat overhangs, plus \$24.00 for buying, fitting, and leak-testing the seven retained plugs. On a standard 250×250 mm build plate with recoater-safe angled nesting and support clearance, that boxy footprint fits just two parts per run.</p>
+<p>Next, the helper applies stage-gated scrap accounting. In-build warping crashes (19.5%) waste powder, build hours, and supports—never downstream milling or scans, because crashed builds never reach the mill. Only a modest 1.5% finishing scrap scales the 14.2 hours of post-print work across 10 faces. An <code>assert</code> check then tests whether the drop-in print beats CNC cost and clears the 500.0 g mass cap.</p>
+<p><strong>Listing 1.1 — <code>ch01/ch01_wrong_way_drop_in_cnc.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">ANNUAL_VOLUME</span> <span class="o">=</span> <span class="mi">100</span>
+<span class="n">TARGET_MASS_BUDGET_G</span> <span class="o">=</span> <span class="mf">500.0</span>
+
+<span class="n">catalog</span> <span class="o">=</span> <span class="n">load_catalog</span><span class="p">()</span>  <span class="err">①</span>
+<span class="n">cnc_baseline</span> <span class="o">=</span> <span class="n">estimate_kestrel6_cnc</span><span class="p">(</span><span class="n">catalog</span><span class="p">,</span> <span class="n">ANNUAL_VOLUME</span><span class="p">)</span>
+<span class="n">dropin_print</span> <span class="o">=</span> <span class="n">estimate_lpbf_part</span><span class="p">(</span>
+    <span class="n">catalog</span><span class="p">[</span><span class="s2">"K6-DROPIN-LPBF"</span><span class="p">],</span>
+    <span class="n">annual_volume</span><span class="o">=</span><span class="n">ANNUAL_VOLUME</span><span class="p">,</span>
+    <span class="n">parts_per_plate</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>  <span class="err">②</span>
+    <span class="n">extra_hardware_g</span><span class="o">=</span><span class="n">DROPIN_PLUG_MASS_G</span><span class="p">,</span>  <span class="err">③</span>
+    <span class="n">extra_hardware_usd</span><span class="o">=</span><span class="n">DROPIN_PLUG_USD</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">cost_ratio</span> <span class="o">=</span> <span class="n">dropin_print</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">]</span> <span class="o">/</span> <span class="n">cnc_baseline</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"=== Wrong-Way Demo #1: Drop-In CNC-to-LPBF Audit ==="</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span>
+    <span class="sa">f</span><span class="s2">"CNC 6-part baseline : $</span><span class="si">{</span><span class="n">cnc_baseline</span><span class="p">[</span><span class="s1">'total_usd'</span><span class="p">]</span><span class="si">:</span><span class="s2">7.2f</span><span class="si">}</span><span class="s2"> | "</span>
+    <span class="sa">f</span><span class="s2">"mass </span><span class="si">{</span><span class="n">cnc_baseline</span><span class="p">[</span><span class="s1">'total_mass_g'</span><span class="p">]</span><span class="si">:</span><span class="s2">5.1f</span><span class="si">}</span><span class="s2"> g | "</span>
+    <span class="sa">f</span><span class="s2">"post-proc </span><span class="si">{</span><span class="n">cnc_baseline</span><span class="p">[</span><span class="s1">'postproc_share_pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">4.1f</span><span class="si">}</span><span class="s2">%"</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span>
+    <span class="sa">f</span><span class="s2">"Drop-in LPBF print  : $</span><span class="si">{</span><span class="n">dropin_print</span><span class="p">[</span><span class="s1">'total_usd'</span><span class="p">]</span><span class="si">:</span><span class="s2">7.2f</span><span class="si">}</span><span class="s2"> | "</span>
+    <span class="sa">f</span><span class="s2">"mass </span><span class="si">{</span><span class="n">dropin_print</span><span class="p">[</span><span class="s1">'total_mass_g'</span><span class="p">]</span><span class="si">:</span><span class="s2">5.1f</span><span class="si">}</span><span class="s2"> g | "</span>
+    <span class="sa">f</span><span class="s2">"post-proc </span><span class="si">{</span><span class="n">dropin_print</span><span class="p">[</span><span class="s1">'postproc_share_pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">4.1f</span><span class="si">}</span><span class="s2">%"</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span>
+    <span class="sa">f</span><span class="s2">"Overhang supports   : </span><span class="si">{</span><span class="n">dropin_print</span><span class="p">[</span><span class="s1">'support_cm3'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span>
+    <span class="sa">f</span><span class="s2">" cm3 ($</span><span class="si">{</span><span class="n">dropin_print</span><span class="p">[</span><span class="s1">'supports_usd'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">/unit) | "</span>
+    <span class="sa">f</span><span class="s2">"cost ratio </span><span class="si">{</span><span class="n">cost_ratio</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">x CNC"</span>
+<span class="p">)</span>
+
+<span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"Drop-in CNC print exceeds machined unit cost and "</span>
+    <span class="sa">f</span><span class="s2">"mass budget ($</span><span class="si">{</span><span class="n">dropin_print</span><span class="p">[</span><span class="s1">'total_usd'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> vs "</span>
+    <span class="sa">f</span><span class="s2">"$</span><span class="si">{</span><span class="n">cnc_baseline</span><span class="p">[</span><span class="s1">'total_usd'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">; "</span>
+    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">dropin_print</span><span class="p">[</span><span class="s1">'total_mass_g'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> g vs "</span>
+    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">TARGET_MASS_BUDGET_G</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> g; </span><span class="si">{</span><span class="n">cost_ratio</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">x CNC; "</span>
+    <span class="sa">f</span><span class="s2">"post-proc </span><span class="si">{</span><span class="n">dropin_print</span><span class="p">[</span><span class="s1">'postproc_share_pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%)"</span>
+<span class="p">)</span>
+<span class="k">assert</span> <span class="p">(</span>
+    <span class="n">dropin_print</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">cnc_baseline</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">]</span>
+    <span class="ow">and</span> <span class="n">dropin_print</span><span class="p">[</span><span class="s2">"total_mass_g"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">TARGET_MASS_BUDGET_G</span>
+<span class="p">),</span> <span class="n">msg</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Loads the seeded 48-part shop catalog with all six Kestrel-6 CNC blocks, the drop-in print (<code>K6-DROPIN-LPBF</code>), and the redesigned <code>K1-DFAM-LPBF</code> target.</li>
+<li><span class="code-ann-badge">2</span> Caps nesting at two parts on a 250×250 mm plate because the bulky <code>890.0 cm³</code> footprint plus support clearance wastes build area.</li>
+<li><span class="code-ann-badge">3</span> Keeps <code>38.0 g</code> and <code>$24.00</code> for seven cross-drill sealing plugs because the drop-in file kept straight drilled holes instead of curved internal oil channels.</li>
+</ul>
+<p>Run <code>ch01_wrong_way_drop_in_cnc.py</code>, and the cost-and-mass check fails right away:</p>
+<div class="codehilite"><pre><span></span><code>Traceback (most recent call last):
+  File "ch01\ch01_wrong_way_drop_in_cnc.py", line 55, in &lt;module&gt;
+    assert (
+AssertionError: Drop-in CNC print exceeds machined unit cost and mass budget ($2648.56 vs $972.88; 742.9 g vs 500.0 g; 2.72x CNC; post-proc 46.3%)
+</code></pre></div>
+
+<p>Look closely at those captured results. The six-part machined Kestrel-6 costs \$972.88 per unit at 100 units per year and weighs 835.6 g with hardware. Printing that unchanged drawing on a metal laser printer pushes the price to \$2,648.56—2.72 times the CNC bill. Even worse, the printed body plus its plugs still weighs 742.9 g. That misses the 500.0 g mass cap by nearly a quarter kilogram.</p>
+<p>Nearly half of that bloated bill (46.3%) doesn’t even go to the printer. It pays for cutting off supports, baking out stress, and remachining ten faces a mill could cut in one setup. Worse, those wide flat undersides drive a 19.5% in-build scrap rate. As molten metal cools across a broad flat shelf, the edges curl up like a dry leaf. One curled edge can clip the powder-spreading blade and wreck the whole build plate.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Legacy Kestrel-6 (Drop-In Print)</div><ul>
+<li>Copies six boxy machined blocks, bolt bosses, and 68.5 cm² of flat overhangs onto a metal build plate.</li>
+<li>Keeps straight cross-drilled oil holes that still need seven external plugs (\$24.00) and risk internal crown supports.</li>
+<li>Costs \$2,648.56/unit (2.72x CNC) at 742.9 g with a 19.5% in-build warping scrap rate.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Kestrel-1 (DfAM Redesign Goal)</div><ul>
+<li>Merges six bolted blocks into one AlSi10Mg body, cutting out 14 bolts and four O-ring leak joints.</li>
+<li>Replaces straight drilled holes with smooth, curved, self-supporting passages needing zero plugs.</li>
+<li>Trims dead wall mass down to 311.1 g so four compact parts pack onto each build plate.</li>
+</ul></div></div>
+
+<p>That split captures our core rule. A metal printer is a slow, pricey milling machine. If dropping a machined bracket onto a metal printer burns cash without saving weight, where do production shops actually win with 3D printing?</p>
+<h2 id="sec-five-narrow-cases">1.2 The Five Narrow Cases Where Additive Manufacturing Wins</h2>
+<p>A five-axis mill beats a metal 3D printer on almost every flat plate, turned shaft, or simple square block. Modern mills chew through aluminum fast, hold tight tolerances off the spindle, and cut cheap bar stock. To beat them, 3D printing can’t compete on simple metal removal. It has to change the part design itself.</p>
+<p>Across real factories, additive manufacturing wins inside five narrow engineering lanes. Outside those five lanes, printing almost always loses on unit cost, lead time, or material consistency.</p>
+<h3 id="merging-assemblies-and-routing-internal-flow">Merging Assemblies and Routing Internal Flow</h3>
+<p>The first and highest-payoff lane is <strong><a class="glossary-term" href="glossary.html#term-part-consolidation" data-term="Part Consolidation" data-def="Merging multiple separately machined, cast, or fastened sub-components into a single monolithic printed part to eliminate fasteners, leak paths, assembly labor, and excess flange mass.">Part Consolidation</a></strong>. It merges separate machined, cast, or stamped pieces—plus their bolts, gaskets, welds, and checks—into one printed part. GE Aerospace’s CFM LEAP jet-engine fuel nozzle tip proves the payoff. Engineers once machined, cast, brazed, and welded 20 separate pieces into each nozzle tip.</p>
+<p>By redesigning that tip for cobalt-chrome laser printing, GE collapsed 20 pieces into one part. That redesign cut weight by 25%, boosted durability fivefold, gained up to 30% better cost efficiency, and crossed 100,000 flight-critical units.</p>
+<p>Look closely at <em>why</em> that nozzle won. The printer didn’t beat a lathe on one simple tube. It erased 19 brazed joints, 19 part drawings, and dozens of leak checks. Every brazed seam used to be a heat-crack failure site inside a hot engine. GE pushed that same rule even further on its Catalyst turboprop, merging 855 parts into 12 printed units and saving over 45 kg.</p>
+<p>Smart teams also know when <em>not</em> to consolidate. Never weld a fast-wearing seal sleeve, a consumable valve spool, or a standard bearing seat into a pricey printed housing. If a \$15 wear insert fails in the field, you don’t want a technician scrapping an \$895 manifold. On Kestrel-1, Hannah merges only the static bolted sensor adapter cap into the main block. The threaded pressure sensor itself stays removable for field service.</p>
+<h3 id="routing-smooth-internal-passages">Routing Smooth Internal Passages</h3>
+<p>The second lane is internal functional complexity, where hidden geometry boosts fluid, thermal, or structural work. Legacy blocks like Kestrel-6 force oil through straight cross-drilled bores meeting at sharp 90-degree corners. Each bore needs an outside plug hole. Sharp bends cause pressure drop, and every plug risks an oil leak. Printing lets you sweep smooth curved oil paths around bolts with zero plugs.</p>
+<p>Disciplined engineers split useful complexity from decorative complexity. Curved oil bends, cooling channels hugging a hot mold wall (conformal cooling), and load-aligned ribs earn their keep. Organic swoops or fancy honeycombs on a flat sensor lid add zero value. They only stretch print time, add support scars, and slow checks. If a feature doesn’t improve mass, flow, heat transfer, or part count, delete it.</p>
+<h3 id="cutting-chip-waste-and-mass-customizing">Cutting Chip Waste and Mass Customizing</h3>
+<p>The third lane pairs strict weight cuts with a high <strong><a class="glossary-term" href="glossary.html#term-buy-to-fly-ratio" data-term="Buy-to-Fly Ratio" data-def="The mass of raw starting stock (such as a solid forged billet) divided by the mass of the finished part; high ratios mean most of the starting alloy turns into machined chips.">Buy-to-Fly Ratio</a></strong> (BTF). That shop metric equals raw metal stock mass divided by finished part mass. When a five-axis mill carves a deep titanium bracket from a forged block, eight to twelve kilograms of titanium often enter the mill. Only one kilogram flies. That 8:1 to 12:1 BTF turns roughly nine-tenths of the alloy into scrap chips.</p>
+<p>Even on our aluminum Kestrel-6, bar waste adds up fast. Across all six 6061-T6 blocks in our catalog, the mill starts with 2,502.9 g of bar stock to finish 723.6 g of parts. That 3.46:1 BTF turns over seven-tenths of the bar into floor chips. Printed Kestrel-1 melts only the walls it needs plus 8% finish-machining stock and vise pads, tiny supports, 15% powder loss, and build yield. It still hits an honest 1.35:1 BTF while cutting assembly mass from 835.6 g to 311.1 g.</p>
+<p>The fourth lane is mass customization, where every unit needs a unique form. Patient-matched bone implants, robotic grippers fitted to odd castings, and one-off factory adapters can’t spread fixed molds across thousands of clones. A printer reads each digital file directly with zero hard dies. Printing ten unique variants costs nearly the same per piece as printing ten copies.</p>
+<h3 id="avoiding-heavy-tooling-nre-at-low-volumes">Avoiding Heavy Tooling NRE at Low Volumes</h3>
+<p>The fifth lane skips heavy <strong>Non-Recurring Engineering (NRE)</strong> at small to mid-sized batch runs. NRE means every upfront, one-time fee paid before part one ships. Examples include CNC soft jaws, fixtures, five-axis setup coding, wax-casting dies, and hardened injection molds. Simple CNC fixtures run \$200 to \$2,000 or more per unique part design (not per shipped piece). Once that setup fee spreads out, CNC beats 3D printing at 10 to 50 plastic units—or just 1 to 5 simple metal parts.</p>
+<p>Raise part complexity, though, and tooling NRE spikes fast. Across Kestrel-6’s six blocks, custom fixtures and five-axis setups total \$6,400 in NRE. Casting one consolidated Kestrel-1 aluminum body (<code>K1-CAST-A356</code> in our catalog) removes the bolted joints. Yet the wax die and shell tooling cost \$28,500 upfront before the foundry pours one drop of metal.</p>
+<p>At 80 to 150 units per year, that casting die adds \$190 to \$356 to each part in year one. Worse, hard dies lock your geometry if a port shifts during testing.<sup class="fn-ref" id="fnref-ch01-should-you-print-this-part-at-all-th-2"><a href="#fn-ch01-should-you-print-this-part-at-all-th-2" role="doc-noteref">2</a></sup> For complex merged metal parts, printing usually beats multi-axis CNC and casting up to roughly 200 units per year.</p>
+<p>Ultra-low runs (1 to 49 units) widen AM’s cost lead even more because CNC fixtures and casting dies barely spread out. At 20 units per year, Kestrel-1 beats CNC by \$237 per part versus \$77 at 100 units per year. Past 500 units, foundry dies pay back and casting usually wins again.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">AM Design Value Lever</th>
+<th scope="col" style="text-align: left;">When Additive Manufacturing Wins</th>
+<th scope="col" style="text-align: left;">When CNC or Casting Still Wins</th>
+<th scope="col" style="text-align: left;">Kestrel-6 to Kestrel-1 Check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Part Merging (Fewer Pieces)</td>
+<td style="text-align: left;">Merges 4+ bolted, brazed, or sealed pieces and kills leak paths.</td>
+<td style="text-align: left;">Assembly has 1–2 simple parts or needs swap-out wear pieces.</td>
+<td style="text-align: left;">Strong win: merges 6 blocks, 14 bolts, 4 O-rings, and 7 plugs into 1 part.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Curved Fluid &amp; Flow Paths</td>
+<td style="text-align: left;">Curved fluid channels, conformal cooling, or cavities drills can’t reach.</td>
+<td style="text-align: left;">Straight holes, open pockets, and flat plates cut in 1–2 mill setups.</td>
+<td style="text-align: left;">Strong win: swaps straight drilled holes and plugs for smooth curved paths.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Weight Cuts &amp; Buy-to-Fly</td>
+<td style="text-align: left;">High BTF (&gt;5:1 in pricey alloys) or strict weight limits.</td>
+<td style="text-align: left;">Compact blocks with low chip waste (&lt;2.5:1) and wide weight margins.</td>
+<td style="text-align: left;">Strong win: drops mass from 835.6 g to 311.1 g and BTF from 3.46:1 to 1.35:1.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Custom Unit &amp; Lot Fit</td>
+<td style="text-align: left;">Each unit or small lot varies so fixed molds can’t pay back NRE.</td>
+<td style="text-align: left;">Standard parts built identically across thousands of units.</td>
+<td style="text-align: left;">Moderate: port angles can shift during pilot rollout without scrapping dies.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Low-Volume Tooling NRE Fit</td>
+<td style="text-align: left;">Up to ~200 complex metal units/yr where \$15k–\$40k+ casting dies stall ROI.</td>
+<td style="text-align: left;">Simple metal (&gt;5 units), simple plastic (&gt;50), or runs above ~500/yr.</td>
+<td style="text-align: left;">Strong win: skips \$6,400 CNC fixtures and \$28,500 casting dies.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice the pattern across every row. Printing rarely wins on one weak lever alone. It wins when two or three levers stack on the same part—as consolidation, curved oil routing, weight cuts, and low-volume NRE fit stack on Kestrel-6. Even then, clearing all five levers only shows a part <em>might</em> belong on a printer. Raw build hours are only half the bill.</p>
+<h2 id="sec-hidden-half-invoice">1.3 The Hidden Half of the Invoice: Why Complexity Is Never Free</h2>
+<p>Why does a metal part that takes twelve hours to print often spend two weeks—and half its budget—after the printer door opens? Walk onto Redwood Precision Works’ shop floor with cost engineer Carlos Mendez, and you’ll see why fast. When a metal laser printer stops, you don’t hold a ready-to-bolt manifold. You hold a gritty metal block welded tight to a thick baseplate. It sits buried in loose powder and locked under fierce cooling stress.</p>
+<p>All shop work needed after the build stops forms the <strong><a class="glossary-term" href="glossary.html#term-post-processing-cost-burden" data-term="Post-Processing Cost Burden" data-def="The share of total finished-part cost spent after printing ends, including powder removal, heat treatment, build-plate separation, support removal, finish machining, and inspection.">Post-Processing Cost Burden</a></strong>. That metric tracks the share of finished unit cost spent on powder cleanup, heat treatment, cutoff, support removal, finish milling, and inspection. On a standard CNC part, finishing takes just one-twentieth to one-seventh of unit cost. That covers light deburring, washing, coating, and a quick gauge check. On metal powder bed fusion parts, post-processing routinely eats 30% to 50%—or more—of the finished bill.</p>
+<p>That fact destroys one of 3D printing’s most harmful outdated slogans: <em>“complexity is free.”</em> Calling complexity free is an old habit from desktop plastic mockups. On a production metal floor, use “useful complexity only” instead. Extra overhangs, thin hidden ribs, or blind tunnels may add zero laser minutes. Downstream, they can triple hand grinding, trap loose powder, or double scan hours.</p>
+<h3 id="tracing-every-dollar-after-the-build-finishes">Tracing Every Dollar After the Build Finishes</h3>
+<p>Follow one Kestrel-1 batch off the printer to see where each dollar goes. First, techs shake and vacuum loose aluminum powder off the plate and flush every curved oil path. Leave one blind pocket with no exit, and caked powder ruins a nearly finished manifold.</p>
+<p>Second, the full baseplate—parts still welded to it—enters an oven for furnace stress relief. That bake relaxes locked-in thermal tension left behind by rapid laser cooling. Skip the oven, and the metal springs out of spec when cut loose. (AlSi10Mg stress relief at 250–300 °C runs in a standard air oven, whereas titanium and nickel alloys require vacuum or inert argon gas.)</p>
+<p>Third, the plate moves to cutoff. Production shops often slice elevated AlSi10Mg parts off trimmable supports with a lower-cost horizontal bandsaw. Tougher alloys like titanium or direct-to-plate builds require wire EDM (an electrified wire cutter that slices fused metal cleanly off the plate). Afterward, a machinist grinds the baseplate flat before the next run.</p>
+<p>Fourth comes support removal, internal smoothing, and finish milling. Techs grind off external metal supports first. Next, they polish internal oil passages so stray sintered grains can’t break loose under pulsing flow and jam servo-valves.<sup class="fn-ref" id="fnref-ch01-should-you-print-this-part-at-all-th-3"><a href="#fn-ch01-should-you-print-this-part-at-all-th-3" role="doc-noteref">3</a></sup> Finally, a machinist clamps the body into a five-axis mill to cut O-ring glands, tap ports, and skim mating faces flat.</p>
+<p>Look at how that downstream work drives our computed unit-cost chart across all three Kestrel routes at 100 units per year:</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch01-kestrel_cost_breakdown.svg" alt="Stacked bar chart comparing unit cost across stock or powder, machine time, supports, post-processing, inspection, and spread NRE for Kestrel-6 CNC, Drop-In LPBF, and Kestrel-1 DfAM LPBF." /><figcaption>Figure 1.2: Stacked unit cost at 100 units/year: Drop-In LPBF ($2,649) is 2.7x CNC ($973), while DfAM Kestrel-1 ($896) beats both even with 41.6% post-processing.</figcaption></figure>
+
+<p>Compare the red post-processing bars across all three columns. On legacy six-part Kestrel-6 CNC (\$972.88 total), finishing costs \$119.37—about one-eighth of the unit bill. On the drop-in print (\$2,648.56 total), finishing jumps to \$1,225.38, nearly half the invoice. Ten critical faces still need milling, and 68.5 cm² of flat overhangs leave dense supports to grind off. Even on our lean Kestrel-1 redesign (\$895.60 total), post-processing takes \$372.79, while raw powder costs \$32.03 and supports drop to \$7.79.</p>
+<h3 id="two-shop-floor-edge-cases-that-punish-unchecked-complexity">Two Shop-Floor Edge Cases That Punish Unchecked Complexity</h3>
+<p>Real factories hit two sharp traps when designers get carried away with organic CAD. The first is the unclampable part. Sculpt a curvy manifold with zero flat vise pads or parallel bosses, and the five-axis machinist can’t hold it squarely. Custom soft jaws then spike setup NRE and cycle time.</p>
+<p>The second trap is hidden inspection cost. You can check an open CNC pocket with calipers or a touch probe in minutes. Bury curved oil channels inside solid metal, and only X-ray Computed Tomography (XCT) can see inside without slicing the part open.</p>
+<p>Even industrial XCT has hard physical limits. A 3D scan builds its image from voxels—tiny 3D X-ray pixels stacked like sugar cubes. Yet a small voxel never guarantees you can spot a flaw that size. Dense metal filters out weaker X-rays first. That effect, called beam hardening, casts bright streaks and haze that blur tiny pores.</p>
+<p>Lab validation shows catching 90% of hidden pores needs flaws 7 to 17 times wider than a single voxel <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. Put plainly, a sharp 30-micron scan grid still needs a 210- to 510-micron void for reliable detection.<sup class="fn-ref" id="fnref-ch01-should-you-print-this-part-at-all-th-4"><a href="#fn-ch01-should-you-print-this-part-at-all-th-4" role="doc-noteref">4</a></sup> Unneeded thick walls or blind cavities blur scans further and drive up inspection fees.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Post-Print Shop Step</th>
+<th scope="col" style="text-align: left;">Main Cost Driver</th>
+<th scope="col" style="text-align: left;">Design Trap That Spikes Cost</th>
+<th scope="col" style="text-align: left;">DfAM Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Powder Clean &amp; Bore Finish</td>
+<td style="text-align: left;">Shaking, flushing, abrasive/chemical smoothing</td>
+<td style="text-align: left;">Tubes &lt;3 mm—or long 3–6 mm curved paths (&gt;20:1 length-to-diameter)—with one-way access</td>
+<td style="text-align: left;">Route smooth, self-draining paths with open escape ports and finish-polish oil channels</td>
+</tr>
+<tr>
+<td style="text-align: left;">Furnace Stress Relief</td>
+<td style="text-align: left;">Oven cycle time (air for AlSi10Mg; argon/vacuum for Ti/Ni)</td>
+<td style="text-align: left;">Huge sudden wall-thickness jumps locking high cooling tension</td>
+<td style="text-align: left;">Keep wall thickness steady; pack compact parts tightly on one plate</td>
+</tr>
+<tr>
+<td style="text-align: left;">Build-Plate Cutoff</td>
+<td style="text-align: left;">Bandsaw (elevated Al) or wire EDM (Ti/Ni/direct) + plate grind</td>
+<td style="text-align: left;">Wide flat footprints welded straight across the baseplate</td>
+<td style="text-align: left;">Trim plate contact area and lift cleanly on thin trimmable supports</td>
+</tr>
+<tr>
+<td style="text-align: left;">Support Trim &amp; Grind</td>
+<td style="text-align: left;">Skilled hand grinding and blending</td>
+<td style="text-align: left;">Unchanged CNC flat overhangs needing dense metal support walls</td>
+<td style="text-align: left;">Angle self-supporting walls (&gt;=45° from horizontal build plate) and teardrop holes</td>
+</tr>
+<tr>
+<td style="text-align: left;">5-Axis Finish CNC Mill</td>
+<td style="text-align: left;">Setup hours, custom soft jaws, and spindle time</td>
+<td style="text-align: left;">Curvy CAD surfaces with zero flat clamping pads or datum bosses</td>
+<td style="text-align: left;">Add sacrificial parallel vise pads and +1.0–1.5 mm finish stock</td>
+</tr>
+<tr>
+<td style="text-align: left;">NDE &amp; XCT Quality Checks</td>
+<td style="text-align: left;">Lot-sampled XCT hours, coordinate measuring machine setup</td>
+<td style="text-align: left;">Decorative buried cavities inside thick walls blurring X-rays</td>
+<td style="text-align: left;">Keep hidden cavities strictly functional; focus scans on load zones</td>
+</tr>
+</tbody>
+</table></div>
+<p>Those downstream steps stretch your calendar just as hard as your budget. A metal laser build might finish overnight in twelve hours. Yet queueing for the stress-relief oven, wire EDM cutoff, hand support grinding, five-axis setup, and XCT scans stretches turnaround to two full weeks. If your schedule assumes next-day parts because the printer runs overnight, your assembly line will miss launch dates.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Quoting Only Printer Machine Hours</div><div class="callout-body"><p>Ignoring post-processing and inspection costs in AM-versus-CNC quotes is an outdated habit that wrecks factory budgets. If Carlos priced Kestrel-1 using only powder (\$32.03), supports (\$7.79), and laser print time (\$378.79), he’d hand management a \$418.61 estimate. That looks less than half the price of CNC. Once stress relief, wire EDM, internal smoothing, five-axis milling (\$372.79), lot-sampled inspection (\$80.20), and NRE share (\$24.00) hit the sheet, the real unit price is \$895.60. Always quote finished, inspected parts—never raw print hours.</p></div></aside>
+
+<p>That cost breakdown leaves zero room for hype. Even a lean metal print carries a heavy post-print bill. It beats milling only when consolidation and weight cuts pay for that full finishing chain. Once you see how finishing and inspection double a raw quote, how do you build a fast Go/No-Go screen before opening CAD?</p>
+<h2 id="sec-screening-kestrel6">1.4 Screening the Kestrel-6 Assembly Before Touching CAD</h2>
+<p>Never spend forty hours remodeling an assembly in CAD before testing its economics on paper. Run a fast five-gate Go/No-Go screen—or thirty lines of Python—first. Don’t guess or trust vendor pitch decks. Force every part to prove a clear value lever, batch-volume fit, and full post-print cost competitiveness.</p>
+<p><a class="xref" href="#fig-five-gate-screen" title="Five-gate Go/No-Go screening rubric separating CNC, casting, and DfAM redesign before opening CAD.">Figure 1.2</a> turns that rubric into a clear routing map. Simple low-BTF parts exit on the first branch to the cheaper conventional process. High-volume identical parts exit on the second branch toward casting or molding, where hard dies pay back fast. (That 250-unit identical-SKU cap applies when casting or molding is geometrically possible; uncastable high-volume parts like GE’s CFM LEAP nozzle bypass it.)</p>
+<p>Read the flowchart from top to bottom: confirm a value lever first, then test the two hard stop-gates on batch volume and finished cost. Any failed gate routes the part back to conventional tooling, so only candidates clearing all three branches earn <code>GO</code> for DfAM redesign. The 1.05x cost stop in the final gate governs unit-cost-driven parts; aerospace, defense, or medical programs often pay more per piece when lifecycle weight or downtime savings dominate.</p>
+<figure class="diagram-figure" id="fig-five-gate-screen"><img src="../assets/diagrams/fig-ch01-should-you-print-this-part-at-all-th-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch01-should-you-print-this-part-at-all-th-01.svg" data-dark-src="../assets/diagrams/fig-ch01-should-you-print-this-part-at-all-th-01-dark.svg" alt="Flowchart routing a candidate part through value levers (consolidation, curved internal flow, custom fit, at least 20% mass cut, or buy-to-fly at least 2.5 to 1), identical-SKU annual volume up to 250 units or custom lot of 1, and end-to-end cost within 1.05x CNC or casting, terminating in the cheaper conventional route, casting or molding, or DfAM redesign." /><figcaption>Figure 1.1: Five-gate Go/No-Go screening rubric separating CNC, casting, and DfAM redesign before opening CAD.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart routing a candidate part through value levers (consolidation, curved internal flow, custom fit, at least 20% mass cut, or buy-to-fly at least 2.5 to 1), identical-SKU annual volume up to 250 units or custom lot of 1, and end-to-end cost within 1.05x CNC or casting, terminating in the cheaper conventional route, casting or molding, or DfAM redesign.</p></details></figure>
+
+<h3 id="walking-through-the-kestrel-6-audit-script">Walking Through the Kestrel-6 Audit Script</h3>
+<p>To make that screen repeatable on any parts list, <code>ch01_consolidation_audit.py</code> puts all five gates into one short Python check. <code>KESTREL6_ASSEMBLY</code> stores the hardware Hannah counted on the bench: six milled blocks, 14 bolts, four O-rings, seven plugs, and 100 units per year.</p>
+<p>Next, <code>screen_five_gates()</code> compares our consolidated AlSi10Mg redesign against the cheaper of CNC and investment casting (including its \$28,500 wax-die NRE). Under the hood, our cost model switches laser build speeds by alloy, so swapping to titanium or Inconel 718 automatically reflects slower print rates.</p>
+<p><strong>Listing 1.2 — <code>ch01/ch01_consolidation_audit.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">ANNUAL_VOLUME</span> <span class="o">=</span> <span class="mi">100</span>
+<span class="n">TARGET_MASS_G</span> <span class="o">=</span> <span class="mf">500.0</span>
+<span class="n">DFAM_BUILD_SCRAP</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># Set e.g. 0.25 to test</span>
+
+<span class="n">KESTREL6_ASSEMBLY</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"sub_parts"</span><span class="p">:</span> <span class="mi">6</span><span class="p">,</span>
+    <span class="s2">"fasteners"</span><span class="p">:</span> <span class="mi">14</span><span class="p">,</span>
+    <span class="s2">"oring_joints"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
+    <span class="s2">"cross_drill_plugs"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span>
+    <span class="s2">"custom_fit"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="s2">"annual_volume"</span><span class="p">:</span> <span class="n">ANNUAL_VOLUME</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">screen_five_gates</span><span class="p">(</span>
+    <span class="n">asm</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">cnc</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">cast</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">dfam</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Run the 5-gate Go/No-Go DfAM screening rubric."""</span>
+    <span class="n">best_conv</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">cnc</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">],</span> <span class="n">cast</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">])</span>
+    <span class="n">gates</span> <span class="o">=</span> <span class="p">{</span>  <span class="err">①</span>
+        <span class="s2">"part_consolidation"</span><span class="p">:</span> <span class="n">asm</span><span class="p">[</span><span class="s2">"sub_parts"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">3</span><span class="p">,</span>
+        <span class="s2">"internal_complexity"</span><span class="p">:</span> <span class="n">asm</span><span class="p">[</span><span class="s2">"cross_drill_plugs"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">,</span>
+        <span class="s2">"mass_or_btf_gain"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="p">(</span>
+                <span class="n">dfam</span><span class="p">[</span><span class="s2">"total_mass_g"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">TARGET_MASS_G</span>
+                <span class="ow">and</span> <span class="n">dfam</span><span class="p">[</span><span class="s2">"total_mass_g"</span><span class="p">]</span>
+                <span class="o">&lt;=</span> <span class="n">cnc</span><span class="p">[</span><span class="s2">"total_mass_g"</span><span class="p">]</span> <span class="o">*</span> <span class="mf">0.80</span>
+            <span class="p">)</span>
+            <span class="ow">or</span> <span class="n">cnc</span><span class="p">[</span><span class="s2">"buy_to_fly"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mf">2.5</span>
+            <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">asm</span><span class="p">[</span><span class="s2">"custom_fit"</span><span class="p">])</span>
+        <span class="p">),</span>
+        <span class="s2">"volume_nre_fit"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">asm</span><span class="p">[</span><span class="s2">"annual_volume"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">250</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">asm</span><span class="p">[</span><span class="s2">"custom_fit"</span><span class="p">])</span>
+        <span class="p">),</span>
+        <span class="s2">"postproc_economics"</span><span class="p">:</span> <span class="p">(</span>  <span class="err">②</span>
+            <span class="n">dfam</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">best_conv</span> <span class="o">*</span> <span class="mf">1.05</span>
+        <span class="p">),</span>
+    <span class="p">}</span>
+    <span class="n">has_value_lever</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">gates</span><span class="p">[</span><span class="s2">"part_consolidation"</span><span class="p">]</span>
+        <span class="ow">or</span> <span class="n">gates</span><span class="p">[</span><span class="s2">"internal_complexity"</span><span class="p">]</span>
+        <span class="ow">or</span> <span class="n">gates</span><span class="p">[</span><span class="s2">"mass_or_btf_gain"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">verdict</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"GO"</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">has_value_lever</span>
+            <span class="ow">and</span> <span class="n">gates</span><span class="p">[</span><span class="s2">"volume_nre_fit"</span><span class="p">]</span>
+            <span class="ow">and</span> <span class="n">gates</span><span class="p">[</span><span class="s2">"postproc_economics"</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="k">else</span> <span class="s2">"NO-GO"</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">gates</span><span class="p">,</span> <span class="n">verdict</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Scores three geometric value gates—including a real 20%+ mass cut over CNC so lightweight flat plates never slip through—alongside the identical-SKU volume cap (<code>&lt;= 250</code> units/year, bypassed for custom-fit lots of one).</li>
+<li><span class="code-ann-badge">2</span> Enforces the hard economic stop against the best conventional rival (<code>min(cnc, cast)</code>): finished AM cost—powder, supports, stress relief, cutoff, finishing, lot-sampled inspection, stage-gated scrap, and NRE—must land within <code>1.05x</code>.</li>
+</ul>
+<p>Run <code>ch01_consolidation_audit.py</code> on the Kestrel-6 catalog, and you get the penny-exact four-route cost table plus the five-gate verdict:</p>
+<div class="codehilite"><pre><span></span><code>=== Kestrel-6 to Kestrel-1 Unit Cost Breakdown ===
+Route              Stock    Mach    Supp   PostPr    Insp    NRE     Total
+K6 CNC (6-pt)      54.81  542.65    0.00   119.37  192.05  64.00    972.88
+K1 Cast A356       50.81  420.91    0.00   205.17   84.05 285.00   1045.94
+K6 Drop-In AM     110.48 1026.76  131.90  1225.38  136.04  18.00   2648.56
+K1 DfAM LPBF       32.03  378.79    7.79   372.79   80.20  24.00    895.60
+
+=== Five-Gate Go/No-Go Screening Charter ===
+  [PASS] part_consolidation
+  [PASS] internal_complexity
+  [PASS] mass_or_btf_gain
+  [PASS] volume_nre_fit
+  [PASS] postproc_economics
+Verdict: GO (5/5 gates) | Mass: 835.6 g -&gt; 311.1 g (-62.8%) | Post-proc: 41.6% | BTF: 1.35:1
+Eliminated: 5 sub-parts, 14 fasteners, 4 O-ring joints, 7 cross-drill plugs
+Saved chart: kestrel_cost_breakdown.svg
+</code></pre></div>
+
+<p>Read that table row by row. Merging six blocks into one compact Kestrel-1 body lets four parts nest on a 250×250 mm plate instead of two. Raw powder falls to \$32.03, build time falls to \$378.79, and angled walls slash support cost from \$131.90 down to \$7.79. Post-print work still costs \$372.79, yet Kestrel-1 finishes at \$895.60 per unit. That beats six-part CNC (\$972.88) by \$77.28, undercuts investment casting (\$1,045.94) by \$150.34, and costs about one-third of the rejected drop-in print (\$2,648.56).</p>
+<h3 id="locking-the-kestrel-1-redesign-charter">Locking the Kestrel-1 Redesign Charter</h3>
+<p>With all five gates passed (5/5), Hannah, Rajesh, and Carlos freeze the Kestrel-1 Redesign Charter before opening CAD. The charter explicitly scopes internal hydraulic channel smoothing, lot-sampled XCT, and AM-specific fatigue qualification—not wrought 6061-T6 allowables.<sup class="fn-ref" id="fnref-ch01-should-you-print-this-part-at-all-th-5"><a href="#fn-ch01-should-you-print-this-part-at-all-th-5" role="doc-noteref">5</a></sup> Every later chapter tests process choice, plate tilt, overhangs, load-path carving, lattices, finishing, and certification against these locked targets.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Metric</th>
+<th scope="col" style="text-align: left;">Legacy Kestrel-6 (CNC)</th>
+<th scope="col" style="text-align: left;">Drop-In Print (Rejected)</th>
+<th scope="col" style="text-align: left;">Kestrel-1 Target (Locked)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Parts &amp; Hardware</td>
+<td style="text-align: left;">6 blocks, 14 bolts, 4 O-rings, 7 plugs</td>
+<td style="text-align: left;">1 bulky body + 7 sealing plugs</td>
+<td style="text-align: left;">1 body (sensor stays removable), 0 plugs</td>
+</tr>
+<tr>
+<td style="text-align: left;">Finished Mass</td>
+<td style="text-align: left;">835.6 g (723.6 g Al + 112.0 g hardware)</td>
+<td style="text-align: left;">742.9 g (fails 500.0 g cap)</td>
+<td style="text-align: left;">311.1 g (-62.8% mass cut)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Honest Buy-to-Fly</td>
+<td style="text-align: left;">3.46:1 (2,502.9 g raw bar)</td>
+<td style="text-align: left;">1.81:1 (includes stock, supports, scrap)</td>
+<td style="text-align: left;">1.35:1 (includes +8% stock, supports, scrap)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Critical Machined Faces</td>
+<td style="text-align: left;">17 faces across 6 setups</td>
+<td style="text-align: left;">10 faces + 68.5 cm² flat overhangs</td>
+<td style="text-align: left;">5 datum/port faces + 4.8 cm² overhangs</td>
+</tr>
+<tr>
+<td style="text-align: left;">Unit Cost (100/yr)</td>
+<td style="text-align: left;">\$972.88 (12.3% post-print)</td>
+<td style="text-align: left;">\$2,648.56 (46.3% post-print)</td>
+<td style="text-align: left;">\$895.60 (41.6% post-print; Cast \$1,045.94)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Screening Call</td>
+<td style="text-align: left;">Baseline reference</td>
+<td style="text-align: left;">NO-GO (2.72x CNC cost)</td>
+<td style="text-align: left;">GO (5/5 gates; AM fatigue &amp; flow-finish scoped)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Before locking any real shop charter, test how sensitive your call is to batch size and scrap. Open <code>ch01_consolidation_audit.py</code> and raise <code>ANNUAL_VOLUME</code> from <code>100</code> to <code>400</code>. Casting die NRE drops from \$285.00 to \$71.25 per unit, pulling <code>K1 Cast A356</code> down to \$832.19.</p>
+<p>That beats DfAM (\$877.60) and flips both Gate 4 and Gate 5 to <code>FAIL</code> (<code>Verdict: NO-GO</code>). Or keep volume at <code>100</code> and set <code>DFAM_BUILD_SCRAP = 0.30</code> for a finicky new alloy. DfAM jumps to \$1,048.10, flipping Gate 5 to <code>FAIL</code> (<code>Verdict: NO-GO</code>) in two seconds of Python.</p>
+<p>Now test your own eye on five common shop parts and a second consolidation audit.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Screen Five Shop Parts and Audit a Cooling Housing</div><div class="callout-body"><ol>
+<li>Part-Screening Drill (Worked): Sort each of these five shop components into CNC, Casting / Molding, or AM Redesign, and name the main cost driver behind your call:
+   a. A flat 10 mm aluminum mounting plate with six clearance holes (150 units/year).
+   b. A 12-part hydraulic manifold with cross-drilled passages and tight weight limits (90 units/year).
+   c. A thin-walled glass-filled nylon electronics housing (10,000 units/year).
+   d. A custom titanium satellite sensor bracket with a 10:1 CNC buy-to-fly ratio (15 units/year).
+   e. A standard hex drive shaft turned from 316L stainless steel bar stock (500 units/year).</li>
+<li>Companion Script Audit (Worked): Open <code>companion/exercises/ch01/ch01_exercise_audit.py</code> and complete <code>compute_buy_to_fly()</code>, <code>summarize_cnc()</code>, and <code>summarize_am()</code> using stage-gated scrap accounting for a four-part 3-axis CNC aluminum cooling housing (10 bolts, three O-rings, 1,520 g raw bar, 410 g finished aluminum plus 68 g hardware) versus one consolidated AlSi10Mg LPBF housing at 120 units/year. Run your script and check your numbers against <code>companion/solutions/ch01/ch01_solution_audit.py</code>.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Worked Answers (Exercise 1.1 &amp; Checkpoints for 1.2)</summary><div class="hint-body"><ul>
+<li><strong>1a. Flat mounting plate (150/yr) — CNC Milling:</strong> Zero part consolidation or hidden flow; a 3-axis mill cuts flat bar fast with tiny setup NRE.</li>
+<li><strong>1b. 12-part hydraulic manifold (90/yr) — AM Redesign:</strong> Strong consolidation kills joints and plugs; curved internal paths beat drills at low volume.</li>
+<li><strong>1c. 10,000-unit nylon housing — Injection Molding:</strong> At 10,000 identical parts/year, a \$25k–\$50k mold spreads out to pennies per unit.</li>
+<li><strong>1d. Custom Ti bracket (15/yr, 10:1 BTF) — AM Redesign:</strong> Extreme titanium chip scrap plus tiny batch size clears Value + Volume gates easily.</li>
+<li><strong>1e. Standard hex shaft (500/yr) — CNC Turning:</strong> Simple round geometry from hex bar with near-1:1 buy-to-fly; a lathe wins easily.</li>
+</ul>
+<p>Exercise 1.2 Checkpoints: Your completed script should print CNC at \$540.00 (478.0 g, 3.71:1 buy-to-fly, 1,110 g chips, one-tenth post-print). Stage-gated consolidated AM should print \$551.62 (215.0 g, over half the mass cut, 1.27:1 yield-adjusted buy-to-fly, and just over two-fifths post-print). That lands within 1.02x of CNC while erasing three sub-parts, 10 bolts, and three O-ring leak paths.</p></div></details>
+
+<p>Every hour you spend running this five-gate screen saves weeks of dead-end CAD modeling and scrapped metal builds. Keep that discipline sharp as Kestrel-1 steps from Go/No-Go screening into choosing an actual printing process family next.</p>
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Idea</div><ul>
+<li>Redesign or lose: printing an unchanged CNC drawing builds a heavier, costlier part (\$2,648.56 vs. \$972.88 on Kestrel-6) that still needs finish milling on every mating face.</li>
+<li>Screen for stacked levers: 3D printing beats CNC and casting inside narrow lanes—part consolidation, curved internal passages, high buy-to-fly weight cuts, customization, and low-volume NRE avoidance.</li>
+<li>Price the whole workflow: metal AM post-processing routinely eats one-third to half of finished unit cost (\$372.79 of \$895.60 even on redesigned Kestrel-1), so never compare raw print hours to a finished CNC quote.</li>
+<li>Next step: once Kestrel-6 earns a consolidated redesign, our next call is picking among the seven very different additive process families without falling for desktop-printer habits.</li>
+</ul></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch01-should-you-print-this-part-at-all-th-1" role="doc-footnote">The 2026 Wohlers Report splits global revenue into 48% services, 26% machines and servicing, 20% materials, and 6% software [@src-10]. Asia-Pacific led regional growth at 19.8%, ahead of the Americas (12.6%) and Europe, the Middle East, and Africa (9.0%). <a class="fn-back" href="#fnref-ch01-should-you-print-this-part-at-all-th-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-should-you-print-this-part-at-all-th-2" role="doc-footnote">Investment casting can still win below 200 units/year on a frozen 10-year run (spreading the \$28,500 die across 1,000+ lifetime units). Conversely, heavy first-article qualification fees in flight-critical programs can create a lower volume floor. <a class="fn-back" href="#fnref-ch01-should-you-print-this-part-at-all-th-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-should-you-print-this-part-at-all-th-3" role="doc-footnote">Switching from wrought 6061-T6 to high-silicon AlSi10Mg (roughly one-tenth silicon) adds three downstream realities. First, as-built LPBF surfaces and hidden pores can cut high-cycle fatigue strength in half or worse, so you can’t apply wrought billet allowables (Chapters 7 and 8). Second, internal oil paths need abrasive-flow or chemical smoothing plus ISO 4406 cleanliness checks. Third, high-silicon aluminum takes darker, softer Type III hard anodizing (often favoring conversion coating or plating), and softer stress-relieved ports frequently need stainless threaded inserts to prevent galling on serviceable fittings. <a class="fn-back" href="#fnref-ch01-should-you-print-this-part-at-all-th-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-should-you-print-this-part-at-all-th-4" role="doc-footnote">Dense alloys like Ti-6Al-4V, stainless, and Inconel 718 (a nickel superalloy) worsen X-ray absorption and streaks. Tight cracks then slip past a single fixed brightness cutoff and need adaptive software [@src-29]. Kestrel-1’s \$80.20 inspection line assumes lot-sampled XCT (first-article plus one sample per plate alongside touch-probe and pressure checks). Full 100% part-by-part metal XCT often runs \$150 to \$500+ per unit. <a class="fn-back" href="#fnref-ch01-should-you-print-this-part-at-all-th-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch01-should-you-print-this-part-at-all-th-5" role="doc-footnote">Accounting boundary: Kestrel-1’s \$2,400 NRE (\$24.00/unit at 100/year) covers CAM programming and 5-axis soft jaws assuming an already-qualified AlSi10Mg machine and parameter set. It doesn’t include part-specific first-article fatigue, burst, and impulse qualification NRE (\$10,000–\$50,000+ in pressurized hydraulic programs), which is budgeted separately in Chapters 8 and 9. <a class="fn-back" href="#fnref-ch01-should-you-print-this-part-at-all-th-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="get-the-code.html">&larr; Get the Code</a><a href="ch02.html">Choosing the Right Process Family Without Guesswork &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

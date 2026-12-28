@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Fatigue, Computed Tomography, and Certifying Safety-Critical Parts — Design for Additive Manufacturing</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Design for Additive Manufacturing</a></div>
+<div class="book-subtitle">Thinking in Layers, from Prototype to Production Part</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Deciding When to Print and How Layers Behave</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Should You Print This Part at All? The Redesign-or-Lose Economics</a></li>
+<li><a href="../chapters/ch02.html">Choosing the Right Process Family Without Guesswork</a></li>
+<li><a href="../chapters/ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a></li>
+<li><a href="../chapters/ch05.html">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</a></li>
+<li><a href="../chapters/ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a></li>
+<li><a href="../chapters/ch08.html" class="active">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a></li>
+<li><a href="../chapters/ch09.html">Production Economics, Digital Inventory, and Honest Sustainability</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~41 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/design-for-additive-manufacturing-thinking-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch08"><div class="chapter-kicker">Part 3 · Chapter 8<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="fatigue-computed-tomography-and-certifying-safety-critical-parts">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</h1>
+<div class="chapter-meta">Estimated reading time: ~41 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain why rough printed metal and near-surface pores trigger <code>50–70%</code> fatigue drops even when static strength beats wrought bar.</li>
+<li>Check X-ray Computed Tomography (XCT) scan limits with the <code>7–17x</code> voxel detection rule across part widths and wall sizes.</li>
+<li>Build a risk-scaled release plan using NASA-STD-6030, ISO/ASTM 52920/52948:2026, FAA/EASA, FDA, and SAE rules.</li>
+</ul></div></aside>
+
+<p>How can a CNC-skimmed <code>AlSi10Mg</code> manifold pass every caliper check, hold static proof pressure, and still crack in half early?</p>
+<p>At Redwood Precision Works, Kestrel-1 just cleared Chapter 7’s seven-step hybrid traveler at \$897.14 (<code>5.2 hr</code> downstream). The plate went through <code>300 °C</code> stress relief, wire EDM cutoff, and flow polishing. Five-axis milling then trued all four port faces and the clevis bore.</p>
+<p>Every coordinate measuring machine (CMM) reading came back green. Yet Dr. Mei-Lin Zhou, Redwood’s materials and inspection lead, lays a red hold tag across the pressure-cycle release form.</p>
+<p>In Chapter 7, you finished the framing and precision millwork. Now you step into the structural code check—where static strength numbers and raw scan specs can fool you fast.</p>
+<h2 id="sec-kestrel1-release-block">8.1 The Kestrel-1 Release Block: Auditing Fatigue Margins and X-Ray Limits in Python</h2>
+<p>Kestrel-1 passed every caliper check after five-axis milling, yet Dr. Zhou wouldn’t sign it off. Two lines on the release sheet drew her red pen during an illustrative shop review with Hannah Kowalski and Rajesh Subramanian.</p>
+<p>First, Hannah’s first stress sheet checked static yield (<code>180 MPa</code> for <code>300 °C</code> stress-relieved <code>AlSi10Mg</code>). It then used smooth wrought-bar cyclic limits on the raw outer ribs and an unpolished internal oil tee. Using wrought bar limits on as-built printed metal is an outdated practice that hides early cracks. On a pulsing oil manifold, small repeated loads can grow a skin crack long before peak stress nears static yield.</p>
+<p>Second, an outside lab quoted a <code>15 µm</code> X-ray scan. They promised “zero critical flaws larger than <code>20 µm</code>.” Dr. Zhou pushed back right away. Checking inside solid metal without cutting a part open takes <strong>nondestructive evaluation (NDE)</strong>. Those tools hunt hidden voids, cracks, and trapped dust while leaving hardware intact.</p>
+<h3 id="four-terms-you-need-before-reading-the-audit">Four Terms You Need Before Reading the Audit</h3>
+<p>To read Dr. Zhou’s audit clearly, start with four core life and scan ideas. Cyclic life sits on an <strong>S-N curve</strong> (a stress-versus-cycle-life chart). It plots how high a repeating load a metal holds before cracking at <code>10^6</code> or <code>10^7</code> cycles.</p>
+<p>Next, to look inside solid metal, shops use <strong>X-ray Computed Tomography (XCT)</strong>. It’s a nondestructive 3D X-ray scan that spins a part through hundreds of flat X-ray shots. Software then builds a 3D map of internal walls, pores, and trapped dust.</p>
+<p>That 3D map is built from small cubes called <strong>voxels</strong> (3D image pixels). They set the scan’s grid spacing. Whether a scan spots a real flaw is measured by <strong>Probability of Detection (PoD)</strong>. PoD gives the statistical odds of catching a flaw of a given size. Safety-critical hardware usually demands <code>90%</code> PoD—at a <code>95%</code> lower confidence bound (<code>90/95</code> PoD)—before crediting NDE in life math.<sup class="fn-ref" id="fnref-ch08-fatigue-computed-tomography-and-cert-1"><a href="#fn-ch08-fatigue-computed-tomography-and-cert-1" role="doc-noteref">1</a></sup></p>
+<h3 id="turning-the-release-audit-into-plain-math-and-python">Turning the Release Audit into Plain Math and Python</h3>
+<p>Before you read any Python, trace the two checks Dr. Zhou runs in <code>ch08_fatigue_pod_audit.py</code>.</p>
+<p>First comes cyclic life under pulsing oil pressure. Engineers express cyclic load swings with load ratio <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="R = \sigma_{\min} / \sigma_{\max}"><mrow><mi>R</mi><mo>=</mo><msub><mi>σ</mi><mi mathvariant="normal">min</mi></msub><mo>/</mo><msub><mi>σ</mi><mi mathvariant="normal">max</mi></msub></mrow></math>. Kestrel-1’s oil loop doesn’t reverse into compression (<code>R = -1</code>). Instead, oil pressure pulses from <code>10%</code> of peak load up to <code>100%</code> (<code>R = 0.1</code>). That pulse splits into a repeating stress swing (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sigma_a"><mrow><msub><mi>σ</mi><mi>a</mi></msub></mrow></math>) riding on a steady mean stress (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sigma_m"><mrow><msub><mi>σ</mi><mi>m</mi></msub></mrow></math>).</p>
+<p>To test if each zone holds <code>10^7</code> cycles without cracking or yielding, the script runs a Modified Goodman check. It uses safe <code>300 °C</code> stress-relieved <code>AlSi10Mg</code> limits (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="S_{ut} = 290\text{ MPa}"><mrow><msub><mi>S</mi><mrow><mi>u</mi><mi>t</mi></mrow></msub><mo>=</mo><mn>290</mn><mtext> MPa</mtext></mrow></math> ultimate tensile strength, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="S_y = 180\text{ MPa}"><mrow><msub><mi>S</mi><mi>y</mi></msub><mo>=</mo><mn>180</mn><mtext> MPa</mtext></mrow></math> static yield):</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\sigma_a = \frac{\sigma_{\max} - \sigma_{\min}}{2}, \qquad \sigma_m = \frac{\sigma_{\max} + \sigma_{\min}}{2}, \qquad \text{SF}_g = \frac{1}{\frac{\sigma_a}{S_e} + \frac{\sigma_m}{S_{ut}}}"><mrow><msub><mi>σ</mi><mi>a</mi></msub><mo>=</mo><mfrac><mrow><msub><mi>σ</mi><mi mathvariant="normal">max</mi></msub><mo>−</mo><msub><mi>σ</mi><mi mathvariant="normal">min</mi></msub></mrow><mn>2</mn></mfrac><mo>,</mo><mspace width="2em"/><msub><mi>σ</mi><mi>m</mi></msub><mo>=</mo><mfrac><mrow><msub><mi>σ</mi><mi mathvariant="normal">max</mi></msub><mo>+</mo><msub><mi>σ</mi><mi mathvariant="normal">min</mi></msub></mrow><mn>2</mn></mfrac><mo>,</mo><mspace width="2em"/><msub><mtext>SF</mtext><mi>g</mi></msub><mo>=</mo><mfrac><mn>1</mn><mrow><mfrac><msub><mi>σ</mi><mi>a</mi></msub><msub><mi>S</mi><mi>e</mi></msub></mfrac><mo>+</mo><mfrac><msub><mi>σ</mi><mi>m</mi></msub><msub><mi>S</mi><mrow><mi>u</mi><mi>t</mi></mrow></msub></mfrac></mrow></mfrac></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="S_e"><mrow><msub><mi>S</mi><mi>e</mi></msub></mrow></math> is an illustrative shop-qualified <code>10^7</code>-cycle <code>R = -1</code> baseline for each zone’s finish. It starts at <code>52.5 MPa</code> on thin <code>0.73 mm</code> as-built Gyroid walls and <code>70.0 MPa</code> on bulk as-built skin. It climbs to <code>95.0 MPa</code> after abrasive flow machining (AFM) and <code>110.0 MPa</code> after CNC milling. Adding local shot peening (bombarding the skin with small beads to lock in crack-fighting compressive stress) raises it to <code>130.0 MPa</code>.<sup class="fn-ref" id="fnref-ch08-fatigue-computed-tomography-and-cert-2"><a href="#fn-ch08-fatigue-computed-tomography-and-cert-2" role="doc-noteref">2</a></sup></p>
+<p>The script pairs <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{SF}_g"><mrow><msub><mtext>SF</mtext><mi>g</mi></msub></mrow></math> with static yield safety factor <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{SF}_y = S_y / \max(|\sigma_{\max}|, |\sigma_{\min}|)"><mrow><msub><mtext>SF</mtext><mi>y</mi></msub><mo>=</mo><msub><mi>S</mi><mi>y</mi></msub><mo>/</mo><mi mathvariant="normal">max</mi><mo>(</mo><mo>|</mo><msub><mi>σ</mi><mi mathvariant="normal">max</mi></msub><mo>|</mo><mo>,</mo><mo>|</mo><msub><mi>σ</mi><mi mathvariant="normal">min</mi></msub><mo>|</mo><mo>)</mo></mrow></math> so compressive peaks get checked too. Whichever number is lower governs, and Redwood’s release gate demands at least <code>1.50</code>.</p>
+<h3 id="checking-x-ray-zoom-and-flaw-bounds">Checking X-Ray Zoom and Flaw Bounds</h3>
+<p>Second comes the XCT geometry check. On a <code>2000</code>-pixel flat-panel sensor, fitting a wider part into the X-ray cone cuts zoom. That gives an ideal voxel size equal to scan width divided by <code>2000</code>. Metal-AM XCT studies prove voxel size never equals true flaw resolution. Catching random pores or lack-of-fusion voids at <code>90%</code> PoD takes flaws spanning <code>7</code> to <code>17</code> times the linear voxel size <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.</p>
+<p>Look at how cleanly <code>ch08_fatigue_pod_audit.py</code> runs both checks below.</p>
+<p><strong>Listing 8.1 — <code>ch08/ch08_fatigue_pod_audit.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">proportional_goodman_sf</span><span class="p">(</span>
+    <span class="n">surface_state</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">max_cyclic_stress_mpa</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">load_ratio_r</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOAD_RATIO_R</span><span class="p">,</span>
+    <span class="n">s_ut_mpa</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">S_UT_MPA</span><span class="p">,</span>
+    <span class="n">s_y_mpa</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">S_Y_MPA</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return (sf_goodman, sf_yield, governing_sf, pass_fail)."""</span>
+    <span class="k">if</span> <span class="n">max_cyclic_stress_mpa</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"max_cyclic_stress_mpa must be &gt; 0"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">s_ut_mpa</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">s_y_mpa</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"s_ut_mpa and s_y_mpa must be &gt; 0"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">load_ratio_r</span> <span class="o">&gt;=</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"load_ratio_r must be &lt; 1.0 (cyclic)"</span><span class="p">)</span>
+    <span class="n">limit</span> <span class="o">=</span> <span class="n">ENDURANCE_R_NEG1_MPA</span><span class="p">[</span><span class="n">surface_state</span><span class="p">]</span>
+    <span class="n">sig_min</span> <span class="o">=</span> <span class="n">load_ratio_r</span> <span class="o">*</span> <span class="n">max_cyclic_stress_mpa</span>
+    <span class="n">sig_a</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">max_cyclic_stress_mpa</span> <span class="o">-</span> <span class="n">sig_min</span><span class="p">)</span>
+    <span class="n">sig_m</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">max_cyclic_stress_mpa</span> <span class="o">+</span> <span class="n">sig_min</span><span class="p">))</span>
+    <span class="n">sf_goodman</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">sig_a</span> <span class="o">/</span> <span class="n">limit</span> <span class="o">+</span> <span class="n">sig_m</span> <span class="o">/</span> <span class="n">s_ut_mpa</span><span class="p">)</span>  <span class="err">①</span>
+    <span class="n">peak_abs</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">max_cyclic_stress_mpa</span><span class="p">),</span> <span class="nb">abs</span><span class="p">(</span><span class="n">sig_min</span><span class="p">))</span>
+    <span class="n">sf_yield</span> <span class="o">=</span> <span class="n">s_y_mpa</span> <span class="o">/</span> <span class="n">peak_abs</span>  <span class="err">②</span>
+    <span class="n">gov_sf</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">sf_goodman</span><span class="p">,</span> <span class="n">sf_yield</span><span class="p">)</span>
+    <span class="n">status</span> <span class="o">=</span> <span class="s2">"PASS"</span> <span class="k">if</span> <span class="n">gov_sf</span> <span class="o">&gt;=</span> <span class="n">MIN_FATIGUE_SF</span> <span class="k">else</span> <span class="s2">"FAIL"</span>
+    <span class="k">return</span> <span class="n">sf_goodman</span><span class="p">,</span> <span class="n">sf_yield</span><span class="p">,</span> <span class="n">gov_sf</span><span class="p">,</span> <span class="n">status</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">xct_voxel_um</span><span class="p">(</span>
+    <span class="n">scan_diameter_mm</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">detector_px</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DETECTOR_PX</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Estimate idealized geometric-magnification voxel (um)."""</span>
+    <span class="k">if</span> <span class="n">scan_diameter_mm</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">detector_px</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"scan_diameter_mm and px must be &gt; 0"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="mf">1000.0</span> <span class="o">*</span> <span class="n">scan_diameter_mm</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">detector_px</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">xct_pod90_band_um</span><span class="p">(</span>
+    <span class="n">voxel_um</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">k_low</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">7.0</span><span class="p">,</span> <span class="n">k_high</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">17.0</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compute 90% PoD detectable flaw range (7x-17x voxel)."""</span>
+    <span class="k">if</span> <span class="n">voxel_um</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"voxel_um must be positive"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">voxel_um</span> <span class="o">*</span> <span class="n">k_low</span><span class="p">,</span> <span class="n">voxel_um</span> <span class="o">*</span> <span class="n">k_high</span>  <span class="err">③</span>
+</code></pre></div>
+
+<ul>
+<li><code>&lt;1&gt;</code> Add the swing ratio (<code>sig_a / limit</code>) and mean ratio (<code>sig_m / s_ut_mpa</code>) for <code>290 MPa</code> stress-relieved metal to compute the proportional Modified Goodman factor.</li>
+<li><code>&lt;2&gt;</code> Compute static yield margin against <code>peak_abs = max(|smax|, |smin|)</code> and take <code>min(sf_goodman, sf_yield)</code> so neither cracking nor tensile/compressive yielding slips past <code>1.50</code>.</li>
+<li><code>&lt;3&gt;</code> Scale geometric voxel size by the <code>7x–17x</code> metallic-AM rule to get the real <code>90%</code> PoD flaw band <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.</li>
+</ul>
+<h3 id="running-the-audit-and-fixing-kestrel-1s-failing-zones">Running the Audit and Fixing Kestrel-1’s Failing Zones</h3>
+<p>Run <code>ch08_fatigue_pod_audit.py</code> to test all five Kestrel-1 zones before and after Dr. Zhou’s fixes, plus four scan widths.</p>
+<div class="codehilite"><pre><span></span><code>KESTREL-1 PROPORTIONAL GOODMAN AUDIT (AlSi10Mg)
+Zone          Finish          Smax   SFg   SFy   Gov  Gate
+----------------------------------------------------------
+Initial Build (300 C Stress Relief, Sut=290, Sy=180):
+O-ring bore   machined         100  1.67  1.80  1.67  PASS
+Clevis lug    machined_peened  110  1.70  1.64  1.64  PASS
+Internal tee  as_built         115  1.04  1.57  1.04  FAIL
+Outer rib     as_built          95  1.26  1.89  1.26  FAIL
+Gyroid bay    as_built_thin     45  2.12  4.00  2.12  PASS
+
+Refactored Surface + Fillet Release Plan:
+O-ring bore   machined         100  1.67  1.80  1.67  PASS
+Clevis lug    machined_peened  110  1.70  1.64  1.64  PASS
+Internal tee  afm_smoothed      85  1.77  2.12  1.77  PASS
+Outer rib     machined          75  2.23  2.40  2.23  PASS
+Gyroid bay    as_built_thin     45  2.12  4.00  2.12  PASS
+
+XCT 90% POD AUDIT (2000 px Detector, 7x-17x Voxel)
+Scan Envelope            Diam    Vox   PoD 90% (um)
+----------------------------------------------------
+Witness coupon           15mm   7.5  52.5 - 127.5
+Standalone 30mm ROI      30mm  15.0 105.0 - 255.0
+Manifold core sub        60mm  30.0 210.0 - 510.0
+Full Kestrel-1          110mm  55.0 385.0 - 935.0
+
+Saved figures: ch08_xct_pod_limits.svg, ch08_hcf_knockdown_bars.svg
+</code></pre></div>
+
+<figure class="image-figure"><img src="../assets/images/companion-ch08-ch08_xct_pod_limits.svg" alt="Two-panel chart from ch08_fatigue_pod_audit.py showing Initial build failing the 1.50 release gate at the Internal tee (1.04) and Outer rib (1.26) while the Refactored plan passes every zone on the left, and plotting the 7x to 17x voxel 90 percent PoD flaw-detection band from 15 mm to 140 mm scan widths on the right." /><figcaption>Figure 8.2: Kestrel-1 governing safety factors before and after targeted fixes (left), and 90% PoD minimum detectable XCT flaw size across scan widths (right).</figcaption></figure>
+
+<p>Study the initial build output and the red bars on the left chart panel. Two rows sum up the whole metal AM fatigue trap.</p>
+<p>Both the <code>Internal tee</code> (<code>115 MPa</code>, <code>as_built</code>) and the <code>Outer rib</code> (<code>95 MPa</code>, <code>as_built</code>) clear static yield easily (<code>SFy = 1.57</code> and <code>1.89</code>, well above <code>1.50</code>). If you only checked static stress, you’d ship that manifold. Under pulsing oil, though, rough printed skin drops their floor to <code>70.0 MPa</code>. That drags their Goodman factors down to <code>1.04</code> (<code>FAIL</code>) and <code>1.26</code> (<code>FAIL</code>).</p>
+<p>The other three zones pass right away for clear reasons. Milled <code>O-ring bore</code> (<code>100 MPa</code>, <code>machined</code>) hits <code>1.67</code>. Peened <code>Clevis lug</code> (<code>110 MPa</code>, <code>machined_peened</code>) scores <code>1.70</code> in fatigue and <code>1.64</code> in yield—so static yield sets its <code>1.64</code> margin. Even the rough <code>0.73 mm</code> <code>Gyroid bay</code> passes at <code>2.12</code> despite its <code>52.5 MPa</code> floor, because Chapter 6 kept it in a quiet <code>45 MPa</code> core.</p>
+<p>Now see how Hannah and Dr. Zhou fix the part without wasting CNC hours milling every outer curve. They target only the two failing hotspots:</p>
+<ol>
+<li><em>Internal tee:</em> Open the inner fillet to drop peak stress from <code>115 MPa</code> to <code>85 MPa</code>, and flow-polish that tee (<code>afm_smoothed</code>, <code>95.0 MPa</code> floor). Margin jumps from <code>1.04</code> to <code>1.77</code> (<code>PASS</code>).</li>
+<li><em>Outer rib:</em> Blend the outer fillet and add one fast five-axis skim pass (<code>machined</code>, <code>110.0 MPa</code> floor). Peak stress drops from <code>95 MPa</code> to <code>75 MPa</code>, lifting margin from <code>1.26</code> to <code>2.23</code> (<code>PASS</code>).</li>
+</ol>
+<h3 id="zone-by-zone-trade-offs-and-xct-scan-blind-spots">Zone-by-Zone Trade-Offs and XCT Scan Blind Spots</h3>
+<p>Compare all five zones side by side to see why targeted finishing beats milling the whole body.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Kestrel-1 Zone</th>
+<th scope="col" style="text-align: left;">Initial Finish &amp; Peak Stress</th>
+<th scope="col" style="text-align: left;">Initial Gov SF (Gate <code>1.50</code>)</th>
+<th scope="col" style="text-align: left;">Refactored Plan &amp; Peak Stress</th>
+<th scope="col" style="text-align: left;">Refactored Gov SF</th>
+<th scope="col" style="text-align: left;">Engineering Trade-Off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">O-ring bore</td>
+<td style="text-align: left;"><code>machined</code> (<code>100 MPa</code>)</td>
+<td style="text-align: left;"><code>1.67</code> (<code>PASS</code>)</td>
+<td style="text-align: left;">Unchanged (<code>100 MPa</code>)</td>
+<td style="text-align: left;"><code>1.67</code> (<code>PASS</code>)</td>
+<td style="text-align: left;">Already milled for O-ring seals; zero added cost.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Clevis lug</td>
+<td style="text-align: left;"><code>machined_peened</code> (<code>110 MPa</code>)</td>
+<td style="text-align: left;"><code>1.64</code> (<code>PASS</code>)</td>
+<td style="text-align: left;">Unchanged (<code>110 MPa</code>)</td>
+<td style="text-align: left;"><code>1.64</code> (<code>PASS</code>)</td>
+<td style="text-align: left;">Yield-governed (<code>SFy 1.64 &lt; SFg 1.70</code>); peening protects pin bore.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Internal tee</td>
+<td style="text-align: left;"><code>as_built</code> (<code>115 MPa</code>)</td>
+<td style="text-align: left;"><code>1.04</code> (<code>FAIL</code>)</td>
+<td style="text-align: left;">Larger fillet + <code>afm_smoothed</code> (<code>85 MPa</code>)</td>
+<td style="text-align: left;"><code>1.77</code> (<code>PASS</code>)</td>
+<td style="text-align: left;">No cutter reaches inside; fillet relief plus AFM clears fatigue cleanly.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Outer rib</td>
+<td style="text-align: left;"><code>as_built</code> (<code>95 MPa</code>)</td>
+<td style="text-align: left;"><code>1.26</code> (<code>FAIL</code>)</td>
+<td style="text-align: left;">Blended fillet + <code>machined</code> (<code>75 MPa</code>)</td>
+<td style="text-align: left;"><code>2.23</code> (<code>PASS</code>)</td>
+<td style="text-align: left;">Reached in existing five-axis setup; beats whole-body polishing on cost.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Gyroid bay</td>
+<td style="text-align: left;"><code>as_built_thin</code> (<code>45 MPa</code>)</td>
+<td style="text-align: left;"><code>2.12</code> (<code>PASS</code>)</td>
+<td style="text-align: left;">Unchanged (<code>45 MPa</code>)</td>
+<td style="text-align: left;"><code>2.12</code> (<code>PASS</code>)</td>
+<td style="text-align: left;">Stress stays low (<code>45 MPa</code>) so <code>0.73 mm</code> struts stay safely as-built.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The second half of the output shows why Dr. Zhou threw out the lab’s <code>20 µm</code> flaw claim. Even a thin <code>15 mm</code> witness bar on a <code>2000</code>-pixel sensor gives a <code>7.5 µm</code> voxel. That catches <code>52.5–127.5 µm</code> flaws at <code>90%</code> PoD.</p>
+<p>Widen out to a standalone <code>30 mm</code> Region-of-Interest (ROI) scan—the exact width that hits <code>15.0 µm</code> voxels. Real <code>90%</code> PoD sits at <code>105.0–255.0 µm</code>. That’s five to thirteen times larger than the lab’s <code>20 µm</code> claim <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.</p>
+<p>A <code>60 mm</code> manifold core scan widens voxels to <code>30.0 µm</code> (<code>210.0–510.0 µm</code> PoD). Scan all <code>110 mm</code> of Kestrel-1 at once, and voxels grow to <code>55.0 µm</code>. That pushes <code>90%</code> PoD all the way to <code>385.0–935.0 µm</code>. Always call out the required detectable flaw size at <code>90/95</code> PoD on your engineering drawing—never a raw voxel pitch.</p>
+<p>Dr. Zhou’s audit script just red-flagged Kestrel-1’s unmachined internal ribs and thick-wall X-ray blind spots—so what physical mechanism lets a strong-on-paper alloy snap at half its wrought endurance?</p>
+<h2 id="sec-as-built-fatigue-knockdown">8.2 Why As-Built Metal Fails Early in Fatigue (Even When Static Strength Beats Wrought)</h2>
+<p>Pull a fresh, as-built LPBF <code>Ti-6Al-4V</code> tensile bar in a lab machine, and the numbers look great. Fast laser cooling grows fine metal grains that beat forged wrought bar in one slow pull. Yield strength clears <code>900 MPa</code>, and ultimate tensile strength tops <code>1,000 MPa</code>.</p>
+<p>Now put that same printed titanium bar into a cyclic rig for ten million cycles (<code>10^7</code>). Its endurance drops by <code>50–70%</code>. That steep drop in repeating-load life is <strong><a class="glossary-term" href="glossary.html#term-high-cycle-fatigue-hcf-knockdown" data-term="High-Cycle Fatigue (HCF) Knockdown" data-def="The steep drop in cyclic load endurance (commonly 50 to 70 percent in as-built metal LPBF) caused by rough as-printed surfaces and subsurface pores acting as microscopic crack starters.">High-Cycle Fatigue (HCF) Knockdown</a></strong>. It’s the sharp cyclic penalty caused by rough printed skins and near-surface voids, even when static strength looks strong.</p>
+<p>Think of a tiny serrated notch on the rim of a sealed foil snack packet. Grab the smooth flat foil with both hands and pull; it holds tight, just like a bar passing one static pull. Now pinch that factory V-notch on the rim and tug lightly. The whole pouch zips right open because one sharp notch packs your pull into a point. Unlike a quick rip in foil, metal fatigue grows that skin notch micron by micron across millions of cycles until it snaps.</p>
+<p>That split proves why copying wrought bar limits onto as-built printed metal is an outdated practice that causes field cracks. Dropping a CNC drawing onto an LPBF plate leaves rough skins sitting right on peak-stress fillets. You end up with a shorter-lived part than the mill ever made unless you redesign fillets and finish paths for layer physics.</p>
+<h3 id="what-real-titanium-and-aluminum-fatigue-data-show">What Real Titanium and Aluminum Fatigue Data Show</h3>
+<p>Before you change a fillet on Kestrel-1, check real <code>10^7</code>-cycle test bands across titanium (<code>Ti-6Al-4V</code>) and aluminum (<code>AlSi10Mg</code>). Our companion script <code>ch08_fatigue_pod_audit.py</code> plotted both published benchmarks side by side.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch08-ch08_hcf_knockdown_bars.svg" alt="Two-panel bar chart with range error bars from ch08_fatigue_pod_audit.py comparing LPBF Ti-6Al-4V 10^7-cycle R=0.1 max cyclic stress across Wrought (550-750 MPa), As-built (150-300 MPa), HIP only (200-350 MPa), Machined (400-550 MPa), and HIP plus Machined (600-750 MPa) on the left, and LPBF AlSi10Mg R=-1 stress amplitude across As-built (70-110 MPa), Machined (110-150 MPa), and HIP or heat-treated plus Machined (130-180 MPa) on the right." /><figcaption>Figure 8.3: Measured 10^7-cycle fatigue ranges for LPBF Ti-6Al-4V at R=0.1 (left) and LPBF AlSi10Mg at R=-1 (right), showing why HIP without skin removal stalls.</figcaption></figure>
+
+<p>Look at the left panel (<code>LPBF Ti-6Al-4V</code> under pulsing <code>R = 0.1</code> loads at <code>10^7</code> cycles). Forged wrought titanium holds <code>550–750 MPa</code>. As-built LPBF drops to <code>150–300 MPa</code>—a <code>50–75%</code> fall. Chapter 3’s rough skin (<code>Ra 10–20 µm</code> on vertical walls, <code>20–40+ µm</code> on downskin dross) and subsurface <a class="glossary-term" href="glossary.html#term-lack-of-fusion-porosity" data-term="Lack-of-Fusion Porosity" data-def="Irregular, flat internal voids formed when laser energy fails to fully melt and fuse adjacent scan tracks or consecutive layers, acting as sharp crack starters under load.">Lack-of-Fusion Porosity</a> drive that crash.<sup class="fn-ref" id="fnref-ch08-fatigue-computed-tomography-and-cert-3"><a href="#fn-ch08-fatigue-computed-tomography-and-cert-3" role="doc-noteref">3</a></sup></p>
+<p>Now check the three post-print bars beside it. They prove Chapter 7’s Hot Isostatic Pressing (HIP) rule with hard numbers:</p>
+<ul>
+<li><em>HIP-only (<code>200–350 MPa</code>):</em> High-pressure argon HIP crushes buried voids shut to <code>~99.9%</code> density, yet cyclic life barely moves. Pressurized gas floods open surface pits equally from inside and outside, so HIP can’t smooth a rough outer skin.</li>
+<li><em>Machined-only (<code>400–550 MPa</code>):</em> Skimming off the rough skin strips away the worst outer valleys and roughly doubles endurance. Still, hidden subsurface lack-of-fusion pores cap life below wrought bar.</li>
+<li><em>HIP plus machining (<code>600–750+ MPa</code>):</em> Only closing buried voids <em>and</em> shaving off the rough skin brings full wrought-level endurance back.</li>
+</ul>
+<p>Next, check the right panel (<code>LPBF AlSi10Mg</code> at <code>10^6–10^7</code> cycles, <code>R = -1</code>). Published benchmarks span <code>70–110 MPa</code> as-built (<code>40–60%</code> below smooth defect-free baselines), <code>110–150 MPa</code> machined, and <code>130–180+ MPa</code> after optimized thermal/HIP conditioning plus milling.<sup class="fn-ref" id="fnref-ch08-fatigue-computed-tomography-and-cert-4"><a href="#fn-ch08-fatigue-computed-tomography-and-cert-4" role="doc-noteref">4</a></sup></p>
+<p>Those published bands anchor Kestrel-1’s illustrative shop-qualified floors from Section 1 (<code>70.0 MPa</code> as-built, <code>110.0 MPa</code> milled, and <code>52.5 MPa</code> on <code>0.73 mm</code> Gyroid walls).</p>
+<h3 id="why-alsi10mg-skips-conventional-hip">Why AlSi10Mg Skips Conventional HIP</h3>
+<p>Remember Chapter 7’s aluminum HIP physics too. High external HIP pressure (<code>100–300 MPa</code>) actually compresses buried pores shut during the cycle. Conventional <code>~500 °C</code> HIP still coarsens the fine silicon mesh and cuts static yield. The blistering trap hits <em>after</em> HIP: subsequent atmospheric-pressure reheating (like <code>~520–540 °C</code> T6 solutionizing) softens the metal and lets compressed argon re-expand into subsurface blisters (thermally induced porosity). That’s why Redwood skipped conventional HIP on Kestrel-1, kept <code>300 °C</code> stress relief, and won margin through larger fillets plus AFM and CNC smoothing.<sup class="fn-ref" id="fnref-ch08-fatigue-computed-tomography-and-cert-5"><a href="#fn-ch08-fatigue-computed-tomography-and-cert-5" role="doc-noteref">5</a></sup></p>
+<h3 id="tracing-a-fatigue-crack-from-first-pulse-to-final-snap">Tracing a Fatigue Crack from First Pulse to Final Snap</h3>
+<p>To see why static strength fooled Hannah’s sheet—and why HIP alone failed on titanium—trace four stages inside Kestrel-1’s raw <code>Internal tee</code>.</p>
+<p><em>Stage 1 — The static illusion.</em> On the first build, oil pressure pulses the <code>Internal tee</code> to <code>115 MPa</code> (<code>R = 0.1</code>). Static FEA divides <code>180 MPa</code> yield by <code>115 MPa</code> and reports a safe <code>1.57</code> factor. On one slow pull, the wall holds fine because static load averages across the whole wall. A <code>30 µm</code> surface groove barely trims cross-section.</p>
+<p><em>Stage 2 — Notch punch and flaw size.</em> Cyclic fatigue ignores average thickness and hunts for the single worst local flaw. Fracture math captures that with a simple square-root rule for crack-driving force (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta K"><mrow><mi>Δ</mi><mi>K</mi></mrow></math>):</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\Delta K \propto Y \, \Delta \sigma \, \sqrt{\pi \sqrt{\text{area}}}"><mrow><mi>Δ</mi><mi>K</mi><mo>∝</mo><mi>Y</mi><mspace width="0.2em"/><mi>Δ</mi><mi>σ</mi><mspace width="0.2em"/><msqrt><mrow><mi>π</mi><msqrt><mtext>area</mtext></msqrt></mrow></msqrt></mrow></math></div>
+
+<p>Read that in plain shop terms. The force prying a crack open scales directly with the repeating stress swing (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta \sigma"><mrow><mi>Δ</mi><mi>σ</mi></mrow></math>). It also grows with the square root of the flaw’s effective linear size (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{\text{area}}"><mrow><msqrt><mtext>area</mtext></msqrt></mrow></math>)—meaning <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta K"><mrow><mi>Δ</mi><mi>K</mi></mrow></math> scales with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(\text{area})^{1/4}"><mrow><mo>(</mo><mtext>area</mtext><msup><mo>)</mo><mrow><mn>1</mn><mo>/</mo><mn>4</mn></mrow></msup></mrow></math>. Worse, the shape factor (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Y"><mrow><mi>Y</mi></mrow></math>) jumps whenever a flaw touches or nears a free skin.</p>
+<h3 id="three-shop-rules-that-fall-right-out-of-crack-math">Three Shop Rules That Fall Right Out of Crack Math</h3>
+<p>Three clear lessons follow from that single formula. First, flaw shape beats raw pore count. A flat lack-of-fusion void or <code>25–40 µm</code> downskin trough focuses stress far harder than a round gas bubble.</p>
+<p>Second, location rules everything. A pore touching the outer skin—or sitting one pore width under it—acts like an edge crack. It drives cracks far faster than the same void buried deep inside solid wall metal.</p>
+<p>Third, thin walls leave zero room for error. A <code>200 µm</code> flaw barely dents a <code>10 mm</code> forged block. Yet it slices straight through more than a quarter of a <code>0.73 mm</code> lattice strut.</p>
+<p><em>Stage 3 — Slow growth to sudden snap.</em> On Kestrel-1’s raw <code>Internal tee</code>, the deepest skin valley acts just like that foil edge notch. Across tens of thousands of <code>115 MPa</code> oil pulses, micro-slip bands open at the root. Each cycle nudges the crack forward, growing <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{\text{area}}"><mrow><msqrt><mtext>area</mtext></msqrt></mrow></math> faster until the wall snaps well short of ten million cycles (<code>SFg = 1.04</code>).</p>
+<p><em>Stage 4 — The targeted fix.</em> Look back at the crack formula, and you’ll spot both levers that saved Kestrel-1. Opening the inner fillet cut peak stress <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sigma_{\max}"><mrow><msub><mi>σ</mi><mi mathvariant="normal">max</mi></msub></mrow></math> from <code>115 MPa</code> to <code>85 MPa</code>—dropping cyclic range <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\Delta \sigma = (1 - R)\sigma_{\max}"><mrow><mi>Δ</mi><mi>σ</mi><mo>=</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>R</mi><mo>)</mo><msub><mi>σ</mi><mi mathvariant="normal">max</mi></msub></mrow></math> at <code>R = 0.1</code> from <code>103.5 MPa</code> to <code>76.5 MPa</code>. Pumping AFM putty shaved rough valleys (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\sqrt{\text{area}}"><mrow><msqrt><mtext>area</mtext></msqrt></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="Y"><mrow><mi>Y</mi></mrow></math>), lifting margin to <code>1.77</code>. Blending and CNC-skimming the outer rib (<code>95 MPa</code> to <code>75 MPa</code> peak) pushed margin to <code>2.23</code>, leaving the <code>45 MPa</code> Gyroid core untouched.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Wrong Way: Wrought Limits + HIP-Only</div><ul>
+<li>Size cyclic ribs with wrought S-N curves (<code>550–750 MPa</code> for <code>Ti-6Al-4V</code>) because static pulls beat wrought bar.</li>
+<li>Pay for HIP while leaving <code>10–40+ µm</code> rough skins on high-stress outer ribs and inner oil tees.</li>
+<li>Result: open surface valleys launch cracks early (<code>200–350 MPa</code> in <code>Ti-6Al-4V</code>), and conventional <code>AlSi10Mg</code> HIP followed by T6 reheating risks coarsening and argon blisters.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Right Way: Finish-Matched Limits + Skin Removal</div><ul>
+<li>Size every zone with finish-matched AM allowables (<code>70.0 MPa</code> as-built, <code>95.0 MPa</code> AFM, <code>110.0 MPa</code> milled in Kestrel-1) plus Modified Goodman checks.</li>
+<li>Pair stress-cutting fillets with targeted skin removal (CNC, AFM, or chemical polish), adding HIP on cyclic <code>Ti-6Al-4V</code> only alongside skin removal.</li>
+<li>Result: full <code>600–750+ MPa</code> wrought recovery in <code>Ti-6Al-4V</code> and <code>&gt;= 1.50</code> margins on Kestrel-1 without over-milling low-stress Gyroid bays.</li>
+</ul></div></div>
+
+<p>That clears up why strong-on-paper printed metal cracks early. Rough skin valleys start cracks first, and buried lack-of-fusion voids take over once you skim the skin clean. Smoothing the outside fixes what you can touch, yet certifying flight or pressure hardware still demands proving what hides inside solid walls.</p>
+<h2 id="sec-xct-physics-pod">8.3 Looking Inside Solid Metal: X-Ray CT Physics and the 7-17x Voxel Rule</h2>
+<p>Suppose a vendor loads your printed titanium bracket into an industrial XCT scanner and sets a crisp <code>10 µm</code> voxel pitch. Can a <code>100 µm</code> lack-of-fusion crack still slip past that scan unseen?</p>
+<p>Yes—and missing why is one of the easiest ways to under-check a safety-critical AM part. To see how raw voxel specs fool buyers, step inside the lead-lined box of a cone-beam XCT scanner.</p>
+<p>An X-ray tube sits on one side and shoots a cone of rays toward a flat digital panel (<code>2000</code> pixels wide in Section 1). Your part spins <code>360°</code> on a stage in between while the panel snaps hundreds of 2D shadow shots. Software then computes how hard each small 3D cube soaked up X-rays and builds a full 3D solid map.</p>
+<p>That cone geometry sets your first hard limit: zoom versus part width. Move a slim <code>15 mm</code> witness bar close to the X-ray source, and its shadow fills all <code>2000</code> pixels at a <code>7.5 µm</code> voxel pitch. Put Kestrel-1’s full <code>110 mm</code> body on the stage, and you must back it up so spinning corners stay inside the frame. Moving back cuts zoom and stretches voxels to <code>55.0 µm</code> before a single ray hits metal.</p>
+<p>You can stretch horizontal field of view past one <code>2000</code>-pixel width using offset-detector (<code>360°</code> shifted rotation center) or helical XCT modes. Those tricks still cost much more scan time and money.</p>
+<h3 id="why-voxel-size-never-equals-true-flaw-resolution">Why Voxel Size Never Equals True Flaw Resolution</h3>
+<p>Even on a small <code>30 mm</code> part at <code>15.0 µm</code> voxels, voxel pitch only sets grid spacing. It doesn’t equal the smallest flaw you can count on finding. Metal-AM XCT research states that limit clearly:</p>
+<blockquote>
+<p>“Validation of X-ray Computed Tomography (XCT) on additively manufactured metals shows voxel size does not equal spatial resolution: beam hardening, metallic attenuation, and segmentation noise mean achieving 90% Probability of Detection (PoD) requires flaws spanning 7 to 17 times the linear voxel size.” <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a></p>
+</blockquote>
+<p>Four physical and software limits create that <code>7–17x</code> gap between voxel size and trusted flaw checks.</p>
+<p>First comes <em>spot blur and cube averaging</em>. Real X-ray tubes fire from a small glowing spot rather than a zero-width point, softening sharp edges on the sensor. If a <code>20 µm</code> pore sits on the corner shared by eight <code>15 µm</code> voxels, each cube mixes empty void with solid aluminum. Instead of a crisp black dot, the pore fades into soft gray pixels lost in noise.</p>
+<p>Second come <em>metal absorption, beam hardening, and scatter</em>. Dense metals—especially <code>Ti-6Al-4V</code>, steel, and <code>Inconel</code>—soak up X-rays fast as walls thicken. Industrial tubes also shoot a mix of weak (“soft”) and strong (“hard”) rays. Dense metal filters out the soft rays first, shifting the leftover beam harder as it travels deeper.</p>
+<p>That shift is called <strong>beam hardening</strong>. It tricks software into painting fake dark bands and bright streaks across dense corners and ribs <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. Meanwhile, <strong>Compton scattering</strong>—X-rays bouncing sideways off metal electrons—sprays gray fog across the panel.<sup class="fn-ref" id="fnref-ch08-fatigue-computed-tomography-and-cert-6"><a href="#fn-ch08-fatigue-computed-tomography-and-cert-6" role="doc-noteref">6</a></sup> Together, absorption, beam hardening, and scatter crush <strong>Contrast-to-Noise Ratio (CNR)</strong>. That’s the gap making a dark pore stand out from noisy gray metal <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.</p>
+<h3 id="flaw-shape-and-threshold-noise">Flaw Shape and Threshold Noise</h3>
+<p>Third comes <em>flaw shape and angle</em>. A round gas pore leaves an open void from every view, keeping detection near <code>7x</code> (<code>105.0 µm</code> at <code>15.0 µm</code> voxels). Tight, flat lack-of-fusion cracks often sit closed or edge-on to the beam. Under low CNR, a <code>150 µm</code> flat crack can vanish, pushing <code>90%</code> PoD toward <code>17x</code> (<code>255.0 µm</code> at <code>15.0 µm</code> voxels, or <code>935.0 µm</code> at <code>110 mm</code>) <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.</p>
+<p>Fourth comes <em>threshold noise</em>. Once the 3D scan builds, software sorts gray voxels into “metal” or “void.” Simple global cutoffs (like Otsu thresholding) apply one threshold everywhere and often erase small pores near the scan limit <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. Catching borderline flaws takes local adaptive cutoffs or ML models trained on seeded test blocks.</p>
+<h3 id="three-shop-floor-traps-that-break-just-ct-scan-it">Three Shop-Floor Traps That Break “Just CT Scan It”</h3>
+<p>On a real shop floor, those physics limits trigger three edge cases that break naive inspection plans.</p>
+<p><em>Edge Case 1 — The ROI illusion on thick manifolds.</em> You might try to beat Kestrel-1’s coarse <code>55.0 µm</code> full-part scan (<code>385.0–935.0 µm</code> PoD) by zooming into the <code>Internal tee</code> as a <code>30 mm</code> ROI (<code>15.0 µm</code> voxels). Zooming in shrinks voxels, yet Kestrel-1’s <code>110 mm</code> body doesn’t vanish. As the part spins <code>360°</code>, outer flanges swing across the beam and boost scatter and streaks. Local ROI scans beat full-part scans, yet they still lose clarity compared to a cut-out <code>30 mm</code> bar.</p>
+<p><em>Edge Case 2 — Packed loose powder hiding in curved bores.</em> Loose <code>AlSi10Mg</code> dust inside an oil bend packs to roughly half solid aluminum density. On a noisy, beam-hardened scan, packed dust blends into fuzzy wall edges instead of crisp black air. Finish Chapter 4’s drain holes and Chapter 7’s ultrasonic wash <em>before</em> XCT, never after.</p>
+<p><em>Edge Case 3 — Unscannable lumps and post-HIP kissing cracks.</em> Printing a blocky CNC housing unchanged—or burying a load boss behind thick walls—creates sharp thickness jumps that cast dark CT streaks. Ultrasound fails on freeform curves too because probes need smooth parallel faces.</p>
+<p>Timing matters just as much on HIP-treated alloys like <code>Ti-6Al-4V</code>. Under NASA-STD-6030 and NASA-HDBK-5026, you should schedule volumetric XCT <em>pre-HIP</em> on critical hardware. HIP crushes lack-of-fusion voids into tight, closed “kissing” faces that post-HIP CT can miss even when unbonded oxides remain.<sup class="fn-ref" id="fnref-ch08-fatigue-computed-tomography-and-cert-7"><a href="#fn-ch08-fatigue-computed-tomography-and-cert-7" role="doc-noteref">7</a></sup></p>
+<div class="callout callout-important"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12.1 3.8 14.4l.8-4.7-3.4-3.3 4.7-.7z" fill="currentColor"/></svg>Key Rule</div><div class="callout-body"><p><strong>Design for Inspectability (Shop-Floor NDE Rules)</strong>
+- Call out minimum detectable flaw size at <code>90/95</code> PoD (<code>7–17x</code> real voxel size) on your drawing—never a raw voxel pitch alone <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.
+- Keep wall thickness smooth across high-stress zones to cut beam-hardening streaks at heavy-to-thin steps.
+- On HIP-treated critical hardware, schedule volumetric XCT <em>pre-HIP</em> (so HIP won’t hide unbonded kissing cracks) and pair it with surface NDE (dye penetrant or eddy-current checks) on milled skins.
+- Keep internal paths self-draining and clean <em>before</em> scanning so packed powder can’t hide wall voids or foul hydraulic oil.</p></div></div>
+
+<h3 id="where-layer-wise-in-situ-monitoring-fitsand-where-it-stops">Where Layer-Wise In-Situ Monitoring Fits—and Where It Stops</h3>
+<p>Post-build XCT struggles with thick metal walls, high scan cost, and tight flat cracks. To close that gap, modern metal LPBF printers also run <strong>layer-wise in-situ monitoring</strong> <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. Fast photodiodes, thermal cameras, and optical cameras inside the chamber watch every <code>30–60 µm</code> slice live.</p>
+<p>In-situ sensors catch sudden <em>build upsets</em> right away. They flag a chipped recoater blade dragging a trench, clogged argon flow leaving soot, or an overhang burning into dross. Spot a ruined layer three hours into a twenty-hour build, and you’ll stop early before wasting powder, furnace time, and five-axis CNC hours.</p>
+<p>Still, don’t buy sales hype claiming cameras “replace CT scans.” A brief hot spot on layer 412 often remelts clean on layer 413, triggering false flags. Worse, a clean melt trace can’t see a thermal crack that pops open during cool-down. In 2026 production shops, live sensors act as an early tripwire and build log backing up—never replacing—calibrated post-build NDE.</p>
+<p>If even a state-of-the-art X-ray CT scanner can miss tight planar cracks inside thick metal walls, how do aerospace and energy builders guarantee every flight part is safe?</p>
+<h2 id="sec-witness-coupons-iq-oq-pq">8.4 You Cannot Inspect Quality In: Witness Coupons, IQ/OQ/PQ, and Change Control</h2>
+<p>Aerospace and energy builders don’t count on a final CT scan to make a printed part safe. Thick walls hide flat cracks, and cutting parts apart ruins what you plan to ship. Serious shops flip the problem instead: they lock the build process upstream so bad metal never gets melted in the first place.</p>
+<p>That control begins right on the build plate. Beside Kestrel-1’s four manifolds, Redwood prints small disposable test bars, tensile rods, and density cubes on the exact same plate. Each disposable bar is a <strong><a class="glossary-term" href="glossary.html#term-witness-coupon" data-term="Witness Coupon" data-def="A sacrificial test bar or cylinder printed alongside production hardware on the same build plate to verify feedstock quality and basic mechanical properties, though its thermal history may differ from thin part features.">Witness Coupon</a></strong>—a test piece melted from the same powder lot, laser settings, and chamber gas as your real part. Labs then pull, slice, or CT-scan those bars to check build health.</p>
+<p>Witness coupons catch shop-floor failures fast. Maybe a new drum of <code>AlSi10Mg</code> picked up damp shop air, an oxygen sensor drifted, or the <code>300 °C</code> stress-relief oven ran cold. Witness bars riding through that exact build and oven batch flag the fault right away.</p>
+<h3 id="why-a-passing-witness-bar-can-still-hide-a-failing-part">Why a Passing Witness Bar Can Still Hide a Failing Part</h3>
+<p>Here’s the shop-floor trap that catches teams moving from machined bar to AM. A clean <code>15 mm</code> witness rod can pass every tensile pull and <code>7.5 µm</code>-voxel CT scan (<code>52.5–127.5 µm</code> PoD) while the real bracket three inches away cracks in service <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.</p>
+<p>The reason is cooling history—how fast each local slice melts and cools down. A straight <code>15 mm</code> vertical rod sits flat on the plate with short, steady scan lines and fast heat flow straight down. Now think back to Chapter 5’s thin topology-optimized struts or Kestrel-1’s <code>0.73 mm</code> Gyroid walls. Those slim ribs sit wrapped in loose, insulating powder on steep overhangs. They cool at a different rate, forming rougher skins, <a class="glossary-term" href="glossary.html#term-downskin-dross" data-term="Downskin Dross" data-def="Rough, sagged, partially melted metal slag formed on shallow downward-facing surfaces where trapped heat over-melts loose insulating powder below the scan track.">downskin dross</a>, and sharper lack-of-fusion flaws than a chunky rod.</p>
+<p>Thick bosses flip the problem the other way. Where two <code>8 mm</code> hydraulic ports meet on Kestrel-1, long laser hatch lines dump far more heat into one thick zone than a slim bar ever sees. That shifts local grain size and locked tension.</p>
+<p>Plate layout widens that gap even more. Inside a multi-laser LPBF box, argon gas sweeps laser soot toward the exhaust vent. One lonely coupon tucked in the clean upstream corner never sees soot drifting over a manifold seated downstream. Nor does a single-laser bar catch a stitch offset where two lasers meet on Kestrel-1’s body. Under NASA-STD-6030 and ISO/ASTM 52920, topology-optimized parts stall in design reviews whenever teams lean on corner bars without proving thermal match to thin struts and thick bosses.</p>
+<p>To close that gap on Kestrel-1, Rajesh and Dr. Zhou drop the single corner bar. They spread witness coupons across upstream, downstream, and multi-laser stitch zones. Next, they add thin-wall coupons matching Kestrel-1’s <code>0.73 mm</code> Gyroid ribs. During setup, they also cut up first-article manifolds to prove real-part metal matches the bars.</p>
+<h3 id="locking-the-process-upstream-iq-oq-and-pq">Locking the Process Upstream: IQ, OQ, and PQ</h3>
+<p>Witness bars check each daily plate, yet they only count once the shop and printer pass <strong>Process Qualification (IQ/OQ/PQ)</strong>. That’s the formal three-step proof in ISO/ASTM 52920, ISO/ASTM TS 52930, and NASA-STD-6030. It proves a shop builds repeatable parts before serial runs start.</p>
+<p><em>Installation Qualification (IQ)</em> proves your printer, sieve station, inert gas lines, chillers, and ovens are set up and safe. In metal AM, ISO/ASTM 52920 site quality runs beside dust safety under NFPA 660 (2025 Edition, Chapter 22), which replaced legacy NFPA 484. Auditing a shop solely against standalone NFPA 484 is now outdated.</p>
+<p>Inside Redwood Precision Works’ aluminum bay, IQ audits tie straight to daily shop gear. Rajesh keeps a five-year Dust Hazard Analysis (DHA) current alongside <code>Kst</code> (dust-explosion severity) tests, inert locks, grounding straps, and Class D fire gear. Every depowdering station pulls aluminum dust into a hydrogen-vented wet immersion collector with sludge controls. You won’t see an unprotected indoor dry collector here—NFPA 660 bars them for reactive aluminum and titanium unless placed outdoors with explosion venting and duct isolation.</p>
+<p><em>Operational Qualification (OQ)</em> proves the calibrated printer stays steady across the whole build bed—not just dead center. Engineers map laser power, spot alignment, scan speed, multi-laser overlap, gas flow, and plate heat across all corners and heights.</p>
+<p><em>Performance Qualification (PQ)</em> locks one exact build recipe: powder spec, frozen parameters, plate layout, and full post-print traveler. The shop prints consecutive setup plates—often three or more—and runs full dimensional, cut-up, tensile, fatigue, and NDE checks. Only when every build stays inside tight scatter bands does the recipe unlock serial runs.</p>
+<h3 id="management-of-change-why-small-tweaks-break-qualification">Management of Change: Why “Small Tweaks” Break Qualification</h3>
+<p>Passing PQ locks your recipe. Keeping it valid over years takes <em>Management of Change (MOC)</em>. That strict sign-off gate checks any hardware, powder, software, or supplier tweak <em>before</em> it hits real parts.</p>
+<p>On a CNC mill, changing end-mill brands rarely alters forged bar metal. In metal LPBF, the printer <em>makes</em> the alloy melt pool by melt pool. Swapping a worn rubber recoater blade for a stiff steel blade shifts powder packing. Opening a new powder lot or reusing powder too many times shifts oxygen and moisture levels. Even a “small” printer firmware patch can alter laser turn-around timing or border-hatch overlap.<sup class="fn-ref" id="fnref-ch08-fatigue-computed-tomography-and-cert-8"><a href="#fn-ch08-fatigue-computed-tomography-and-cert-8" role="doc-noteref">8</a></sup></p>
+<p>Use the trade-off matrix below to weigh how everyday shop changes scale in risk, re-testing, and budget.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Shop-Floor Change</th>
+<th scope="col" style="text-align: left;">Hidden Production Failure Risk</th>
+<th scope="col" style="text-align: left;">Typical MOC Re-Check Scope</th>
+<th scope="col" style="text-align: left;">Schedule &amp; Cost Impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">New powder lot (same approved spec)</td>
+<td style="text-align: left;">Size drift, damp air, or oxygen pickup driving gas pores</td>
+<td style="text-align: left;">Mill cert review, chemistry and flow check, lot witness bars</td>
+<td style="text-align: left;">Low (days; built into normal lot checks)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Recoater blade swap or optics window clean</td>
+<td style="text-align: left;">Shifted powder packing or dimmed laser beam power</td>
+<td style="text-align: left;">Calibration check, laser power test, single-plate witness bar</td>
+<td style="text-align: left;">Low-moderate (1–3 days; standard maintenance log)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Printer firmware or scan-strategy update</td>
+<td style="text-align: left;">Shifted hatch timing or dwell causing hidden lack-of-fusion</td>
+<td style="text-align: left;">Partial OQ plus targeted PQ bars, cut-ups, and NDE check</td>
+<td style="text-align: left;">Moderate-high (weeks; needs formal engineering sign-off)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Laser rebuild or move to second printer</td>
+<td style="text-align: left;">Different beam spot, gas sweep, or multi-laser stitch offset</td>
+<td style="text-align: left;">Machine-to-machine OQ plus multi-build PQ confirmation</td>
+<td style="text-align: left;">High (weeks to months; full machine equivalency pack)</td>
+</tr>
+<tr>
+<td style="text-align: left;">New metal powder alloy qualification</td>
+<td style="text-align: left;">Unmapped anisotropy, hot-cracking, heat-treat shift, and HCF scatter</td>
+<td style="text-align: left;">Full IQ/OQ/PQ, material allowable test matrix, NDE PoD proof</td>
+<td style="text-align: left;">Extreme (<code>1–2 years</code> and millions of dollars in aerospace/energy)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look closely at that bottom row before picking an exotic alloy for your next redesign. Aerospace and energy suppliers report that qualifying one brand-new metal powder takes <code>1–2 years</code> and millions of dollars. Chasing a slight weight cut with an unqualified powder blows up your budget long before the first production manifold ever prints. Designing inside a mature, already-qualified alloy envelope saves more money than shaving an extra twenty grams off a CAD rib.</p>
+<div class="callout callout-warning"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Watch Out</div><div class="callout-body"><p><strong>Freeze the Recipe and Audit Active Safety Codes</strong>
+Never treat a metal LPBF firmware update, recoater blade swap, or powder switch as routine shop upkeep. Route every change through Management of Change (MOC) before shipping parts, and audit facility dust safety against NFPA 660 (2025 Edition, Chapter 22)—not retired standalone NFPA 484—with Dust Hazard Analyses updated at least every five years.</p></div></div>
+
+<p>With spread-out witness bars, locked IQ/OQ/PQ baselines, and MOC gates holding Kestrel-1 steady on the plate, one step remains. Next, you’ll map those shop controls into the formal agency package your customer signs.</p>
+<h2 id="sec-certifying-without-alphabet-soup">8.5 Certifying Safety-Critical Parts Without Alphabet-Soup Paralysis</h2>
+<p>Open a regulated aerospace, energy, or medical AM spec pack for the first time, and the acronyms hit fast. You’ll see NASA-STD-6030, NASA-STD-6033, ISO/ASTM 52920, TS 52930, 52948:2026, EASA CM-S-008, FDA guidance, and SAE AMS7032. Faced with that wall, many teams either quit AM outright or ship critical parts on caliper checks alone.</p>
+<p>Skipping formal sign-off won’t fly in modern production. In the Wohlers Report 2026, global AM sales reached \$24.2 billion (<code>10.9%</code> yearly growth). Print services took <code>48%</code> of the market and grew <code>15.5%</code>, compared to <code>3.6%</code> for hardware sales <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Calling AM “only for prototypes” is outdated. Contract bureaus like Redwood Precision Works now print serial parts across flight, energy, and healthcare, where shared standards decide whether a part ships.</p>
+<h3 id="two-core-pillars-fpcs-versus-ppcs-and-the-2026-isoastm-wave">Two Core Pillars: FPCs Versus PPCs and the 2026 ISO/ASTM Wave</h3>
+<p>You can cut straight past alphabet-soup gridlock by building every plan around two pillars. Use NASA-STD-6030 for risk scaling, and pair it with ISO/ASTM 52920 and 52948:2026 for shop and scan execution.</p>
+<p>Start with NASA-STD-6030 (<em>Additive Manufacturing Requirements for Spaceflight Systems</em>, first issued April 21, 2021 and revalidated April 3, 2026). Even outside spaceflight, aerospace and energy teams copy its clean split into two control layers:</p>
+<ul>
+<li><em>Foundational Process Controls (FPCs)</em>—paired with NASA-STD-6033 for machines and facilities—qualify the <em>shop capability</em> once for a printer model and alloy. FPCs bundle ISO/ASTM 52920 site quality, TS 52930 IQ/OQ/PQ, powder rules, operator training, and baseline material data.</li>
+<li><em>Part Production Controls (PPCs)</em> govern each <em>specific part</em> and scale straight with failure risk: <code>Class A</code> for catastrophic or critical harm, <code>Class B</code> for moderate risk, and <code>Class C</code> for negligible risk. NASA-STD-6030 Table 2 maps <code>A1–A4</code> and <code>B1–B4</code> onto a <code>2x2</code> grid of Structural Demand (High/Low) by AM Risk (High/Low). Fracture criticality then drives <code>90/95</code> Special NDE under NASA-STD-5019 and NASA-STD-5009. You don’t pay for flight cut-ups on a low-risk clip; you save heavy coupons, HIP (unless waived), and strict NDE for parts that risk safety or pressure.</li>
+</ul>
+<p>Now pair NASA’s structure with the 2026 ISO/ASTM standards wave, which solved three real shop headaches. Before ISO/ASTM 52948:2026, bureaus and buyers could argue for weeks over whether a faint CT streak meant a crack or harmless porosity. Now both teams classify PBF flaws and probable causes with one shared taxonomy. Your engineering drawing and fracture analysis still set exact pass/fail limits.</p>
+<p>On the printer floor, ISO/ASTM 52941:2026 adds periodic aerospace LPBF reliability checks that catch laser-optics drift before parts crack. And when an offshore rig or shipboard container cell prints an urgent valve miles from your factory, ISO/ASTM 52966:2026 supplies the exact rulebook to prove that remote cell matches home-plant quality.</p>
+<p><a class="xref" href="#fig-fpc-ppc-qualification" title="Risk-scaled AM qualification architecture separating one-time Foundational Process Controls (FPCs) from part-specific Part Production Controls (PPCs) with a Management of Change feedback loop.">Figure 8.3</a> shows how one-time FPCs and part risk tiering feed into one auditable release pack. Notice how MOC loops back whenever shop variables shift.</p>
+<figure class="diagram-figure" id="fig-fpc-ppc-qualification"><img src="../assets/diagrams/fig-ch08-fatigue-computed-tomography-and-cert-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch08-fatigue-computed-tomography-and-cert-01.svg" data-dark-src="../assets/diagrams/fig-ch08-fatigue-computed-tomography-and-cert-01-dark.svg" alt="Flowchart showing Foundational Process Controls (ISO/ASTM 52920 and NASA-STD-6033) flowing into IQ/OQ/PQ recipe lock, which merges with Part Risk Tiering (NASA-STD-6030 Class A, B, or C) into Part Production Controls (coupons, finishing, and ISO/ASTM 52948:2026 NDE) and the final Release Dossier, with Management of Change looping back to trigger re-verification of IQ/OQ/PQ or PPCs." /><figcaption>Figure 8.1: Risk-scaled AM qualification architecture separating one-time Foundational Process Controls (FPCs) from part-specific Part Production Controls (PPCs) with a Management of Change feedback loop.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing Foundational Process Controls (ISO/ASTM 52920 and NASA-STD-6033) flowing into IQ/OQ/PQ recipe lock, which merges with Part Risk Tiering (NASA-STD-6030 Class A, B, or C) into Part Production Controls (coupons, finishing, and ISO/ASTM 52948:2026 NDE) and the final Release Dossier, with Management of Change looping back to trigger re-verification of IQ/OQ/PQ or PPCs.</p></details></figure>
+
+<h3 id="one-clean-reference-map-across-regulated-sectors">One Clean Reference Map Across Regulated Sectors</h3>
+<p>Instead of memorizing dozens of codes, keep this sector map handy. You’ll see right away which rule governs the shop, which governs the alloy, and which your regulator audits.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Standard or Agency Framework</th>
+<th scope="col" style="text-align: left;">Primary Sector</th>
+<th scope="col" style="text-align: left;">Scope &amp; Role</th>
+<th scope="col" style="text-align: left;">Core Production Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">NASA-STD-6030 (revalidated April 2026) &amp; NASA-STD-6033</td>
+<td style="text-align: left;">Spaceflight &amp; high-risk industrial benchmark</td>
+<td style="text-align: left;">End-to-end AM qualification architecture</td>
+<td style="text-align: left;">Splits one-time site/alloy FPCs from risk-scaled Class A/B/C PPCs, witness bars, NDE, and MOC.</td>
+</tr>
+<tr>
+<td style="text-align: left;">EASA CM-S-008 Issue 04 (Sept 2025) &amp; FAA</td>
+<td style="text-align: left;">Civil aviation (<code>CS-23</code>, <code>CS-25</code>, <code>CS-E</code>, FAA Part 21/25)</td>
+<td style="text-align: left;">Airworthiness certification policy (Joint FAA-EASA outputs)</td>
+<td style="text-align: left;">Scales proof to part criticality; requires process/material match and proven damage-tolerance NDE PoD.</td>
+</tr>
+<tr>
+<td style="text-align: left;">FDA Technical Considerations for AM Medical Devices</td>
+<td style="text-align: left;">Medical implants &amp; surgical tools</td>
+<td style="text-align: left;">Design, build, cleaning, and validation</td>
+<td style="text-align: left;">Requires digital file tracking, powder cleanup, biocompatibility, sterilization proof, and patient-matched checks.</td>
+</tr>
+<tr>
+<td style="text-align: left;">SAE AMS7032, AMS7003 &amp; AMS70xx (e.g., AMS7015 / AMS7018)</td>
+<td style="text-align: left;">Aerospace metal AM production</td>
+<td style="text-align: left;">Machine IQ/OQ, LPBF process &amp; powder/part specs</td>
+<td style="text-align: left;">Covers fusion-based metal AM machine IQ/OQ (<code>AMS7032</code>), LPBF process control (<code>AMS7003</code>), and alloy/powder baselines (<code>AMS7015</code>/<code>AMS7018</code>/<code>AMS7000</code>/<code>AMS7031</code>); <code>AMS7034</code> addresses Hybrid Laser Arc DED rather than LPBF.</td>
+</tr>
+<tr>
+<td style="text-align: left;">ISO/ASTM 52920 &amp; ISO/ASTM TS 52930</td>
+<td style="text-align: left;">Cross-industry bureaus &amp; OEMs</td>
+<td style="text-align: left;">Site quality system &amp; IQ/OQ/PQ rules</td>
+<td style="text-align: left;">Audits shop traceability, powder control, and three-stage machine and recipe sign-off across sectors.</td>
+</tr>
+<tr>
+<td style="text-align: left;">ISO/ASTM 52948:2026, 52941:2026 &amp; 52966:2026</td>
+<td style="text-align: left;">2026 metal NDT, aerospace LPBF &amp; deployed AM</td>
+<td style="text-align: left;">Defect labels, machine reliability &amp; remote cells</td>
+<td style="text-align: left;">Standardizes PBF defect labels for CT (<code>52948:2026</code>), aerospace LPBF tests (<code>52941:2026</code>), and remote AM (<code>52966:2026</code>).</td>
+</tr>
+</tbody>
+</table></div>
+<p>That table points straight past the “spec war.” Qualifying one brand-new metal powder takes <code>1–2 years</code> and millions of dollars. Build inside an existing SAE AMS or bureau-qualified FPC envelope first. Save custom alloy work strictly for flagship parts whose payoff justifies multi-year testing.</p>
+<h3 id="locking-kestrel-1s-final-qualification-and-release-dossier">Locking Kestrel-1’s Final Qualification and Release Dossier</h3>
+<p>Back at Redwood Precision Works, Hannah, Rajesh, and Dr. Zhou turn that map into Kestrel-1’s final release plan—linking fillets, finishes, scan access, and risk tiering into one auditable package.</p>
+<p>Kestrel-1 is an industrial hydraulic pitch-control manifold. A crack leaks oil and halts pitch motion rather than risking a crewed flight. That puts it in a <em>moderate-risk (<code>Class B</code> equivalent)</em> tier instead of catastrophic <code>Class A</code>. That call skips <code>100%</code> spaceflight destructive over-testing while locking in every check Kestrel-1 truly needs:</p>
+<ol>
+<li><em>Locked FPC Baseline:</em> Redwood prints Kestrel-1 on its ISO/ASTM 52920 floor using a TS 52930 IQ/OQ/PQ-frozen <code>AlSi10Mg</code> recipe, tracked powder-lot history, and NFPA 660 Chapter 22 dust safety controls.</li>
+<li><em>Finished Fatigue Zones:</em> Every cyclic zone clears Dr. Zhou’s <code>1.50</code> Modified Goodman and yield gate from <a class="xref" href="#sec-kestrel1-release-block" title="The Kestrel-1 Release Block: Auditing Fatigue Margins and X-Ray Limits in Python">Section 8.1</a>. That pairs the milled <code>O-ring bore</code> (<code>1.67</code>) and peened <code>Clevis lug</code> (<code>1.64</code>) with the refactored AFM <code>Internal tee</code> (<code>1.77</code>), milled <code>Outer rib</code> (<code>2.23</code>), and low-stress <code>45 MPa</code> <code>Gyroid bay</code> (<code>2.12</code>).</li>
+<li><em>Witness Bars, Calibrated NDE, and MOC:</em> Each plate carries spread-out tensile, density, and <code>0.73 mm</code> thin-wall coupons across gas-flow and multi-laser zones. PQ includes one cut-up first-article manifold to confirm real-part metal matches the bars. Serial manifolds get dye penetrant on milled fatigue skins, ultrasonic wash checks, and lot-sampled <code>60 mm</code> core ROI XCT logged under ISO/ASTM 52948:2026 labels. Because scanning a <code>60 mm</code> ROI inside an intact <code>110 mm</code> manifold still suffers outer-flange beam truncation and scatter (Section 3’s ROI illusion), real <code>90/95</code> PoD sits near or above the standalone <code>210.0–510.0 µm</code> upper bound <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. Only a part-representative seeded phantom checked per MIL-HDBK-1823A can prove tighter limits. Any powder, optics, blade, or firmware change requires MOC sign-off first.</li>
+</ol>
+<p>With every red flag cleared by real physics and auditable controls, Dr. Zhou signs Kestrel-1’s release plan.</p>
+<h3 id="hands-on-fatigue-xct-and-qualification-practice">Hands-On Fatigue, XCT, and Qualification Practice</h3>
+<p>Put your audit eye to work on two independent transfer tasks covering vendor claims, Python checks, and NASA-STD-6030 risk tiers.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Auditing Supplier Claims and Classifying Aerospace Hardware</div><div class="callout-body"><ol>
+<li>Supplier Claim Audit (Independent Transfer — retrieves Chapters 3 &amp; 7): A metal AM shop emails you two claims for a cyclic flight bracket: <em>“Our HIP-treated as-built <code>Ti-6Al-4V</code> matches wrought flight fatigue limits, and our <code>15 µm</code> XCT scan guarantees zero flaws above <code>20 µm</code>.”</em> Write a short rejection memo citing (a) Chapter 3’s rough-skin and lack-of-fusion crack physics, (b) Chapter 7’s HIP limits plus real <code>Ti-6Al-4V</code> fatigue bands, and (c) the <code>7–17x</code> voxel <code>90%</code> PoD rule and width-driven attenuation limits.</li>
+<li>Aerospace Bracket Audit Script (Independent Transfer — retrieves Chapters 5 &amp; 7): Open <code>companion/exercises/ch08/ch08_exercise_qual.py</code> and finish all three <code>TODO</code> functions—<code>fatigue_knockdown_and_margin</code>, <code>min_detectable_flaw_um</code>, and <code>classify_nasa_6030_tier</code>. Compute <code>Ti-6Al-4V</code> (<code>R = 0.1</code>) fatigue knockdowns, didactic wall-scaled <code>90%</code> PoD bounds (<code>8.0 mm</code> vs. <code>26.0 mm</code> walls inside the <code>7–17x</code> envelope, validating <code>wall_thickness_mm &lt;= scan_diameter_mm</code>), and NASA-STD-6030 tiers across all four cases, then check your output against <code>companion/solutions/ch08/ch08_solution_qual.py</code>.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Worked Answers (Exercises 1–2)</summary><div class="hint-body"><ul>
+<li>Exercise 1 (Supplier Claim Rejection): Both claims break shop physics. First, as-built LPBF <code>Ti-6Al-4V</code> carries <code>10–40+ µm</code> <code>Ra</code> skins (partially melted dust and downskin dross from Chapter 3) that act like sharp valleys and cut <code>10^7</code>-cycle fatigue by <code>50–70%</code> (<code>150–300 MPa</code> vs. <code>550–750 MPa</code> wrought at <code>R = 0.1</code>). Chapter 7’s HIP crushes buried pores to <code>~99.9%</code> density, yet pressurized argon enters open skin pits and can’t smooth outer valleys—leaving HIP-only <code>Ti-6Al-4V</code> stuck at <code>200–350 MPa</code>. Reaching <code>600–750+ MPa</code> takes HIP <em>plus</em> skin machining or polishing. Second, voxel pitch never equals true resolution <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>: even on a <code>30 mm</code> ROI at <code>15.0 µm</code> voxels, <code>90%</code> PoD takes flaws <code>7–17x</code> wider (<code>105.0–255.0 µm</code>)—five to thirteen times larger than <code>20 µm</code>—and wider parts lose clarity further from lower zoom and beam hardening.</li>
+<li>Exercise 2 (Companion Solution Check): Running <code>ch08_solution_qual.py</code> prints four checked cases: <code>As-built lug</code> (<code>KD=72.7%</code>, <code>SF=0.62</code>, <code>Vox=22.5um</code>, <code>PoD=157.5-286.9um</code>, <code>Class A (A1-A2)</code>); <code>HIP-only lug</code> (<code>KD=63.6%</code>, <code>SF=0.83</code>, <code>Vox=22.5um</code>, <code>PoD=157.5-286.9um</code>, <code>Class A (A1-A2)</code>); <code>HIP+Mach lug</code> (<code>KD=0.0%</code>, <code>SF=2.50</code>, <code>Vox=22.5um</code>, <code>PoD=157.5-286.9um</code>, <code>Class A (A3-A4)</code>); and <code>Thick housing</code> (<code>KD=27.3%</code>, <code>SF=1.82</code>, <code>Vox=55.0um</code>, <code>PoD=385.0-935.0um</code>, <code>Class B (B1-B2)</code>). Only <code>HIP+Mach lug</code> erases the knockdown and clears <code>240 MPa</code> safely, while the <code>26 mm</code> titanium housing hits the <code>17x</code> PoD ceiling (<code>935.0 µm</code>).</li>
+</ul></div></details>
+
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Idea</div><ul>
+<li>Static strength hides <code>50–70%</code> cyclic fatigue drops: Rough metal LPBF skins (<code>Ra 10–40+ µm</code>) and subsurface lack-of-fusion voids start cracks early, cutting <code>Ti-6Al-4V</code> from <code>550–750 MPa</code> wrought to <code>150–300 MPa</code> (<code>200–350 MPa</code> HIP-only) and <code>AlSi10Mg</code> to <code>70–110 MPa</code>. Pair bigger fillets with targeted skin removal (CNC, AFM, or chemical polish), and use HIP on cyclic <code>Ti-6Al-4V</code> only alongside skin removal.</li>
+<li>Call out <code>90%</code> PoD flaw limits, never raw XCT voxel pitch: Geometric zoom, beam hardening, scatter, and threshold noise mean <code>90%</code> PoD needs flaws spanning <code>7–17x</code> voxel size (<code>105.0–255.0 µm</code> at <code>15.0 µm</code> voxels; <code>385.0–935.0 µm</code> across full <code>110 mm</code> Kestrel-1) <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. Pair live in-situ monitoring with calibrated post-build NDE.</li>
+<li>Lock the process upstream and scale checks to risk: Anchor release plans on NASA-STD-6030’s Foundational Process Controls (ISO/ASTM 52920, TS 52930 IQ/OQ/PQ, NFPA 660 Chapter 22 dust rules, and strict MOC) paired with risk-scaled Part Production Controls, spread-out witness bars, and ISO/ASTM 52948:2026 defect labels.</li>
+</ul>
+<p><em>Quick Retrieval Check (Chapters 3 &amp; 7):</em> Why does HIP-treated as-built <code>Ti-6Al-4V</code> stall at <code>200–350 MPa</code> in fatigue after hitting <code>~99.9%</code> density? And why did Kestrel-1 skip conventional <code>~500 °C</code> HIP in <code>AlSi10Mg</code>? <em>(Self-check: pressurized argon enters open <code>10–40+ µm</code> skin pits without smoothing them, so cracks launch at the skin unless milled. In <code>AlSi10Mg</code>, conventional HIP coarsens silicon and cuts yield, while subsequent atmospheric-pressure T6 reheating lets compressed trapped argon re-expand into subsurface blisters.)</em></p>
+<p>You now have a printable, finish-machined, inspectable, and qualifiable Kestrel-1 design. When you lay the fully burdened invoice, spare-parts lead time, and carbon footprint beside CNC machining and casting, does Kestrel-1 actually win the business case?</p></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch08-fatigue-computed-tomography-and-cert-1" role="doc-footnote">Under NASA-STD-6030 and NASA-STD-5009, safety-critical fracture control demands <code>90/95</code> PoD (<code>90%</code> detection at <code>95%</code> lower statistical confidence), not a raw <code>90%</code> point estimate. Those standards also separate quantitative Special NDE (<code>Class A</code> fracture-critical parts) from Process Control NDE (<code>Class B</code> monitoring). <a class="fn-back" href="#fnref-ch08-fatigue-computed-tomography-and-cert-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-fatigue-computed-tomography-and-cert-2" role="doc-footnote">Three caveats bound this model. First, <code>SF_g = 1 / (sigma_a/S_e + sigma_m/S_ut)</code> assumes <em>proportional loading</em> where alternating and mean stress scale together; fixed bolt preload or residual stress can make it non-conservative. Second, <code>AlSi10Mg</code> lacks a flat endurance limit—its S-N curve slopes down past <code>10^7</code> cycles into very-high-cycle fatigue (VHCF). Third, formal release uses orientation-split (<code>Z</code> vs. <code>XY</code>, upskin vs. downskin) A/B-basis (<code>99/95</code>, <code>95/95</code>) bounds. <a class="fn-back" href="#fnref-ch08-fatigue-computed-tomography-and-cert-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-fatigue-computed-tomography-and-cert-3" role="doc-footnote">Always check load ratio (<code>R</code>) before matching a vendor S-N curve against a handbook value. Under fully reversed loading (<code>R = -1</code>, <code>10^7</code> cycles), wrought <code>Ti-6Al-4V</code> sits near <code>450–650 MPa</code>. As-built LPBF drops <code>50–70%</code> to <code>~150–250 MPa</code>, while HIP plus milling recovers wrought-matching <code>~500–650 MPa</code>. Higher <code>~800–850 MPa</code> benchmarks for optimized titanium represent <code>R = 0.1</code> peak stress ($\sigma_{\max}$) or total range ($\Delta \sigma$), never <code>R = -1</code> amplitude. Don’t mix <code>R = 0.1</code> peaks with <code>R = -1</code> amplitudes without Modified Goodman. <a class="fn-back" href="#fnref-ch08-fatigue-computed-tomography-and-cert-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-fatigue-computed-tomography-and-cert-4" role="doc-footnote">Treat broad <code>AlSi10Mg</code> literature bands with care in real designs. Unlike steel, aluminum lacks a true infinite-life endurance limit; its S-N curve keeps sloping down past <code>10^7</code> cycles into very-high-cycle fatigue (VHCF). For <code>300 °C</code> stress-relieved <code>AlSi10Mg</code> (<code>290 MPa</code> UTS) at <code>10^7</code> cycles (<code>R = -1</code>), rough skins (<code>Z</code>-axis or downskin) can dip to <code>~40–80 MPa</code> (<code>~80–130 MPa</code> milled). Values above <code>130–160 MPa</code> require higher-UTS T6/non-annealed metal or <code>10^6</code>-cycle data. Certify real hardware using orientation-stratified A/B-basis allowables. <a class="fn-back" href="#fnref-ch08-fatigue-computed-tomography-and-cert-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-fatigue-computed-tomography-and-cert-5" role="doc-footnote">Some aerospace suppliers explore low-temperature, high-pressure HIP (<code>~350 °C / 300 MPa</code>) on <code>AlSi10Mg</code> to close internal pores without triggering post-HIP T6 solutionizing and argon re-expansion blisters. For Kestrel-1’s moderate-stress manifold, <code>300 °C</code> stress relief plus selective fillet and surface work hits every margin at lower cost. <a class="fn-back" href="#fnref-ch08-fatigue-computed-tomography-and-cert-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-fatigue-computed-tomography-and-cert-6" role="doc-footnote">Tube voltage forces a sharpness trade-off on dense alloys. Fine micro-focus tubes (<code>160–225 kV</code>) suit aluminum parts like Kestrel-1, yet struggle through thick <code>20–25 mm</code> titanium or nickel bosses. Stepping up to a <code>450 kV</code> mini-focus or megavolt tube punches through thick metal cleanly. Its wider focal spot still blurs small voids, pushing <code>90%</code> PoD toward the <code>17x</code> ceiling. <a class="fn-back" href="#fnref-ch08-fatigue-computed-tomography-and-cert-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-fatigue-computed-tomography-and-cert-7" role="doc-footnote">Post-HIP XCT can look clean after pressure squashes planar voids shut. Pre-HIP XCT catches severe lack-of-fusion build faults early—proving your laser run stayed in control instead of hiding closed oxide interfaces. <a class="fn-back" href="#fnref-ch08-fatigue-computed-tomography-and-cert-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch08-fatigue-computed-tomography-and-cert-8" role="doc-footnote">Powder reuse sits near the top of every metal AM MOC check. Each build exposes loose bed dust to hot spatter and trace gas. Reactive <code>Ti-6Al-4V</code> absorbs oxygen and nitrogen that make metal brittle, while <code>AlSi10Mg</code> picks up damp air that spawns hydrogen pores. Qualified shops track lot history, sieve spatter every run, and test chemistry at set cycle counts before retiring powder. <a class="fn-back" href="#fnref-ch08-fatigue-computed-tomography-and-cert-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch07.html">&larr; The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a><a href="ch09.html">Production Economics, Digital Inventory, and Honest Sustainability &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Production Economics, Digital Inventory, and Honest Sustainability — Design for Additive Manufacturing</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Design for Additive Manufacturing</a></div>
+<div class="book-subtitle">Thinking in Layers, from Prototype to Production Part</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Deciding When to Print and How Layers Behave</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Should You Print This Part at All? The Redesign-or-Lose Economics</a></li>
+<li><a href="../chapters/ch02.html">Choosing the Right Process Family Without Guesswork</a></li>
+<li><a href="../chapters/ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a></li>
+<li><a href="../chapters/ch05.html">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</a></li>
+<li><a href="../chapters/ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a></li>
+<li><a href="../chapters/ch08.html">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a></li>
+<li><a href="../chapters/ch09.html" class="active">Production Economics, Digital Inventory, and Honest Sustainability</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~43 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/design-for-additive-manufacturing-thinking-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch09"><div class="chapter-kicker">Part 3 · Chapter 9<span class="part-progress" aria-label="Chapter 3 of 3 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="production-economics-digital-inventory-and-honest-sustainability">Production Economics, Digital Inventory, and Honest Sustainability</h1>
+<div class="chapter-meta">Estimated reading time: ~43 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Build a burdened break-even cost model in Python comparing laser powder-bed fusion, CNC milling, casting, and polymer molding.</li>
+<li>Measure how plate nesting, build scrap, finishing labor, and qualification fees shift your break-even window.</li>
+<li>Weigh powder and laser energy against chip waste and weight cuts to spot real carbon savings.</li>
+<li>Plan a certified digital inventory using ISO/IEC 25422:2025 (3MF) for on-demand regional spare parts.</li>
+</ul></div></aside>
+
+<p>Four printed quote sheets hit the conference table at Redwood Precision Works. Every sheet prices the same hydraulic assembly for a 120-unit launch lot. Six machined 6061-T6 blocks cost \$962.21, and an investment-cast A356 body costs \$998.44.</p>
+<p>A drop-in LPBF print costs \$2,645.56. The redesigned, qualified Kestrel-1 manifold lands at \$929.10.</p>
+<p>Carlos Mendez slides a red pen across the Kestrel-1 column. Over eight chapters, Hannah Kowalski, Rajesh Subramanian, and Dr. Mei-Lin Zhou cleared every technical gate. They merged six bolted blocks into one AlSi10Mg part and locked a 45-degree build tilt. They cut dead mass with topology runs, drained the Gyroid bays, planned five-axis milling, and passed fatigue and XCT checks.</p>
+<p>None of that engineering saves the project if finance rejects the quote on Friday. Treating additive manufacturing as <em>“only for prototypes”</em> is an outdated habit.</p>
+<p>In the 31st Wohlers Report (2026), global additive sales hit \$24.2 billion—up 10.9% over the prior year <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Service bureaus now make up 48% of the market and grew 15.5%. Hardware system sales grew just 3.6% <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.<sup class="fn-ref" id="fnref-ch09-production-economics-digital-invento-1"><a href="#fn-ch09-production-economics-digital-invento-1" role="doc-noteref">1</a></sup> Factories don’t buy printers for lobby mockups anymore. Your numbers must beat mills and foundries on full factory math.</p>
+<h2 id="sec-three-quotes-breakeven">9.1 Three Quotes on the Table: Running Kestrel-1’s Break-Even Model in Python</h2>
+<p>In an illustrative design review at Redwood Precision Works, Carlos asks one blunt question. Every technical gate on Kestrel-1 is green. At what exact volume should you pull the part off the laser bed and cut an investment-casting die instead?</p>
+<p>A single-volume quote can’t answer that question honestly. A snapshot at 120 parts hides how fixed upfront bills shrink when total program volume stretches across multiple years. Worse, writing off a casting die in year one while spreading qualification over three years skews the math.</p>
+<h3 id="copy-shop-versus-printing-press">Copy Shop Versus Printing Press</h3>
+<p>Think of a neighborhood copy shop beside an offset press with etched plates. For twenty flyers, the copy shop charges zero setup, keeping small batches cheap. For two thousand flyers, that flat per-sheet fee climbs steeply while the press spreads its upfront plate bill thin and wins.</p>
+<p>Factory quotes follow that same curve, though metal printing still carries real upfront CAM, fixture, and qualification bills. To keep finance honest, spread every upfront bill—fixtures, wax dies, molds, and qualification—across the exact same total program volume <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V_{\text{total}}"><mrow><msub><mi>V</mi><mtext>total</mtext></msub></mrow></math>:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="C_{\text{unit}}(V_{\text{total}}) = C_{\text{var}} + \frac{\text{NRE}_{\text{total}}}{V_{\text{total}}}"><mrow><msub><mi>C</mi><mtext>unit</mtext></msub><mo>(</mo><msub><mi>V</mi><mtext>total</mtext></msub><mo>)</mo><mo>=</mo><msub><mi>C</mi><mtext>var</mtext></msub><mo>+</mo><mfrac><msub><mtext>NRE</mtext><mtext>total</mtext></msub><msub><mi>V</mi><mtext>total</mtext></msub></mfrac></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="V_{\text{total}}"><mrow><msub><mi>V</mi><mtext>total</mtext></msub></mrow></math> is total parts built over the design’s frozen life—say 120 launch-year parts or 360 parts across three years. Next, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C_{\text{var}}"><mrow><msub><mi>C</mi><mtext>var</mtext></msub></mrow></math> is the full variable cost to print, finish, and check one good part. Finally, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\text{NRE}_{\text{total}}"><mrow><msub><mtext>NRE</mtext><mtext>total</mtext></msub></mrow></math> is the full upfront tooling and qualification spend.</p>
+<p>Where two cost curves cross sits the <strong><a class="glossary-term" href="glossary.html#term-break-even-volume" data-term="Break-Even Volume" data-def="The production quantity at which total per-part cost of a zero-tooling additive workflow crosses and becomes more expensive than amortized CNC machining or casting tooling.">Break-Even Volume</a></strong>. That’s the exact total quantity where one route overtakes another on unit cost. Below the upper crossover, low-NRE Laser Powder Bed Fusion (LPBF) wins. Above it, high-NRE casting or molding takes over.</p>
+<h3 id="why-raw-print-time-quotes-mislead-finance">Why Raw Print-Time Quotes Mislead Finance</h3>
+<p>An outdated quoting habit still wrecks first-time metal AM budgets. Teams price a build strictly from slicer laser hours and raw powder weight, leaving bench work off the sheet.</p>
+<p>On real metal builds, post-processing eats 30% to over 50% (and up to 60%) of total unit cost. That bill covers stress relief, wire EDM cutoff, support removal, powder drain, five-axis milling, and finishing. On CNC jobs, post-processing runs just 5% to 15%.</p>
+<p>Chapter 8 exposed a second bill that raw print quotes hide. Rough as-built skins act like tiny notches on a foil snack packet. You must fund surface finishing, witness coupons, and X-ray CT scans under formal rules. If you bury those fees in plant overhead instead of pricing them per part, your cost curve fools finance.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Raw Print-Time Quote (Outdated)</div><ul>
+<li>Prices only laser runtime and powder mass pulled straight from a build slicer.</li>
+<li>Leaves wire EDM, stress relief, five-axis CNC fixturing, and XCT scans in untracked overhead.</li>
+<li>Skips build-crash scrap and qualification fees, making small runs look falsely cheap.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Fully Burdened Production Quote</div><ul>
+<li>Itemizes every step: powder loss, plate nesting, supports, thermal cycles, hybrid CNC, and inspection.</li>
+<li>Uses stage-gated scrap math so build crashes scale print costs while finishing rejects scale CNC work.</li>
+<li>Spreads tooling and qualification over the exact same total volume for honest crossovers.</li>
+</ul></div></div>
+
+<h3 id="refactoring-kestrel-1s-quotes-in-python">Refactoring Kestrel-1’s Quotes in Python</h3>
+<p>Let’s replace guesswork with our runnable Python script, <code>ch09_breakeven_lca_model.py</code>. Before you read any code, trace what the script does in plain English. It loads the exact 48-part catalog from Chapter 1 (<code>kestrel_dataset.py</code>) so every mass, NRE, and hourly rate stays locked.</p>
+<p>For every total volume from 1 to 1,000 units, the script prices four routes on the same NRE horizon:</p>
+<ol>
+<li>Six-part Kestrel-6 CNC: \$6,400 in fixtures and CAM setup NRE, plus \$908.88 variable cost across six blocks, 14 bolts, four O-rings, seven plugs, and manual leak checks.</li>
+<li>Cast Kestrel-1 (<code>K1-CAST-A356</code>): \$28,500 upfront covering wax dies, ceramic-shell tooling, and first-article radiographic inspection (FAI / AMS 2175), plus \$760.94 in variable foundry and finish-milling cost. Note that Cast A356 (<code>450.2 g</code>) runs 45% heavier than Kestrel-1 LPBF (<code>311.1 g</code>) and can’t form internal Gyroid lattice bays.</li>
+<li>Unchanged Drop-In LPBF (<code>K6-DROPIN-LPBF</code>): thick CNC walls, two parts per plate, 19.5% curl scrap, seven retained plugs, \$1,800 NRE, and 14.2 hours of post-print bench work.</li>
+<li>Redesigned Kestrel-1 LPBF (<code>K1-DFAM-LPBF</code>): four parts per plate, 4.5% build scrap, 1.5% finishing scrap, \$2,400 fixture NRE, plus \$4,500 in part-specific qualification (the industrial match to NASA-STD-6030 Part Production Controls, or PPC). That lean \$4,500 bill works only because Redwood already holds site-wide ISO/ASTM 52920 and ISO/ASTM 52941:2026 cell approval—its Foundational Process Controls (FPCs)—for AlSi10Mg.</li>
+</ol>
+<p>Notice one key fix over naive cost sheets. In <code>kestrel_dataset.py</code>, build scrap scales only upstream powder, supports, and laser time because crashed plates never reach the mill. Only finishing scrap (<code>1.5%</code>) scales CNC work and inspection—while also forcing a reprint of any part scrapped at the mill or CT booth.</p>
+<p>Lines 46 to 79 of <code>ch09_breakeven_lca_model.py</code> validate inputs, add symmetric qualification NRE, refresh <code>postproc_share_pct</code>, and find exact crossovers.</p>
+<p><strong>Listing 9.1 — <code>ch09/ch09_breakeven_lca_model.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">burdened_lpbf_cost</span><span class="p">(</span>
+    <span class="n">part</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">total_volume</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">parts_per_plate</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
+    <span class="n">build_scrap</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">qual_total_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Price LPBF over cumulative volume with symmetric NRE."""</span>
+    <span class="k">if</span> <span class="n">total_volume</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">parts_per_plate</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"volume and nesting must be &gt; 0"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">build_scrap</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">build_scrap</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"build_scrap must lie in [0, 1)"</span><span class="p">)</span>
+    <span class="n">res</span> <span class="o">=</span> <span class="n">estimate_lpbf_part</span><span class="p">(</span>  <span class="err">①</span>
+        <span class="n">part</span><span class="p">,</span>
+        <span class="n">annual_volume</span><span class="o">=</span><span class="n">total_volume</span><span class="p">,</span>
+        <span class="n">parts_per_plate</span><span class="o">=</span><span class="n">parts_per_plate</span><span class="p">,</span>
+        <span class="n">build_scrap_override</span><span class="o">=</span><span class="n">build_scrap</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">qual_unit</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">qual_total_usd</span> <span class="o">/</span> <span class="n">total_volume</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">res</span><span class="p">[</span><span class="s2">"qual_usd"</span><span class="p">]</span> <span class="o">=</span> <span class="n">qual_unit</span>
+    <span class="n">res</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">res</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">]</span> <span class="o">+</span> <span class="n">qual_unit</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">res</span><span class="p">[</span><span class="s2">"postproc_share_pct"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span>
+        <span class="mf">100.0</span> <span class="o">*</span> <span class="n">res</span><span class="p">[</span><span class="s2">"postproc_usd"</span><span class="p">]</span> <span class="o">/</span> <span class="n">res</span><span class="p">[</span><span class="s2">"total_usd"</span><span class="p">],</span> <span class="mi">1</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">res</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_first_crossover</span><span class="p">(</span>
+    <span class="n">vols</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cost_a</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cost_b</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return first cumulative volume where cost_b &lt;= cost_a."""</span>
+    <span class="n">hits</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cost_b</span> <span class="o">&lt;=</span> <span class="n">cost_a</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>  <span class="err">③</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">vols</span><span class="p">[</span><span class="n">hits</span><span class="p">[</span><span class="mi">0</span><span class="p">]])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">hits</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
+</code></pre></div>
+
+<ul>
+<li><code>&lt;1&gt;</code> Calls Chapter 1’s stage-gated LPBF estimator over total volume (<code>total_volume</code>) with editable nesting and build scrap.</li>
+<li><code>&lt;2&gt;</code> Spreads Chapter 8 PPC qualification evenly across the exact same total parts (<code>qual_total_usd / total_volume</code>).</li>
+<li><code>&lt;3&gt;</code> Finds the first volume where a rival curve (<code>cost_b</code>) drops to or below the baseline (<code>cost_a</code>), or returns <code>None</code>.</li>
+</ul>
+<p>Run <code>ch09_breakeven_lca_model.py</code> from <code>companion/</code>. It prints the cost table, exact crossovers, and Carlos’s stress test at 120 units, and saves the two-panel chart below.</p>
+<div class="codehilite"><pre><span></span><code>=== Kestrel Cumulative Break-Even (USD/part) ===
+V_tot   K6 CNC     Cast   Drop-In   K1 Base    K1+PPC
+   10  1548.88  3610.94   2810.56   1111.60   1561.60
+   20  1228.88  2185.94   2720.56    991.60   1216.60
+   50  1036.88  1330.94   2666.56    919.60   1009.60
+   80   988.87  1117.19   2653.06    901.60    957.85
+  100   972.88  1045.94   2648.56    895.60    940.60
+  120   962.21   998.44   2645.56    891.60    929.10
+  150   951.55   950.94   2642.56    887.60    917.60
+  200   940.88   903.44   2639.56    883.60    906.10
+  360   926.65   840.11   2635.56    878.27    890.77
+  500   921.68   817.94   2634.16    876.40    885.40
+ 1000   915.28   789.44   2632.36    874.00    878.50
+
+=== Symmetric Break-Even Crossovers (total) ===
+  Drop-In vs. CNC/Cast : NEVER (min $2632.36)
+  Cast beats K6 CNC    : &gt;= 150 total units
+  K1 Base vs. Cast     : 1..235 total
+  K1 +PPC ($4.5k) wins : 14..195 total units
+  3-yr frozen (V=360)  : Cast=$840.11 beats K1=$890.77
+
+=== Cost-Lever Stress Test (V=120) ===
+  Benchmarks: CNC=$962.21 | Cast=$998.44
+  Base (4/plt, 4.5%)  : $ 891.60 (vs +PPC:  -37.50)
+  +PPC Qual ($4.5k)   : $ 929.10 (vs +PPC:   +0.00)
+  15% Scrap (+PPC)    : $ 980.82 (vs +PPC:  +51.72)
+  1/Plate (+PPC)      : $1388.35 (vs +PPC: +459.25)
+  1/Plt + 15% Scrap   : $1496.79 (vs +PPC: +567.69)
+
+=== Polymer PBF (PA12) vs. Injection Mold ===
+  17% cake (1.44x pwd): $46.70/part -&gt; Al=663 | Steel=1039 total
+  10% cake (2.27x pwd): $65.47/part -&gt; Al=458 total units
+
+=== Cradle-to-Gate Energy Comparison (MJ/part) ===
+Scenario                    Feed    Proc    Post    Total
+Simple Al CNC (2.5:1)       74.4    13.7     4.0     92.1
+Simple Al LPBF (SR)         79.8    85.8    25.8    191.4
+Kestrel-6 CNC (3.46:1)     224.2    49.9    24.0    298.1
+Kestrel-1 Hybrid AM         79.8    85.8    25.8    191.4
+Ti Bracket CNC (12:1)     6168.0  1006.0    28.0   7202.0
+Ti Bracket LPBF+HIP       1537.0   760.0   319.2   2616.2
+Ti Hybrid DfAM (-25%)     1113.0   570.0   239.4   1922.4
+  Simple Al LPBF / CNC ratio : 2.08x
+  Ti LPBF+HIP vs. 12:1 CNC   : -63.7%
+  Ti Hybrid DfAM vs. 12:1 CNC: -73.3%
+
+Saved figures: kestrel_breakeven_curves.svg, lifecycle_sec_comparison.svg
+</code></pre></div>
+
+<figure class="image-figure"><img src="../assets/images/companion-ch09-kestrel_breakeven_curves.svg" alt="Two-panel chart from ch09_breakeven_lca_model.py showing symmetric NRE break-even curves for AM vs. CNC vs. casting across cumulative volumes 10 to 1,000 with crossovers at 14 and 196 total units, and a horizontal bar chart showing Kestrel-1 cost sensitivity to PPC qualification NRE, 15 percent scrap, and single-part plate nesting at 120 units." /><figcaption>Figure 9.3: Kestrel-1 unit cost across 10–1,000 cumulative units (left) and Carlos&#x27;s cost-lever stress test at 120 units (right).</figcaption></figure>
+
+<h3 id="reading-the-crossoversand-three-production-edge-cases">Reading the Crossovers—and Three Production Edge Cases</h3>
+<p>Look closely at the left panel and the printed crossover lines. Four hard shop realities jump off the chart right away.</p>
+<p>First, Chapter 1’s redesign-or-lose thesis holds at every batch size. The dotted red Drop-In LPBF curve starts at \$2,810.56 at 10 units and bottoms out at \$2,632.36 at 1,000 units. It never gets within \$1,700 of CNC (\$915.28) or casting (\$789.44). Higher volume won’t rescue bad geometry.</p>
+<p>Second, compare the solid teal K1 DfAM (Base) curve against the dashed amber Cast A356 curve. Before qualification NRE enters, Kestrel-1 beats six-part CNC at every volume and beats casting through 235 total units. At 100 units, it hits \$895.60 versus \$1,045.94 for casting—matching Chapter 1 to the cent. At 236 units, the \$28,500 wax die pays back and casting takes the lead.</p>
+<p>Third, watch our first production edge case: the <strong>low-volume qualification cliff</strong>. Adding Chapter 8’s \$4,500 PPC bill (dash-dotted cobalt curve) lifts Kestrel-1’s upfront NRE from \$2,400 to \$6,900—just \$500 above Kestrel-6’s \$6,400 CNC fixture bill.</p>
+<p>At 10 units, PPC adds \$450.00 per part, pushing Kestrel-1 to \$1,561.60 versus \$1,548.88 for CNC. Qualified Kestrel-1 doesn’t beat CNC until 14 units, and casting overtakes it at 196 units.<sup class="fn-ref" id="fnref-ch09-production-economics-digital-invento-2"><a href="#fn-ch09-production-economics-digital-invento-2" role="doc-noteref">2</a></sup> For a ten-part qualified run, CNC actually costs less.</p>
+<p>Fourth, check a second production edge case: <strong>horizon mismatch</strong> on multi-year contracts. Say Kestrel-1’s design freezes for three years at 120 units a year (360 total units). Spread across 360 parts, Cast A356’s \$28,500 die shrinks to \$79.17 per part, dropping casting to \$840.11. Four-part-plate Kestrel-1 lands at \$890.77—losing by \$50.66 a part. To stay competitive across a frozen three-year run, Redwood must either pack six parts per plate (\$839.75) or prove that weight cuts earn extra value.</p>
+<h3 id="carloss-shop-floor-stress-test-at-120-units">Carlos’s Shop-Floor Stress Test at 120 Units</h3>
+<p>Inside Kestrel-1’s 120-unit launch lot—and across its 80 to 150 unit target—qualified Kestrel-1 wins cleanly at \$929.10. That sits right inside the 50 to 200 unit sweet spot for complex metal AM parts. At 120 units, Kestrel-1 beats CNC (\$962.21) by \$33.11 and casting (\$998.44) by \$69.34. It also cuts mass 62.8% (from 835.6 g to 311.1 g) and erases 14 bolts, four O-rings, and seven plugs.</p>
+<p>Now check the right panel for our third production edge case: shop-floor drift. At Redwood’s baseline (four parts per plate, 4.5% scrap), Kestrel-1 stays safely below both benchmarks at \$929.10. Let curl crashes push scrap to 15%, and cost climbs +\$51.72 to \$980.82—losing to CNC by \$18.61.</p>
+<p>Drop nesting to one solo part per plate, and cost jumps +\$459.25 to \$1,388.35. Hit both errors at once, and Kestrel-1 hits \$1,496.79—trailing CNC by \$534.58 a part.</p>
+<p>The crossover curves show Kestrel-1 winning cleanly at 120 units a year. Flip scrap from 4.5% to 15% or drop nesting from four parts per plate to one, and that margin vanishes. Which underlying cost levers actually move the needle?</p>
+<h2 id="sec-real-breakeven-math">9.2 The Real Break-Even Math: Metal LPBF, Polymer PBF, CNC, Casting, and Molding</h2>
+<p>Why does a flat aluminum plate lose to a three-axis mill at quantity one? Meanwhile, Kestrel-1 wins up to 195 total units, and a printed nylon housing beats injection molding up to 600 to 2,000 units.</p>
+<p>The answer sits inside the six cost buckets behind every quote. Engineers who only scan the grand total treat 3D printing like a black box. Crack Kestrel-1’s \$929.10 invoice open at 120 units, and the true drivers flip what most desktop-printer users expect.</p>
+<h3 id="cracking-open-kestrel-1s-invoice-line-by-line">Cracking Open Kestrel-1’s Invoice Line by Line</h3>
+<p>First-time buyers almost always blame metal powder when a laser-print quote triggers sticker shock. Look at Kestrel-1’s real cost split from <code>kestrel_dataset.py</code> at 120 units (four parts per plate, 4.5% scrap, \$4,500 PPC):</p>
+<ul>
+<li>Metal powder totals \$32.03 (just 3.4% of cost). Even at \$78.00/kg—nearly ten times 6061-T6 bar stock (\$8.20/kg)—melting 311.1 g of AlSi10Mg plus stock, sieving loss, and yield stays modest.</li>
+<li>Sacrificial supports cost \$7.79 (under 1%). Hannah’s 45-degree tilt from Chapter 3 and teardrop channels from Chapter 4 cut overhang area to 4.8 cm². The boxy Drop-In print burned \$131.90 in supports alone.</li>
+<li>Machine time hits \$378.79 (four-tenths of the invoice). At \$135/hr, laser melting and recoater sweeps eat the largest single slice—and fixed plate overhead drives most of that clock.</li>
+</ul>
+<p>Stop and trace that machine-time bucket. It explains why dropping from four parts per plate to one added \$459.25 in one stroke. Kestrel-1 stands 92.0 mm tall at 0.05 mm layers, which takes 1,840 recoater passes across the whole bed. At six seconds per sweep plus 1.2 hours of gas purge, warm-up, and cooldown, every plate burns 4.27 fixed hours before lasers melt one gram.</p>
+<p>Print one manifold solo on a 250 × 250 mm plate, and that single part eats all 4.27 fixed hours (\$838.04 machine cost). Nest four together, and each pays a quarter of the fixed clock (\$378.79). Pack six on a dense plate, and machine cost drops another \$51.02 to \$327.77 (total \$878.08 at 120 units). That one nesting fix widens Kestrel-1’s winning band from 14–195 units out to 6–362 units. Even across a frozen 360-unit run, dense nesting keeps LPBF neck-and-neck with casting.</p>
+<p>Tall, skinny parts punish metal LPBF for that exact reason. Every extra millimeter of Z-height adds twenty full-bed recoater sweeps. Lowering part height when overhangs allow saves far more money than trimming ten grams of powder.</p>
+<h3 id="the-post-processing-scrap-rate-and-qualification-squeeze">The Post-Processing, Scrap-Rate, and Qualification Squeeze</h3>
+<p>Next, check the second giant bucket on Kestrel-1’s bill: post-processing (\$372.79, or 40.1%) plus routine inspection (\$80.20). Those 5.4 hours of stress relief, wire EDM cutoff, support trimming, channel finishing, and five-axis milling nearly match laser time. Add CMM checks and pressure tests, and bench work (\$452.99) actually exceeds print time (\$378.79).</p>
+<p>That matches real metal shops, where post-processing eats 30% to over 50% of unit cost versus 5% to 15% for CNC parts. It also shows why a flat part like <code>BM-039-MOUNT-PLATE-CNC</code> loses to a three-axis mill at quantity one. A machinist clamps \$5.58 of bar stock in a vise, cuts it in \$66.54 of spindle time, and deburrs it for \$33.53. There’s zero furnace time, zero wire EDM, and zero powder handling. Additive manufacturing pays off only when you redesign the assembly to erase parts, bolts, or hidden machining traps.</p>
+<p>Build scrap squeezes margins just as hard, and its penalty grows faster as failures climb. Good parts must pay for crashed plates and late finishing rejects. Worse, any part scrapped in five-axis milling or XCT must be reprinted from scratch. That compounds both yield gates on upstream powder, supports, and laser hours:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="M_{\text{upstream}} = \frac{1}{(1 - s_{\text{build}})(1 - s_{\text{post}})}"><mrow><msub><mi>M</mi><mtext>upstream</mtext></msub><mo>=</mo><mfrac><mn>1</mn><mrow><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>s</mi><mtext>build</mtext></msub><mo>)</mo><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>s</mi><mtext>post</mtext></msub><mo>)</mo></mrow></mfrac></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="s_{\text{build}}"><mrow><msub><mi>s</mi><mtext>build</mtext></msub></mrow></math> is the in-build scrap fraction and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="s_{\text{post}}"><mrow><msub><mi>s</mi><mtext>post</mtext></msub></mrow></math> is the finishing scrap fraction (<code>1.5%</code> on Kestrel-1). Crashed plates never reach the mill, so finishing and inspection scale only by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\frac{1}{1 - s_{\text{post}}}"><mrow><mfrac><mn>1</mn><mrow><mn>1</mn><mo>−</mo><msub><mi>s</mi><mtext>post</mtext></msub></mrow></mfrac></mrow></math>.</p>
+<p>Watch how nonlinearly five-point scrap jumps hit Kestrel-1 at 120 units:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">In-Build Scrap (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="s_{\text{build}}"><mrow><msub><mi>s</mi><mtext>build</mtext></msub></mrow></math>)</th>
+<th scope="col" style="text-align: left;" class="num">Upstream Multiplier (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="M_{\text{upstream}}"><mrow><msub><mi>M</mi><mtext>upstream</mtext></msub></mrow></math>)</th>
+<th scope="col" style="text-align: left;">Burdened Unit Cost</th>
+<th scope="col" style="text-align: left;">Status vs. CNC (\$962.21)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">4.5% (controlled baseline)</td>
+<td style="text-align: left;" class="num">1.063x</td>
+<td style="text-align: left;">\$929.10</td>
+<td style="text-align: left;">Wins by \$33.11</td>
+</tr>
+<tr>
+<td style="text-align: left;">9.5% (+5 pts thermal drift)</td>
+<td style="text-align: left;" class="num">1.122x</td>
+<td style="text-align: left;">\$952.23</td>
+<td style="text-align: left;">Margin cut by 70%</td>
+</tr>
+<tr>
+<td style="text-align: left;">15.0% (+10.5 pts curl crash)</td>
+<td style="text-align: left;" class="num">1.194x</td>
+<td style="text-align: left;">\$980.82</td>
+<td style="text-align: left;">Loses to CNC by \$18.61</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each extra five points of scrap adds 5% to 11% or more onto upstream cost as failure rates rise. Rejecting a part late—during five-axis milling or XCT—hurts worst because every prior hour lands in the scrap bin.</p>
+<p>Check the fixed upfront bucket last: CAM and fixture NRE (\$20.00/part) plus part-specific PPC qualification (\$37.50/part) at 120 units. Using Redwood’s pre-qualified ISO/ASTM 52920 cell (its industrial FPC baseline) keeps upfront PPC to \$4,500. Try qualifying a brand-new shop from scratch (\$13,500 PQ → \$1,004.10) or an aerospace flight program (\$45,000 PQ → \$1,266.60). In both cases, metal LPBF loses on unit price at every volume unless weight savings justify a premium.</p>
+<h3 id="why-polymer-powder-beds-stretch-break-even-to-6002000-units">Why Polymer Powder Beds Stretch Break-Even to 600–2,000 Units</h3>
+<p>Complex metal LPBF parts usually run out of cost room near 200 total units. They rarely win past 500 without major mass or assembly gains. Yet polymer powder bed fusion—Selective Laser Sintering (SLS) or Multi Jet Fusion (MJF) in PA12 nylon—often beats injection molding up to 500 to 2,000 total units.</p>
+<p>Three shop advantages extend polymer break-even by nearly an order of magnitude. First, unsintered nylon powder supports overhangs by itself with zero metal supports. Bureaus stack 24 to 100+ housings in X, Y, and Z inside one 3D build cake instead of four parts on a flat metal plate.</p>
+<p>Second, batch media blasting, tumbling, and dyeing replace wire EDM, furnaces, and five-axis milling. Finishing drops from hundreds of dollars to under twenty. Third, injection molds carry heavy upfront NRE. A single-cavity aluminum bridge mold runs roughly \$28,000, while a hardened steel mold tops \$45,000 before side slides.</p>
+<h3 id="the-pa12-cake-packing-cost-trap">The PA12 Cake-Packing Cost Trap</h3>
+<p>One polymer cost nuance trips up teams who borrow metal powder math. On PA12 beds, the virgin refresh rate applies to the entire 3D build cake—not just the sintered parts. Because most of a nylon cake (83% to 94%) stays unsintered around the parts, virgin powder burned per part depends sharply on 3D cake packing density (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\phi"><mrow><mi>ϕ</mi></mrow></math>):<sup class="fn-ref" id="fnref-ch09-production-economics-digital-invento-3"><a href="#fn-ch09-production-economics-digital-invento-3" role="doc-noteref">3</a></sup></p>
+<p>Check <code>ch09_breakeven_lca_model.py</code>’s polymer run for Kestrel-1’s PA12 housing (<code>K1-PBF-PA12-FIT</code>). At dense 17% packing (<code>1.44x</code> virgin powder, 24 parts per cake), variable cost hits \$46.70 with \$220 NRE. Against a \$28,000 aluminum mold (\$4.80 molded), polymer PBF wins up to 662 total units (crossover at 663).</p>
+<p>Against a \$45,000 steel mold (\$3.60 molded), polymer PBF wins up to 1,038 total units (crossover at 1,039). Complex side slides (moving mold cores for undercuts) push mold NRE higher and stretch break-even toward 2,000 units. Let packing slip to a sparse 10%, and you take a double hit. Virgin powder jumps to <code>2.27x</code>, and fewer parts (~14 instead of 24) share the 5.5-hour sinter run. Variable cost climbs to \$65.47, cutting the aluminum-mold crossover down to 458 total units (PBF wins up to 457).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Manufacturing Route</th>
+<th scope="col" style="text-align: left;">Typical Upfront NRE</th>
+<th scope="col" style="text-align: left;">Nesting &amp; Throughput</th>
+<th scope="col" style="text-align: left;">Post-Processing Share</th>
+<th scope="col" style="text-align: left;">Cumulative Break-Even Band</th>
+<th scope="col" style="text-align: left;">Wins When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Simple Prismatic CNC</td>
+<td style="text-align: left;">\$200–\$2,000 (vises, CAM)</td>
+<td style="text-align: left;">Fast single-setup milling</td>
+<td style="text-align: left;">5%–15% (deburr, coat)</td>
+<td style="text-align: left;">Qty 1 to 500+</td>
+<td style="text-align: left;">Flat faces, straight bores, zero hidden passages</td>
+</tr>
+<tr>
+<td style="text-align: left;">Complex Metal LPBF (Kestrel-1)</td>
+<td style="text-align: left;">\$2,400 CAM + \$4.5k PPC</td>
+<td style="text-align: left;">2D plate (4–6 parts); Z-height bound</td>
+<td style="text-align: left;">30%–50%+ (EDM, CNC, XCT)</td>
+<td style="text-align: left;">14–195 (4/plt) or 6–362 (6/plt)</td>
+<td style="text-align: left;">Multi-part consolidation, curved channels, mass cap</td>
+</tr>
+<tr>
+<td style="text-align: left;">Investment Casting + CNC</td>
+<td style="text-align: left;">\$15,000–\$40,000+ wax die</td>
+<td style="text-align: left;">Parallel ceramic shell pours</td>
+<td style="text-align: left;">15%–25% (gate cut, CNC)</td>
+<td style="text-align: left;">&gt;195 to 5,000+ total</td>
+<td style="text-align: left;">Frozen geometry past die payback</td>
+</tr>
+<tr>
+<td style="text-align: left;">Polymer PBF (PA12 SLS/MJF)</td>
+<td style="text-align: left;">\$200–\$650 (file prep)</td>
+<td style="text-align: left;">Full 3D cake (10%–17%+ packing)</td>
+<td style="text-align: left;">15%–25% (batch blast, dye)</td>
+<td style="text-align: left;">1–662 (Al) to ~2,000 (steel)</td>
+<td style="text-align: left;">Complex housings, ducts, bridge runs, variants</td>
+</tr>
+<tr>
+<td style="text-align: left;">Injection Molding</td>
+<td style="text-align: left;">\$25,000–\$80,000+ mold</td>
+<td style="text-align: left;">Seconds per shot; multi-cavity</td>
+<td style="text-align: left;">&lt;5% (degate, pack)</td>
+<td style="text-align: left;">&gt;663–2,000+ total</td>
+<td style="text-align: left;">Frozen geometry, thin walls, high repeat runs</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="what-wohlers-report-2026-reveals-about-machine-utilization">What Wohlers Report 2026 Reveals About Machine Utilization</h3>
+<p>Those six cost levers explain a clear shift in the 31st Wohlers Report (2026). Global additive sales reached \$24.2 billion (+10.9% YoY), yet hardware system and servicing sales grew just 3.6% (26% share). Meanwhile, 3D printing services jumped 15.5% to reach 48% of global sales <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.<sup class="fn-ref" id="fnref-ch09-production-economics-digital-invento-4"><a href="#fn-ch09-production-economics-digital-invento-4" role="doc-noteref">4</a></sup></p>
+<p>The capital math explains why smart teams lease bureau capacity before buying iron. A qualified dual-laser LPBF cell needs powder sieving, NFPA 660 inerting and dust gear, a furnace, wire EDM, and trained staff. You’ll spend over a million dollars before part one ships.</p>
+<p>Say your plant only needs 120 Kestrel-1 manifolds a year—30 four-part plates, or three weeks of printing. An in-house printer would sit idle 90% of the year. Idle depreciation turns a \$135/hr rate into \$600+/hr and wrecks every break-even curve you modeled.</p>
+<div class="callout callout-important"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12.1 3.8 14.4l.8-4.7-3.4-3.3 4.7-.7z" fill="currentColor"/></svg>Key Rule</div><div class="callout-body"><p>The Utilization Rule for Make-vs-Buy: Don’t buy an in-house metal LPBF printer for one low-volume part. Bureaus like Redwood Precision Works hold rates near \$135/hr by packing multi-customer plates above 70% utilization—which is why services now command 48% of global AM sales <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Bring metal LPBF in-house only when combined part families keep a qualified cell busy all year.</p></div></div>
+
+<p>Unit cost and utilization tell you when a scheduled batch belongs on a laser bed, a mill, or a foundry line. Finance isn’t your only gatekeeper at a release review, though. Sustainability leads increasingly ask whether printing truly cuts carbon—or just hides a steep power bill inside fine metal powder.</p>
+<h2 id="sec-honest-sustainability">9.3 Honest Sustainability: Powder Energy, Buy-to-Fly Waste, and Carbon Payback</h2>
+<p>Why can printing a simple aluminum bracket emit more than twice the carbon of milling it out of a solid bar?</p>
+<p>That question blindsides teams during their first green audit. Marketing decks pushed an outdated myth for years: <em>“3D printing adds metal only where you need it, so it’s always greener.”</em> Watch a five-axis mill bury its conveyor in bright chips while a laser bed fuses a neat bracket. On raw scrap alone, printing looks like the green hero.</p>
+<p>Put a power meter on the wall and trace the metal upstream, though, and that green halo cracks fast. Raw chip waste is only half of the factory ledger. The rest is the electricity and furnace heat burned making spherical powder, melting thin layers, and running finishing cycles.</p>
+<h3 id="specific-energy-consumption-where-metal-am-pays-its-energy-debt">Specific Energy Consumption: Where Metal AM Pays Its Energy Debt</h3>
+<p>To compare shop routes honestly, you track <strong>Specific Energy Consumption (SEC)</strong>. That’s the total power and heat—in megajoules per kilogram (<code>MJ/kg</code>) or kilowatt-hours per kilogram (<code>kWh/kg</code>)—needed to turn raw stock into finished metal.</p>
+<p>Put metal LPBF beside CNC milling and casting on direct SEC, and the gap jumps out. On pure runtime, metal LPBF draws 50 to 100+ kWh/kg (180 to 360+ MJ/kg) of finished part. CNC milling draws 7 to 10 kWh/kg (25 to 36 MJ/kg) of removed chips in aluminum, and ~12.5 kWh/kg (45 MJ/kg) in slow titanium roughing.</p>
+<p>On 12:1 buy-to-fly titanium, roughing plus an 8 MJ/kg skim climbs to 503 MJ/kg (~140 kWh/kg) of finished part. Step back to full cradle-to-gate (raw ore to shipping dock) math, and three bills stack up before an LPBF part ships:</p>
+<ol>
+<li>Feedstock and powder atomization: Blasting molten metal into 15–45 µm spherical powder consumes heavy power and leaves coarse sieve rejects. Direct aluminum gas atomization adds 10–40 MJ/kg onto 155–210 MJ/kg primary smelting. Stainless steel powder carries 78–140 MJ/kg of total cradle-to-powder energy (combining ~55–75 MJ/kg primary steelmaking with ~20–65 MJ/kg for atomization, inert gas, and sieving, or 100–150+ MJ/kg for fine cuts). Ti-6Al-4V reaches 500–560 MJ/kg cradle-to-powder energy (Kroll titanium refining near 400 MJ/kg plus atomization).</li>
+<li>Laser melting and chamber power: Direct LPBF process SEC runs 80–400+ MJ/kg—climbing past 500 MJ/kg on single-laser, half-empty plates. Chillers, argon blowers, bed heaters, and lasers draw steady power for hours to fuse fractions of a kilogram. By contrast, CNC milling runs 10–50 MJ/kg of removed chips, and bulk casting runs 20–50 MJ/kg.</li>
+<li>Thermal and subtractive finishing: Slicing a part off its plate with wire EDM, running stress relief or Hot Isostatic Pressing (HIP) on titanium or superalloys, and finish milling can add 36% to nearly 50% onto direct production energy.</li>
+</ol>
+<p>Now add a scrap reality that green slogans skip. When a mill turns 60% to 90% of an aluminum or steel bar into chips, shops don’t dump clean metal in a landfill. Most plants collect and remelt 60% to 90% of aluminum and steel chips at a fraction of primary smelting energy. By contrast, spattered LPBF dust, condensate soot, and cut supports can’t return straight to flight-grade powder without energy-heavy re-atomization.<sup class="fn-ref" id="fnref-ch09-production-economics-digital-invento-5"><a href="#fn-ch09-production-economics-digital-invento-5" role="doc-noteref">5</a></sup></p>
+<h3 id="testing-aluminum-and-titanium-in-python">Testing Aluminum and Titanium in Python</h3>
+<p>Let’s test those claims with real factory-gate numbers instead of slogans. In <a class="xref" href="#sec-three-quotes-breakeven" title="Three Quotes on the Table: Running Kestrel-1&#x27;s Break-Even Model in Python">Section 9.1</a>, <code>ch09_breakeven_lca_model.py</code> ran a decoupled energy ledger (<code>compute_lca_scenarios(cat)</code>). It pulls <code>K1-DFAM-LPBF</code>’s <code>276.0 MJ/kg</code> finished-part LPBF SEC straight from our catalog. It scales CNC cutting strictly by removed chip mass plus a skim, and decouples finishing energy from upstream ore smelting.<sup class="fn-ref" id="fnref-ch09-production-economics-digital-invento-6"><a href="#fn-ch09-production-economics-digital-invento-6" role="doc-noteref">6</a></sup></p>
+<figure class="image-figure"><img src="../assets/images/companion-ch09-lifecycle_sec_comparison.svg" alt="Two-panel stacked bar chart from ch09_breakeven_lca_model.py comparing feedstock/powder, CNC/LPBF process, and decoupled thermal/EDM/CNC energy in MJ per part for simple aluminum CNC vs stress-relieved LPBF, Kestrel-6 CNC vs Kestrel-1 hybrid AM, and 12:1 buy-to-fly Ti-6Al-4V CNC vs LPBF+HIP and hybrid DfAM." /><figcaption>Figure 9.4: Cradle-to-gate energy (MJ/part) for aluminum cases (left) and a 2.0 kg Ti-6Al-4V bracket at 12:1 buy-to-fly (right).</figcaption></figure>
+
+<p>Start on the left panel with a naive drop-in test: a simple 311.1 g aluminum bracket milled at a 2.5:1 <a class="glossary-term" href="glossary.html#term-buy-to-fly-ratio" data-term="Buy-to-Fly Ratio" data-def="The mass of raw starting stock (such as a solid forged billet) divided by the mass of the finished part; high ratios mean most of the starting alloy turns into machined chips.">Buy-to-Fly Ratio</a> (BTF). With 75% chip recovery, 26 MJ/kg chip cutting, and light deburring, CNC burns 92.1 MJ/part (74.4 MJ net stock, 13.7 MJ milling, 4.0 MJ post).</p>
+<p>Now print that exact bracket in AlSi10Mg (1.35:1 BTF) with stress relief and wire EDM—skipping HIP, which AlSi10Mg rarely uses. Even without HIP, factory energy jumps to 191.4 MJ/part. That breaks down into 79.8 MJ feedstock (65.1 MJ ingot plus 14.7 MJ atomization at 35 MJ/kg), 85.8 MJ LPBF melting, and 25.8 MJ finishing. Printing that simple bracket burns 2.08x more energy than milling it.</p>
+<p>Next, check Kestrel-6 versus Kestrel-1 right beside it. Legacy CNC Kestrel-6 cuts 724 g of aluminum from 2,503 g of bar stock (3.46:1 BTF) plus 112 g of steel hardware. It burns 298.1 MJ/part (224.2 MJ stock and hardware, 49.9 MJ chip removal, 24.0 MJ finishing).</p>
+<p>Redesigned Kestrel-1 cuts mass 62.8% down to 311.1 g (1.35:1 BTF) and drops factory energy to 191.4 MJ/part—a 35.8% cut earned strictly by weight consolidation. Watch the grid edge case, though. Print Kestrel-1 on coal power while milling hydro-smelted bar, and that carbon lead can shrink or flip.</p>
+<p>That proves our central thesis on carbon too. Printing a low-waste machined part unchanged fails on energy just like it fails on cost. Metal AM cuts lifecycle carbon only when one of three physical levers pays back the powder-and-laser debt.</p>
+<h3 id="the-three-cases-where-metal-am-truly-cuts-carbon">The Three Cases Where Metal AM Truly Cuts Carbon</h3>
+<p>Look at the right panel for lever one: <strong>extreme Buy-to-Fly scrap (&gt;10:1)</strong> in energy-heavy alloys. Take a 2.0 kg Ti-6Al-4V bracket milled from a 24.0 kg forged billet (12:1 BTF). That 24.0 kg billet requires 6,168.0 MJ of net feedstock energy—800.0 MJ in the 2.0 kg part itself plus 5,368.0 MJ wasted in 22.0 kg of downgraded swarf (machining chips). Add 1,006.0 MJ of slow titanium milling (45 MJ/kg plus skim) and 28.0 MJ of finishing, and CNC burns 7,202.0 MJ/part.</p>
+<p>Now print that 2.0 kg titanium bracket via LPBF (1.45:1 BTF, 2.90 kg powder) with batch HIP, wire EDM, and finish CNC. Cradle-to-powder feedstock takes 1,537.0 MJ (530 MJ/kg), and LPBF melting takes 760.0 MJ (380 MJ/kg finished). Decoupled HIP, wire EDM, and milling add 319.2 MJ (42% of process energy). Total energy drops to 2,616.2 MJ/part—a 63.7% cut before the part ships.</p>
+<p>Lever two pairs <strong>hybrid AM + CNC routing with DfAM lightweighting</strong>. Trim 25% off that titanium bracket (2.0 kg down to 1.5 kg at 1.40:1 BTF), and energy drops to 1,922.4 MJ/part—a 73.3% cut against solid billet.</p>
+<p>On large steel parts, published Life-Cycle Assessment (LCA) studies show wire-feed Directed Energy Deposition plus CNC cuts overall environmental impact by ~49%. That Wire Arc Additive Manufacturing (WAAM) route also cuts raw steel use by up to 70%. Keep the physics distinct: WAAM melts solid welding wire with zero powder atomization at 10–30 MJ/kg, far below LPBF’s 80–400+ MJ/kg.</p>
+<h3 id="use-phase-weight-savings-and-grid-power">Use-Phase Weight Savings and Grid Power</h3>
+<p>Lever three lives outside factory walls: <strong>use-phase fuel savings</strong>. Bolt Kestrel-1 onto a stationary press on a shop floor, and saving 524.5 g doesn’t save a drop of fuel.</p>
+<p>Now bolt that lighter manifold onto a regional jet, rotorcraft, or electric van. Every gram you cut trims fuel or battery drain on every trip for twenty years. In aviation, lifetime fuel savings overwhelm a 50 to 200 MJ print debt many times over. That’s how GE Aerospace’s 25%-lighter LEAP nozzles and 45+ kg Catalyst parts earn payback in flight.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Part &amp; Duty Profile</th>
+<th scope="col" style="text-align: left;">Dominant Energy Driver</th>
+<th scope="col" style="text-align: left;">Factory-Gate Verdict</th>
+<th scope="col" style="text-align: left;">Lifecycle Carbon Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Simple low-BTF Al bracket (2.5:1), stationary</td>
+<td style="text-align: left;">Al powder + LPBF + stress relief/EDM (191.4 vs. 92.1 MJ)</td>
+<td style="text-align: left;">CNC wins (2.08x lower)</td>
+<td style="text-align: left;">Mill it. Printing doubles factory energy.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Kestrel-1 Al manifold (3.46:1), stationary rig</td>
+<td style="text-align: left;">62.8% mass cut beats Al LPBF SEC (191.4 vs. 298.1 MJ)</td>
+<td style="text-align: left;">AM wins (-35.8%); grid-sensitive</td>
+<td style="text-align: left;">Audit grid carbon intensity before green claims.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Aerospace Ti bracket (12:1 BTF, 2.0 kg)</td>
+<td style="text-align: left;">Avoiding 22 kg of downgraded Ti swarf (1,922.4 vs. 7,202.0 MJ)</td>
+<td style="text-align: left;">Hybrid AM wins (-63.7% to -73.3%)</td>
+<td style="text-align: left;">Print + Hybrid CNC. Clear cradle-to-gate win.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Flight or vehicle bracket (-30% to -60% mass)</td>
+<td style="text-align: left;">Multi-year jet fuel or battery energy saved in motion</td>
+<td style="text-align: left;">Varies by alloy, BTF &amp; grid</td>
+<td style="text-align: left;">Print. Use-phase fuel savings dominate print SEC.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cleaner electricity shifts that ledger even faster because grids power atomizers, lasers, and furnaces alike. Pack a multi-laser plate tightly on hydro or nuclear power, skip unneeded HIP, and hybrid AM stays lean. Run a solo stationary aluminum bracket on coal power, and CNC beats printing on both cost and carbon.</p>
+<p>Unit cost and carbon accounting tell you when to print a scheduled batch. What happens when a turbine or hydraulic valve breaks three thousand miles from your warehouse?</p>
+<h2 id="sec-digital-inventory-spares">9.4 Digital Inventory and On-Demand Spares: Streaming Certified Parts Instead of Shipping Metal</h2>
+<p>How can you slash spare-part lead times by ninety percent without stacking castings on warehouse shelves?</p>
+<p>Look back at Carlos’s stress test in <a class="xref" href="#sec-three-quotes-breakeven" title="Three Quotes on the Table: Running Kestrel-1&#x27;s Break-Even Model in Python">Section 9.1</a>. Printing one Kestrel-1 solo on a metal plate pushed cost to \$1,388.35—a loser on a 120-unit batch. Yet when an offshore actuator or gas turbine trips offline three thousand miles away, that math flips overnight. Wait twelve weeks for a foundry to pull a die and clear customs, and downtime burns tens of thousands of dollars a day.</p>
+<p>That downtime math drives <strong><a class="glossary-term" href="glossary.html#term-digital-inventory" data-term="Digital Inventory" data-def="A controlled repository of certified digital part packages transmitted for on-demand regional printing instead of warehousing slow-moving physical spare parts.">Digital Inventory</a></strong>. Instead of casting spares years early and locking cash in warehouses, you store pre-qualified part files and process recipes as secure digital assets. Regional hubs print replacements only when a field unit needs one.</p>
+<h3 id="proof-at-industrial-scale-siemens-energy-and-serial-production-hubs">Proof at Industrial Scale: Siemens Energy and Serial Production Hubs</h3>
+<p>Digital inventory isn’t a trade-show pitch anymore. Clinging to the outdated claim that AM is <em>“only for prototypes”</em> ignores where factory budgets went in 2025 and 2026.</p>
+<p>Siemens Energy offers one of the sharpest industrial benchmarks. It keeps a digital inventory of certified build files streamed straight to regional hubs. Those hubs span Finspång (Sweden) and Worcester (UK).</p>
+<p>They also include a 500,000-square-foot turbine plant and North American AM center in Winston-Salem, North Carolina. Printing gas-turbine spares and burner retrofits on demand cuts legacy casting and machining lead times by 90% to 95%. It also unlocks lean-burn cooling channels built for 100% hydrogen combustion.</p>
+<p>Aerospace primes scaled serial metal and polymer production right beside energy. GE Aerospace surpassed 100,000 printed CFM LEAP fuel nozzle tips. Across 2025 and 2026, it pledged consecutive \$1 billion U.S. factory plans. It also backed a €110 million European engine program across five countries to expand metal LPBF capacity.</p>
+<p>Meanwhile, Airbus prints over 25,000 flight-ready polymer parts a year with more than 200,000 flying in service. Paired with Wohlers Report 2026’s 48% printing-services share <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>, the trend is clear: regional AM hubs now act as on-demand spare-parts foundries.</p>
+<h3 id="why-emailing-an-stl-failsand-how-the-3mf-digital-thread-fixes-it">Why Emailing an STL Fails—and How the 3MF Digital Thread Fixes It</h3>
+<p>Watch what goes wrong when an unprepared team tries to copy Siemens Energy on Monday morning. A field lead exports a legacy STL triangle mesh of a cracked manifold and emails it to the closest print shop.</p>
+<p>That naive shortcut breaks on four shop realities right away. First, using legacy STL files for production handoffs is outdated and risky. An STL stores only raw triangles—stripping units, alloy specs, tilt, laser vectors, datums, and lattice math. The remote shop has to guess how to slice it. Second, even with the same alloy, a distant printer carries different optics, argon cross-flow, and powder-lot history.</p>
+<p>Third, printing the metal blank is still just the middle third of the job. Without your five-axis CNC fixture template, wire-EDM specs, and inspection limits, your “fast” spare stalls for weeks. Worse, it can ship with hidden lack-of-fusion voids. Fourth, emailing raw CAD over open networks exposes IP and risks export-control violations.</p>
+<p>Fixing all four gaps takes a <strong>Digital Thread (3MF)</strong>. Your controlled file links exact shapes, implicit lattices, scan recipes, alloy specs, and quality gates in one unbroken package.</p>
+<p>In Chapter 6, you saw 3MF become international standard ISO/IEC 25422:2025 to replace bloated STL meshes on lattices. For metal LPBF, the 3MF Consortium closed the single-vendor lock-in gap with Toolpath Extension v1.0.0. Rather than locking scan recipes inside closed binaries, it stores them in an open format. It maps multi-laser sync groups, speed vectors, and per-layer steps directly.</p>
+<p>Watch one hard physics limit, though. Locked laser vectors aren’t plug-and-play across unrelated LPBF brands. Spot size, beam profile, gas nozzles, and recoater motion all differ. Streaming a locked toolpath still demands an identical or OQ-equivalent machine class.</p>
+<h3 id="pairing-3mf-with-the-2026-isoastm-qualification-wave">Pairing 3MF With the 2026 ISO/ASTM Qualification Wave</h3>
+<p>Pair that open build package with the 2026 ISO/ASTM qualification wave, keeping each standard’s boundary clear:</p>
+<ul>
+<li>Commercial hubs qualify site quality under ISO/ASTM 52920 plus local fire rules, such as NFPA 660 Chapter 22 in the U.S. (which folded in NFPA 484). For ships, rigs, or remote bases, ISO/ASTM 52966:2026 sets resource and skill tiers.</li>
+<li>Periodic machine checks across regional aerospace LPBF fleets follow ISO/ASTM 52941:2026 (2nd Edition). That keeps laser power, focus, and recoater accuracy aligned across distant hubs.</li>
+<li>Suppose an inspector at a remote hub spots a dark pore on a Kestrel-1 X-ray CT slice and calls Redwood. ISO/ASTM 52948:2026 gives both teams one shared defect vocabulary so nobody debates whether it’s a lack-of-fusion void or a gas pore. Pass/fail limits still come from your drawing or qualification spec (like NASA-STD-6030). Because beam hardening needs flaws spanning 7 to 17 times linear voxel size for 90% detection <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>, hubs lock scan resolution and run witness coupons.<sup class="fn-ref" id="fnref-ch09-production-economics-digital-invento-7"><a href="#fn-ch09-production-economics-digital-invento-7" role="doc-noteref">7</a></sup></li>
+</ul>
+<figure class="diagram-figure" id="fig-digital-thread"><img src="../assets/diagrams/fig-ch09-production-economics-digital-invento-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch09-production-economics-digital-invento-01.svg" data-dark-src="../assets/diagrams/fig-ch09-production-economics-digital-invento-01-dark.svg" alt="Flowchart with seven nodes showing an encrypted ISO/IEC 25422:2025 3MF plus Toolpath vault passing an ISO/ASTM 52920 and 52966 regional hub audit gate, branching to block unqualified cells or proceed to LPBF printing with witness coupons and locked 5-axis CNC finishing, then clearing an ISO/ASTM 52948 XCT defect grading and customer acceptance spec gate to release the certified spare or quarantine the lot." /><figcaption>Figure 9.1: Certified 3MF Digital Thread workflow for streaming pre-qualified spare parts to regional AM hubs without losing process control.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart with seven nodes showing an encrypted ISO/IEC 25422:2025 3MF plus Toolpath vault passing an ISO/ASTM 52920 and 52966 regional hub audit gate, branching to block unqualified cells or proceed to LPBF printing with witness coupons and locked 5-axis CNC finishing, then clearing an ISO/ASTM 52948 XCT defect grading and customer acceptance spec gate to release the certified spare or quarantine the lot.</p></details></figure>
+
+<p>Follow the gates in <a class="xref" href="#fig-digital-thread" title="Certified 3MF Digital Thread workflow for streaming pre-qualified spare parts to regional AM hubs without losing process control.">Figure 9.3</a>. A disciplined digital inventory never lets a remote bureau re-slice your part on the fly. Your encrypted vault streams a read-only build file only to an OQ-equivalent audited hub. Each build pairs witness coupons with a locked five-axis CNC traveler. It must clear XCT grading (ISO/ASTM 52948:2026), customer acceptance specs, and separate CMM checks before release.</p>
+<h3 id="production-edge-cases-what-belongs-in-digital-inventoryand-what-doesnt">Production Edge Cases: What Belongs in Digital Inventory—and What Doesn’t</h3>
+<p>Even with ISO/IEC 25422:2025 and the 2026 ISO/ASTM standards live, Carlos pushes back hard against digitizing an entire warehouse. Most spare parts still don’t belong in a metal AM digital inventory.</p>
+<p>Fast-moving standard hardware—bolts, O-rings, bearings, seals, and turned shafts—costs pennies in local bins. Printing them loses badly on speed and price. Just as important, you can’t wait until an old casting cracks in the field and “move it to digital inventory” on Tuesday. Without prior LPBF redesign, five-axis fixturing, and qualification, printing takes longer and carries higher risk than milling from solid bar stock.<sup class="fn-ref" id="fnref-ch09-production-economics-digital-invento-8"><a href="#fn-ch09-production-economics-digital-invento-8" role="doc-noteref">8</a></sup></p>
+<div class="callout callout-warning"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Watch Out</div><div class="callout-body"><p>The Unqualified-Spare and Export-Control Trap: Streaming a build package to an unvetted shop invites two severe failures. First, skipping machine equivalence, local dust safety audits (NFPA 660 Chapter 22 in the U.S.), and part-level NDE specs turns a fast spare into an uncertified hazard. Second, the 3MF Secure Content Extension supports strong encryption and license-key limits via a rights server. Yet encrypting a file never waives defense or dual-use export laws like U.S. ITAR or EAR. Once a foreign hub prints your part, you still need a formal export license.</p></div></div>
+
+<p>Redwood’s aftermarket plan for Kestrel-1 stays honest about single-unit costs. During the 120-unit launch, Redwood prints nested four-part plates centrally at \$929.10. Once demand enters its ten-year tail (5 to 15 spares a year), upfront NRE and PPC are sunk. That leaves a single-plate variable baseline near \$1,331.</p>
+<p>True lot-of-one regional spares add extra charges on top of that baseline. Per-lot witness-coupon testing, five-axis fixture changeover, and hub checks push emergency cost to \$1,500–\$2,500+. Even at that price, five-day regional delivery crushes twelve-week foundry downtime. It also saves you from warehousing dead castings or buying a \$28,500 wax die.</p>
+<p>When you launch a pre-qualified spare into that aftermarket tail, your dispatch runs as a closed loop (<a class="xref" href="#fig-spare-dispatch-loop" title="Closed-loop 3MF digital-thread dispatch from vaulted build files through regional OQ-equivalent printing, witness-bar and XCT/CMM checks, and certified field delivery.">Figure 9.4</a>).</p>
+<figure class="diagram-figure" id="fig-spare-dispatch-loop"><img src="../assets/diagrams/fig-ch09-production-economics-digital-invento-02.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch09-production-economics-digital-invento-02.svg" data-dark-src="../assets/diagrams/fig-ch09-production-economics-digital-invento-02-dark.svg" alt="Six-node flowchart showing Vaulted ISO/IEC 25422:2025 3MF plus STEP AP242 feeding an OQ-Equivalent Regional Hub, then Print and Witness Bars, then an ISO/ASTM 52948:2026 XCT and CMM decision gate branching to Certified Field Delivery on pass or Quarantine and Audit with MOC Feedback back to the vault on fail." /><figcaption>Figure 9.2: Closed-loop 3MF digital-thread dispatch from vaulted build files through regional OQ-equivalent printing, witness-bar and XCT/CMM checks, and certified field delivery.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Six-node flowchart showing Vaulted ISO/IEC 25422:2025 3MF plus STEP AP242 feeding an OQ-Equivalent Regional Hub, then Print and Witness Bars, then an ISO/ASTM 52948:2026 XCT and CMM decision gate branching to Certified Field Delivery on pass or Quarantine and Audit with MOC Feedback back to the vault on fail.</p></details></figure>
+
+<p>With break-even curves, six cost levers, honest carbon math, and certified digital spares backed by verifiable numbers, Hannah, Rajesh, Carlos, and Dr. Zhou are ready to assemble Kestrel-1’s final executive release dossier.</p>
+<h2 id="sec-capstone-release-dossier">9.5 Capstone Release: The Kestrel-1 Production Dossier and Your Next Redesign</h2>
+<p>Standing in front of engineering, quality, and finance on Friday morning, what’s the final verdict on Kestrel-1? Even more important, how do you repeat this process on your next assembly without getting burned by hype?</p>
+<p>In an illustrative sign-off review at Redwood Precision Works, Hannah puts one executive release scorecard on the screen. You won’t see glossy organic renderings or slogans claiming that complexity is free. Every line ties straight back to a physical limit, a verified Python output, or an active 2025–2026 standard.</p>
+<h3 id="the-kestrel-6-and-kestrel-1-executive-release-scorecard">The Kestrel-6 and Kestrel-1 Executive Release Scorecard</h3>
+<p>Read the scorecard below row by row. Every win on Kestrel-1 came from redesigning across all nine chapters. The team merged parts, picked a weldable alloy, locked a 45-degree tilt, and applied <a class="glossary-term" href="glossary.html#term-iso-astm-52910" data-term="ISO/ASTM 52910" data-def="The core international additive design-guideline standard (ISO/ASTM 52910) detailing part screening and general DfAM rules, paired with process-specific guidelines ISO/ASTM 52911-1 (metal LPBF) and 52911-2 (polymer PBF).">ISO/ASTM 52910</a> rules. They edited SIMP arms and drained Gyroid bays, added clamping ears, zoned fatigue finishes, and priced every downstream hour honestly.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Release Dimension</th>
+<th scope="col" style="text-align: left;">Legacy Kestrel-6 (6-Part CNC)</th>
+<th scope="col" style="text-align: left;">Kestrel-1 (DfAM LPBF + Hybrid CNC)</th>
+<th scope="col" style="text-align: left;">Polymer PBF Reference (PA12 vs. Al Mold)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Part &amp; Hardware Count</td>
+<td style="text-align: left;">6 CNC blocks + 14 bolts + 4 O-rings + 7 plugs (31 items)</td>
+<td style="text-align: left;">1 monolithic AlSi10Mg body (0 bolts, 0 O-ring leak paths, 0 plugs; removable sensor)</td>
+<td style="text-align: left;">1 consolidated PA12 housing (snaps &amp; ducts merged)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Assembly Mass &amp; BTF</td>
+<td style="text-align: left;">835.6 g (2,502.9 g bar stock; 3.46:1 BTF)</td>
+<td style="text-align: left;">311.1 g (-62.8%; 1.35:1 BTF incl. stock, supports, powder loss &amp; yield)</td>
+<td style="text-align: left;">117.7 g (1.44x virgin pwd at 17% cake)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Process, Alloy &amp; Safety</td>
+<td style="text-align: left;">Al 6061-T6 on 3-/5-axis mills; standard chip coolant</td>
+<td style="text-align: left;">Dual-laser AlSi10Mg LPBF (45° tilt, 4.8 cm² supports); NFPA 660 Ch. 22 dust/DHA</td>
+<td style="text-align: left;">PA12 SLS/MJF (24 parts/cake, zero supports)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Geometry &amp; Digital Thread</td>
+<td style="text-align: left;">6 separate 2D/STEP mill drawings</td>
+<td style="text-align: left;">SIMP arms + 9.0 mm drained Gyroid bays; STEP + ISO/IEC 25422:2025 (3MF) + Toolpath v1.0</td>
+<td style="text-align: left;">Native 3MF nested build cake (replaces STL)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Post-Processing &amp; Hybrid</td>
+<td style="text-align: left;">2.60 hr deburr/anodize + assembly (12.4% share at V=120)</td>
+<td style="text-align: left;">5.4 hr (40.1% share): inert depowder, 280–300 °C stress relief (skip HIP), wire EDM, 5-axis CNC via clamping ears &amp; 1.0 mm stock, internal AFM</td>
+<td style="text-align: left;">0.95 hr batch depowder, media blast &amp; dye</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fatigue, NDE &amp; Qual</td>
+<td style="text-align: left;">Wrought 6061-T6 billet certs + CMM &amp; leak check</td>
+<td style="text-align: left;">NASA-STD-6030 Class B equiv. (SF 1.64–2.23 zoned); ISO/ASTM 52920/52941:2026 site/machine qual (FPC equiv.); downwind + 3.5 mm coupons; 30 mm ROI XCT (105–255 µm PoD <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>) classified per 52948:2026</td>
+<td style="text-align: left;">Fit/functional batch dimensional audit</td>
+</tr>
+<tr>
+<td style="text-align: left;">Unit Cost (V=120) &amp; Window</td>
+<td style="text-align: left;">\$962.21 (\$6,400 NRE); Cast \$998.44 (\$28,500 NRE; wins &gt;=196 total)</td>
+<td style="text-align: left;">\$929.10 incl. \$4,500 PPC on pre-qual cell (-\$33.11 vs. CNC; wins 14–195 total; 6–362 at 6/plt; Drop-In \$2,645.56 loses always)</td>
+<td style="text-align: left;">\$46.70 var (\$220 NRE); beats \$28,000 Al mold up to 662 total (1,038 vs. steel)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Lifecycle Energy (LCA)</td>
+<td style="text-align: left;">298.1 MJ/part factory-gate (75% chip recycling)</td>
+<td style="text-align: left;">191.4 MJ/part (-35.8% from mass cut; grid-sensitive; clear win in flight weight cuts or &gt;10:1 BTF Ti)</td>
+<td style="text-align: left;">Low-volume mold avoidance; loses past ~1,000+</td>
+</tr>
+<tr>
+<td style="text-align: left;">Lead Time &amp; Digital Spares</td>
+<td style="text-align: left;">4–6 wks across 6 parts + assembly (12–16 wks cast die)</td>
+<td style="text-align: left;">2–3 wks nested launch; 10-yr tail via ISO/ASTM 52920/52966 hubs (90%–95% faster than cast spares)</td>
+<td style="text-align: left;">3–5 days bureau turn, zero mold storage</td>
+</tr>
+</tbody>
+</table></div>
+<p>Carlos signs the finance gate, and Dr. Zhou signs the fatigue, XCT, and Management of Change (MOC) gate. Rajesh locks the four-part plate traveler on Redwood’s qualified AlSi10Mg cell. The verdict is a clean <strong>GO</strong> for the 120-unit launch lot—strictly inside the 14 to 195 total-unit window. That sign-off requires four-part nesting, &lt;5% build scrap, and frozen CNC and XCT steps.</p>
+<p>Notice the two clear exit tripwires built into that approval. If orders freeze the geometry for a three-year, 360-unit contract, Redwood won’t keep printing four-part plates at \$890.77. It’ll either qualify a six-part plate (\$839.75) or cut the \$28,500 casting die (\$840.11). Once demand enters its ten-year tail at five to fifteen spares a year, Redwood streams the vaulted 3MF file to an OQ-equivalent hub.</p>
+<h3 id="your-monday-morning-five-gate-dfam-decision-framework">Your Monday-Morning Five-Gate DfAM Decision Framework</h3>
+<p>Kestrel-1 is one hydraulic manifold, yet its discipline fits any mechanical backlog. Before you open a topology solver or request a laser-bed quote, run every candidate through five blunt gates. Treat a clean rejection as a real engineering win:</p>
+<ol>
+<li>Screen for redesign value before touching CAD. Confirm that printing merges three or more parts or opens curved flow paths. Also check if it cuts &gt;8:1 scrap, trims flight mass, or fits tailored one-off work. If a simple block runs fine on a three-axis mill, stop and mill it.</li>
+<li>Lock process family, weldable alloy, and powder safety together. Match loads and tolerances to the right ISO/ASTM 52900 family and a qualified alloy (AlSi10Mg, Ti-6Al-4V, IN718, 316L, or PA12). For reactive alloy powders, verify NFPA 660 Chapter 22 rules (which replaced standalone NFPA 484). You need active Dust Hazard Analyses, inert gas, grounding, Class D extinguishers, wet-separator vacuums, and flame-resistant HEPA gear.</li>
+<li>Build layer physics and hybrid finishing into the geometry. Freeze build tilt before detailed CAD so your main loads avoid weak layer seams. Apply ISO/ASTM 52910 and 52911 overhang, wall, and powder-escape rules. Treat topology runs and TPMS lattices as human-edited starting specs, and add clamping ears plus 1.0 mm finish stock to critical bores.</li>
+<li>Plan fatigue surfaces, NDE limits, and formal qualification upfront. Never apply wrought allowables to as-built printed alloys. Zone high-stress faces for machining, abrasive flow, or peening, and size XCT scans for the 7–17x voxel PoD floor <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. Add witness coupons on every plate, and lock your qualification tier before quoting. Pick frameworks like NASA-STD-6030, ISO/ASTM 52920/52948:2026, FDA rules, or EASA CM-S-008 for low-risk aviation parts (never primary flight structure).</li>
+<li>Close the business case on symmetric math, honest carbon, and spares strategy. Build a burdened cost model across equal total volumes. Include powder loss, plate nesting, 30%–50%+ finishing, scrap factors, and qualification NRE beside a factory-gate SEC ledger. If your part needs long-term spares, pack its locked files into an ISO/IEC 25422:2025 (3MF) digital thread <em>before</em> launch.</li>
+</ol>
+<p>Additive manufacturing pays off only when you redesign for it. Dropping a machined drawing onto a laser powder bed usually buys a heavier, weaker, costlier part. Most parts on your factory floor still belong on CNC mills, lathes, casting lines, and injection molds. As a DfAM engineer, you know when to redesign boldly for layers—and when to hand a drawing back to a three-axis machinist.</p>
+<p>With Kestrel-1’s full redesign and release dossier in hand, open your own backlog on Monday morning. Pick the multi-part assembly that truly earns consolidation, and send the rest straight back to the CNC mill.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Production Economics, LCA, and Release Dossier</div><div class="callout-body"><p>Put all nine chapters to work on three independent transfer challenges before closing the book:</p>
+<ol>
+<li><strong>Break-Even Sensitivity Sweep (Python — retrieves Ch. 1, Ch. 7, Ch. 8):</strong> Open <code>companion/exercises/ch09/ch09_exercise_breakeven.py</code> and finish the two <code>TODO</code> blocks inside <code>evaluate_window()</code>. Sweep total volume from <code>1</code> to <code>1,000</code> across five cases: pre-qualified PPC (<code>4/plt, 4.5% scrap, $4.5k</code>), fresh cell PQ (<code>$13.5k</code>), dense <code>6/plt</code> nesting, high scrap (<code>12%</code>), and single-part plate (<code>1/plt</code>). Find the exact volume band where Kestrel-1 beats both CNC and casting, then check your run against <code>companion/solutions/ch09/ch09_solution_breakeven.py</code>.</li>
+<li><strong>Titanium Carbon Flip Audit (Analytical — retrieves Ch. 1, Ch. 7):</strong> Using <code>ch09_breakeven_lca_model.py</code>, compare factory-gate energy (<code>MJ/part</code>) for a 2.0 kg solid-billet Ti-6Al-4V bracket milled at 12:1 buy-to-fly (<code>7,202.0 MJ</code>) against a 2.0 kg LPBF + HIP + hybrid-CNC part (<code>2,616.2 MJ</code>) and a 25%-lighter 1.5 kg hybrid DfAM part (<code>1,922.4 MJ</code>). Now assume the 2.0 kg bracket uses a near-net forging milled at 2.5:1 buy-to-fly (3.0 kg of chips instead of 22.0 kg, using <code>400 MJ/kg</code> billet, <code>61%</code> net chip factor, <code>45 MJ/kg</code> cutting, <code>8 MJ/kg</code> skim, and <code>28 MJ</code> finishing). Compute the new CNC energy and name the single factor that flips the carbon verdict.</li>
+<li><strong>One-Page Go/No-Go Production Dossier (Design Synthesis — retrieves Ch. 1, Ch. 2, Ch. 6, Ch. 8):</strong> Pick one real multi-part assembly or legacy spare part from your own plant, lab, or project. Write a one-page executive Go/No-Go dossier covering five lines: (a) consolidation value (part count, leak paths, or mass target), (b) ISO/ASTM 52900 process, alloy, and NFPA 660 safety check, (c) overhang, lattice/powder-escape, and hybrid datum plan, (d) fatigue zoning, XCT PoD envelope, and qualification tier, and (e) symmetric break-even band, factory-gate SEC balance, and digital-inventory fit. Add a concrete volume tripwire that triggers a switch back to CNC or tooling.</li>
+</ol>
+<p><strong>Verify Your Work:</strong>
+- <em>Exercise 1:</em> In <code>ch09_solution_breakeven.py</code>, <code>PPC Pre-Qual FPC</code> wins across <code>14..195</code> total units (<code>\$929.10</code> at V=120) and <code>Dense 6-Part Plate</code> widens the band to <code>6..362</code> units (<code>\$878.08</code>). <code>Fresh Shop PQ</code> (<code>\$1,004.10</code>), <code>High Scrap 12%</code> (<code>\$964.78</code>), and <code>Single-Part Plate</code> (<code>\$1,388.35</code>) all return <code>AM wins: NONE</code>.
+- <em>Exercise 2:</em> At 2.5:1 BTF on a 2.0 kg Ti-6Al-4V near-net forging, billet mass drops to <code>5.0 kg</code> (<code>3.0 kg</code> chips). Finished part feedstock takes <code>800.0 MJ</code> (<code>2.0 × 400 = 800.0</code>) and net chip energy takes <code>732.0 MJ</code> (<code>3.0 × 244.0 = 732.0</code>), totaling <code>1,532.0 MJ</code>. Milling drops to <code>135.0 MJ</code> (<code>3.0 × 45 = 135.0</code>) plus <code>16.0 MJ</code> skim (<code>2.0 × 8 = 16.0</code>), totaling <code>151.0 MJ</code>, and finishing adds <code>28.0 MJ</code>. That yields <code>1,711.0 MJ/part</code>—beating both the 2.0 kg LPBF+HIP part (<code>2,616.2 MJ</code>) and even the 1.5 kg hybrid DfAM part (<code>1,922.4 MJ</code>). The single factor that flips the verdict is <strong>Buy-to-Fly Ratio</strong> (avoiding 22 kg of downgraded titanium swarf instead of 3 kg). Note the real-world forging catch, though: this simplified check uses raw billet energy without closed-die forging energy (furnace reheats, die-forming work, and flash loss, typically <code>+20–50 MJ/kg</code>). It also omits the <code>\$30k–\$100k+</code> closed-die tooling NRE that forces low-volume aerospace brackets onto 12:1 solid-billet CNC in the first place.
+- <em>Exercise 3:</em> A solid dossier justifies <em>why</em> the part earns AM (or rejects it cleanly for CNC or molding), names exact datum bores and powder-escape holes, puts post-processing and qualification NRE on the same volume horizon as tooling, and states a clear volume or scrap tripwire for switching processes.</p></div></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch09-production-economics-digital-invento-1" role="doc-footnote">The 2026 Wohlers Report splits global sales into 48% services, 26% hardware systems and servicing, 20% materials, and 6% software. Asia-Pacific led regional growth at 19.8%, ahead of the Americas (12.6%) and EMEA (9.0%) [@src-10]. <a class="fn-back" href="#fnref-ch09-production-economics-digital-invento-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-production-economics-digital-invento-2" role="doc-footnote">Our script spreads fixed plate overhead continuously (<code>recoater_hr / parts_per_plate</code>). That assumes a bureau co-nests matching customer parts of the same alloy, layer height, and Z-height. Under strict aerospace PPC or NASA-STD-6030 rules, dedicated plates use integer plate counts ($\lceil V / \text{parts_per_plate} \rceil$). That creates a sawtooth curve that pushes low-volume crossovers higher. <a class="fn-back" href="#fnref-ch09-production-economics-digital-invento-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-production-economics-digital-invento-3" role="doc-footnote">With refresh rate $r$ and bulk-to-solid ratio <code>0.45</code>, virgin powder scales as $M_{\text{virgin}} = \max!\big(M_{\text{part}},\, r\,M_{\text{part}}[1 + 0.45(1-\phi)/\phi]\big)$. Our script pairs <code>45%</code> refresh with <code>17%</code> packing (<code>1.44x</code> mass) and a 5.5-hour run as a conservative benchmark. Real SLS PA12 rarely tops <code>10%–12%</code> packing without warpage (near our <code>10%</code> case at <code>2.27x</code>). By contrast, <code>17%</code> packing and ~5.5-hour runs fit HP MJF near a <code>~20%</code> refresh rate. <a class="fn-back" href="#fnref-ch09-production-economics-digital-invento-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-production-economics-digital-invento-4" role="doc-footnote">That 10.9% growth rebounds from 9.1% in 2024 while staying below pre-2020 20%+ hype cycles. It signals a mature shift from lab buying to steady factory use [@src-10]. <a class="fn-back" href="#fnref-ch09-production-economics-digital-invento-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-production-economics-digital-invento-5" role="doc-footnote">Energy (<code>MJ/part</code>) isn’t identical to carbon (<code>kg CO2e/part</code>). Power grids vary by over 10x—under <code>50 gCO2e/kWh</code> on hydro or nuclear grids versus over <code>700 gCO2e/kWh</code> on coal grids. Primary aluminum smelting runs <code>155–210 MJ/kg</code>, falling when recycled ingot is blended. Clean 6061-T6 and steel chips also recycle easily, whereas oil-coated titanium swarf (machining chips) often downgrades into ferrotitanium steel additives. <a class="fn-back" href="#fnref-ch09-production-economics-digital-invento-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-production-economics-digital-invento-6" role="doc-footnote"><code>kestrel6_am_benchmark_catalog.csv</code> stores <code>sec_mj_kg = 276.0</code> for <code>K1-DFAM-LPBF</code> on a finished-part LPBF basis (<code>85.8 MJ</code> for <code>0.311 kg</code>, or <code>204.4 MJ/kg</code> across <code>0.420 kg</code> of gross powder). Decoupling finishing energy from billet smelting avoids inflating upstream ore energy by HIP percentages. <a class="fn-back" href="#fnref-ch09-production-economics-digital-invento-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-production-economics-digital-invento-7" role="doc-footnote">Supporting standards fill narrow roles without setting part pass limits. NASA-STD-5009 covers fracture-critical NDE flaws, while ASTM E3166 guides test steps. SAE AMS7032 handles machine IQ/OQ checks, and your CMM plan governs cut dimensions. <a class="fn-back" href="#fnref-ch09-production-economics-digital-invento-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch09-production-economics-digital-invento-8" role="doc-footnote">Suppose an old casting die is lost and no qualified AM file exists. Five-axis CNC milling from solid billet (“hog-out”) routinely beats unvalidated metal AM on speed and risk—even at an 8:1 buy-to-fly ratio. Digital inventory pays off only for spares redesigned and qualified <em>before</em> failure hits. <a class="fn-back" href="#fnref-ch09-production-economics-digital-invento-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch08.html">&larr; Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a><a href="answers.html">Answers &amp; Reference Solutions &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

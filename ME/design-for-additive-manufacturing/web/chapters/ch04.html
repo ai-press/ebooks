@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder — Design for Additive Manufacturing</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Design for Additive Manufacturing</a></div>
+<div class="book-subtitle">Thinking in Layers, from Prototype to Production Part</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Deciding When to Print and How Layers Behave</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Should You Print This Part at All? The Redesign-or-Lose Economics</a></li>
+<li><a href="../chapters/ch02.html">Choosing the Right Process Family Without Guesswork</a></li>
+<li><a href="../chapters/ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html" class="active">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a></li>
+<li><a href="../chapters/ch05.html">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</a></li>
+<li><a href="../chapters/ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a></li>
+<li><a href="../chapters/ch08.html">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a></li>
+<li><a href="../chapters/ch09.html">Production Economics, Digital Inventory, and Honest Sustainability</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~32 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/design-for-additive-manufacturing-thinking-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch04"><div class="part-divider-card"><div class="part-divider-kicker">Part 2</div><div style="font-family:sans-serif;font-size:1.25rem;font-weight:800;margin:0.2rem 0;">Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><p style="margin:0;color:var(--muted);">Part II translates layer physics into concrete geometry: enforcing ISO/ASTM 52910 and 52911 overhang and powder-escape rules, running and interpreting topology optimization beyond raw meshes, and engineering cellular lattices and TPMS surfaces that actually survive the build plate.</p></div>
+<div class="chapter-kicker">Part 2 · Chapter 4<span class="part-progress" aria-label="Chapter 1 of 3 in this part"><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="geometry-that-survives-the-build-plate-overhangs-supports-and-trapped-powder">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</h1>
+<div class="chapter-meta">Estimated reading time: ~32 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Apply ISO/ASTM 52910 and ISO/ASTM 52911-1/-2 rules for overhangs, walls, gaps, holes, and drain ports across metal and polymer parts.</li>
+<li>Audit 3D geometry in Python with face-normal math to catch bad overhangs, rough undersides, and trapped supports before you print.</li>
+<li>Reshape cross-drilled bores into sweeping teardrop or diamond ducts with dual drain ports and safe powder handling.</li>
+</ul></div></aside>
+
+<p>At Redwood Precision Works, Hannah Kowalski tips Kestrel-1 to Chapter 3’s locked <code>45°</code> build tilt and opens the internal fluid block. For example, cross-drilled round bores still leave flat <code>0°</code> roofs hovering over loose aluminum powder while an outer sensor boss hangs at <code>25.1°</code>.</p>
+<p>Those hidden ledges turn a solid Part I baseline into a build-plate trap. In Part I, Hannah and Rajesh Subramanian proved single-part savings, picked AlSi10Mg Laser Powder Bed Fusion (LPBF) under NFPA 660, and locked that <code>45°</code> tilt. Now the CAD geometry itself must change. Every duct, boss, and cavity has to clear the blade and drain every grain of powder.</p>
+<h2 id="sec-powder-thermal-blanket">4.1 Why Loose Powder Is a Thermal Blanket: Overhangs and Supports</h2>
+<p>Why does a <code>30°</code> overhang in metal LPBF fail differently from a desktop filament bridge? On a home PLA print, soft plastic sags downward into open air under gravity while the nozzle sails cleanly above.</p>
+<p>Metal LPBF flips that physics on its head. Fresh aluminum powder sits right under every new scan track, so molten metal can’t fall far. The real danger under a flat ledge is heat buildup. Loose powder grains touch only at tiny points surrounded by argon gas. That loose bed conducts heat at roughly <code>1/100th</code> the speed of solid metal beneath it.<sup class="fn-ref" id="fnref-ch04-geometry-that-survives-the-build-pla-1"><a href="#fn-ch04-geometry-that-survives-the-build-pla-1" role="doc-noteref">1</a></sup></p>
+<p>When a laser scans across a ledge flatter than <code>45°</code>, trapped heat swells the melt pool down into the loose bed. Nearby grains fuse onto the hot underside in crusty lumps called <strong><a class="glossary-term" href="glossary.html#term-downskin-dross" data-term="Downskin Dross" data-def="Rough, sagged, partially melted metal slag formed on shallow downward-facing surfaces where trapped heat over-melts loose insulating powder below the scan track.">Downskin Dross</a></strong>. That sagged, half-melted metal slag forms whenever trapped heat over-melts loose powder below a shallow face.</p>
+<p>Steeper walls skip that trap. A <strong><a class="glossary-term" href="glossary.html#term-self-supporting-overhang" data-term="Self-Supporting Overhang" data-def="A downward-facing surface tilted steeply enough from horizontal (typically 45 degrees or more in metal LPBF) that each new layer rests securely on solid material below without sagging or needing supports.">Self-Supporting Overhang</a></strong> is a downward face tilted at least <code>45°</code> from flat in metal LPBF. At that angle, each new thin slice rests mostly on solid metal below it. Solid metal acts like a thick heat sink. It pulls laser heat straight into the steel plate before the melt pool can swell or warp.</p>
+<h3 id="anatomy-of-a-twelve-thousand-dollar-recoater-crash">Anatomy of a Twelve-Thousand-Dollar Recoater Crash</h3>
+<p>In Chapter 3, you saw how a <code>15°–30°</code> overhang curled up at layer 1,800 and snapped the recoater blade. One unanchored ledge triggered a \$5,500–\$12,000+ crash.<sup class="fn-ref" id="fnref-ch04-geometry-that-survives-the-build-pla-2"><a href="#fn-ch04-geometry-that-survives-the-build-pla-2" role="doc-noteref">2</a></sup> Over solid metal, the thick block below anchors the edge and drains laser heat. Over loose powder, a thin shelf lacks both a heat path and a stiff tie-down. Cooling shrinkage peels the free tip straight into the wiper.</p>
+<p>Rajesh opens Hannah’s Kestrel-1 draft and points straight at two cross-drilled roofs and a wide sensor boss. Tilting Kestrel-1 by <code>45°</code> saved the clevis arm. Yet crosswise bores along that tilt axis still leave dead-flat <code>0°</code> roofs. Left unanchored, those roofs sag into dross and threaten the wiper blade.</p>
+<h3 id="supports-as-heat-sinks-and-tie-down-anchors">Supports as Heat Sinks and Tie-Down Anchors</h3>
+<p>Think of printing an overhang like pouring wet concrete across a doorway without wooden forms. Wet concrete sags down; laser-melted metal over loose powder curls <em>upward</em> as trapped heat cools and shrinks.</p>
+<p>To block both dross and curl, bureaus add a <strong><a class="glossary-term" href="glossary.html#term-sacrificial-support-structure" data-term="Sacrificial Support Structure" data-def="Temporary scaffold geometry printed beneath shallow overhangs and flat faces to anchor parts against thermal curling, conduct laser heat into the build plate, and later get cut away.">Sacrificial Support Structure</a></strong>. It’s temporary metal scaffolding printed under shallow ledges (<code>&lt;45°</code>) and flat faces. These supports pin the part down, drain laser heat into the plate, and get cut off later.</p>
+<p>If you’re coming from desktop filament printers, it’s easy to misjudge metal supports. On a hobby printer, you snap light plastic supports off by hand because they only prop up weight. In metal LPBF, supports do three tougher jobs at once:</p>
+<ol>
+<li><em>Heat drain:</em> Dense walls or toothed blocks bridge the <code>1/100th</code>-conductivity powder gap, pulling fierce laser heat straight into the thick steel plate.</li>
+<li><em>Curl anchor:</em> Solid teeth weld the overhang to the baseplate so cooling pull can’t peel the edge up into the wiper blade.</li>
+<li><em>Side brace:</em> Stiff scaffolding holds tall, thin walls steady against wiper drag on every fresh powder pass.</li>
+</ol>
+<p>Metal supports weld solidly in the same alloy, so you can’t snap them off by hand. After stress relief, a shop must saw, chisel, grind, mill, or cut them free with wire EDM (electrified wire cutting).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Overhang Behavior</th>
+<th scope="col" style="text-align: left;">Desktop Polymer Extrusion (MEX)</th>
+<th scope="col" style="text-align: left;">Metal Laser Powder Bed Fusion (LPBF)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Main failure driver</td>
+<td style="text-align: left;">Gravity drooping soft plastic into air</td>
+<td style="text-align: left;">Trapped heat (<code>1/100th</code> powder path) plus upward curl</td>
+</tr>
+<tr>
+<td style="text-align: left;">Safe self-supporting angle</td>
+<td style="text-align: left;">Steep slopes near <code>45°</code> (short bridges work with fans)</td>
+<td style="text-align: left;"><code>&gt;=45°</code> from flat (flat spans stay tiny without sag)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Job of support parts</td>
+<td style="text-align: left;">Prop up soft weight with light contact tips</td>
+<td style="text-align: left;">Drain heat into plate and anchor fierce shrinkage pull</td>
+</tr>
+<tr>
+<td style="text-align: left;">Removal work</td>
+<td style="text-align: left;">Snap off by hand or dissolve in minutes</td>
+<td style="text-align: left;">Wire EDM, chisels, burrs, and 5-axis CNC skimming</td>
+</tr>
+<tr>
+<td style="text-align: left;">Cost of a bad overhang</td>
+<td style="text-align: left;">Messy loops on the bottom face</td>
+<td style="text-align: left;">Rough dross, bent parts, or a \$5,500–\$12,000+ crash</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look closely at row four. Every square centimeter of shallow overhang you leave in CAD bills you twice. First you pay for laser time to print solid metal scaffolding. Then you pay skilled shop hours to grind that scaffolding back off.</p>
+<h3 id="tool-line-of-sight-and-the-myth-of-free-complexity">Tool Line-of-Sight and the Myth of “Free Complexity”</h3>
+<p>In Chapter 1, post-print work ate a third to half of a metal part’s cost. That shop math hits harder now that additive runs in real production. In the <em>Wohlers Report 2026</em>, global AM revenue hit \$24.2 billion <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Contract printing services now hold 48% of that market.<sup class="fn-ref" id="fnref-ch04-geometry-that-survives-the-build-pla-3"><a href="#fn-ch04-geometry-that-survives-the-build-pla-3" role="doc-noteref">3</a></sup></p>
+<p>Bureaus billing real shop rates have killed the outdated slogan that <em>“complexity is free.”</em> Treating shape detail as free is a legacy habit from early prototype shops. Complexity stays cheap only when it prints support-free, drains cleanly, and avoids hand grinding. Put a <code>&lt;45°</code> roof inside a sealed bore, and your “free” detail turns into instant scrap.</p>
+<p>Say you leave Kestrel-1’s cross-drilled <code>12 mm</code> round bores unchanged. Slicer software packs dense aluminum supports right down every horizontal duct. Once the build ends, those supports sit welded permanently inside a curved fluid path. No saw, burr, or end mill can snake around a blind <code>90°</code> bend to cut them out. Even one loose chip later jams an actuator valve.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Placing Supports Where No Tool Can Reach</div><div class="callout-body"><p>Never assume a bureau can “just grind supports out later.” Before freezing a metal CAD file, check every downward face under <code>45°</code>. Trace a straight tool path—wire EDM, carbide burr, or end mill—to each one. If a straight tool can’t hit that face without striking a wall, you <em>can’t</em> use supports there. Rotate the part or reshape the face so it supports itself.</p></div></aside>
+
+<p>That line-of-sight rule links Chapter 1’s part-merging math straight to build survival. Every internal support you erase cuts bench labor, kills chip risk, and deletes Kestrel-6’s leaky plugs. Before you redraw a single curve, you need a fast way to spot bad downward faces without squinting at screenshots.</p>
+<h2 id="sec-python-overhang-audit">4.2 Catching Fatal Overhangs in Python Before Freezing Geometry</h2>
+<p>Eyeballing a shaded 3D model on screen feels quick, yet it fails badly on hydraulic blocks. Cross-drilled ducts hide deep inside solid walls. Even seasoned designers misjudge whether a tilted wall sits at <code>38°</code> or <code>48°</code> once a part rotates <code>45°</code> onto the build plate. Twenty lines of vector math catch every fatal trap before you pay for a single build.</p>
+<p>When Hannah first tips Kestrel-1 to its Chapter 3 <code>45°</code> angle in CAD, the outside shape looks tidy. The tall clevis ears rise steeply, and the base pad leans cleanly off the flat plate. A quick visual glance might send that file straight out for a quote. Five minutes of Python vector math exposes six hidden internal roofs that would trap welded metal supports inside the fluid block.</p>
+<h3 id="turning-3d-surface-normals-into-overhang-angles">Turning 3D Surface Normals Into Overhang Angles</h3>
+<p>You don’t need advanced mesh math to audit overhangs yourself. Every flat triangle or CAD face has an outward <em>surface normal</em> vector, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{n}"><mrow><mi mathvariant="bold">n</mi></mrow></math>. Picture a flagpole bolted at <code>90°</code> to a roof, pointing out of the metal into empty space. On a flat ceiling facing the build plate, that pole points straight down.</p>
+<p>The printer has its own vertical arrow: the upward <em>build vector</em>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{b}"><mrow><mi mathvariant="bold">b</mi></mrow></math>, pointing straight up along <code>+Z</code> toward the wiper blade. Tilting the part by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="-\theta"><mrow><mo>−</mo><mi>θ</mi></mrow></math> about <code>+X</code> (or equivalently rotating the build vector by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="+\theta"><mrow><mo>+</mo><mi>θ</mi></mrow></math> in part coordinates) gives <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{b} = (0, -\sin\theta, \cos\theta)"><mrow><mi mathvariant="bold">b</mi><mo>=</mo><mo>(</mo><mn>0</mn><mo>,</mo><mo>−</mo><mi mathvariant="normal">sin</mi><mi>θ</mi><mo>,</mo><mi mathvariant="normal">cos</mi><mi>θ</mi><mo>)</mo></mrow></math>.</p>
+<p>To test whether any face hangs downward, you take the dot product <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{n} \cdot \mathbf{b}"><mrow><mi mathvariant="bold">n</mi><mo>·</mo><mi mathvariant="bold">b</mi></mrow></math> of the two unit arrows. That single number tells you how closely the face’s outward arrow lines up with straight-up <code>+Z</code>:</p>
+<ul>
+<li>If <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{n} \cdot \mathbf{b} \ge 0"><mrow><mi mathvariant="bold">n</mi><mo>·</mo><mi mathvariant="bold">b</mi><mo>≥</mo><mn>0</mn></mrow></math>, the face points sideways or upward. It’s a vertical wall or top deck that needs zero supports.</li>
+<li>If <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{n} \cdot \mathbf{b} &lt; 0"><mrow><mi mathvariant="bold">n</mi><mo>·</mo><mi mathvariant="bold">b</mi><mo>&lt;</mo><mn>0</mn></mrow></math>, the face tilts partly toward the build plate. It’s a downward overhang.</li>
+</ul>
+<p>For every downward face, one inverse cosine turns that dot product straight into the exact <em>overhang angle</em> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha"><mrow><mi>α</mi></mrow></math> measured upward from flat horizontal:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\alpha = \arccos(-\mathbf{n} \cdot \mathbf{b})"><mrow><mi>α</mi><mo>=</mo><mi mathvariant="normal">arccos</mi><mo>(</mo><mo>−</mo><mi mathvariant="bold">n</mi><mo>·</mo><mi mathvariant="bold">b</mi><mo>)</mo></mrow></math></div>
+
+<p>Check two quick cases by hand so the math feels solid. A dead-flat ceiling points straight opposite <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{b}"><mrow><mi mathvariant="bold">b</mi></mrow></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{n} \cdot \mathbf{b} = -1"><mrow><mi mathvariant="bold">n</mi><mo>·</mo><mi mathvariant="bold">b</mi><mo>=</mo><mo>−</mo><mn>1</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = \arccos(1) = 0^\circ"><mrow><mi>α</mi><mo>=</mo><mi mathvariant="normal">arccos</mi><mo>(</mo><mn>1</mn><mo>)</mo><mo>=</mo><msup><mn>0</mn><mi>circ</mi></msup></mrow></math>. A steep <code>45°</code> downward bevel gives <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{n} \cdot \mathbf{b} = -\cos 45^\circ \approx -0.707"><mrow><mi mathvariant="bold">n</mi><mo>·</mo><mi mathvariant="bold">b</mi><mo>=</mo><mo>−</mo><mi mathvariant="normal">cos</mi><msup><mn>45</mn><mi>circ</mi></msup><mo>≈</mo><mo>−</mo><mn>0.707</mn></mrow></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\alpha = 45^\circ"><mrow><mi>α</mi><mo>=</mo><msup><mn>45</mn><mi>circ</mi></msup></mrow></math>. Any face under <code>45°</code> breaks the metal LPBF self-supporting rule and needs supports or a new shape.<sup class="fn-ref" id="fnref-ch04-geometry-that-survives-the-build-pla-4"><a href="#fn-ch04-geometry-that-survives-the-build-pla-4" role="doc-noteref">4</a></sup></p>
+<h3 id="auditing-kestrel-1s-raw-manifold-in-python">Auditing Kestrel-1’s Raw Manifold in Python</h3>
+<p>Counting <code>&lt;45°</code> faces alone still misses the key shop-floor check from <a class="xref" href="#sec-powder-thermal-blanket" title="Why Loose Powder Is a Thermal Blanket: Overhangs and Supports">Section 4.1</a>: <em>can a cutter actually reach the support?</em> A <code>25°</code> ledge on an outer boss adds wire-EDM and grinding time. A <code>15°</code> roof inside a sealed bore is fatal because welded supports lock inside forever.</p>
+<p>To split reachable outer supports from trapped faces, <code>ch04_overhang_checker.py</code> checks fifteen key faces on Hannah’s raw Kestrel-1 manifold. Each face stores its outward normal, area in <code>cm²</code>, and a manual <code>internal</code> flag marking sealed fluid cavities. Real production tools use 3D ray-casting here too, because an external overhang tucked inside a deep clevis gap or shadowed behind a flange can also block straight wire-EDM wires or rigid end mills. Faces under <code>45°</code> split into <code>FATAL_INT</code> and <code>EXT_SUPP</code>, while <code>45°</code> to <code>55°</code> faces get marked <code>MARGINAL</code> for rough downskin stock.</p>
+<p><strong>Listing 4.1 — <code>ch04/ch04_overhang_checker.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">overhang_angle_deg</span><span class="p">(</span>
+    <span class="n">normal</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">build_vec</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Angle (deg) from horizontal; &gt;=90 means non-downward."""</span>
+    <span class="n">n_len</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">normal</span><span class="p">))</span>
+    <span class="n">b_len</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">build_vec</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">n_len</span> <span class="o">==</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">b_len</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Zero-length vector in overhang check"</span><span class="p">)</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">normal</span> <span class="o">/</span> <span class="n">n_len</span>  <span class="err">①</span>
+    <span class="n">b</span> <span class="o">=</span> <span class="n">build_vec</span> <span class="o">/</span> <span class="n">b_len</span>
+    <span class="n">dot</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">b</span><span class="p">),</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>  <span class="err">②</span>
+    <span class="k">if</span> <span class="n">dot</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">90.0</span>  <span class="c1"># Upward or vertical face needs no support</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">rad2deg</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arccos</span><span class="p">(</span><span class="o">-</span><span class="n">dot</span><span class="p">)))</span>  <span class="err">③</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">classify_face</span><span class="p">(</span><span class="n">angle</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">internal</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Bucket a face into Fatal, Ext-Support, Marginal, Safe."""</span>
+    <span class="k">if</span> <span class="n">angle</span> <span class="o">&lt;</span> <span class="n">MIN_SAFE_DEG</span> <span class="o">-</span> <span class="n">EPS_DEG</span><span class="p">:</span>  <span class="err">④</span>
+        <span class="k">return</span> <span class="s2">"FATAL_INT"</span> <span class="k">if</span> <span class="n">internal</span> <span class="k">else</span> <span class="s2">"EXT_SUPP"</span>
+    <span class="k">if</span> <span class="n">angle</span> <span class="o">&lt;</span> <span class="n">MARGINAL_MAX_DEG</span> <span class="o">-</span> <span class="n">EPS_DEG</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"MARGINAL"</span>
+    <span class="k">return</span> <span class="s2">"SAFE"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">audit_tilt</span><span class="p">(</span><span class="n">tilt_deg</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Audit raw faces (part tilted -tilt_deg about +X)."""</span>
+    <span class="n">th</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="n">tilt_deg</span><span class="p">)</span>
+    <span class="n">build_vec</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">th</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">th</span><span class="p">)])</span>
+    <span class="n">results</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">n_xyz</span><span class="p">,</span> <span class="n">area</span><span class="p">,</span> <span class="n">internal</span> <span class="ow">in</span> <span class="n">RAW_FACES</span><span class="p">:</span>
+        <span class="n">ang</span> <span class="o">=</span> <span class="n">overhang_angle_deg</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">n_xyz</span><span class="p">),</span> <span class="n">build_vec</span><span class="p">)</span>
+        <span class="n">status</span> <span class="o">=</span> <span class="n">classify_face</span><span class="p">(</span><span class="n">ang</span><span class="p">,</span> <span class="n">internal</span><span class="p">)</span>
+        <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+            <span class="s2">"angle"</span><span class="p">:</span> <span class="n">ang</span><span class="p">,</span>
+            <span class="s2">"area"</span><span class="p">:</span> <span class="n">area</span><span class="p">,</span>
+            <span class="s2">"internal"</span><span class="p">:</span> <span class="n">internal</span><span class="p">,</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span>
+        <span class="p">})</span>
+    <span class="k">return</span> <span class="n">results</span>
+</code></pre></div>
+
+<ul>
+<li><code>&lt;1&gt;</code> Reject degenerate zero-length vectors up front, then scale both the face normal and build vector to unit length (<code>1.0</code>).</li>
+<li><code>&lt;2&gt;</code> Compute the dot product and clamp it inside <code>[-1.0, 1.0]</code> so tiny rounding drift can’t trip <code>np.arccos</code>.</li>
+<li><code>&lt;3&gt;</code> Turn any downward dot product (<code>dot &lt; 0</code>) into the exact overhang angle in degrees measured upward from horizontal.</li>
+<li><code>&lt;4&gt;</code> Apply a tiny float tolerance (<code>EPS_DEG = 1e-6</code>) at the <code>45.0°</code> and <code>55.0°</code> cutoffs so exact boundary faces classify cleanly.</li>
+</ul>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: Can Rotation Alone Fix Kestrel-1?</div><div class="callout-body"><p>Before reading the script output below, guess what happens if you sweep Hannah’s raw manifold from <code>0°</code> (flat on the plate) to <code>90°</code> (upright) in <code>15°</code> steps. Will any single tilt angle reach zero trapped internal <code>&lt;45°</code> faces (<code>FATAL_INT = 0</code>) without changing CAD shapes?</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>No single tilt angle hits zero fatal internal faces. A machined hydraulic manifold drills bores along right-angle X, Y, and Z axes. Tilting to save one bore tips a crosswise gallery or side port roof flat toward the plate. Check the <code>FatalInt</code> column below: every angle from <code>0°</code> to <code>90°</code> still traps <code>2</code> to <code>7</code> internal faces.</p></div></details>
+
+<p>Run <code>ch04_overhang_checker.py</code> to sweep all seven tilt angles (<code>0°</code> to <code>90°</code>) and list every downward face at Kestrel-1’s locked <code>45°</code> build angle:</p>
+<div class="codehilite"><pre><span></span><code>=== Kestrel-1 Raw Manifold Tilt Sweep ===
+Tilt  FatalInt  ExtSupp   CritArea   MargArea
+  0°         2        3     29.0cm2     21.6cm2
+ 15°         5        3     41.0cm2      5.8cm2
+ 30°         6        3     44.8cm2     12.8cm2
+ 45°         6        1     31.2cm2     30.8cm2
+ 60°         7        1     35.6cm2     21.0cm2
+ 75°         5        1     28.4cm2     11.2cm2
+ 90°         2        1     16.4cm2     12.0cm2
+
+=== Detailed Audit at 45 deg Build Orientation ===
+Face                Angle    Area  Status
+Main bore crown      0.0°    4.6   FATAL_INT
+Return bore top      0.0°    4.2   FATAL_INT
+Gallery ceiling     15.1°    5.4   FATAL_INT
+Cross-port roof     15.1°    3.2   FATAL_INT
+Sensor boss         25.1°    6.5   EXT_SUPP
+Main bore shldr     30.0°    3.8   FATAL_INT
+Return shldr        30.0°    3.5   FATAL_INT
+Port flange lip     45.0°    7.4   MARGINAL
+Side gusset         45.1°    5.8   MARGINAL
+Outer housing       50.2°    6.2   MARGINAL
+Upper valve wall    50.4°    7.0   MARGINAL
+Return port wall    54.8°    4.4   MARGINAL
+Clevis web low      64.9°    8.2   SAFE
+
+Saved figure: overhang_audit.svg
+</code></pre></div>
+
+<figure class="image-figure"><img src="../assets/images/companion-ch04-overhang_audit.svg" alt="Two-panel Matplotlib chart showing stacked critical and marginal overhang areas across seven build tilt angles on the left, and a horizontal bar chart of individual downward face angles at 45 degrees against the 45-degree cutoff on the right." /><figcaption>Figure 4.2: Left: raw Kestrel-1 overhang area across 0°–90° tilts. Right: downward face angles at the locked 45° angle, flagging six fatal internal ceilings.</figcaption></figure>
+
+<h3 id="why-pure-orientation-tweaks-cannot-rescue-machined-geometry">Why Pure Orientation Tweaks Cannot Rescue Machined Geometry</h3>
+<p>Study the tilt-sweep table and the left chart above. Those numbers prove our central thesis in black and white: additive manufacturing pays off only when you redesign for it. Trying to fix a milled CAD block by rotating it on the plate just swaps one build trap for another.</p>
+<p>Compare five build angles side by side across our Python overhang audit and Chapter 3’s strength and warp checks:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Build Tilt</th>
+<th scope="col" style="text-align: center;">Fatal Internal Faces</th>
+<th scope="col" style="text-align: center;">External Support Area</th>
+<th scope="col" style="text-align: center;">Marginal Downskin Area</th>
+<th scope="col" style="text-align: left;">Chapter 3 Strength &amp; Warp Gate</th>
+<th scope="col" style="text-align: left;">Shop Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>0°</code> (flat)</td>
+<td style="text-align: center;"><code>2</code> (<code>8.9 cm²</code>)</td>
+<td style="text-align: center;"><code>20.1 cm²</code> (3 faces)</td>
+<td style="text-align: center;"><code>21.6 cm²</code></td>
+<td style="text-align: left;">Fails: wide flat slices risk blade curl</td>
+<td style="text-align: left;"><em>Reject</em> — high curl &amp; 2 trapped bores</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>30°</code></td>
+<td style="text-align: center;"><code>6</code> (<code>24.7 cm²</code>)</td>
+<td style="text-align: center;"><code>20.1 cm²</code> (3 faces)</td>
+<td style="text-align: center;"><code>12.8 cm²</code></td>
+<td style="text-align: left;">Weak: peak critical area (<code>44.8 cm²</code>)</td>
+<td style="text-align: left;"><em>Reject</em> — worst total support load</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>45°</code> (Ch. 3 lock)</td>
+<td style="text-align: center;"><code>6</code> (<code>24.7 cm²</code>)</td>
+<td style="text-align: center;"><code>6.5 cm²</code> (1 face)</td>
+<td style="text-align: center;"><code>30.8 cm²</code></td>
+<td style="text-align: left;">Passes: <code>+7.8%</code> clevis margin, smooth slices</td>
+<td style="text-align: left;"><em>Keep tilt; fix 7 faces in CAD</em></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>60°</code></td>
+<td style="text-align: center;"><code>7</code> (<code>29.1 cm²</code>)</td>
+<td style="text-align: center;"><code>6.5 cm²</code> (1 face)</td>
+<td style="text-align: center;"><code>21.0 cm²</code></td>
+<td style="text-align: left;">Lower clevis margin + worst internal traps</td>
+<td style="text-align: left;"><em>Reject</em> — 7 trapped internal roofs</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>90°</code> (upright)</td>
+<td style="text-align: center;"><code>2</code> (<code>8.2 cm²</code>)</td>
+<td style="text-align: center;"><code>8.2 cm²</code> (1 face)</td>
+<td style="text-align: center;"><code>12.0 cm²</code></td>
+<td style="text-align: left;">Fails Ch. 3 Wrong-Way Demo #2 (Z-load)</td>
+<td style="text-align: left;"><em>Reject</em> — snaps clevis &amp; traps 2 bores</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice how that tradeoff table blocks a tempting rookie error. On the left chart, <code>90°</code> looks neat because total critical area drops to <code>16.4 cm²</code>. Yet Chapter 3 already ruled out <code>90°</code> because it pulls Kestrel-1’s clevis lugs across weak Z-layers. Even at <code>90°</code>, two internal faces (<code>Main bore shldr</code> and <code>Return port wall</code>) still dip under <code>45°</code> and trap welded supports inside the block.</p>
+<p>Keeping <code>45°</code> stays the right call. It cuts outer support area down to one <code>6.5 cm²</code> sensor boss (<code>25.1°</code>) while keeping clevis stress safely inside limits. Best of all, the right-hand chart hands Hannah an exact CAD fix list instead of guesswork:</p>
+<ol>
+<li><em>Six fatal internal faces (<code>24.7 cm²</code>):</em> Two flat round bore crowns (<code>Main bore crown</code> and <code>Return bore top</code> at <code>0.0°</code>), two shallow shoulders (<code>Main bore shldr</code> and <code>Return shldr</code> at <code>30.0°</code>), and two cross-drilled roofs (<code>Gallery ceiling</code> and <code>Cross-port roof</code> at <code>15.1°</code>). All six sit inside sealed fluid ducts where no cutter can reach.</li>
+<li><em>One outer overhang (<code>6.5 cm²</code>):</em> <code>Sensor boss</code> hangs at <code>25.1°</code>. A shop <em>could</em> print supports under it and grind them off later. Adding one clean <code>45°</code> chamfer beneath that boss wipes out the whole grinding bill for free.</li>
+<li><em>Five marginal downskin faces (<code>30.8 cm²</code>):</em> <code>Port flange lip</code> (<code>45.0°</code>), <code>Side gusset</code> (<code>45.1°</code>), <code>Outer housing</code> (<code>50.2°</code>), <code>Upper valve wall</code> (<code>50.4°</code>), and <code>Return port wall</code> (<code>54.8°</code>). None will crash the wiper blade, yet faces near <code>45°</code>–<code>50°</code> print rougher than top walls. Any O-ring groove or bolt pad on <code>Port flange lip</code> needs extra cut stock for Chapter 7’s five-axis finish pass.<sup class="fn-ref" id="fnref-ch04-geometry-that-survives-the-build-pla-5"><a href="#fn-ch04-geometry-that-survives-the-build-pla-5" role="doc-noteref">5</a></sup></li>
+</ol>
+<p>Look what that short script just saved Redwood Precision Works. You don’t have to find welded supports inside a \$1,500+ metal print or watch flat crowns hit the blade. Instead, you caught every failing face in three seconds on a laptop. Your Python overhang audit just flagged six fatal downward faces inside Kestrel-1’s fluid block. So what exact shapes let horizontal bores and bosses print clean with zero internal scaffolding?</p>
+<h2 id="sec-iso-52910-52911-rules">4.3 Holes, Walls, and Sweeping Channels Under ISO/ASTM 52910 and 52911</h2>
+<p>How do you reshape circular cross-drilled passages and sharp bosses so they print clean without a single internal support? At Redwood Precision Works, Hannah runs a cheap PA12 nylon fit-check print of Kestrel-1 before burning laser hours on AlSi10Mg metal. Right away, you see why one generic rulebook never works across every printer.</p>
+<p>Her nylon mockup prints cleanly with zero supports because warm loose powder holds every flat ledge in place. Send that exact CAD file straight to the AlSi10Mg metal chamber, and those flat roofs curl right into the wiper blade.</p>
+<p>That process split drives <strong><a class="glossary-term" href="glossary.html#term-iso-astm-52910" data-term="ISO/ASTM 52910" data-def="The core international additive design-guideline standard (ISO/ASTM 52910) detailing part screening and general DfAM rules, paired with process-specific guidelines ISO/ASTM 52911-1 (metal LPBF) and 52911-2 (polymer PBF).">ISO/ASTM 52910</a></strong>—the core global design-guideline standard for part screening, part merging, and general DfAM checks. Once you confirm a part belongs on a printer under ISO/ASTM 52910, you switch to its process companion: <em>ISO/ASTM 52911-1</em> for metal LPBF or <em>ISO/ASTM 52911-2</em> for polymer Powder Bed Fusion (PBF).</p>
+<h3 id="feature-limits-side-by-side-isoastm-52911-1-vs-52911-2">Feature Limits Side by Side: ISO/ASTM 52911-1 vs. 52911-2</h3>
+<p>Use this starting baseline matrix to translate ISO/ASTM 52911-1 and 52911-2 into concrete CAD dimensions, then verify exact machine limits with your bureau before freezing tight features:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Shape Feature</th>
+<th scope="col" style="text-align: left;">Metal LPBF (ISO/ASTM 52911-1 Baseline)</th>
+<th scope="col" style="text-align: left;">Polymer PBF (ISO/ASTM 52911-2 Baseline)</th>
+<th scope="col" style="text-align: left;">Why the Limit Exists on the Shop Floor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Self-supporting overhang</td>
+<td style="text-align: left;"><code>&gt;=45°</code> from flat (standard cross-machine rule)</td>
+<td style="text-align: left;">Self-supporting in warm powder cake (wide flat faces still risk thermal crust and curl)</td>
+<td style="text-align: left;">Metal needs heat paths and curl anchors; warm nylon props ledges yet bleeds heat downward</td>
+</tr>
+<tr>
+<td style="text-align: left;">Minimum wall thickness</td>
+<td style="text-align: left;"><code>~0.5–1.0 mm</code> (<code>&gt;=1.5–2.0 mm</code> for pressurized AlSi10Mg walls)</td>
+<td style="text-align: left;"><code>~0.8–1.0 mm</code> (<code>&gt;=1.5 mm</code> structural shells)</td>
+<td style="text-align: left;">Ultra-thin metal walls overheat, bend under wiper drag, and risk pinhole leaks</td>
+</tr>
+<tr>
+<td style="text-align: left;">Minimum pin or post</td>
+<td style="text-align: left;"><code>&gt;=0.8–1.0 mm</code> diameter</td>
+<td style="text-align: left;"><code>&gt;=1.0–1.5 mm</code> diameter</td>
+<td style="text-align: left;">Tall, thin metal pins snap when the blade sweeps fresh powder across the bed</td>
+</tr>
+<tr>
+<td style="text-align: left;">Tall wall aspect ratio</td>
+<td style="text-align: left;">Keep unsupported walls <code>&lt;=8:1</code> to <code>10:1</code> height/width</td>
+<td style="text-align: left;">Up to <code>~10:1–15:1</code> (large flat slabs still warp)</td>
+<td style="text-align: left;">Tall thin metal blades vibrate and flex sideways under wiper friction</td>
+</tr>
+<tr>
+<td style="text-align: left;">Moving or mating gap</td>
+<td style="text-align: left;"><code>&gt;=0.3–0.5 mm</code> (print-in-place joints rare in metal)</td>
+<td style="text-align: left;"><code>&gt;=0.5–0.7 mm</code> dry-powder drain gap</td>
+<td style="text-align: left;">Melt-pool heat sinters loose powder across tight cracks into solid bridges</td>
+</tr>
+<tr>
+<td style="text-align: left;">Horizontal round holes</td>
+<td style="text-align: left;">Support-free up to <code>~6–8 mm</code> (still droops slightly at <code>12 o'clock</code>); teardrop/diamond above <code>8 mm</code></td>
+<td style="text-align: left;">Circular bores print cleanly above <code>~2–3 mm</code> (small bores shrink slightly)</td>
+<td style="text-align: left;">At <code>12 o'clock</code>, round bores turn dead-flat (<code>0°</code>); precision small metal bores still need reaming</td>
+</tr>
+<tr>
+<td style="text-align: left;">Typical as-built accuracy</td>
+<td style="text-align: left;"><code>±0.1–0.2 mm</code> (or <code>±0.2%</code>); add <code>0.5–2.0 mm</code> cut stock on seal pads</td>
+<td style="text-align: left;"><code>±0.3 mm</code> (or <code>±0.3%</code>); ream tight fits post-print</td>
+<td style="text-align: left;">Neither powder bed hits tight O-ring or bearing tolerances off the printer</td>
+</tr>
+</tbody>
+</table></div>
+<p>Treat those bureau-typical numbers as smart starting rails, not fixed laws of nature.<sup class="fn-ref" id="fnref-ch04-geometry-that-survives-the-build-pla-6"><a href="#fn-ch04-geometry-that-survives-the-build-pla-6" role="doc-noteref">6</a></sup> Each alloy, laser spot size, and powder cut (<code>15–45 µm</code> fine cuts, or coarser <code>20–63 µm</code> commercial AlSi10Mg cuts used to aid flow) shifts real limits slightly. Before locking tight gaps or thin walls on Kestrel-1, Rajesh checks Redwood’s test coupon (<code>ISO/ASTM 52902</code>) for AlSi10Mg. He doesn’t guess from a generic chart.</p>
+<h3 id="why-teardrops-and-diamonds-beat-circlesand-chamfers-beat-flat-bosses">Why Teardrops and Diamonds Beat Circles—and Chamfers Beat Flat Bosses</h3>
+<p>Look back at the six fatal internal faces your Python script caught in <a class="xref" href="#sec-python-overhang-audit" title="Catching Fatal Overhangs in Python Before Freezing Geometry">Section 4.2</a>. Four of those six failures (<code>Main bore crown</code>, <code>Return bore top</code>, <code>Main bore shldr</code>, and <code>Return shldr</code>) came from ordinary round horizontal holes. Why does a smooth <code>12 mm</code> circular bore fail on a metal build plate?</p>
+<p>Trace a horizontal circle’s ceiling like a clock face. Near <code>3</code> and <code>9 o'clock</code>, walls rise steeply (<code>90°</code>), then flatten below <code>45°</code> past <code>10:30</code> and <code>1:30</code> until the <code>12 o'clock</code> crown sits dead flat (<code>0°</code>). On a <code>12 mm</code> aluminum bore, that flat crown traps heat and sags into rough dross.</p>
+<p>Changing the top arch solves the physics with zero supports. A <em>teardrop</em> hole keeps the bottom half round for smooth flow. From the <code>10:30</code> and <code>1:30</code> shoulders, straight <code>45°</code> tangent walls rise cleanly to a pitched peak. Every slice of that pitched roof stays at or above <code>45°</code>, resting firmly on fused aluminum below.</p>
+<p>A <em>diamond</em> bore angles all four walls at <code>45°</code>. Diamonds fit slightly less flow area inside the same box than teardrops. Even so, they print support-free across tilted axes and let loose powder slide down sloped floors.</p>
+<p>Outer bosses obey the exact same math. On Kestrel-1, <code>Sensor boss</code> hung at <code>25.1°</code> (<code>6.5 cm²</code>), forcing outer supports and bench grinding. Many beginners add a big concave round fillet under a flat boss and make things <em>worse</em>. That fillet curves horizontally into the boss underside, leaving a wide region flatter than <code>45°</code> right at the top of the fillet (where it meets the base of the boss). Swap that round fillet for a straight <code>45°</code> underside <em>chamfer</em>, and the boss prints support-free.</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Machined Circular Bores &amp; Flat Bosses</div><p>Horizontal <code>12 mm</code> round bore (above the <code>~6–8 mm</code> limit): Top curve flattens from <code>30°</code> to <code>0°</code> at <code>12 o'clock</code>, causing rough dross or trapping welded supports inside the duct.</p>
+<p>Flat outer sensor boss (<code>25.1°</code>) with concave round fillet: Top of the fillet blends flat into the boss underside below <code>45°</code>, forcing welded plate supports and hand grinding.</p>
+<p>Cross-drilled straight galleries: Drill bits force sharp <code>90°</code> turns plus outer threaded sealing plugs that add weight and leak risk.</p></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Self-Supporting Teardrop, Diamond &amp; Chamfered Shapes</div><p>Teardrop or diamond duct: Tangent <code>45°</code> pitched roof walls erase flat <code>0°</code> crowns, printing clean with zero internal supports.</p>
+<p>Outer boss with straight <code>45°</code> chamfer: Every new slice rests squarely on solid metal below, cutting outer supports and bench grinding to zero.</p>
+<p>Sweeping spline ducts: Smooth curved teardrop paths link ports cleanly with zero right-angle corners and zero threaded plugs.</p></div></div>
+
+<h3 id="reshaping-kestrel-1-sweeping-channels-zero-plugs-and-real-hydraulic-payoffs">Reshaping Kestrel-1: Sweeping Channels, Zero Plugs, and Real Hydraulic Payoffs</h3>
+<p>Armed with ISO/ASTM 52910 and 52911-1, Hannah rebuilds Kestrel-1’s fluid block while keeping Chapter 3’s <code>45°</code> tilt locked. Watch how every single red bar from <a class="xref" href="#sec-python-overhang-audit" title="Catching Fatal Overhangs in Python Before Freezing Geometry">Section 4.2</a> vanishes once you stop modeling like a 3-axis drill press.</p>
+<p>In legacy Kestrel-6, solid 6061-T6 billet forced straight intersecting drill holes plus 7 threaded sealing plugs to cap the entry ports. Those sharp <code>90°</code> drill turns spiked pressure loss, left dead-end fluid pockets, and built seven leak paths into the assembly. Dropped straight onto a metal LPBF plate, those drilled bores created our six trapped <code>&lt;45°</code> roofs.</p>
+<p>Hannah deletes every straight cross-bore and threaded plug boss. Instead, she sweeps smooth curved hydraulic splines directly between the supply port, valve galleries, and sensor port. Each spline carries a teardrop profile aimed straight up along the locked <code>45°</code> build vector. When she re-runs the Python audit (which you’ll finish in <code>ch04_exercise_teardrop.py</code>), every internal roof clears <code>45.1°</code> to <code>50.4°</code>. Fatal internal faces drop from <code>6</code> to <code>0</code>.</p>
+<p>Next, she clears the outer punch list from <a class="xref" href="#sec-python-overhang-audit" title="Catching Fatal Overhangs in Python Before Freezing Geometry">Section 4.2</a>:</p>
+<ol>
+<li><em>Zero outer boss supports:</em> Adding a straight <code>45.0°</code> chamfer under <code>Sensor boss</code> clears the <code>45°</code> cutoff cleanly. Upper-body outer supports drop from <code>1</code> to <code>0</code>, leaving only compact tie-down anchors under the bottom base pad.</li>
+<li><em>All 7 sealing plugs gone:</em> Because smooth curved paths connect ports inside the single aluminum body, zero side drill holes are needed. All <code>7/7</code> plugs, O-ring leak paths, and torque steps disappear.</li>
+<li><em>Extra cut stock on marginal skins:</em> Your Python audit tagged <code>Port flange lip</code> (<code>45.0°</code>) and four nearby faces as <code>MARGINAL</code> (<code>45°–55°</code>). Because faces hugging <code>45°</code> print rougher, Hannah adds extra machining stock on every O-ring gland, valve bore, and datum pad so Chapter 7’s five-axis finish pass cuts them dead-true.</li>
+</ol>
+<p>Those gains match real production manifolds across the industry. Industrial and academic LPBF hydraulic manifold redesigns cut part mass by 50% to 85%—with documented blocks dropping from 3.61 kg to 0.54 kg. Merging bolted plates erases dozens of plugs. Meanwhile, sweeping teardrop and oval ducts cut fluid pressure drop by 30% to 55%.</p>
+<h3 id="why-sharp-teardrop-peaks-and-rough-roofs-still-need-finishing">Why Sharp Teardrop Peaks and Rough Roofs Still Need Finishing</h3>
+<p>Watch out for two sharp production traps on high-pressure manifolds. First, under cyclic hydraulic pressure, a razor-sharp <code>90°</code> peak at the top of a teardrop focuses hoop stress (outward bursting tension in a pressurized pipe wall) like a notch. That stress spike speeds up fatigue cracks. To stay safe, Hannah clips the sharp peak into a tiny rounded arch just a few scan tracks wide. It stays narrow enough to print cleanly while blunting local stress.</p>
+<p>Second, notice where Kestrel-1’s new teardrop roofs sit in <code>ch04_solution_teardrop.py</code>: <code>45.1°</code> to <code>50.4°</code> (<code>PASS_MARGINAL</code>). They won’t hit the wiper blade, yet they still land inside our <code>45°–55°</code> rough downskin band (<code>Ra</code> ~<code>15–40+ µm</code> with half-sintered grains).</p>
+<p>Unlike outer flange pads, a five-axis mill can’t reach inside curved ducts. Left as-built, that rough roof cuts high-cycle fatigue strength (fatigue limit) by 50% to 70%—which can slash cyclic life by orders of magnitude—and risks shedding grit into valves. Shops either smooth internal channels (via abrasive flow machining, chemical polishing, or electrochemical polishing in Chapter 7) or slope critical roofs steeper (<code>&gt;=50°–55°</code>) with fatigue derating.<sup class="fn-ref" id="fnref-ch04-geometry-that-survives-the-build-pla-7"><a href="#fn-ch04-geometry-that-survives-the-build-pla-7" role="doc-noteref">7</a></sup></p>
+<p>Reshaping Kestrel-1’s ducts under ISO/ASTM 52910 and 52911-1 stops wiper crashes and deletes seven leak paths. Printing a clean hollow duct solves only half the job, though. If loose aluminum powder stays trapped inside when the plate cools, your manifold bakes into a clogged brick inside the stress-relief furnace.</p>
+<h2 id="sec-powder-escape-depowdering">4.4 Escaping the Powder Trap: Drain Ports and Safe Depowdering</h2>
+<p>Leave unmelted powder sealed inside a hollow manifold through stress relief, and your redesign turns into scrap. Fine aluminum dust packed inside an unvented pocket won’t pour like dry sand. Furnace heat bakes it into a chalky cake. Any grit that breaks loose later blasts into precision valves. It ruins every seal downstream.</p>
+<p>Every hollow space in powder bed fusion starts packed solid with loose <code>15–45 µm</code> dust. Skip a drain path, and your lightweight duct becomes a permanent metal maraca.</p>
+<h3 id="why-a-single-pinhole-fails-designing-dual-powder-escape-holes">Why a Single Pinhole Fails: Designing Dual Powder Escape Holes</h3>
+<p>Many designers hollow a thick rib, poke one <code>2 mm</code> pinhole, and stop. On the shop floor, that shortcut fails almost every time. Fine metal powder doesn’t pour like water. Rough <code>15–45 µm</code> grains bridge small holes and lock up like ketchup in an inverted bottle with no vent.</p>
+<p>To clear cavities before heat treatment, add two opposing <strong><a class="glossary-term" href="glossary.html#term-powder-escape-hole" data-term="Powder Escape Hole" data-def="A purposefully designed drain port—typically paired with an opposing air vent—that allows unmelted powder to be shaken, vacuumed, or flushed out of hollow cavities and internal channels.">Powder Escape Hole</a></strong> ports. Each port is a planned opening at least <code>3–5 mm</code> wide paired with an opposite air vent. Together, they let loose powder shake or vacuum out cleanly.</p>
+<p>Three simple habits make depowdering fast and repeatable:</p>
+<ul>
+<li><em>Pair every drain with a vent:</em> Put one <code>&gt;=3–5 mm</code> drain at the low point and an air vent opposite it. Air enters as powder pours.</li>
+<li><em>Kill blind pockets and sharp corners:</em> Fine dust cakes in dead-end stubs and crisp <code>90°</code> corners where vibration misses. Blend bends smoothly. Leave structural webs exposed unless they seal fluid.</li>
+<li><em>Widen ports on long ducts:</em> Treat <code>3–5 mm</code> as the floor for short cavities. Long winding ducts need wider ports and smooth bends so flexible rods can sweep them.</li>
+</ul>
+<p>The decision flow in <a class="xref" href="#fig-powder-depowdering" title="Pre-print decision flow for clearing internal supports, adding dual powder escape ports, and passing shop-floor depowdering safety checks.">Figure 4.2</a> ties your overhang rules from <a class="xref" href="#sec-iso-52910-52911-rules" title="Holes, Walls, and Sweeping Channels Under ISO/ASTM 52910 and 52911">Section 4.3</a> to dual drain ports and shop safety checks. Run through it before any CAD file goes to print.</p>
+<figure class="diagram-figure" id="fig-powder-depowdering"><img src="../assets/diagrams/fig-ch04-geometry-that-survives-the-build-pla-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch04-geometry-that-survives-the-build-pla-01.svg" data-dark-src="../assets/diagrams/fig-ch04-geometry-that-survives-the-build-pla-01-dark.svg" alt="Flowchart branching on whether internal roofs meet the 45-degree self-supporting limit and whether dual 3 to 5 mm drain and vent ports exist with zero blind pockets, ending in XCT visibility and NFPA 660 Chapter 22 depowdering clearance before freezing CAD." /><figcaption>Figure 4.1: Pre-print decision flow for clearing internal supports, adding dual powder escape ports, and passing shop-floor depowdering safety checks.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart branching on whether internal roofs meet the 45-degree self-supporting limit and whether dual 3 to 5 mm drain and vent ports exist with zero blind pockets, ending in XCT visibility and NFPA 660 Chapter 22 depowdering clearance before freezing CAD.</p></details></figure>
+
+<h3 id="verifying-kestrel-1s-core-for-powder-escape-and-x-ray-inspection">Verifying Kestrel-1’s Core for Powder Escape and X-Ray Inspection</h3>
+<p>Before Chapter 5’s shape carving, Hannah meets Dr. Mei-Lin Zhou, Redwood’s materials and quality lead. They run a final core check on Kestrel-1. First, they verify every duct and rib sheds powder freely:</p>
+<ol>
+<li><em>Self-venting fluid ducts:</em> Every teardrop channel runs port-to-port through the valve galleries to the return and sensor ports. Both ends exit cleanly outside above the <code>3–5 mm</code> floor. Zero blind stubs or plugs remain.</li>
+<li><em>Exposed structural webs:</em> Hannah leaves the non-pressurized outer bracket exposed instead of hollowing a sealed shell. Loose powder drops right off at breakout without extra plugs.</li>
+</ol>
+<p>Next, Dr. Zhou checks if Redwood’s X-ray Computed Tomography (XCT) scanner can inspect Kestrel-1’s walls. She needs to catch hidden pores or powder cake. A tough lab finding from metal AM validation sets the rule here.</p>
+<p>In metal XCT scans, voxel (3D pixel) size never equals real resolution <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>. Metal X-ray blocking and noise blur edges. Beam hardening—where dense metal absorbs soft X-rays first—adds cupping and streaks. Reaching 90% Probability of Detection (PoD) takes flaws 7 to 17 times the voxel size <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.</p>
+<p>For example, <code>30 µm</code> voxels need a flaw <code>0.21</code> to <code>0.51 mm</code> wide for 90% detection. Dense alloys like Ti-6Al-4V, steel, and Inconel cause worse streaks than aluminum, hiding flat cracks <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.<sup class="fn-ref" id="fnref-ch04-geometry-that-survives-the-build-pla-8"><a href="#fn-ch04-geometry-that-survives-the-build-pla-8" role="doc-noteref">8</a></sup></p>
+<p>That limit explains why NASA-STD-6030 and ISO/ASTM 52920 reject un-cleanable cavities and wildly uneven walls. Thick billet blocks choke off X-rays and hide both powder cake and cracks. Uniform-wall teardrop ducts keep scan paths thin. Those open two-end channels pass both depowdering and XCT checks.</p>
+<h3 id="shop-floor-powder-safety-under-nfpa-660-chapter-22">Shop-Floor Powder Safety Under NFPA 660 Chapter 22</h3>
+<p>Smart drain ports cover half the risk; safe shop handling covers the rest. Because Kestrel-1 prints in fine <code>15–45 µm</code> AlSi10Mg dust, breakout puts technicians beside the combustible-powder hazard from Chapter 2.</p>
+<div class="callout callout-warning"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Watch Out</div><div class="callout-body"><p><em>Combustible Metal Powder Safety During Depowdering (NFPA 660 Chapter 22)</em></p>
+<p>Fine reactive metal powders (under <code>50 µm</code>) pose severe flash-fire and dust-explosion risks. Titanium (Ti-6Al-4V) and ultrafine aluminum condensate dust can ignite below <code>5 mJ</code> Minimum Ignition Energy (MIE). One faint static spark is enough. Coarser <code>15–45 µm</code> (or <code>20–63 µm</code>) AlSi10Mg powder needs more spark energy. Even so, it still forms explosive clouds and needs full grounding and inerting.</p>
+<p>Auditing a shop only under standalone NFPA 484 is an <em>outdated practice</em>. NFPA folded combustible metals into NFPA 660 (2025 Edition, Chapters 1–10 and Chapter 22). That code mandates powder explosibility tests and a 5-year Dust Hazard Analysis (DHA).</p>
+<p>During Kestrel-1 breakout and depowdering, shops enforce six strict rules:
+1. <em>Alloy-matched inert gas:</em> Blanket titanium (Ti-6Al-4V) strictly in a noble gas like argon, never nitrogen. Hot titanium reacts with nitrogen to form brittle titanium nitride (<code>TiN</code>) and keeps burning. Use nitrogen only for compatible alloys like steels or OEM-qualified AlSi10Mg, though argon stays safer. Keep oxygen interlocks and emergency stops live.
+2. <em>Bonding and grounding:</em> Bond and ground plates, cabinets, sieves, and vacuum lines so static can’t build up.
+3. <em>Certified vacuums and hydrogen control:</em> Use NEC Class II, Division 1, Group E explosion-proof dry vacuums (or ATEX/IECEx units), or mineral-oil immersion separators. Never use dry shop vacs or compressed air. Both kick fine dust into an explosive cloud. Water-based wet separators react with aluminum to form hydrogen gas (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="2\text{Al} + 6\text{H}_2\text{O} \to 2\text{Al(OH)}_3 + 3\text{H}_2"><mrow><mn>2</mn><mtext>Al</mtext><mo>+</mo><mn>6</mn><msub><mtext>H</mtext><mn>2</mn></msub><mtext>O</mtext><mo>→</mo><mn>2</mn><msub><mtext>Al(OH)</mtext><mn>3</mn></msub><mo>+</mo><mn>3</mn><msub><mtext>H</mtext><mn>2</mn></msub></mrow></math>). Any water unit needs continuous venting, gas sensors, and shift-end sludge removal. Never seal wet aluminum sludge.
+4. <em>Zero thermite mixing:</em> Never share aluminum vacuums, sieves, or collectors with iron, steel, or rust dust due to exothermic thermite fire risk.
+5. <em>Class D fire gear:</em> Stage dry-powder Class D extinguishers rated for metal fires. Never spray water or standard ABC dry chemical onto burning aluminum or titanium.
+6. <em>Required PPE:</em> Wear flame-resistant, static-dissipative gear and fitted HEPA respirators whenever bare powder is handled.</p></div></div>
+
+<h3 id="practice-redesigning-failing-geometry-and-auditing-kestrel-1">Practice: Redesigning Failing Geometry and Auditing Kestrel-1</h3>
+<p>Put your overhang, drain-port, and Python skills to work on three applied problems tied back to Chapters 1 through 3.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Auditing Overhangs, Escape Ports, and Teardrop Channels</div><div class="callout-body"><ol>
+<li><em>Pressurized Valve Housing Redesign (Apply — retrieves Chapter 3):</em> An AlSi10Mg valve housing printed at Chapter 3’s <code>45°</code> tilt has three failing shapes: a <code>12 mm</code> round bore, a <code>20°</code> outer sensor boss, and a blind stiffening rib. Redesign all three into self-supporting, drainable shapes while keeping the <code>45°</code> tilt.</li>
+<li><em>Enclosed Cooling Jacket Powder Trap (Apply — retrieves Chapter 2):</em> Check a sealed AlSi10Mg cooling jacket with one <code>2 mm</code> drain hole and sharp <code>90°</code> corners. Mark where powder will cake, specify dual port fixes, and list the NFPA 660 Chapter 22 steps from Chapter 2.</li>
+<li><em>Python Teardrop &amp; Plug Audit (Companion Code — retrieves Chapters 1 &amp; 3):</em> Open <code>companion/exercises/ch04/ch04_exercise_teardrop.py</code>. Finish both <code>TODO</code> blocks to compute overhang angles at Kestrel-1’s <code>45°</code> tilt, flag <code>&lt;45°</code> internal faces as <code>FATAL_INTERNAL</code>, and tag <code>45°–55°</code> faces <code>PASS_MARGINAL</code>. Verify how many of Chapter 1’s <code>7</code> sealing plugs vanish once <code>Legacy plug cap</code> (<code>0.0°</code>) is deleted. Compare with <code>companion/solutions/ch04/ch04_solution_teardrop.py</code>, which drops fatal internal faces to <code>0</code> and removes <code>7/7</code> plugs.</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Worked Answers (Exercises 1 &amp; 2)</summary><div class="hint-body"><p><em>Exercise 1 (Valve Housing Fixes at 45° Tilt):</em>
+- <em>12 mm round bore:</em> Reshape the top arch into a <code>45°</code> teardrop (or diamond) aimed up along the <code>45°</code> build vector. Clip the peak with a tiny rounded arc to blunt cyclic stress while keeping walls <code>&gt;=45°</code>. Plan internal smoothing or fatigue derating for the <code>45°–55°</code> downskin roof.
+- <em>20° outer sensor boss:</em> Add a straight <code>45°</code> underside chamfer—not a concave round fillet—tying the boss back into the wall so it prints support-free.
+- <em>Blind hollow rib:</em> Swap the sealed pocket for a solid exposed rib. Otherwise, add dual opposing <code>&gt;=3–5 mm</code> drain and vent ports with rounded inside corners so no powder stays trapped through stress relief.</p>
+<p><em>Exercise 2 (Cooling Jacket Depowdering &amp; Safety):</em>
+- <em>Where powder cakes:</em> Fine <code>15–45 µm</code> dust bridges across the tight <code>2 mm</code> hole from airlock and packs into the sharp <code>90°</code> corners and dead-end ceiling.
+- <em>Port fix:</em> Widen the bottom drain to at least <code>3–5 mm</code> at the lowest point. Add a matching <code>&gt;=3–5 mm</code> top air-vent port opposite it, and smooth every inside corner so powder shakes out before stress relief.
+- <em>NFPA 660 Chapter 22 steps:</em> Work at a bonded, grounded station under an active DHA (updated every 5 years). Use NEC Class II, Division 1, Group E explosion-proof dry vacuums or mineral-oil immersion units—never dry shop vacs or compressed air. Keep aluminum dust out of iron or steel collectors to prevent thermite fires. With water-based wet separators on aluminum, enforce continuous hydrogen venting, gas monitoring, and shift-end sludge emptying (never seal wet aluminum sludge). Stage Class D fire gear (never water or ABC dry chem) and wear flame-resistant, static-dissipative gear plus HEPA respirators.</p></div></details>
+
+<p><em>Retrieval Check (Chapters 1 &amp; 3):</em> Why did Kestrel-1 keep Chapter 3’s <code>45°</code> tilt when <code>90°</code> showed less overhang area? And how does cutting <code>7</code> plugs aid Chapter 1’s unit cost? <em>(Self-check: <code>90°</code> loads clevis lugs across weak Z-layers and traps 2 ceilings. Dropping 7 plugs cuts drilling, tapping, O-rings, leak checks, and support grinding.)</em></p>
+<h3 id="pre-print-geometry-sign-off-checklist">Pre-Print Geometry Sign-Off Checklist</h3>
+<p>Before you send any metal or polymer PBF model to print—or pass Kestrel-1’s core into Chapter 5—check off these five gates:</p>
+<ul>
+<li>[ ] <em>Zero trapped internal supports:</em> Every roof inside sealed ducts meets <code>&gt;=45°</code> (teardrop, diamond, or arch) along the locked build vector.</li>
+<li>[ ] <em>Outer overhangs trimmed:</em> Flat ledges (<code>&lt;45°</code>) carry <code>45°</code> underside chamfers or straight-line access for wire EDM and grinding.</li>
+<li>[ ] <em>ISO/ASTM 52911 limits verified:</em> Thin walls, pins, aspect ratios, and gaps match the bureau’s calibrated alloy-machine coupon.</li>
+<li>[ ] <em>Dual drain and vent ports set:</em> Every hollow cavity or duct has at least two opposing <code>&gt;=3–5 mm</code> ports, smooth inside corners, and zero blind pockets.</li>
+<li>[ ] <em>Cut stock and safety locked:</em> Marginal <code>45°–55°</code> pads carry extra CNC stock, rough internal ducts plan finishing or fatigue derating, and breakout SOPs follow NFPA 660 Chapter 22.</li>
+</ul>
+<p>With Kestrel-1’s ducts, bosses, and drain ports cleared for the build plate, Chapter 5 turns to automated shape carving for weight savings.</p>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch04-geometry-that-survives-the-build-pla-1" role="doc-footnote">That <code>1/100th</code> figure is a rough rule of thumb that shifts by alloy and heat. High-conductivity AlSi10Mg powder conducts roughly <code>1/200th</code> to <code>1/400th</code> as fast as solid aluminum near room temperature. Low-conductivity Ti-6Al-4V powder sits closer to <code>1/30th</code> to <code>1/70th</code> of bulk metal. <a class="fn-back" href="#fnref-ch04-geometry-that-survives-the-build-pla-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-geometry-that-survives-the-build-pla-2" role="doc-footnote">Soft silicone or carbon-fiber brush wiper blades lower repair bills after mild curl hits compared with hard steel or ceramic blades. A raised lip still nicks or bends a soft wiper, dragging bare streaks or piled ridges across the bed that leave lack-of-fusion voids. <a class="fn-back" href="#fnref-ch04-geometry-that-survives-the-build-pla-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-geometry-that-survives-the-build-pla-3" role="doc-footnote">The <em>Wohlers Report 2026</em> notes 10.9% year-over-year industry growth, led by printing services expanding 15.5% versus 3.6% for hardware sales [@src-10]. Bureaus billing production machine and bench hours quickly expose un-redesigned parts. <a class="fn-back" href="#fnref-ch04-geometry-that-survives-the-build-pla-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-geometry-that-survives-the-build-pla-4" role="doc-footnote">Modern CAD exports store mesh triangles in 3MF (<code>ISO/IEC 25422:2025</code>), replacing legacy STL files. Production checkers reject zero-area triangles (preventing <code>NaN</code> bugs) and add two extra checks. First, they flag local Z-minima (“floating islands”) where a hanging tip starts in loose powder even if walls exceed <code>45°</code>. Second, they filter tiny short bridges—like clipped teardrop crowns or small holes—whose <code>0°</code> roof normals still print clean. <a class="fn-back" href="#fnref-ch04-geometry-that-survives-the-build-pla-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-geometry-that-survives-the-build-pla-5" role="doc-footnote">In shop CAD reviews, watch out for <em>thin knife-edge tips</em> where a <code>45°</code> slope meets a vertical wall. Sharp edges under <code>0.5 mm</code> overheat like flat ledges, swelling into raised burrs that clip the wiper blade. Adding a small <code>0.5–1.0 mm</code> flat land stops edge burn. <a class="fn-back" href="#fnref-ch04-geometry-that-survives-the-build-pla-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-geometry-that-survives-the-build-pla-6" role="doc-footnote">ISO/ASTM 52902 defines standard test parts—thin walls, pins, slots, holes, and ramps—printed on each machine and alloy to verify exact limits. Note also that while <code>&gt;=45°</code> is the safe cross-machine ISO/ASTM 52911-1 baseline, specialized 2025–2026 non-contact recoater platforms and thermal-compensated scan modes can push metal overhangs down toward <code>15°–30°</code> at the trade-off of slower builds, rougher undersides, or single-vendor lock-in. <a class="fn-back" href="#fnref-ch04-geometry-that-survives-the-build-pla-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-geometry-that-survives-the-build-pla-7" role="doc-footnote">When cyclic pressure drives wall fatigue, designers also use a truncated-oval (“raindrop”) duct whose sidewalls rise steeper than <code>50°</code> and close across a small rounded roof arc rather than a sharp V-peak. Chapter 7 details abrasive flow machining (AFM) and chemical finishing budgets for internal hydraulic channels. <a class="fn-back" href="#fnref-ch04-geometry-that-survives-the-build-pla-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-geometry-that-survives-the-build-pla-8" role="doc-footnote">Lab tests also show that simple global brightness cutoffs (like Otsu thresholding) miss tiny voids near the scan limit. Shops now pair adaptive tools with layer-by-layer build monitoring [@src-29]. <a class="fn-back" href="#fnref-ch04-geometry-that-survives-the-build-pla-8" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch03.html">&larr; Layer Physics, Build Orientation, and Why Printed Parts Snap</a><a href="ch05.html">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

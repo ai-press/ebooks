@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Glossary — Design for Additive Manufacturing</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Design for Additive Manufacturing</a></div>
+<div class="book-subtitle">Thinking in Layers, from Prototype to Production Part</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Deciding When to Print and How Layers Behave</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Should You Print This Part at All? The Redesign-or-Lose Economics</a></li>
+<li><a href="../chapters/ch02.html">Choosing the Right Process Family Without Guesswork</a></li>
+<li><a href="../chapters/ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a></li>
+<li><a href="../chapters/ch05.html">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</a></li>
+<li><a href="../chapters/ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a></li>
+<li><a href="../chapters/ch08.html">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a></li>
+<li><a href="../chapters/ch09.html">Production Economics, Digital Inventory, and Honest Sustainability</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html" class="active">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/design-for-additive-manufacturing-thinking-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="glossary"><h1 id="glossary">Glossary</h1>
+<ul>
+<li id="term-anisotropy"><strong>Anisotropy</strong> <em>(Chapter 3)</em>: Directional variation in mechanical properties—such as stiffness, strength, or ductility—caused by layer interfaces, melt-pool boundaries, and directional grain growth during printing.</li>
+<li id="term-binder-jetting-bjt"><strong>Binder Jetting (BJT)</strong> <em>(Chapter 2)</em>: An additive process that jets liquid binding agent onto a powder bed to form a fragile green part, which is later debound and sintered in a furnace to achieve full density.</li>
+<li id="term-break-even-volume"><strong>Break-Even Volume</strong> <em>(Chapter 9)</em>: The production quantity at which total per-part cost of a zero-tooling additive workflow crosses and becomes more expensive than amortized CNC machining or casting tooling.</li>
+<li id="term-build-orientation"><strong>Build Orientation</strong> <em>(Chapter 3)</em>: The three-dimensional angular placement of a part on the build plate, which simultaneously governs layer strength direction, overhang support volume, surface roughness, and Z-height cost.</li>
+<li id="term-buy-to-fly-ratio"><strong>Buy-to-Fly Ratio</strong> <em>(Chapter 1)</em>: The mass of raw starting stock (such as a solid forged billet) divided by the mass of the finished part; high ratios mean most of the starting alloy turns into machined chips.</li>
+<li id="term-columnar-grain-structure"><strong>Columnar Grain Structure</strong> <em>(Chapter 3)</em>: Elongated metal crystals that grow vertically across multiple melted layers along the steepest path of heat extraction toward the build plate.</li>
+<li id="term-compliance-minimization"><strong>Compliance Minimization</strong> <em>(Chapter 5)</em>: The mathematical objective of minimizing elastic strain energy (maximizing global stiffness) under fixed loads and boundary conditions for a specified volume fraction.</li>
+<li id="term-design-for-additive-manufacturing-dfam"><strong>Design for Additive Manufacturing (DfAM)</strong> <em>(Chapter 1)</em>: The engineering discipline of shaping geometry, tolerances, material selection, and post-processing around layer-by-layer manufacturing physics rather than copying parts designed for cutting or molding.</li>
+<li id="term-digital-inventory"><strong>Digital Inventory</strong> <em>(Chapter 9)</em>: A controlled repository of certified digital part packages transmitted for on-demand regional printing instead of warehousing slow-moving physical spare parts.</li>
+<li id="term-digital-thread-3mf"><strong>Digital Thread (3MF)</strong> <em>(Chapter 9)</em>: A standardized, traceable digital data pipeline built on ISO/IEC 25422:2025 (3MF) and open toolpath extensions that carries geometry, material, lattice, and multi-laser build instructions from CAD to certified inspection.</li>
+<li id="term-directed-energy-deposition-ded"><strong>Directed Energy Deposition (DED)</strong> <em>(Chapter 2)</em>: An additive process that feeds metal powder or wire directly into a focused laser, electron beam, or electric arc melt pool to build large near-net-shape structures or repair worn hardware.</li>
+<li id="term-downskin-dross"><strong>Downskin Dross</strong> <em>(Chapter 4)</em>: Rough, sagged, partially melted metal slag formed on shallow downward-facing surfaces where trapped heat over-melts loose insulating powder below the scan track.</li>
+<li id="term-dust-hazard-analysis-dha"><strong>Dust Hazard Analysis (DHA)</strong> <em>(Chapter 2)</em>: A formal engineering safety review required under NFPA 660 Chapter 22 (consolidating legacy NFPA 484) to identify and mitigate fire and explosion risks from combustible metal powders.</li>
+<li id="term-generative-design"><strong>Generative Design</strong> <em>(Chapter 5)</em>: An iterative computational workflow that generates and compares multiple candidate geometries simultaneously across competing structural, thermal, mass, and manufacturing-cost constraints.</li>
+<li id="term-gibson-ashby-scaling"><strong>Gibson-Ashby Scaling</strong> <em>(Chapter 6)</em>: Power-law relationships linking a cellular material’s effective stiffness and strength to its relative density, distinguishing rigid stretching-dominated trusses from compliant bending-dominated foams.</li>
+<li id="term-high-cycle-fatigue-hcf-knockdown"><strong>High-Cycle Fatigue (HCF) Knockdown</strong> <em>(Chapter 8)</em>: The steep drop in cyclic load endurance (commonly 50 to 70 percent in as-built metal LPBF) caused by rough as-printed surfaces and subsurface pores acting as microscopic crack starters.</li>
+<li id="term-hot-isostatic-pressing-hip"><strong>Hot Isostatic Pressing (HIP)</strong> <em>(Chapter 7)</em>: A post-print furnace cycle applying simultaneous high temperature and high inert-gas pressure to collapse and diffusion-bond closed internal pores inside metal castings or AM parts.</li>
+<li id="term-hybrid-manufacturing"><strong>Hybrid Manufacturing</strong> <em>(Chapter 7)</em>: A combined production workflow that pairs additive manufacturing’s geometric freedom with subtractive CNC machining to achieve tight tolerances and smooth finishes on critical mating faces.</li>
+<li id="term-iso-astm-52900"><strong>ISO/ASTM 52900</strong> <em>(Chapter 2)</em>: The international standard that defines additive manufacturing vocabulary and classifies all AM technologies into seven formal process families.</li>
+<li id="term-iso-astm-52910"><strong>ISO/ASTM 52910</strong> <em>(Chapter 4)</em>: The core international additive design-guideline standard (ISO/ASTM 52910) detailing part screening and general DfAM rules, paired with process-specific guidelines ISO/ASTM 52911-1 (metal LPBF) and 52911-2 (polymer PBF).</li>
+<li id="term-keep-out-zone"><strong>Keep-Out Zone</strong> <em>(Chapter 5)</em>: A protected CAD volume reserved from material placement during optimization to preserve bolt-wrench clearance, fluid flow paths, mating assemblies, or inspection tool access.</li>
+<li id="term-lack-of-fusion-porosity"><strong>Lack-of-Fusion Porosity</strong> <em>(Chapter 3)</em>: Irregular, flat internal voids formed when laser energy fails to fully melt and fuse adjacent scan tracks or consecutive layers, acting as sharp crack starters under load.</li>
+<li id="term-laser-powder-bed-fusion-lpbf"><strong>Laser Powder Bed Fusion (LPBF)</strong> <em>(Chapter 2)</em>: A powder bed fusion process that uses one or more focused lasers to selectively melt thin layers of fine metal powder spread by a recoater blade inside an inert gas chamber.</li>
+<li id="term-lattice-structure"><strong>Lattice Structure</strong> <em>(Chapter 6)</em>: An engineered repeating network of struts, plates, or smooth surfaces that replaces solid volume with tailored empty space to control stiffness, weight, energy absorption, or heat transfer.</li>
+<li id="term-machining-stock-allowance"><strong>Machining Stock Allowance</strong> <em>(Chapter 7)</em>: Extra sacrificial material (typically 0.5 to 2.0 mm) intentionally added onto critical printed faces, bores, and datum pads so a CNC cutter can skim them down to final drawing tolerance.</li>
+<li id="term-non-recurring-engineering-nre"><strong>Non-Recurring Engineering (NRE)</strong> <em>(Chapter 1)</em>: One-time upfront setup expenses—such as CAM programming, custom CNC workholding fixtures, casting patterns, or mold dies—that spread across every unit produced in a batch.</li>
+<li id="term-part-consolidation"><strong>Part Consolidation</strong> <em>(Chapter 1)</em>: Merging multiple separately machined, cast, or fastened sub-components into a single monolithic printed part to eliminate fasteners, leak paths, assembly labor, and excess flange mass.</li>
+<li id="term-post-processing-cost-burden"><strong>Post-Processing Cost Burden</strong> <em>(Chapter 1)</em>: The share of total finished-part cost spent after printing ends, including powder removal, heat treatment, build-plate separation, support removal, finish machining, and inspection.</li>
+<li id="term-powder-escape-hole"><strong>Powder Escape Hole</strong> <em>(Chapter 4)</em>: A purposefully designed drain port—typically paired with an opposing air vent—that allows unmelted powder to be shaken, vacuumed, or flushed out of hollow cavities and internal channels.</li>
+<li id="term-probability-of-detection-pod"><strong>Probability of Detection (PoD)</strong> <em>(Chapter 8)</em>: The statistical likelihood that a nondestructive inspection method will reliably catch a defect of a given size, requiring flaws in dense AM metals to span roughly 7 to 17 times the linear XCT voxel size for 90 percent confidence.</li>
+<li id="term-process-qualification-iq-oq-pq"><strong>Process Qualification (IQ/OQ/PQ)</strong> <em>(Chapter 8)</em>: The formal three-stage verification protocol—Installation Qualification (IQ), Operational Qualification (OQ), and Performance Qualification (PQ)—required under standards like ISO/ASTM TS 52930 and NASA-STD-6030 to prove repeatable production output.</li>
+<li id="term-relative-density"><strong>Relative Density</strong> <em>(Chapter 6)</em>: The ratio of a cellular structure’s effective density to the density of the solid parent material from which it is printed, governing both weight and mechanical scaling.</li>
+<li id="term-residual-stress"><strong>Residual Stress</strong> <em>(Chapter 3)</em>: Internal tension and compression locked inside a printed part when newly melted layers cool and shrink against colder solid material underneath, driving warping and cracking.</li>
+<li id="term-sacrificial-support-structure"><strong>Sacrificial Support Structure</strong> <em>(Chapter 4)</em>: Temporary scaffold geometry printed beneath shallow overhangs and flat faces to anchor parts against thermal curling, conduct laser heat into the build plate, and later get cut away.</li>
+<li id="term-self-supporting-overhang"><strong>Self-Supporting Overhang</strong> <em>(Chapter 4)</em>: A downward-facing surface tilted steeply enough from horizontal (typically 45 degrees or more in metal LPBF) that each new layer rests securely on solid material below without sagging or needing supports.</li>
+<li id="term-simp-solid-isotropic-material-with-penalization"><strong>SIMP (Solid Isotropic Material with Penalization)</strong> <em>(Chapter 5)</em>: Solid Isotropic Material with Penalization—the standard density-based topology optimization algorithm that assigns each mesh element a density between zero and one and penalizes intermediate values to converge on clear solid-or-void load paths.</li>
+<li id="term-specific-energy-consumption-sec"><strong>Specific Energy Consumption (SEC)</strong> <em>(Chapter 9)</em>: The total energy consumed per kilogram of finished part across feedstock atomization, printing, and post-processing, used to evaluate true lifecycle sustainability against CNC and casting.</li>
+<li id="term-thermal-stress-relief"><strong>Thermal Stress Relief</strong> <em>(Chapter 7)</em>: A controlled furnace heating and cooling cycle performed while a metal part is still anchored to the build plate to relax locked-in residual stress before cutoff.</li>
+<li id="term-topology-optimization"><strong>Topology Optimization</strong> <em>(Chapter 5)</em>: A mathematical method that removes low-stress material inside a bounded design space to maximize structural performance (usually stiffness) for a target mass budget.</li>
+<li id="term-triply-periodic-minimal-surface-tpms"><strong>Triply Periodic Minimal Surface (TPMS)</strong> <em>(Chapter 6)</em>: A smooth, continuous, self-supporting mathematical surface—such as a Gyroid or Diamond—that divides 3D space into non-intersecting intertwined domains ideal for compact heat exchangers and lightweight cores.</li>
+<li id="term-witness-coupon"><strong>Witness Coupon</strong> <em>(Chapter 8)</em>: A sacrificial test bar or cylinder printed alongside production hardware on the same build plate to verify feedstock quality and basic mechanical properties, though its thermal history may differ from thin part features.</li>
+<li id="term-x-ray-computed-tomography-xct"><strong>X-ray Computed Tomography (XCT)</strong> <em>(Chapter 8)</em>: A nondestructive 3D X-ray imaging technique that reconstructs internal geometry, wall thicknesses, trapped powder, and subsurface voids from hundreds of radiographic projections.</li>
+</ul>
+<nav class="chapter-nav"><a href="answers.html">&larr; Answers &amp; Reference Solutions</a><a href="references.html">Further Reading &amp; References &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

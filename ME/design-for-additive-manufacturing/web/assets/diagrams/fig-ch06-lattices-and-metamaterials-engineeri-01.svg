@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diag-title diag-desc" viewBox="0 0 476 342" width="476" height="342">
+<title id="diag-title">Dual-standard production handoff splitting Kestrel-1&#x27;s verified Part II spec into an ISO/IEC 25422:2025 (3MF) additive package and a STEP AP242 CNC machining package.</title>
+<desc id="diag-desc">Flowchart showing Kestrel-1 Verified Part II Spec branching into two synchronized release packages: left branch flows to ISO/IEC 25422:2025 (3MF) carrying 45-deg tilt, implicit Gyroid bays, and AlSi10Mg LPBF toolpath rules, then to LPBF Print and Depowdering; right branch flows to STEP AP242 Analytic CAD carrying O-ring bores, flat datum pads, and 0.5-2.0 mm finish stock, then to 5-Axis CNC Finish and QC.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+</marker>
+</defs>
+<rect x="2" y="2" width="472" height="338" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+<line x1="238" y1="94" x2="123" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="238" y1="94" x2="353" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="123" y1="202" x2="123" y2="248" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="202" x2="353" y2="248" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 123 310 Q 462 279 353 248" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="147" y="32" width="182" height="62" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/><text x="238" y="67" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Verified Part II Spec</text>
+<rect x="32" y="140" width="182" height="62" rx="10" fill="#F5F3FF" stroke="#6366F1" stroke-width="2"/><text x="123" y="175" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">3MF (ISO 25422:2025)</text>
+<rect x="262" y="140" width="182" height="62" rx="10" fill="#F5F3FF" stroke="#6366F1" stroke-width="2"/><text x="353" y="175" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">STEP AP242 CAD</text>
+<rect x="32" y="248" width="182" height="62" rx="10" fill="#F5F3FF" stroke="#6366F1" stroke-width="2"/><text x="123" y="283" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">LPBF Print + Drain</text>
+<rect x="262" y="248" width="182" height="62" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/><text x="353" y="283" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">5-Axis CNC + QC</text>
+</svg>

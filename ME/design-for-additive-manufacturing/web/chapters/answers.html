@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Answers &amp; Reference Solutions — Design for Additive Manufacturing</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Design for Additive Manufacturing</a></div>
+<div class="book-subtitle">Thinking in Layers, from Prototype to Production Part</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Deciding When to Print and How Layers Behave</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Should You Print This Part at All? The Redesign-or-Lose Economics</a></li>
+<li><a href="../chapters/ch02.html">Choosing the Right Process Family Without Guesswork</a></li>
+<li><a href="../chapters/ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a></li>
+<li><a href="../chapters/ch05.html">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</a></li>
+<li><a href="../chapters/ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a></li>
+<li><a href="../chapters/ch08.html">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a></li>
+<li><a href="../chapters/ch09.html">Production Economics, Digital Inventory, and Honest Sustainability</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html" class="active">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>AI Press Editorial</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/design-for-additive-manufacturing-thinking-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="answers"><h1 id="answers-reference-solutions">Answers &amp; Reference Solutions</h1>
+<p>Each entry below summarizes the key solution logic and verified output. Full runnable scripts live in the book’s <code>companion/solutions/</code> directory.</p>
+<h2 id="chapter-1-should-you-print-this-part-at-all-the-redesign-or-lose-economics">Chapter 1: Should You Print This Part at All? The Redesign-or-Lose Economics</h2>
+<h3 id="ch01-solution-audit-solutionsch01ch01_solution_auditpy">Ch01 Solution Audit (<code>solutions/ch01/ch01_solution_audit.py</code>)</h3>
+<p>Exercise 1.2 Solution: 4-Part Cooling Housing DfAM Audit.</p>
+<div class="codehilite"><pre><span></span><code><span class="n">ANNUAL_VOLUME</span> <span class="o">=</span> <span class="mi">120</span>
+<span class="n">CNC_HOUSING</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"sub_parts"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
+    <span class="s2">"fasteners"</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span>
+    <span class="s2">"oring_joints"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="s2">"part_mass_g"</span><span class="p">:</span> <span class="mf">410.0</span><span class="p">,</span>
+    <span class="s2">"hardware_mass_g"</span><span class="p">:</span> <span class="mf">68.0</span><span class="p">,</span>
+    <span class="s2">"billet_mass_g"</span><span class="p">:</span> <span class="mf">1520.0</span><span class="p">,</span>
+    <span class="s2">"stock_hw_usd"</span><span class="p">:</span> <span class="mf">42.0</span><span class="p">,</span>
+    <span class="s2">"machine_usd"</span><span class="p">:</span> <span class="mf">318.0</span><span class="p">,</span>
+    <span class="s2">"postproc_usd"</span><span class="p">:</span> <span class="mf">54.0</span><span class="p">,</span>
+    <span class="s2">"inspect_assy_usd"</span><span class="p">:</span> <span class="mf">96.0</span><span class="p">,</span>
+    <span class="s2">"nre_total_usd"</span><span class="p">:</span> <span class="mf">3600.0</span><span class="p">,</span>
+<span class="p">}</span>
+<span class="n">AM_HOUSING</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"sub_parts"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="s2">"fasteners"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="s2">"oring_joints"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="s2">"part_mass_g"</span><span class="p">:</span> <span class="mf">215.0</span><span class="p">,</span>
+    <span class="s2">"powder_used_g"</span><span class="p">:</span> <span class="mf">258.0</span><span class="p">,</span>
+    <span class="s2">"powder_usd"</span><span class="p">:</span> <span class="mf">20.12</span><span class="p">,</span>
+    <span class="s2">"machine_usd"</span><span class="p">:</span> <span class="mf">212.0</span><span class="p">,</span>
+    <span class="s2">"supports_usd"</span><span class="p">:</span> <span class="mf">9.40</span><span class="p">,</span>
+    <span class="s2">"postproc_usd"</span><span class="p">:</span> <span class="mf">228.0</span><span class="p">,</span>
+    <span class="s2">"inspect_usd"</span><span class="p">:</span> <span class="mf">48.0</span><span class="p">,</span>
+    <span class="s2">"nre_total_usd"</span><span class="p">:</span> <span class="mf">1920.0</span><span class="p">,</span>
+    <span class="s2">"build_scrap_rate"</span><span class="p">:</span> <span class="mf">0.04</span><span class="p">,</span>
+    <span class="s2">"postproc_scrap_rate"</span><span class="p">:</span> <span class="mf">0.015</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_buy_to_fly</span><span class="p">(</span><span class="n">raw_g</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">finished_g</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return buy-to-fly ratio (raw mass / finished mass)."""</span>
+    <span class="k">return</span> <span class="nb">round</span><span class="p">(</span><span class="n">raw_g</span> <span class="o">/</span> <span class="n">finished_g</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">summarize_cnc</span><span class="p">(</span><span class="n">cfg</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return total mass, buy-to-fly, unit cost, post-proc %."""</span>
+    <span class="n">nre_unit</span> <span class="o">=</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"nre_total_usd"</span><span class="p">]</span> <span class="o">/</span> <span class="n">ANNUAL_VOLUME</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">cfg</span><span class="p">[</span><span class="s2">"stock_hw_usd"</span><span class="p">]</span>
+        <span class="o">+</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"machine_usd"</span><span class="p">]</span>
+        <span class="o">+</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"postproc_usd"</span><span class="p">]</span>
+        <span class="o">+</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"inspect_assy_usd"</span><span class="p">]</span>
+        <span class="o">+</span> <span class="n">nre_unit</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"total_mass_g"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span>
+            <span class="n">cfg</span><span class="p">[</span><span class="s2">"part_mass_g"</span><span class="p">]</span> <span class="o">+</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"hardware_mass_g"</span><span class="p">],</span> <span class="mi">1</span>
+        <span class="p">),</span>
+        <span class="s2">"buy_to_fly"</span><span class="p">:</span> <span class="n">compute_buy_to_fly</span><span class="p">(</span>
+            <span class="n">cfg</span><span class="p">[</span><span class="s2">"billet_mass_g"</span><span class="p">],</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"part_mass_g"</span><span class="p">]</span>
+        <span class="p">),</span>
+        <span class="s2">"scrap_chip_g"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span>
+            <span class="n">cfg</span><span class="p">[</span><span class="s2">"billet_mass_g"</span><span class="p">]</span> <span class="o">-</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"part_mass_g"</span><span class="p">],</span> <span class="mi">1</span>
+        <span class="p">),</span>
+        <span class="s2">"postproc_usd"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">cfg</span><span class="p">[</span><span class="s2">"postproc_usd"</span><span class="p">],</span> <span class="mi">2</span><span class="p">),</span>
+        <span class="s2">"total_usd"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+        <span class="s2">"postproc_share_pct"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span>
+            <span class="mf">100.0</span> <span class="o">*</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"postproc_usd"</span><span class="p">]</span> <span class="o">/</span> <span class="n">total</span><span class="p">,</span> <span class="mi">1</span>
+        <span class="p">),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">summarize_am</span><span class="p">(</span><span class="n">cfg</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return stage-gated AM cost, post-proc %, and true BTF."""</span>
+    <span class="n">post_mult</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"postproc_scrap_rate"</span><span class="p">])</span>
+    <span class="n">build_mult</span> <span class="o">=</span> <span class="n">post_mult</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"build_scrap_rate"</span><span class="p">])</span>
+    <span class="n">build_cost</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">cfg</span><span class="p">[</span><span class="s2">"powder_usd"</span><span class="p">]</span>
+        <span class="o">+</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"machine_usd"</span><span class="p">]</span>
+        <span class="o">+</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"supports_usd"</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">*</span> <span class="n">build_mult</span>
+    <span class="n">pp_y</span> <span class="o">=</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"postproc_usd"</span><span class="p">]</span> <span class="o">*</span> <span class="n">post_mult</span>
+    <span class="n">insp_y</span> <span class="o">=</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"inspect_usd"</span><span class="p">]</span> <span class="o">*</span> <span class="n">post_mult</span>
+    <span class="n">nre_unit</span> <span class="o">=</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"nre_total_usd"</span><span class="p">]</span> <span class="o">/</span> <span class="n">ANNUAL_VOLUME</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="n">build_cost</span> <span class="o">+</span> <span class="n">pp_y</span> <span class="o">+</span> <span class="n">insp_y</span> <span class="o">+</span> <span class="n">nre_unit</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"total_mass_g"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">cfg</span><span class="p">[</span><span class="s2">"part_mass_g"</span><span class="p">],</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"buy_to_fly"</span><span class="p">:</span> <span class="n">compute_buy_to_fly</span><span class="p">(</span>
+            <span class="n">cfg</span><span class="p">[</span><span class="s2">"powder_used_g"</span><span class="p">]</span> <span class="o">*</span> <span class="n">build_mult</span><span class="p">,</span>
+            <span class="n">cfg</span><span class="p">[</span><span class="s2">"part_mass_g"</span><span class="p">],</span>
+        <span class="p">),</span>
+        <span class="s2">"postproc_usd"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">pp_y</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+        <span class="s2">"total_usd"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+        <span class="s2">"postproc_share_pct"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="mf">100.0</span> <span class="o">*</span> <span class="n">pp_y</span> <span class="o">/</span> <span class="n">total</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+    <span class="p">}</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+<span class="c1"># ... (23 more lines — see full runnable file: companion/solutions/ch01/ch01_solution_audit.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>=== Exercise 1.2: 4-Part Cooling Housing Audit ===
+CNC (4 parts) : $540.00 | mass 478.0 g | BTF 3.71:1 (1110 g chips) | post-proc 10.0%
+AM  (1 part)  : $551.62 | mass 215.0 g | BTF 1.27:1 | post-proc 42.0%
+Consolidation : -3 sub-parts, -10 fasteners, -3 O-rings | mass -55.0%
+</code></pre></div>
+
+<h2 id="chapter-2-choosing-the-right-process-family-without-guesswork">Chapter 2: Choosing the Right Process Family Without Guesswork</h2>
+<h3 id="ch02-solution-screening-solutionsch02ch02_solution_screeningpy">Ch02 Solution Screening (<code>solutions/ch02/ch02_solution_screening.py</code>)</h3>
+<p>Reference solution: screen 4 AM processes for pump impeller.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+
+<span class="n">GATES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"min_yield_mpa"</span><span class="p">:</span> <span class="mf">180.0</span><span class="p">,</span>
+    <span class="s2">"min_channel_res"</span><span class="p">:</span> <span class="mf">3.5</span><span class="p">,</span>
+    <span class="s2">"max_distort_pct"</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="n">WEIGHTS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"strength"</span><span class="p">:</span> <span class="mf">0.30</span><span class="p">,</span>
+    <span class="s2">"channels"</span><span class="p">:</span> <span class="mf">0.30</span><span class="p">,</span>
+    <span class="s2">"lead_time"</span><span class="p">:</span> <span class="mf">0.20</span><span class="p">,</span>
+    <span class="s2">"unit_cost"</span><span class="p">:</span> <span class="mf">0.20</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="n">CANDIDATES</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"PBF Polymer (PA12)"</span><span class="p">,</span>
+        <span class="s2">"yield_mpa"</span><span class="p">:</span> <span class="mf">48.0</span><span class="p">,</span>
+        <span class="s2">"net_distort_pct"</span><span class="p">:</span> <span class="mf">1.5</span><span class="p">,</span>
+        <span class="s2">"scores"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"strength"</span><span class="p">:</span> <span class="mf">1.3</span><span class="p">,</span>
+            <span class="s2">"channels"</span><span class="p">:</span> <span class="mf">4.4</span><span class="p">,</span>
+            <span class="s2">"lead_time"</span><span class="p">:</span> <span class="mf">4.8</span><span class="p">,</span>
+            <span class="s2">"unit_cost"</span><span class="p">:</span> <span class="mf">4.9</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">},</span>
+    <span class="p">{</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Metal LPBF (316L)"</span><span class="p">,</span>
+        <span class="s2">"yield_mpa"</span><span class="p">:</span> <span class="mf">460.0</span><span class="p">,</span>
+        <span class="s2">"net_distort_pct"</span><span class="p">:</span> <span class="mf">0.3</span><span class="p">,</span>
+        <span class="s2">"scores"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"strength"</span><span class="p">:</span> <span class="mf">4.8</span><span class="p">,</span>
+            <span class="s2">"channels"</span><span class="p">:</span> <span class="mf">4.7</span><span class="p">,</span>
+            <span class="s2">"lead_time"</span><span class="p">:</span> <span class="mf">4.1</span><span class="p">,</span>
+            <span class="s2">"unit_cost"</span><span class="p">:</span> <span class="mf">3.6</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">},</span>
+    <span class="p">{</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Metal BJT (316L)"</span><span class="p">,</span>
+        <span class="s2">"yield_mpa"</span><span class="p">:</span> <span class="mf">230.0</span><span class="p">,</span>
+        <span class="s2">"net_distort_pct"</span><span class="p">:</span> <span class="mf">2.5</span><span class="p">,</span>
+        <span class="s2">"scores"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"strength"</span><span class="p">:</span> <span class="mf">3.8</span><span class="p">,</span>
+            <span class="s2">"channels"</span><span class="p">:</span> <span class="mf">3.4</span><span class="p">,</span>
+            <span class="s2">"lead_time"</span><span class="p">:</span> <span class="mf">3.6</span><span class="p">,</span>
+            <span class="s2">"unit_cost"</span><span class="p">:</span> <span class="mf">4.4</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">},</span>
+    <span class="p">{</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Metal DED (316L)"</span><span class="p">,</span>
+        <span class="s2">"yield_mpa"</span><span class="p">:</span> <span class="mf">390.0</span><span class="p">,</span>
+        <span class="s2">"net_distort_pct"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span>
+        <span class="s2">"scores"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"strength"</span><span class="p">:</span> <span class="mf">4.5</span><span class="p">,</span>
+            <span class="s2">"channels"</span><span class="p">:</span> <span class="mf">1.5</span><span class="p">,</span>
+            <span class="s2">"lead_time"</span><span class="p">:</span> <span class="mf">3.2</span><span class="p">,</span>
+            <span class="s2">"unit_cost"</span><span class="p">:</span> <span class="mf">3.1</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">},</span>
+<span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluate_impeller</span><span class="p">(</span><span class="n">candidates</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return sorted dicts with name, score, status, reasons."""</span>
+    <span class="k">assert</span> <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">WEIGHTS</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">abs_tol</span><span class="o">=</span><span class="mf">1e-9</span><span class="p">)</span>
+    <span class="n">results</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">cand</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
+        <span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">v</span> <span class="o">&lt;=</span> <span class="mf">5.0</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"scores"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">fails</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"yield_mpa"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">GATES</span><span class="p">[</span><span class="s2">"min_yield_mpa"</span><span class="p">]:</span>
+            <span class="n">fails</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Yield&lt;180MPa"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"scores"</span><span class="p">][</span><span class="s2">"channels"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">GATES</span><span class="p">[</span><span class="s2">"min_channel_res"</span><span class="p">]:</span>
+            <span class="n">fails</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"ShroudedVanes"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"net_distort_pct"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">GATES</span><span class="p">[</span><span class="s2">"max_distort_pct"</span><span class="p">]:</span>
+            <span class="n">fails</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Distort(</span><span class="si">{</span><span class="n">cand</span><span class="p">[</span><span class="s1">'net_distort_pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%)"</span><span class="p">)</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+            <span class="n">WEIGHTS</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">*</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"scores"</span><span class="p">][</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">WEIGHTS</span>
+        <span class="p">)</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="nb">round</span><span class="p">((</span><span class="n">raw</span> <span class="o">/</span> <span class="mf">5.0</span><span class="p">)</span> <span class="o">*</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="n">cand</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
+                <span class="s2">"score"</span><span class="p">:</span> <span class="n">score</span><span class="p">,</span>
+                <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"PASS"</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">fails</span> <span class="k">else</span> <span class="s2">"FAIL"</span><span class="p">,</span>
+                <span class="s2">"reasons"</span><span class="p">:</span> <span class="s2">"All gates met"</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">fails</span>
+                <span class="k">else</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">fails</span><span class="p">),</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+<span class="c1"># ... (30 more lines — see full runnable file: companion/solutions/ch02/ch02_solution_screening.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>SHROUDED PUMP IMPELLER SCREENING (60 UNITS/YR)
+--------------------------------------------------------------
+Metal LPBF (316L)     87.8 PASS  All gates met
+Metal BJT (316L)      75.2 FAIL  ShroudedVanes, Distort(2.5%)
+PBF Polymer (PA12)    73.0 FAIL  Yield&lt;180MPa
+Metal DED (316L)      61.2 FAIL  ShroudedVanes
+--------------------------------------------------------------
+SELECTED: Metal LPBF (316L) (87.8/100)
+</code></pre></div>
+
+<h2 id="chapter-3-layer-physics-build-orientation-and-why-printed-parts-snap">Chapter 3: Layer Physics, Build Orientation, and Why Printed Parts Snap</h2>
+<h3 id="ch03-solution-orientation-solutionsch03ch03_solution_orientationpy">Ch03 Solution Orientation (<code>solutions/ch03/ch03_solution_orientation.py</code>)</h3>
+<p>Reference solution: Build-angle sweep balancing margin &amp; Z.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="c1"># Cantilevered AlSi10Mg manifold arm parameters</span>
+<span class="n">APPLIED_STRESS_MPA</span> <span class="o">=</span> <span class="mf">145.0</span>
+<span class="n">ARM_LENGTH_MM</span> <span class="o">=</span> <span class="mf">110.0</span>
+<span class="n">ARM_THICKNESS_MM</span> <span class="o">=</span> <span class="mf">22.0</span>
+<span class="n">YS_XY_MPA</span> <span class="o">=</span> <span class="mf">275.0</span>
+<span class="n">YS_Z_MPA</span> <span class="o">=</span> <span class="mf">235.0</span>
+<span class="n">Z_KNOCKDOWN</span> <span class="o">=</span> <span class="mf">0.85</span>
+<span class="n">SAFETY_FACTOR</span> <span class="o">=</span> <span class="mf">1.50</span>
+<span class="n">USD_PER_MM_Z</span> <span class="o">=</span> <span class="mf">2.40</span>  <span class="c1"># Incremental recoating + Z-height cost</span>
+<span class="n">MIN_MARGIN_PCT</span> <span class="o">=</span> <span class="mf">5.0</span>
+<span class="n">MIN_SELF_SUPPORT_DEG</span> <span class="o">=</span> <span class="mf">45.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">directional_allowable</span><span class="p">(</span><span class="n">angle_deg</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Directional allowable stress (MPa) at build angle."""</span>
+    <span class="n">th</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="n">angle_deg</span><span class="p">)</span>
+    <span class="n">c2</span><span class="p">,</span> <span class="n">s2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">th</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">th</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
+    <span class="n">ys</span> <span class="o">=</span> <span class="p">(</span><span class="n">YS_XY_MPA</span> <span class="o">*</span> <span class="n">YS_Z_MPA</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">YS_XY_MPA</span> <span class="o">*</span> <span class="n">s2</span> <span class="o">+</span> <span class="n">YS_Z_MPA</span> <span class="o">*</span> <span class="n">c2</span><span class="p">)</span>
+    <span class="n">kd</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">Z_KNOCKDOWN</span><span class="p">)</span> <span class="o">*</span> <span class="n">s2</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">ys</span> <span class="o">*</span> <span class="n">kd</span><span class="p">)</span> <span class="o">/</span> <span class="n">SAFETY_FACTOR</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">projected_z_height</span><span class="p">(</span><span class="n">angle_deg</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Approximate vertical Z-height (mm) of tilted arm."""</span>
+    <span class="n">th</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="n">angle_deg</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">ARM_LENGTH_MM</span> <span class="o">*</span> <span class="nb">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">th</span><span class="p">))</span>
+        <span class="o">+</span> <span class="n">ARM_THICKNESS_MM</span> <span class="o">*</span> <span class="nb">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">th</span><span class="p">))</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluate_angles</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]]:</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">deg</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">91</span><span class="p">,</span> <span class="mi">15</span><span class="p">):</span>
+        <span class="n">allow</span> <span class="o">=</span> <span class="n">directional_allowable</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">deg</span><span class="p">))</span>
+        <span class="n">margin</span> <span class="o">=</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">allow</span> <span class="o">-</span> <span class="n">APPLIED_STRESS_MPA</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span>
+            <span class="n">APPLIED_STRESS_MPA</span>
+        <span class="p">)</span>
+        <span class="n">z_mm</span> <span class="o">=</span> <span class="n">projected_z_height</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">deg</span><span class="p">))</span>
+        <span class="n">z_cost</span> <span class="o">=</span> <span class="n">z_mm</span> <span class="o">*</span> <span class="n">USD_PER_MM_Z</span>
+        <span class="k">if</span> <span class="n">margin</span> <span class="o">&lt;</span> <span class="n">MIN_MARGIN_PCT</span><span class="p">:</span>
+            <span class="n">status</span> <span class="o">=</span> <span class="s2">"FAIL (Z-load)"</span>
+        <span class="k">elif</span> <span class="n">deg</span> <span class="o">&lt;</span> <span class="n">MIN_SELF_SUPPORT_DEG</span><span class="p">:</span>
+            <span class="n">status</span> <span class="o">=</span> <span class="s2">"WARN (curl/supports)"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">status</span> <span class="o">=</span> <span class="s2">"PASS (balanced)"</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+            <span class="s2">"deg"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">deg</span><span class="p">),</span>
+            <span class="s2">"allow"</span><span class="p">:</span> <span class="n">allow</span><span class="p">,</span>
+            <span class="s2">"margin"</span><span class="p">:</span> <span class="n">margin</span><span class="p">,</span>
+            <span class="s2">"z_mm"</span><span class="p">:</span> <span class="n">z_mm</span><span class="p">,</span>
+            <span class="s2">"z_cost"</span><span class="p">:</span> <span class="n">z_cost</span><span class="p">,</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span>
+        <span class="p">})</span>
+    <span class="k">return</span> <span class="n">rows</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">evaluate_angles</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Angle'</span><span class="si">:</span><span class="s2">&gt;5</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="s1">'Allow'</span><span class="si">:</span><span class="s2">&gt;6</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="s1">'Margin'</span><span class="si">:</span><span class="s2">&gt;7</span><span class="si">}</span><span class="s2">"</span>
+          <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="s1">'Z(mm)'</span><span class="si">:</span><span class="s2">&gt;6</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="s1">'Z-Cost'</span><span class="si">:</span><span class="s2">&gt;7</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="s1">'Verdict'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'deg'</span><span class="p">]</span><span class="si">:</span><span class="s2">4.0f</span><span class="si">}</span><span class="s2">°  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'allow'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2">  "</span>
+              <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'margin'</span><span class="p">]</span><span class="si">:</span><span class="s2">+6.1f</span><span class="si">}</span><span class="s2">%  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'z_mm'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2">  "</span>
+              <span class="sa">f</span><span class="s2">"$</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'z_cost'</span><span class="p">]</span><span class="si">:</span><span class="s2">6.2f</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'status'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">passing</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"status"</span><span class="p">])</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"PASS"</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">passing</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">No build angle meets all safety and curl gates."</span><span class="p">)</span>
+        <span class="k">return</span>
+    <span class="n">best</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">passing</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"z_cost"</span><span class="p">]))</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Recommended angle: </span><span class="si">{</span><span class="n">best</span><span class="p">[</span><span class="s1">'deg'</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> deg "</span>
+        <span class="sa">f</span><span class="s2">"(margin </span><span class="si">{</span><span class="n">best</span><span class="p">[</span><span class="s1">'margin'</span><span class="p">]</span><span class="si">:</span><span class="s2">+.1f</span><span class="si">}</span><span class="s2">%, "</span>
+        <span class="sa">f</span><span class="s2">"Z=</span><span class="si">{</span><span class="n">best</span><span class="p">[</span><span class="s1">'z_mm'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> mm, Z-cost=$</span><span class="si">{</span><span class="n">best</span><span class="p">[</span><span class="s1">'z_cost'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>Angle   Allow   Margin   Z(mm)   Z-Cost  Verdict
+   0°   183.3   +26.4%    22.0  $ 52.80  WARN (curl/supports)
+  15°   179.4   +23.8%    49.7  $119.33  WARN (curl/supports)
+  30°   169.3   +16.7%    74.1  $177.73  WARN (curl/supports)
+  45°   156.3    +7.8%    93.3  $224.01  PASS (balanced)
+  60°   144.3    -0.5%   106.3  $255.03  FAIL (Z-load)
+  75°   136.1    -6.2%   111.9  $268.67  FAIL (Z-load)
+  90°   133.2    -8.2%   110.0  $264.00  FAIL (Z-load)
+
+Recommended angle: 45 deg (margin +7.8%, Z=93.3 mm, Z-cost=$224.01)
+</code></pre></div>
+
+<h2 id="chapter-4-geometry-that-survives-the-build-plate-overhangs-supports-and-trapped-powder">Chapter 4: Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</h2>
+<h3 id="ch04-solution-teardrop-solutionsch04ch04_solution_teardroppy">Ch04 Solution Teardrop (<code>solutions/ch04/ch04_solution_teardrop.py</code>)</h3>
+<p>Reference solution: Teardrop overhang &amp; plug-removal audit.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">MIN_OVERHANG_DEG</span> <span class="o">=</span> <span class="mf">45.0</span>
+<span class="n">MARGINAL_MAX_DEG</span> <span class="o">=</span> <span class="mf">55.0</span>
+<span class="n">EPS_DEG</span> <span class="o">=</span> <span class="mf">1e-6</span>
+<span class="n">BUILD_TILT_DEG</span> <span class="o">=</span> <span class="mf">45.0</span>
+
+<span class="c1"># Redesigned Kestrel-1 channels with legacy plug cap removed</span>
+<span class="n">TEARDROP_FACES</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s2">"Main teardrop L"</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.71</span><span class="p">,</span> <span class="mf">0.50</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.50</span><span class="p">),</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Main teardrop R"</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mf">0.71</span><span class="p">,</span> <span class="mf">0.50</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.50</span><span class="p">),</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Return tear L"</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.73</span><span class="p">,</span> <span class="mf">0.48</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.48</span><span class="p">),</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Return tear R"</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mf">0.73</span><span class="p">,</span> <span class="mf">0.48</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.48</span><span class="p">),</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Swept gallery"</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.77</span><span class="p">,</span> <span class="mf">0.45</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.45</span><span class="p">),</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Chamfered boss"</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.00</span><span class="p">,</span> <span class="mf">0.00</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.00</span><span class="p">),</span> <span class="kc">False</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Legacy plug cap"</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.00</span><span class="p">,</span> <span class="mf">0.71</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.71</span><span class="p">),</span> <span class="kc">True</span><span class="p">),</span>
+<span class="p">]</span>
+
+<span class="n">LEGACY_SEALING_PLUGS</span> <span class="o">=</span> <span class="mi">7</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">face_angle_deg</span><span class="p">(</span>
+    <span class="n">normal</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">build_vec</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return overhang angle from horizontal (deg)."""</span>
+    <span class="n">n_len</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">normal</span><span class="p">))</span>
+    <span class="n">b_len</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">build_vec</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">n_len</span> <span class="o">==</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">b_len</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Zero-length vector in face check"</span><span class="p">)</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">normal</span> <span class="o">/</span> <span class="n">n_len</span>
+    <span class="n">b</span> <span class="o">=</span> <span class="n">build_vec</span> <span class="o">/</span> <span class="n">b_len</span>
+    <span class="n">dot</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">b</span><span class="p">),</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">dot</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">90.0</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">rad2deg</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arccos</span><span class="p">(</span><span class="o">-</span><span class="n">dot</span><span class="p">)))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">audit_faces</span><span class="p">(</span>
+    <span class="n">faces</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Audit faces and return (fatal_internal, ext_support)."""</span>
+    <span class="n">th</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">deg2rad</span><span class="p">(</span><span class="n">BUILD_TILT_DEG</span><span class="p">)</span>
+    <span class="n">build_vec</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">th</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">th</span><span class="p">)])</span>
+    <span class="n">fatal_int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">ext_supp</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">n_xyz</span><span class="p">,</span> <span class="n">internal</span> <span class="ow">in</span> <span class="n">faces</span><span class="p">:</span>
+        <span class="n">ang</span> <span class="o">=</span> <span class="n">face_angle_deg</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">n_xyz</span><span class="p">),</span> <span class="n">build_vec</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ang</span> <span class="o">&lt;</span> <span class="n">MIN_OVERHANG_DEG</span> <span class="o">-</span> <span class="n">EPS_DEG</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">internal</span><span class="p">:</span>
+                <span class="n">status</span> <span class="o">=</span> <span class="s2">"FATAL_INTERNAL"</span>
+                <span class="n">fatal_int</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">status</span> <span class="o">=</span> <span class="s2">"EXT_SUPPORT"</span>
+                <span class="n">ext_supp</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">elif</span> <span class="n">ang</span> <span class="o">&lt;</span> <span class="n">MARGINAL_MAX_DEG</span> <span class="o">-</span> <span class="n">EPS_DEG</span><span class="p">:</span>
+            <span class="n">status</span> <span class="o">=</span> <span class="s2">"PASS_MARGINAL"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">status</span> <span class="o">=</span> <span class="s2">"PASS_CLEAN"</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;16</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">ang</span><span class="si">:</span><span class="s2">5.1f</span><span class="si">}</span><span class="s2"> deg  </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">fatal_int</span><span class="p">,</span> <span class="n">ext_supp</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"=== Before Removing Legacy Plug Cap ==="</span><span class="p">)</span>
+    <span class="n">fatal_before</span><span class="p">,</span> <span class="n">ext_before</span> <span class="o">=</span> <span class="n">audit_faces</span><span class="p">(</span><span class="n">TEARDROP_FACES</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Fatal internal: </span><span class="si">{</span><span class="n">fatal_before</span><span class="si">}</span><span class="s2">, "</span>
+          <span class="sa">f</span><span class="s2">"External support: </span><span class="si">{</span><span class="n">ext_before</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">clean_faces</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">TEARDROP_FACES</span> <span class="k">if</span> <span class="n">f</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"Legacy plug cap"</span>
+    <span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">=== Final Redesigned Kestrel-1 Channels ==="</span><span class="p">)</span>
+    <span class="n">fatal_after</span><span class="p">,</span> <span class="n">ext_after</span> <span class="o">=</span> <span class="n">audit_faces</span><span class="p">(</span><span class="n">clean_faces</span><span class="p">)</span>
+    <span class="n">has_plug</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="s2">"plug"</span> <span class="ow">in</span> <span class="n">f</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">clean_faces</span><span class="p">)</span>
+    <span class="n">removed</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">has_plug</span> <span class="k">else</span> <span class="n">LEGACY_SEALING_PLUGS</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Fatal internal: </span><span class="si">{</span><span class="n">fatal_after</span><span class="si">}</span><span class="s2">, "</span>
+          <span class="sa">f</span><span class="s2">"External support: </span><span class="si">{</span><span class="n">ext_after</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Sealing plugs eliminated: </span><span class="si">{</span><span class="n">removed</span><span class="si">}</span><span class="s2">/"</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">LEGACY_SEALING_PLUGS</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>=== Before Removing Legacy Plug Cap ===
+Main teardrop L    45.1 deg  PASS_MARGINAL
+Main teardrop R    45.1 deg  PASS_MARGINAL
+Return tear L      47.1 deg  PASS_MARGINAL
+Return tear R      47.1 deg  PASS_MARGINAL
+Swept gallery      50.4 deg  PASS_MARGINAL
+Chamfered boss     45.0 deg  PASS_MARGINAL
+Legacy plug cap     0.0 deg  FATAL_INTERNAL
+Fatal internal: 1, External support: 0
+
+=== Final Redesigned Kestrel-1 Channels ===
+Main teardrop L    45.1 deg  PASS_MARGINAL
+Main teardrop R    45.1 deg  PASS_MARGINAL
+Return tear L      47.1 deg  PASS_MARGINAL
+Return tear R      47.1 deg  PASS_MARGINAL
+Swept gallery      50.4 deg  PASS_MARGINAL
+Chamfered boss     45.0 deg  PASS_MARGINAL
+Fatal internal: 0, External support: 0
+Sealing plugs eliminated: 7/7
+</code></pre></div>
+
+<h2 id="chapter-5-topology-optimization-and-generative-design-inside-the-algorithm-and-beyond-the-mesh">Chapter 5: Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</h2>
+<h3 id="ch05-solution-boundary-solutionsch05ch05_solution_boundarypy">Ch05 Solution Boundary (<code>solutions/ch05/ch05_solution_boundary.py</code>)</h3>
+<p>Reference solution: Off-axis load &amp; overhang-filter check.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch05.ch05_simp_topology</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_simp</span>  <span class="c1"># noqa: E402</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="c1"># Primary vertical pull + revised off-axis shear load case</span>
+    <span class="n">load_cases</span> <span class="o">=</span> <span class="p">[(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mf">0.65</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">)]</span>
+
+    <span class="n">res</span> <span class="o">=</span> <span class="n">run_simp</span><span class="p">(</span>
+        <span class="n">nelx</span><span class="o">=</span><span class="mi">72</span><span class="p">,</span> <span class="n">nely</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">volfrac</span><span class="o">=</span><span class="mf">0.38</span><span class="p">,</span> <span class="n">rmin</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span>
+        <span class="n">n_iter</span><span class="o">=</span><span class="mi">36</span><span class="p">,</span> <span class="n">use_overhang</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">use_keepout</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">load_cases</span><span class="o">=</span><span class="n">load_cases</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">a</span> <span class="o">=</span> <span class="n">res</span><span class="p">[</span><span class="s2">"audit"</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"=== Solution: Off-Axis Constrained SIMP Audit ==="</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Load cases:          </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">load_cases</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Compliance:          </span><span class="si">{</span><span class="n">res</span><span class="p">[</span><span class="s1">'compliance'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Volume fraction:     "</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="mf">100.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">res</span><span class="p">[</span><span class="s1">'volfrac_actual'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&lt;45-deg overhangs:   </span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'overhang_cells'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Keep-out hits:       </span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'keepout_hits'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Runtime:             </span><span class="si">{</span><span class="n">res</span><span class="p">[</span><span class="s1">'elapsed_s'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
+
+    <span class="k">assert</span> <span class="n">a</span><span class="p">[</span><span class="s2">"overhang_cells"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"Overhang violations!"</span>
+    <span class="k">assert</span> <span class="n">a</span><span class="p">[</span><span class="s2">"keepout_hits"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"Keep-out zone violated!"</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Printability gate:   PASS"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>=== Solution: Off-Axis Constrained SIMP Audit ===
+Load cases:          2
+Compliance:          0.374
+Volume fraction:     38.0%
+&lt;45-deg overhangs:   0
+Keep-out hits:       0
+Runtime:             6.11 s
+Printability gate:   PASS
+</code></pre></div>
+
+<h2 id="chapter-6-lattices-and-metamaterials-engineering-empty-space-for-stiffness-impact-and-heat">Chapter 6: Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</h2>
+<h3 id="ch06-solution-gyroid-solutionsch06ch06_solution_gyroidpy">Ch06 Solution Gyroid (<code>solutions/ch06/ch06_solution_gyroid.py</code>)</h3>
+<p>Reference solution: Gibson-Ashby ratios &amp; LPBF strut check.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">data.plot_style</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">EDITORIAL_PALETTE</span><span class="p">,</span>
+    <span class="n">apply_editorial_style</span><span class="p">,</span>
+    <span class="n">editorial_figsize</span><span class="p">,</span>
+    <span class="n">save_figure</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">MIN_STRUT_MM</span> <span class="o">=</span> <span class="mf">0.50</span>
+<span class="n">CELL_SIZE_MM</span> <span class="o">=</span> <span class="mf">5.0</span>
+
+<span class="c1"># Thin-strut &amp; Gibson-Ashby formulas lose accuracy above rho=0.30</span>
+<span class="n">ARCHITECTURES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"TPMS Gyroid"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"C"</span><span class="p">:</span> <span class="mf">0.42</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">:</span> <span class="mf">1.30</span><span class="p">,</span> <span class="s2">"k_geom"</span><span class="p">:</span> <span class="mf">3.091</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"sheet"</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="s2">"Octet [001]"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"C"</span><span class="p">:</span> <span class="mf">0.15</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">:</span> <span class="mf">1.00</span><span class="p">,</span> <span class="s2">"k_geom"</span><span class="p">:</span> <span class="mf">13.33</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"strut"</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="s2">"BCC (bending)"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"C"</span><span class="p">:</span> <span class="mf">0.30</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">:</span> <span class="mf">2.00</span><span class="p">,</span> <span class="s2">"k_geom"</span><span class="p">:</span> <span class="mf">5.441</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"strut"</span><span class="p">,</span>
+    <span class="p">},</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">stiffness_to_weight_ratio</span><span class="p">(</span>
+    <span class="n">rho_rel</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">c_coeff</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">n_exp</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return (E*/Es) / (rho*/rhos) = C * rho_rel^(n - 1)."""</span>
+    <span class="k">return</span> <span class="n">c_coeff</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">power</span><span class="p">(</span><span class="n">rho_rel</span><span class="p">,</span> <span class="n">n_exp</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">estimate_feature_mm</span><span class="p">(</span>
+    <span class="n">rho_rel</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cell_mm</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">k_geom</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Estimate strut diameter or Gyroid wall thickness (mm)."""</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"sheet"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">rho_rel</span> <span class="o">*</span> <span class="n">cell_mm</span> <span class="o">/</span> <span class="n">k_geom</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"strut"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">cell_mm</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">rho_rel</span> <span class="o">/</span> <span class="n">k_geom</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown lattice kind: </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">make_solution_figure</span><span class="p">(</span><span class="n">rhos</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="n">apply_editorial_style</span><span class="p">()</span>
+    <span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">ax1</span><span class="p">,</span> <span class="n">ax2</span><span class="p">)</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span>
+        <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="n">editorial_figsize</span><span class="p">(</span><span class="n">panels</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">colors</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">EDITORIAL_PALETTE</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+        <span class="n">EDITORIAL_PALETTE</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="n">EDITORIAL_PALETTE</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span> <span class="n">col</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">ARCHITECTURES</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">colors</span><span class="p">):</span>
+        <span class="n">eff</span> <span class="o">=</span> <span class="n">stiffness_to_weight_ratio</span><span class="p">(</span><span class="n">rhos</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s2">"C"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="s2">"n"</span><span class="p">])</span>
+        <span class="n">feat</span> <span class="o">=</span> <span class="n">estimate_feature_mm</span><span class="p">(</span>
+            <span class="n">rhos</span><span class="p">,</span> <span class="n">CELL_SIZE_MM</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s2">"k_geom"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">ok</span> <span class="o">=</span> <span class="n">feat</span> <span class="o">&gt;=</span> <span class="n">MIN_STRUT_MM</span>
+        <span class="n">ax1</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">rhos</span> <span class="o">*</span> <span class="mf">100.0</span><span class="p">,</span> <span class="n">eff</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">col</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">ax1</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
+            <span class="n">rhos</span><span class="p">[</span><span class="o">~</span><span class="n">ok</span><span class="p">]</span> <span class="o">*</span> <span class="mf">100.0</span><span class="p">,</span> <span class="n">eff</span><span class="p">[</span><span class="o">~</span><span class="n">ok</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#DC2626"</span><span class="p">,</span>
+            <span class="n">marker</span><span class="o">=</span><span class="s2">"x"</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">45</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">ax2</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">rhos</span> <span class="o">*</span> <span class="mf">100.0</span><span class="p">,</span> <span class="n">feat</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">col</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ax1</span><span class="p">,</span> <span class="n">ax2</span><span class="p">):</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">axvspan</span><span class="p">(</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#E2E8F0"</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.45</span><span class="p">)</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="mf">30.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#64748B"</span><span class="p">,</span> <span class="n">ls</span><span class="o">=</span><span class="s2">":"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+
+    <span class="n">ax2</span><span class="o">.</span><span class="n">axhline</span><span class="p">(</span>
+        <span class="n">MIN_STRUT_MM</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#DC2626"</span><span class="p">,</span> <span class="n">ls</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.4</span><span class="p">,</span>
+        <span class="n">label</span><span class="o">=</span><span class="s2">"LPBF 0.50 mm floor"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">ax1</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Stiffness/Weight (Red X = Too Thin)"</span><span class="p">)</span>
+    <span class="n">ax1</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Relative density (%) [&gt;30%: use FE]"</span><span class="p">)</span>
+    <span class="n">ax1</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"(E* / E_s) / (rho* / rho_s)"</span><span class="p">)</span>
+    <span class="n">ax1</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s2">"upper left"</span><span class="p">,</span> <span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mf">7.8</span><span class="p">)</span>
+
+    <span class="n">ax2</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Feature Size (</span><span class="si">{</span><span class="n">CELL_SIZE_MM</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> mm Cell)"</span><span class="p">)</span>
+<span class="c1"># ... (40 more lines — see full runnable file: companion/solutions/ch06/ch06_solution_gyroid.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>LPBF Min Feature Gate: 0.50 mm (cell=5.0 mm; rho&gt;0.30 needs FE)
+Architecture    | Eff@.1 | Eff@.3 | Min(mm) | Flagged (&lt;0.50 mm)
+--------------------------------------------------------------
+TPMS Gyroid     |  0.210 |  0.293 |    0.16 | 0.10,0.15,0.20,0.25,0.30
+Octet [001]     |  0.150 |  0.150 |    0.43 | 0.10
+BCC (bending)   |  0.030 |  0.090 |    0.68 | none
+
+Saved solution figure: ch06_solution_gyroid.svg
+</code></pre></div>
+
+<h2 id="chapter-7-the-printer-is-only-the-middle-third-post-processing-and-hybrid-manufacturing">Chapter 7: The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</h2>
+<h3 id="ch07-solution-datums-solutionsch07ch07_solution_datumspy">Ch07 Solution Datums (<code>solutions/ch07/ch07_solution_datums.py</code>)</h3>
+<p>Solution: Post-processing route and datum cost model.</p>
+<div class="codehilite"><pre><span></span><code><span class="n">POST_YIELD_MULT</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="mf">0.015</span><span class="p">)</span>
+<span class="n">UPSTREAM_PRINT_USD</span> <span class="o">=</span> <span class="mf">740.00</span>
+
+<span class="c1"># Hourly shop rates (USD/hr) in mandatory shop-floor sequence</span>
+<span class="n">RATES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"depowder"</span><span class="p">:</span> <span class="mf">55.0</span><span class="p">,</span>
+    <span class="s2">"stress_relief"</span><span class="p">:</span> <span class="mf">95.0</span><span class="p">,</span>
+    <span class="s2">"wire_edm"</span><span class="p">:</span> <span class="mf">95.0</span><span class="p">,</span>
+    <span class="s2">"support_removal"</span><span class="p">:</span> <span class="mf">65.0</span><span class="p">,</span>
+    <span class="s2">"hip_heat_treat"</span><span class="p">:</span> <span class="mf">130.0</span><span class="p">,</span>
+    <span class="s2">"afm_polish"</span><span class="p">:</span> <span class="mf">80.0</span><span class="p">,</span>
+    <span class="s2">"cnc_finish"</span><span class="p">:</span> <span class="mf">125.0</span><span class="p">,</span>
+    <span class="s2">"qc_inspect"</span><span class="p">:</span> <span class="mf">95.0</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="n">ROUTE_MANUAL_3AX</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"depowder"</span><span class="p">:</span> <span class="mf">0.90</span><span class="p">,</span>
+    <span class="s2">"stress_relief"</span><span class="p">:</span> <span class="mf">0.70</span><span class="p">,</span>
+    <span class="s2">"wire_edm"</span><span class="p">:</span> <span class="mf">1.10</span><span class="p">,</span>
+    <span class="s2">"support_removal"</span><span class="p">:</span> <span class="mf">3.80</span><span class="p">,</span>
+    <span class="s2">"hip_heat_treat"</span><span class="p">:</span> <span class="mf">0.90</span><span class="p">,</span>
+    <span class="s2">"afm_polish"</span><span class="p">:</span> <span class="mf">0.80</span><span class="p">,</span>
+    <span class="s2">"cnc_finish"</span><span class="p">:</span> <span class="mf">3.40</span><span class="p">,</span>
+    <span class="s2">"qc_inspect"</span><span class="p">:</span> <span class="mf">1.40</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="n">ROUTE_HYBRID_5AX</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"depowder"</span><span class="p">:</span> <span class="mf">0.50</span><span class="p">,</span>
+    <span class="s2">"stress_relief"</span><span class="p">:</span> <span class="mf">0.70</span><span class="p">,</span>
+    <span class="s2">"wire_edm"</span><span class="p">:</span> <span class="mf">0.70</span><span class="p">,</span>
+    <span class="s2">"support_removal"</span><span class="p">:</span> <span class="mf">0.70</span><span class="p">,</span>
+    <span class="s2">"hip_heat_treat"</span><span class="p">:</span> <span class="mf">0.90</span><span class="p">,</span>
+    <span class="s2">"afm_polish"</span><span class="p">:</span> <span class="mf">0.80</span><span class="p">,</span>
+    <span class="s2">"cnc_finish"</span><span class="p">:</span> <span class="mf">1.10</span><span class="p">,</span>
+    <span class="s2">"qc_inspect"</span><span class="p">:</span> <span class="mf">1.10</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_route_totals</span><span class="p">(</span>
+    <span class="n">upstream_usd</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">hours</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return (total_hours, downstream_usd, total_usd)."""</span>
+    <span class="k">if</span> <span class="n">upstream_usd</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"upstream_usd must be non-negative"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">hr</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="k">for</span> <span class="n">hr</span> <span class="ow">in</span> <span class="n">hours</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"operation hours must be non-negative"</span><span class="p">)</span>
+    <span class="n">total_hr</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">hours</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">raw_down</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">hr</span> <span class="o">*</span> <span class="n">RATES</span><span class="p">[</span><span class="n">op</span><span class="p">]</span> <span class="k">for</span> <span class="n">op</span><span class="p">,</span> <span class="n">hr</span> <span class="ow">in</span> <span class="n">hours</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+    <span class="n">downstream_usd</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">raw_down</span> <span class="o">*</span> <span class="n">POST_YIELD_MULT</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">total_usd</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">upstream_usd</span> <span class="o">+</span> <span class="n">downstream_usd</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">total_hr</span><span class="p">,</span> <span class="n">downstream_usd</span><span class="p">,</span> <span class="n">total_usd</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">postproc_cost_share_pct</span><span class="p">(</span>
+    <span class="n">downstream_usd</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">total_usd</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return downstream cost share as a percentage."""</span>
+    <span class="k">if</span> <span class="n">total_usd</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"total_usd must be positive"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">round</span><span class="p">(</span><span class="mf">100.0</span> <span class="o">*</span> <span class="n">downstream_usd</span> <span class="o">/</span> <span class="n">total_usd</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">res</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"=== Ti-6Al-4V Actuator Housing Route Comparison ==="</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">hrs</span> <span class="ow">in</span> <span class="p">[</span>
+        <span class="p">(</span><span class="s2">"Manual + 3-Axis"</span><span class="p">,</span> <span class="n">ROUTE_MANUAL_3AX</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Hybrid + 5-Axis"</span><span class="p">,</span> <span class="n">ROUTE_HYBRID_5AX</span><span class="p">),</span>
+    <span class="p">]:</span>
+        <span class="n">tot_hr</span><span class="p">,</span> <span class="n">down_usd</span><span class="p">,</span> <span class="n">tot_usd</span> <span class="o">=</span> <span class="n">compute_route_totals</span><span class="p">(</span>
+            <span class="n">UPSTREAM_PRINT_USD</span><span class="p">,</span> <span class="n">hrs</span>
+        <span class="p">)</span>
+        <span class="n">share</span> <span class="o">=</span> <span class="n">postproc_cost_share_pct</span><span class="p">(</span><span class="n">down_usd</span><span class="p">,</span> <span class="n">tot_usd</span><span class="p">)</span>
+        <span class="n">res</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">tot_hr</span><span class="p">,</span> <span class="n">down_usd</span><span class="p">,</span> <span class="n">tot_usd</span><span class="p">,</span> <span class="n">share</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;16</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">tot_hr</span><span class="si">:</span><span class="s2">4.1f</span><span class="si">}</span><span class="s2"> hr | "</span>
+            <span class="sa">f</span><span class="s2">"post=$</span><span class="si">{</span><span class="n">down_usd</span><span class="si">:</span><span class="s2">7.2f</span><span class="si">}</span><span class="s2"> | total=$</span><span class="si">{</span><span class="n">tot_usd</span><span class="si">:</span><span class="s2">7.2f</span><span class="si">}</span><span class="s2"> | "</span>
+            <span class="sa">f</span><span class="s2">"share=</span><span class="si">{</span><span class="n">share</span><span class="si">:</span><span class="s2">4.1f</span><span class="si">}</span><span class="s2">%"</span>
+        <span class="p">)</span>
+
+    <span class="n">m</span> <span class="o">=</span> <span class="n">res</span><span class="p">[</span><span class="s2">"Manual + 3-Axis"</span><span class="p">]</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">res</span><span class="p">[</span><span class="s2">"Hybrid + 5-Axis"</span><span class="p">]</span>
+    <span class="n">dh</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">dc</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="n">h</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">ds</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">-</span> <span class="n">h</span><span class="p">[</span><span class="mi">3</span><span class="p">],</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Savings (Hybrid vs Manual): -</span><span class="si">{</span><span class="n">dh</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> hr | "</span>
+        <span class="sa">f</span><span class="s2">"-$</span><span class="si">{</span><span class="n">dc</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">/part | -</span><span class="si">{</span><span class="n">ds</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> pp post-proc share"</span>
+    <span class="p">)</span>
+
+<span class="c1"># ... (3 more lines — see full runnable file: companion/solutions/ch07/ch07_solution_datums.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>=== Ti-6Al-4V Actuator Housing Route Comparison ===
+Manual + 3-Axis : 13.0 hr | post=$1224.87 | total=$1964.87 | share=62.3%
+Hybrid + 5-Axis :  6.5 hr | post=$ 638.58 | total=$1378.58 | share=46.3%
+Savings (Hybrid vs Manual): -6.5 hr | -$586.29/part | -16.0 pp post-proc share
+</code></pre></div>
+
+<h2 id="chapter-8-fatigue-computed-tomography-and-certifying-safety-critical-parts">Chapter 8: Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</h2>
+<h3 id="ch08-solution-qual-solutionsch08ch08_solution_qualpy">Ch08 Solution Qual (<code>solutions/ch08/ch08_solution_qual.py</code>)</h3>
+<p>Reference solution: Ti-6Al-4V fatigue, XCT PoD, NASA-STD-6030.</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># Grounded LPBF Ti-6Al-4V 10^7-cycle R=0.1 max cyclic stress (MPa)</span>
+<span class="n">TI64_MAX_STRESS_MPA</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"as_built"</span><span class="p">:</span> <span class="mf">150.0</span><span class="p">,</span>
+    <span class="s2">"hip_only"</span><span class="p">:</span> <span class="mf">200.0</span><span class="p">,</span>
+    <span class="s2">"machined"</span><span class="p">:</span> <span class="mf">400.0</span><span class="p">,</span>
+    <span class="s2">"hip_machined"</span><span class="p">:</span> <span class="mf">600.0</span><span class="p">,</span>
+<span class="p">}</span>
+<span class="n">WROUGHT_TI64_MAX_MPA</span> <span class="o">=</span> <span class="mf">550.0</span>
+<span class="n">DETECTOR_PX</span> <span class="o">=</span> <span class="mi">2000</span>
+<span class="n">VALID_CONSEQUENCES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"catastrophic"</span><span class="p">,</span> <span class="s2">"critical"</span><span class="p">,</span> <span class="s2">"moderate"</span><span class="p">,</span> <span class="s2">"negligible"</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fatigue_knockdown_and_margin</span><span class="p">(</span>
+    <span class="n">surface_state</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">max_cyclic_stress_mpa</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return (knockdown_pct_vs_wrought, safety_factor) at R=0.1."""</span>
+    <span class="k">if</span> <span class="n">max_cyclic_stress_mpa</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"max_cyclic_stress_mpa must be &gt; 0"</span><span class="p">)</span>
+    <span class="n">limit</span> <span class="o">=</span> <span class="n">TI64_MAX_STRESS_MPA</span><span class="p">[</span><span class="n">surface_state</span><span class="p">]</span>
+    <span class="n">knockdown_pct</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
+        <span class="mf">0.0</span><span class="p">,</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">limit</span> <span class="o">/</span> <span class="n">WROUGHT_TI64_MAX_MPA</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">safety_factor</span> <span class="o">=</span> <span class="n">limit</span> <span class="o">/</span> <span class="n">max_cyclic_stress_mpa</span>
+    <span class="k">return</span> <span class="n">knockdown_pct</span><span class="p">,</span> <span class="n">safety_factor</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">min_detectable_flaw_um</span><span class="p">(</span>
+    <span class="n">scan_diameter_mm</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">wall_thickness_mm</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return idealized (voxel_um, pod90_low_um, pod90_high_um).</span>
+
+<span class="sd">    Didactic heuristic: scales k_high linearly inside the 7-17x</span>
+<span class="sd">    metallic-AM PoD band rather than modeling exact attenuation.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">scan_diameter_mm</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">wall_thickness_mm</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Dimensions must be positive"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">wall_thickness_mm</span> <span class="o">&gt;</span> <span class="n">scan_diameter_mm</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"wall_thickness_mm &gt; scan_diameter_mm"</span><span class="p">)</span>
+    <span class="n">voxel_um</span> <span class="o">=</span> <span class="mf">1000.0</span> <span class="o">*</span> <span class="n">scan_diameter_mm</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">DETECTOR_PX</span><span class="p">)</span>
+    <span class="n">clamped</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">wall_thickness_mm</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">),</span> <span class="mf">25.0</span><span class="p">)</span>
+    <span class="n">k_high</span> <span class="o">=</span> <span class="mf">12.0</span> <span class="o">+</span> <span class="mf">5.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">clamped</span> <span class="o">-</span> <span class="mf">5.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">20.0</span>
+    <span class="k">return</span> <span class="n">voxel_um</span><span class="p">,</span> <span class="mf">7.0</span> <span class="o">*</span> <span class="n">voxel_um</span><span class="p">,</span> <span class="n">k_high</span> <span class="o">*</span> <span class="n">voxel_um</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">classify_nasa_6030_tier</span><span class="p">(</span>
+    <span class="n">consequence_of_failure</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">high_structural_demand</span><span class="p">:</span> <span class="nb">bool</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Classify per NASA-STD-6030 Sec. 4.3 (didactic SF proxy).</span>
+
+<span class="sd">    Note: In main(), sf &lt; 2.00 is a simplified teaching proxy;</span>
+<span class="sd">    real NASA-STD-6030 sub-tiering (A1-A4, B1-B4) evaluates</span>
+<span class="sd">    fracture criticality, stress state, environment, and AM Risk.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">consequence_of_failure</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VALID_CONSEQUENCES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Invalid consequence: </span><span class="si">{</span><span class="n">consequence_of_failure</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">consequence_of_failure</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"catastrophic"</span><span class="p">,</span> <span class="s2">"critical"</span><span class="p">}:</span>
+        <span class="n">sub</span> <span class="o">=</span> <span class="s2">"A1-A2"</span> <span class="k">if</span> <span class="n">high_structural_demand</span> <span class="k">else</span> <span class="s2">"A3-A4"</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Class A (</span><span class="si">{</span><span class="n">sub</span><span class="si">}</span><span class="s2">: FPC + full PPC, "</span>
+            <span class="s2">"lot coupons, 100% NDE, MOC)"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">consequence_of_failure</span> <span class="o">==</span> <span class="s2">"moderate"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">high_structural_demand</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span>
+                <span class="s2">"Class B (B1-B2: FPC + PPC, "</span>
+                <span class="s2">"HIP unless waived, 100% NDE)"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="s2">"Class B (B3-B4: FPC + targeted PPC &amp; witness bars)"</span>
+    <span class="k">return</span> <span class="s2">"Class C (FPC baseline + standard QA)"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">cases</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="s2">"As-built lug"</span><span class="p">,</span> <span class="s2">"as_built"</span><span class="p">,</span> <span class="mf">240.0</span><span class="p">,</span> <span class="mf">45.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="s2">"catastrophic"</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"HIP-only lug"</span><span class="p">,</span> <span class="s2">"hip_only"</span><span class="p">,</span> <span class="mf">240.0</span><span class="p">,</span> <span class="mf">45.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="s2">"critical"</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"HIP+Mach lug"</span><span class="p">,</span> <span class="s2">"hip_machined"</span><span class="p">,</span> <span class="mf">240.0</span><span class="p">,</span> <span class="mf">45.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="s2">"catastrophic"</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Thick housing"</span><span class="p">,</span> <span class="s2">"machined"</span><span class="p">,</span> <span class="mf">220.0</span><span class="p">,</span> <span class="mf">110.0</span><span class="p">,</span> <span class="mf">26.0</span><span class="p">,</span> <span class="s2">"moderate"</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"AEROSPACE BRACKET AUDIT (Ti-6Al-4V, R=0.1, NASA-STD-6030)"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">sig</span><span class="p">,</span> <span class="n">diam</span><span class="p">,</span> <span class="n">wall</span><span class="p">,</span> <span class="n">conseq</span> <span class="ow">in</span> <span class="n">cases</span><span class="p">:</span>
+        <span class="n">kd</span><span class="p">,</span> <span class="n">sf</span> <span class="o">=</span> <span class="n">fatigue_knockdown_and_margin</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">sig</span><span class="p">)</span>
+        <span class="n">vox</span><span class="p">,</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">min_detectable_flaw_um</span><span class="p">(</span><span class="n">diam</span><span class="p">,</span> <span class="n">wall</span><span class="p">)</span>
+        <span class="n">tier</span> <span class="o">=</span> <span class="n">classify_nasa_6030_tier</span><span class="p">(</span><span class="n">conseq</span><span class="p">,</span> <span class="n">sf</span> <span class="o">&lt;</span> <span class="mf">2.00</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">:</span><span class="s2">&lt;14</span><span class="si">}</span><span class="s2"> KD=</span><span class="si">{</span><span class="n">kd</span><span class="si">:</span><span class="s2">4.1f</span><span class="si">}</span><span class="s2">% SF=</span><span class="si">{</span><span class="n">sf</span><span class="si">:</span><span class="s2">4.2f</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"Vox=</span><span class="si">{</span><span class="n">vox</span><span class="si">:</span><span class="s2">4.1f</span><span class="si">}</span><span class="s2">um PoD=</span><span class="si">{</span><span class="n">lo</span><span class="si">:</span><span class="s2">5.1f</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">hi</span><span class="si">:</span><span class="s2">5.1f</span><span class="si">}</span><span class="s2">um | </span><span class="si">{</span><span class="n">tier</span><span class="si">}</span><span class="s2">"</span>
+<span class="c1"># ... (5 more lines — see full runnable file: companion/solutions/ch08/ch08_solution_qual.py)</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>AEROSPACE BRACKET AUDIT (Ti-6Al-4V, R=0.1, NASA-STD-6030)
+As-built lug   KD=72.7% SF=0.62 Vox=22.5um PoD=157.5-286.9um | Class A (A1-A2: FPC + full PPC, lot coupons, 100% NDE, MOC)
+HIP-only lug   KD=63.6% SF=0.83 Vox=22.5um PoD=157.5-286.9um | Class A (A1-A2: FPC + full PPC, lot coupons, 100% NDE, MOC)
+HIP+Mach lug   KD= 0.0% SF=2.50 Vox=22.5um PoD=157.5-286.9um | Class A (A3-A4: FPC + full PPC, lot coupons, 100% NDE, MOC)
+Thick housing  KD=27.3% SF=1.82 Vox=55.0um PoD=385.0-935.0um | Class B (B1-B2: FPC + PPC, HIP unless waived, 100% NDE)
+</code></pre></div>
+
+<h2 id="chapter-9-production-economics-digital-inventory-and-honest-sustainability">Chapter 9: Production Economics, Digital Inventory, and Honest Sustainability</h2>
+<h3 id="ch09-solution-breakeven-solutionsch09ch09_solution_breakevenpy">Ch09 Solution Breakeven (<code>solutions/ch09/ch09_solution_breakeven.py</code>)</h3>
+<p>Reference solution for Chapter 9 Exercise 1.</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span> <span class="o">/</span> <span class="s2">"ch01"</span><span class="p">))</span>
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span> <span class="o">/</span> <span class="s2">"ch09"</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">ch09_breakeven_lca_model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">burdened_lpbf_cost</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">kestrel_dataset</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">estimate_casting_part</span><span class="p">,</span>
+    <span class="n">estimate_kestrel6_cnc</span><span class="p">,</span>
+    <span class="n">load_catalog</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluate_window</span><span class="p">(</span>
+    <span class="n">parts_per_plate</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">build_scrap</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">qual_total_usd</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return (min_vol, max_vol, cost_at_120) on V=1..1,000."""</span>
+    <span class="n">cat</span> <span class="o">=</span> <span class="n">load_catalog</span><span class="p">()</span>
+    <span class="n">cast_row</span> <span class="o">=</span> <span class="n">cat</span><span class="p">[</span><span class="s2">"K1-CAST-A356"</span><span class="p">]</span>
+    <span class="n">vols</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1001</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+
+    <span class="n">cnc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span>
+        <span class="n">estimate_kestrel6_cnc</span><span class="p">(</span><span class="n">cat</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">))[</span><span class="s2">"total_usd"</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">vols</span>
+    <span class="p">])</span>
+    <span class="n">cast</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span>
+        <span class="n">estimate_casting_part</span><span class="p">(</span><span class="n">cast_row</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">))[</span><span class="s2">"total_usd"</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">vols</span>
+    <span class="p">])</span>
+    <span class="n">am</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span>
+        <span class="n">burdened_lpbf_cost</span><span class="p">(</span>
+            <span class="n">cat</span><span class="p">[</span><span class="s2">"K1-DFAM-LPBF"</span><span class="p">],</span>
+            <span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">),</span>
+            <span class="n">parts_per_plate</span><span class="o">=</span><span class="n">parts_per_plate</span><span class="p">,</span>
+            <span class="n">build_scrap</span><span class="o">=</span><span class="n">build_scrap</span><span class="p">,</span>
+            <span class="n">qual_total_usd</span><span class="o">=</span><span class="n">qual_total_usd</span><span class="p">,</span>
+        <span class="p">)[</span><span class="s2">"total_usd"</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">vols</span>
+    <span class="p">])</span>
+
+    <span class="n">best_conv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">cnc</span><span class="p">,</span> <span class="n">cast</span><span class="p">)</span>
+    <span class="n">wins</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">am</span> <span class="o">&lt;=</span> <span class="n">best_conv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">wins</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">min_vol</span><span class="p">,</span> <span class="n">max_vol</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">min_vol</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">vols</span><span class="p">[</span><span class="n">wins</span><span class="p">[</span><span class="mi">0</span><span class="p">]])</span>
+        <span class="n">max_vol</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">vols</span><span class="p">[</span><span class="n">wins</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]])</span>
+    <span class="n">cost_120</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">am</span><span class="p">[</span><span class="n">vols</span> <span class="o">==</span> <span class="mi">120</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">min_vol</span><span class="p">,</span> <span class="n">max_vol</span><span class="p">,</span> <span class="n">cost_120</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">cases</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="s2">"PPC Pre-Qual FPC"</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mf">0.045</span><span class="p">,</span> <span class="mf">4500.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Fresh Shop PQ"</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mf">0.045</span><span class="p">,</span> <span class="mf">13500.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Dense 6-Part Plate"</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mf">0.045</span><span class="p">,</span> <span class="mf">4500.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"High Scrap (12%)"</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mf">0.120</span><span class="p">,</span> <span class="mf">4500.0</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"Single-Part Plate"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mf">0.045</span><span class="p">,</span> <span class="mf">4500.0</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"=== Chapter 9 Exercise 1: Break-Even Window Sweep ==="</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">nest</span><span class="p">,</span> <span class="n">scrap</span><span class="p">,</span> <span class="n">qual</span> <span class="ow">in</span> <span class="n">cases</span><span class="p">:</span>
+        <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">,</span> <span class="n">c120</span> <span class="o">=</span> <span class="n">evaluate_window</span><span class="p">(</span><span class="n">nest</span><span class="p">,</span> <span class="n">scrap</span><span class="p">,</span> <span class="n">qual</span><span class="p">)</span>
+        <span class="n">window</span> <span class="o">=</span> <span class="s2">"NONE"</span> <span class="k">if</span> <span class="n">lo</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">lo</span><span class="si">}</span><span class="s2">..</span><span class="si">{</span><span class="n">hi</span><span class="si">}</span><span class="s2"> total"</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> | V=120: $</span><span class="si">{</span><span class="n">c120</span><span class="si">:</span><span class="s2">7.2f</span><span class="si">}</span><span class="s2"> | "</span>
+            <span class="sa">f</span><span class="s2">"AM wins: </span><span class="si">{</span><span class="n">window</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code>=== Chapter 9 Exercise 1: Break-Even Window Sweep ===
+  PPC Pre-Qual FPC     | V=120: $ 929.10 | AM wins: 14..195 total
+  Fresh Shop PQ        | V=120: $1004.10 | AM wins: NONE
+  Dense 6-Part Plate   | V=120: $ 878.08 | AM wins: 6..362 total
+  High Scrap (12%)     | V=120: $ 964.78 | AM wins: NONE
+  Single-Part Plate    | V=120: $1388.35 | AM wins: NONE
+</code></pre></div>
+<nav class="chapter-nav"><a href="ch09.html">&larr; Production Economics, Digital Inventory, and Honest Sustainability</a><a href="glossary.html">Glossary &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh — Design for Additive Manufacturing</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Design for Additive Manufacturing</a></div>
+<div class="book-subtitle">Thinking in Layers, from Prototype to Production Part</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Foundations: Deciding When to Print and How Layers Behave</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Should You Print This Part at All? The Redesign-or-Lose Economics</a></li>
+<li><a href="../chapters/ch02.html">Choosing the Right Process Family Without Guesswork</a></li>
+<li><a href="../chapters/ch03.html">Layer Physics, Build Orientation, and Why Printed Parts Snap</a></li>
+</ul>
+<div class="toc-part">Part 2: Core Mechanics: Redesigning Geometry for Layers, Load Paths, and Cellular Efficiency</div><ul class="toc-list">
+<li><a href="../chapters/ch04.html">Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a></li>
+<li><a href="../chapters/ch05.html" class="active">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</a></li>
+<li><a href="../chapters/ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat</a></li>
+</ul>
+<div class="toc-part">Part 3: Real-World Craft &amp; Production: Post-Processing, Qualification, Economics, and Supply Chains</div><ul class="toc-list">
+<li><a href="../chapters/ch07.html">The Printer Is Only the Middle Third: Post-Processing and Hybrid Manufacturing</a></li>
+<li><a href="../chapters/ch08.html">Fatigue, Computed Tomography, and Certifying Safety-Critical Parts</a></li>
+<li><a href="../chapters/ch09.html">Production Economics, Digital Inventory, and Honest Sustainability</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~39 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/design-for-additive-manufacturing-thinking-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch05"><div class="chapter-kicker">Part 2 · Chapter 5<span class="part-progress" aria-label="Chapter 2 of 3 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span></span></div>
+<h1 id="topology-optimization-and-generative-design-inside-the-algorithm-and-beyond-the-mesh">Topology Optimization and Generative Design: Inside the Algorithm and Beyond the Mesh</h1>
+<div class="chapter-meta">Estimated reading time: ~39 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Explain how density-based SIMP topology optimization builds stiff, light shapes and how generative design weighs competing goals.</li>
+<li>Run and edit a fast 2D SIMP script in Python to spot checkerboards, missing load cases, and bad overhangs.</li>
+<li>Turn raw density maps into clean shop specs with keep-out zones, wrench room, flat clamping pads, and solid structural re-checks.</li>
+</ul></div></aside>
+
+<p>In a design review at Redwood Precision Works, Hannah puts a fresh mesh of Kestrel-1’s bracket on Rajesh’s screen. The tool trimmed her bulky frame down to 36% of its starting block volume in minutes. Thirty seconds later, Rajesh rejects the file.</p>
+<blockquote>
+<p>“Look at that mass drop,” Hannah says, spinning the bone-like ribs on screen. “The solver kept just 36% of the metal and hit our stiffness goal.”</p>
+<p>“It looks sharp on a trade-show poster,” Rajesh replies, zooming under the top arch. “Now tell me how we print a flat roof with zero support reach.”</p>
+<p>“We could tilt the plate or pack tree supports under it.”</p>
+<p>“Tilt it and you ruin our locked build tilt and pull the lug across weak Z-layers. Pack supports inside those tight webs and nobody can grind them out. Worse—where does the socket wrench go?”</p>
+<p>Hannah freezes. A curved arm cuts right through both bolt paths.</p>
+<p>“One more catch,” Rajesh adds, tapping the wavy outer skin. “Pick one flat face we can clamp in a five-axis vise to cut the O-ring ports.”</p>
+</blockquote>
+<h2 id="sec-one-click-trap">5.1 Why One-Click Organic Brackets Fail on the Shop Floor</h2>
+<p>Hannah just stepped into one of 3D printing’s priciest traps. Sales demos love the “one-click light part” pitch. You drop a boxy bracket into an app, pick two bolt holes, add a pull force, and click run. Five minutes later, your screen shows a web-like frame that weighs a fraction of the starting block.</p>
+<p>That pitch hides an outdated myth: that <a class="glossary-term" href="glossary.html#term-topology-optimization" data-term="Topology Optimization" data-def="A mathematical method that removes low-stress material inside a bounded design space to maximize structural performance (usually stiffness) for a target mass budget.">topology optimization</a> hands you a finished part. On a real shop floor, raw solver output isn’t a final CAD file. It’s a rough load-path sketch. Send that mesh to a metal laser powder bed fusion (LPBF) printer, and you trade a working part for scrap.</p>
+<p>Contract print shops push back on those files every week. In the 2026 Wohlers Report, global additive revenue hit \$24.2 billion—up 10.9% year over year. Printing services now drive 48% of that market <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.<sup class="fn-ref" id="fnref-ch05-topology-optimization-and-generative-1"><a href="#fn-ch05-topology-optimization-and-generative-1" role="doc-noteref">1</a></sup> Almost half the industry’s cash flows through production shops like Redwood. Their engineers know a hard truth. The old slogan <em>“complexity is free”</em> breaks the moment a wild mesh hits print prep, support grinding, and five-axis setup.</p>
+<h3 id="tracing-how-hannahs-naive-prototype-breaks-on-the-floor">Tracing How Hannah’s Naive Prototype Breaks on the Floor</h3>
+<p>Look at what Hannah built before Rajesh stopped her. At the end of Chapter 4, Kestrel-1’s fluid core was clean and printable. Its curved oil ducts obeyed <a class="glossary-term" href="glossary.html#term-iso-astm-52910" data-term="ISO/ASTM 52910" data-def="The core international additive design-guideline standard (ISO/ASTM 52910) detailing part screening and general DfAM rules, paired with process-specific guidelines ISO/ASTM 52911-1 (metal LPBF) and 52911-2 (polymer PBF).">ISO/ASTM 52910</a> and ISO/ASTM 52911-1 rules (Part 1 covers metal LPBF). They used self-supporting teardrop roofs (<code>&gt;=45°</code>) and dual powder drain ports. Next, she needed outer arms to link the bottom bolt feet to the top clevis lug.</p>
+<p>Instead of adding shop rules up front, she built a naive first draft. She wrapped the core in a rectangular metal block, pinned the bottom bolt pads, and pulled up on the top lug. She told the app to keep 36% of the metal. When it finished, she saved a raw STL file—an old triangle-mesh format with no units, no smooth CAD faces, and no build metadata.</p>
+<p>Track that raw STL across Redwood’s floor, and four shop failures pile up fast.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Shop Stage</th>
+<th scope="col" style="text-align: left;">What the Raw Mesh Sent</th>
+<th scope="col" style="text-align: left;">What Breaks Next</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Laser build plate</td>
+<td style="text-align: left;">Flat arches (<code>&lt;45°</code>) and floating spurs over open powder</td>
+<td style="text-align: left;">Loose dust traps heat under flat roofs; downskin dross (rough underside slag) curls up and hits the wiper blade</td>
+</tr>
+<tr>
+<td style="text-align: left;">Support cleanup</td>
+<td style="text-align: left;">Dense branching webs wrapped around tight pockets and drain ports</td>
+<td style="text-align: left;">Metal supports weld inside blind gaps no wire cutter or grinder can reach; loose dust stays trapped</td>
+</tr>
+<tr>
+<td style="text-align: left;">Five-axis milling</td>
+<td style="text-align: left;">Wavy, rippled outer skins with zero flat vise pads</td>
+<td style="text-align: left;">Machinists can’t clamp a true reference face (a datum) in a standard vise, forcing costly soft jaws</td>
+</tr>
+<tr>
+<td style="text-align: left;">Bench fit &amp; handoff</td>
+<td style="text-align: left;">Curved struts crossing bolt seats; jagged STL triangles</td>
+<td style="text-align: left;">Standard socket wrenches hit the frame; sharp mesh creases start cracks and block clean CNC offsets</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every failure ties right back to Chapters 3 and 4. Recall Chapter 4’s rule: printing metal over loose dust works like pouring wet concrete across an open doorway without removable wooden shoring. A <a class="glossary-term" href="glossary.html#term-self-supporting-overhang" data-term="Self-Supporting Overhang" data-def="A downward-facing surface tilted steeply enough from horizontal (typically 45 degrees or more in metal LPBF) that each new layer rests securely on solid material below without sagging or needing supports.">self-supporting overhang</a> needs solid metal below it at <code>45°</code> or steeper so heat drains down to the plate. Hannah’s app knew nothing about powder heat flow or wiper blades. It spanned the gap with a flat bar because a flat bar carries pull loads well in thin air.</p>
+<p>The raw STL export hurts just as much. Using legacy STL triangle soup as your main handoff format for real metal parts is an <em>outdated practice</em>. Jagged stair-steps come first from saving an unsmoothed density map directly, and STL compounds the mess by stripping units, tolerances, and build metadata.</p>
+<p>Modern shops rebuild smooth solid geometry in native CAD or STEP format for five-axis cutting. They then export clean, verified build packages in ISO/IEC 25422:2025 (3MF) for printing—still a mesh-based core format, but one with strict units, manifold rules, lattice extensions, and build metadata.</p>
+<h3 id="the-gps-across-a-river-mental-model">The GPS-Across-a-River Mental Model</h3>
+<p>A raw solver acts like <strong>a GPS navigation app plotting the shortest straight line across a river with no bridges</strong>. Give it only stiffness and weight, and it solves that exact target while ignoring every unmodeled obstacle off the map. That is why unconstrained math routes metal through wrench room, spans gaps flat over powder, and erases flat vise pads.</p>
+<p>Before we open the solver’s math, clear up a naming mix-up that trips up many CAD users. Ads often swap two terms as if they mean the same thing. They don’t.</p>
+<p><strong>Topology Optimization</strong> is a math-based metal-carving tool. You give it one solid block, fixed loads, and one main goal—usually max stiffness inside a set weight cap. It returns one density map showing where load flows.</p>
+<p><strong><a class="glossary-term" href="glossary.html#term-generative-design" data-term="Generative Design" data-def="An iterative computational workflow that generates and compares multiple candidate geometries simultaneously across competing structural, thermal, mass, and manufacturing-cost constraints.">Generative Design</a></strong> is a wider multi-option search. You enter loads, keep-out rules, alloy choices, and shop limits, and the tool creates dozens or hundreds of distinct shapes. Instead of one rigid file, you get a menu of trade-offs so you can balance mass, printability, and unit cost.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Feature</th>
+<th scope="col" style="text-align: left;">Topology Optimization</th>
+<th scope="col" style="text-align: left;">Generative Design</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Core question</td>
+<td style="text-align: left;">Where does metal carry load in this fixed box?</td>
+<td style="text-align: left;">Which shapes best balance mass, cost, and shop rules?</td>
+</tr>
+<tr>
+<td style="text-align: left;">Starting input</td>
+<td style="text-align: left;">One block, fixed loads, and one target (such as 36% mass)</td>
+<td style="text-align: left;">Loads, keep-out zones, alloy options, and competing goals</td>
+</tr>
+<tr>
+<td style="text-align: left;">Output</td>
+<td style="text-align: left;">One density map of ideal load paths</td>
+<td style="text-align: left;">A catalog of competing shapes on a trade-off curve</td>
+</tr>
+<tr>
+<td style="text-align: left;">Role on Kestrel-1</td>
+<td style="text-align: left;">Exposing core load paths from lug to bolt feet</td>
+<td style="text-align: left;">Weighing printable arm shapes against wrench room and cost</td>
+</tr>
+</tbody>
+</table></div>
+<p>Both tools share one strict rule: neither replaces the engineer. Missing shop limits still yield unprintable parts, whether the tool prints one wild skeleton or fifty.</p>
+<p>A solver can carve a sleek organic skeleton in minutes, yet exporting that raw mesh still scraps the build. Avoiding that trap starts with seeing what the algorithm actually optimizes—and what shop physics it ignores.</p>
+<h2 id="sec-inside-simp">5.2 Inside the Solver: What SIMP Actually Optimizes (and What It Ignores)</h2>
+<p>What is a topology solver actually computing when it turns a solid aluminum block into a web of struts? Peel back the shiny 3D art, and the engine inside is a simple load-tracking loop. You don’t need finite element coding skills or matrix theory to follow it. Once you see its rules, its shop blind spots jump off the page.</p>
+<p>Start with a flat 2D slice of Kestrel-1’s mounting yoke: an AlSi10Mg plate <code>72 mm</code> wide by <code>20 mm</code> tall. Picture slicing that plate into a grid of <code>1 mm</code> squares—<code>72</code> columns by <code>20</code> rows. That gives <code>1,440</code> tiny blocks joined at <code>1,533</code> corner pins. Pin the bottom bolt feet to the table so they can’t move, then pull up on the top clevis lug.</p>
+<p>Each tiny square stretches and tugs on its neighbors until forces balance. Splitting a solid part into tiny virtual blocks to solve that stretch-and-stress tug-of-war is <strong>finite element analysis (FEA)</strong>. You already know the one-spring rule: force equals stiffness times stretch (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="F = ku"><mrow><mi>F</mi><mo>=</mo><mi>k</mi><mi>u</mi></mrow></math>). For <code>1,533</code> pins shifting left-right and up-down, FEA solves <code>3,066</code> linked spring rules at once:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="\mathbf{K}\mathbf{u} = \mathbf{f}"><mrow><mi mathvariant="bold">K</mi><mi mathvariant="bold">u</mi><mo>=</mo><mi mathvariant="bold">f</mi></mrow></math></div>
+
+<p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{K}"><mrow><mi mathvariant="bold">K</mi></mrow></math> holds each block’s stiffness, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{f}"><mrow><mi mathvariant="bold">f</mi></mrow></math> holds the lug pull forces, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{u}"><mrow><mi mathvariant="bold">u</mi></mrow></math> tracks pin motion. Once the solver finds <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{u}"><mrow><mi mathvariant="bold">u</mi></mrow></math>, it sees which squares carry load and which sit idle as dead weight.</p>
+<h3 id="turning-solid-metal-into-density-knobs-how-simp-works">Turning Solid Metal into Density Knobs: How SIMP Works</h3>
+<p>Finding idle squares is step one; deleting the right ones is step two. Binary on-off checks across <code>1,440</code> blocks are impossible, so engineers swap hard switches for a smooth density dial: <strong>SIMP (Solid Isotropic Material with Penalization)</strong>. It assigns each block <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e"><mrow><mi>e</mi></mrow></math> a sliding density <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\rho_e"><mrow><msub><mi>ρ</mi><mi>e</mi></msub></mrow></math> from <code>0.0001</code> (empty air) to <code>1.0</code> (solid AlSi10Mg, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="E_0 = 70.0\text{ GPa}"><mrow><msub><mi>E</mi><mn>0</mn></msub><mo>=</mo><mn>70.0</mn><mtext> GPa</mtext></mrow></math>).<sup class="fn-ref" id="fnref-ch05-topology-optimization-and-generative-2"><a href="#fn-ch05-topology-optimization-and-generative-2" role="doc-noteref">2</a></sup></p>
+<p>Now watch what breaks in a naive model where stiffness scales directly with density (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="E_e = \rho_e E_0"><mrow><msub><mi>E</mi><mi>e</mi></msub><mo>=</mo><msub><mi>ρ</mi><mi>e</mi></msub><msub><mi>E</mi><mn>0</mn></msub></mrow></math>). Cap average weight at <code>36.0%</code>, and the solver smears the plate into gray <code>0.36</code>-density fog. Gray sponge looks great on paper, yet a laser bed can’t print half-solid foam.</p>
+<p>SIMP kills that gray-foam trap with one simple power law. It raises each cell’s density to a penalty power <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p"><mrow><mi>p</mi></mrow></math> (usually <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p = 3"><mrow><mi>p</mi><mo>=</mo><mn>3</mn></mrow></math>):</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="E(\rho_e) = E_{\min} + \rho_e^{p}\,(E_0 - E_{\min})"><mrow><mi>E</mi><mo>(</mo><msub><mi>ρ</mi><mi>e</mi></msub><mo>)</mo><mo>=</mo><msub><mi>E</mi><mi mathvariant="normal">min</mi></msub><mo>+</mo><msubsup><mi>ρ</mi><mi>e</mi><mi>p</mi></msubsup><mspace width="0.2em"/><mo>(</mo><msub><mi>E</mi><mn>0</mn></msub><mo>−</mo><msub><mi>E</mi><mi mathvariant="normal">min</mi></msub><mo>)</mo></mrow></math></div>
+
+<p>Plug in real AlSi10Mg numbers (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="E_0 = 70.0\text{ GPa}"><mrow><msub><mi>E</mi><mn>0</mn></msub><mo>=</mo><mn>70.0</mn><mtext> GPa</mtext></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="E_{\min} = 10^{-6}\text{ GPa}"><mrow><msub><mi>E</mi><mi mathvariant="normal">min</mi></msub><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mtext> GPa</mtext></mrow></math>) to feel the squeeze. A half-dense gray block (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\rho_e = 0.5"><mrow><msub><mi>ρ</mi><mi>e</mi></msub><mo>=</mo><mn>0.5</mn></mrow></math>) still eats <code>50%</code> of your weight cap, yet <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(0.5)^3 = 0.125"><mrow><mo>(</mo><mn>0.5</mn><msup><mo>)</mo><mn>3</mn></msup><mo>=</mo><mn>0.125</mn></mrow></math>. It gives back just <code>12.5%</code> of solid stiffness (<code>8.75 GPa</code>).</p>
+<p>Drop to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\rho_e = 0.2"><mrow><msub><mi>ρ</mi><mi>e</mi></msub><mo>=</mo><mn>0.2</mn></mrow></math>, and the deal gets even worse. That block eats <code>20%</code> of your mass cap while returning only <code>0.8%</code> of solid stiffness (<code>0.56 GPa</code>). Gray cells turn into a terrible bargain. To get peak stiffness out of its <code>36.0%</code> mass cap, the solver shoves almost every block hard to <code>1.0</code> (solid metal) or <code>0.0</code> (empty air).</p>
+<h3 id="compliance-minimization-and-the-checkerboard-trap">Compliance Minimization and the Checkerboard Trap</h3>
+<p>What exact score tells SIMP which cells to feed and which to starve? The standard target is <strong><a class="glossary-term" href="glossary.html#term-compliance-minimization" data-term="Compliance Minimization" data-def="The mathematical objective of minimizing elastic strain energy (maximizing global stiffness) under fixed loads and boundary conditions for a specified volume fraction.">Compliance Minimization</a></strong>. Compliance (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C = \mathbf{f}^{\top}\mathbf{u} = 2U"><mrow><mi>C</mi><mo>=</mo><msup><mi mathvariant="bold">f</mi><mo>⊤</mo></msup><mi mathvariant="bold">u</mi><mo>=</mo><mn>2</mn><mi>U</mi></mrow></math>) equals twice the elastic strain energy stored in the part. It also equals twice the external work (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="W = \frac{1}{2}\mathbf{f}^{\top}\mathbf{u}"><mrow><mi>W</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mi mathvariant="bold">f</mi><mo>⊤</mo></msup><mi mathvariant="bold">u</mi></mrow></math>) as the load flexes the frame. Less flex means a stiffer part, so shrinking compliance maximizes stiffness for a set mass budget.</p>
+<p>Each pass of the solver runs four quick steps:</p>
+<ol>
+<li>Solve <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{K}\mathbf{u} = \mathbf{f}"><mrow><mi mathvariant="bold">K</mi><mi mathvariant="bold">u</mi><mo>=</mo><mi mathvariant="bold">f</mi></mrow></math> with today’s densities to see how much stretch energy sits in each block.</li>
+<li>Score sensitivity—how much total flex drops if you add a bit more metal to block <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="e"><mrow><mi>e</mi></mrow></math>.</li>
+<li>Move metal out of loafing cells and into busy load paths while holding average density at <code>36.0%</code>.</li>
+<li>Repeat until every cell settles into solid struts or clean empty space.</li>
+</ol>
+<p>Run that raw loop with no filter, though, and a strange bug hits your screen. Instead of smooth arms, the map breaks into black-and-white <strong>checkerboard patterns</strong> where solid squares touch only at sharp corners. Real metal joined at zero-width corner points would snap in your bare hands. Four-node square FEA blocks have a math quirk: diagonal corners lock on screen and look stiffer than real metal ever is.</p>
+<p>The fix is <strong>spatial filtering</strong>—specifically a density filter in our script. Before each FEA solve, every block blends its density smoothly with neighbors inside radius <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="r_{\min}"><mrow><msub><mi>r</mi><mi mathvariant="normal">min</mi></msub></mrow></math> (such as <code>1.8 mm</code> on our <code>1 mm</code> grid). One cell can’t flip from <code>1.0</code> to <code>0.0</code> and back to <code>1.0</code> inside that circle. That filter wipes out checkerboards and nudges struts toward a wider minimum width.<sup class="fn-ref" id="fnref-ch05-topology-optimization-and-generative-3"><a href="#fn-ch05-topology-optimization-and-generative-3" role="doc-noteref">3</a></sup></p>
+<h3 id="five-real-world-blind-spots-standard-simp-ignores">Five Real-World Blind Spots Standard SIMP Ignores</h3>
+<p>Even with <code>p = 3</code> and spatial filtering turned on, standard compliance math has five shop blind spots. Those missing checks decide whether Kestrel-1 survives or gets scrapped.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Blind Spot</th>
+<th scope="col" style="text-align: left;">What Compliance Math Assumes</th>
+<th scope="col" style="text-align: left;">What Breaks on a Real Part</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Peak local stress</td>
+<td style="text-align: left;">Only whole-part flex (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="C = \mathbf{f}^{\top}\mathbf{u}"><mrow><mi>C</mi><mo>=</mo><msup><mi mathvariant="bold">f</mi><mo>⊤</mo></msup><mi mathvariant="bold">u</mi></mrow></math>) counts</td>
+<td style="text-align: left;">A sharp inside corner barely changes total flex yet spikes local stress and starts a crack</td>
+</tr>
+<tr>
+<td style="text-align: left;">Strut buckling</td>
+<td style="text-align: left;">Thin bars stay rigid under push loads</td>
+<td style="text-align: left;">Long skinny struts snap sideways like a plastic ruler pushed end-to-end</td>
+</tr>
+<tr>
+<td style="text-align: left;">Missing load cases</td>
+<td style="text-align: left;">Only the forces inside <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="\mathbf{f}"><mrow><mi mathvariant="bold">f</mi></mrow></math> ever touch the part</td>
+<td style="text-align: left;">A side bump, heat shift, or wrench torque folds an over-tuned A-frame</td>
+</tr>
+<tr>
+<td style="text-align: left;">Layer physics &amp; cooling</td>
+<td style="text-align: left;">Metal is <em>“Isotropic”</em> (same in all axes)</td>
+<td style="text-align: left;">LPBF prints weaker Z-layers (Chapter 3); insulating powder slows cooling in thin struts while thick hubs drive larger shrinkage stress</td>
+</tr>
+<tr>
+<td style="text-align: left;">X-ray scans &amp; sign-off</td>
+<td style="text-align: left;">Any stiff web is ready to ship</td>
+<td style="text-align: left;">Hairline ribs beside thick blocks ruin X-ray scans and fail formal part sign-off</td>
+</tr>
+</tbody>
+</table></div>
+<p>That fifth blind spot bites harder than most teams expect. When a raw solver carves thin, tangled webs next to thick bolt bosses, X-ray scans hit a hard physics wall. Lab tests of X-ray Computed Tomography (XCT) on printed metals prove that voxel (3D pixel) size never equals true scan resolution <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.</p>
+<p>Metal X-ray blocking, beam hardening (X-ray energy shift in thick metal), and scan noise blur tight edges. Hitting a 90% Probability of Detection (PoD) for gas pores or lack-of-fusion voids takes flaws <strong>7 to 17 times</strong> the linear voxel size <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.<sup class="fn-ref" id="fnref-ch05-topology-optimization-and-generative-4"><a href="#fn-ch05-topology-optimization-and-generative-4" role="doc-noteref">4</a></sup></p>
+<p>Flight and space standards enforce that inspection floor directly. <strong>NASA-STD-6030</strong> (<em>Additive Manufacturing Requirements for Spaceflight Systems</em>) was issued April 21, 2021 and revalidated April 3, 2026. It splits shop-wide Foundational Process Controls (paired with NASA-STD-6033) from risk-scaled Part Production Controls (PPCs).</p>
+<p>Thin as-built struts see different thermal histories and surface effects than thick machined witness bars. So bulk witness bars over-predict thin-strut strength. On Kestrel-1, PPC sign-off requires clean X-ray inspectability. It also demands feature-representative thin-wall witness sub-articles, or validated thickness knockdowns backed by destructive tests. A tangled web of hairline ribs fails that check before testing even starts.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict: The Missing Side-Load Trap</div><div class="callout-body"><p>Say Hannah runs her 2D SIMP model on Kestrel-1’s wide <code>72 mm × 20 mm</code> yoke with only one force. She applies a pure vertical pull on the top clevis lug. The map settles into two crisp diagonal legs framing an open triangle at <code>36.0%</code> mass. Predict what happens when a tech applies a real sideways shear load on that lug.</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>With one vertical load, the math builds a wide triangulated frame tuned strictly for vertical tension. A sideways shear load pushes one tension-tuned leg into axial compression, risking sudden column buckling. It also piles bending moments and peak stress onto unbraced roots and joints. Real DfAM setups always combine primary lift with off-axis shear, torque, and handling loads.</p></div></details>
+
+<p>That gap between clean math and real shop physics drives home our core rule. Additive manufacturing pays off only when you redesign for the whole process, not when you trust a blind mesh. With SIMP’s rules clear in plain English, let’s run the Python solver on Kestrel-1 and watch raw math hit Chapter 4’s <code>45°</code> overhang wall.</p>
+<h2 id="sec-python-simp">5.3 Building a Fast 2D SIMP Optimizer in Python—and Catching Unprintable Overhangs</h2>
+<p>What changes when you run a real 2D SIMP solver on Kestrel-1’s bracket box with and without overhang rules? You don’t have to guess from sketches. You can run both cases in about ten seconds on a laptop using our companion Python scripts (<code>numpy</code>, <code>scipy</code>, and <code>matplotlib</code>).</p>
+<p>Think of our 2D grid as an upright slice of Kestrel-1’s yoke resting on the steel plate. It’s <code>72 mm</code> wide (<code>nelx = 72</code>) by <code>20 mm</code> tall (<code>nely = 20</code>), cut into <code>1,440</code> square <code>1 mm</code> cells. Both bottom corners hold solid bolt feet pinned to the base. At the top center sits the solid clevis lug under two load cases: a vertical pull <code>(0.0, 1.0)</code> and an off-axis shear push <code>(0.45, 0.70)</code>.<sup class="fn-ref" id="fnref-ch05-topology-optimization-and-generative-5"><a href="#fn-ch05-topology-optimization-and-generative-5" role="doc-noteref">5</a></sup></p>
+<p>Material specs match Chapter 2’s AlSi10Mg (<code>E0 = 70.0 GPa</code>, Poisson ratio <code>0.33</code>). We set SIMP penalty <code>p = 3.0</code>, filter radius <code>rmin = 1.8 mm</code>, and a <code>36.0%</code> mass cap over <code>38</code> passes.</p>
+<h3 id="wrong-way-demo-3-letting-unconstrained-math-run-wild">Wrong-Way Demo #3: Letting Unconstrained Math Run Wild</h3>
+<p>First, let’s build the naive draft Hannah showed Rajesh in <a class="xref" href="#sec-one-click-trap" title="Why One-Click Organic Brackets Fail on the Shop Floor">Section 5.1</a>. In <code>ch05_wrong_way_unprintable_topo.py</code>, we turn off overhang limits (<code>use_overhang=False</code>) and clearance masks (<code>use_keepout=False</code>). The sparse SciPy solver chases pure stiffness. Then <code>audit_printability</code> checks every solid cell (<code>density &gt;= 0.5</code>) for <code>&lt;45°</code> overhangs, thin tips, and bolt or oil hits.</p>
+<p><strong>Listing 5.1 — <code>ch05/ch05_wrong_way_unprintable_topo.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"=== Wrong-Way Demo #3: Raw Unconstrained 2D SIMP ==="</span><span class="p">)</span>
+    <span class="n">res</span> <span class="o">=</span> <span class="n">run_simp</span><span class="p">(</span>
+        <span class="n">nelx</span><span class="o">=</span><span class="mi">72</span><span class="p">,</span> <span class="n">nely</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">volfrac</span><span class="o">=</span><span class="mf">0.36</span><span class="p">,</span> <span class="n">rmin</span><span class="o">=</span><span class="mf">1.8</span><span class="p">,</span>
+        <span class="n">n_iter</span><span class="o">=</span><span class="mi">38</span><span class="p">,</span> <span class="n">use_overhang</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">use_keepout</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">a</span> <span class="o">=</span> <span class="n">res</span><span class="p">[</span><span class="s2">"audit"</span><span class="p">]</span>
+    <span class="n">comp</span> <span class="o">=</span> <span class="n">res</span><span class="p">[</span><span class="s2">"compliance"</span><span class="p">]</span>
+    <span class="n">vol_pct</span> <span class="o">=</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="n">res</span><span class="p">[</span><span class="s2">"volfrac_actual"</span><span class="p">]</span>
+    <span class="n">oh</span> <span class="o">=</span> <span class="n">a</span><span class="p">[</span><span class="s2">"overhang_cells"</span><span class="p">]</span>
+    <span class="n">ko</span> <span class="o">=</span> <span class="n">a</span><span class="p">[</span><span class="s2">"keepout_hits"</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Compliance:              </span><span class="si">{</span><span class="n">comp</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Volume fraction:         </span><span class="si">{</span><span class="n">vol_pct</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"&lt;45-deg overhang cells:  </span><span class="si">{</span><span class="n">oh</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'overhang_pct'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%)"</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Thin/isolated tips:      </span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'thin_cells'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Keep-out intrusions:     </span><span class="si">{</span><span class="n">ko</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">assert</span> <span class="n">oh</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">a</span><span class="p">[</span><span class="s2">"thin_cells"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">ko</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="p">(</span>
+        <span class="s2">"Raw unconstrained SIMP output violates 45-degree "</span>
+        <span class="s2">"overhang and minimum-member constraints "</span>
+        <span class="sa">f</span><span class="s2">"(comp=</span><span class="si">{</span><span class="n">comp</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, vol=</span><span class="si">{</span><span class="n">vol_pct</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%, "</span>
+        <span class="sa">f</span><span class="s2">"&lt;45-deg overhangs=</span><span class="si">{</span><span class="n">oh</span><span class="si">}</span><span class="s2">, keep-out hits=</span><span class="si">{</span><span class="n">ko</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<p>Run Wrong-Way Demo #3, and the print gate fails right away:</p>
+<div class="codehilite"><pre><span></span><code>Traceback (most recent call last):
+  File "ch05\ch05_wrong_way_unprintable_topo.py", line 44, in &lt;module&gt;
+    main()
+  File "ch05\ch05_wrong_way_unprintable_topo.py", line 35, in main
+    assert oh == 0 and a["thin_cells"] == 0 and ko == 0, (
+AssertionError: Raw unconstrained SIMP output violates 45-degree overhang and minimum-member constraints (comp=0.269, vol=36.0%, &lt;45-deg overhangs=15, keep-out hits=16)
+</code></pre></div>
+
+<p>Look at what happened in under three seconds of compute. Unconstrained SIMP drove compliance down to <code>0.269</code> at <code>36.0%</code> mass. On paper, that stiffness score looks great. Under our print check, it smashes into two hard walls:</p>
+<ol>
+<li><em>Fifteen bad <code>&lt;45°</code> overhang cells:</em> Along the flat top arch and side spurs, solid metal sits over loose dust with no solid cell directly below or at a <code>45°</code> angle beneath it. On an AlSi10Mg laser bed, those flat roofs trap heat, sag into rough dross, and risk hitting the wiper blade.</li>
+<li><em>Sixteen clearance hits:</em> Because the math knew nothing about socket wrenches or Chapter 4’s central oil bore, it grew ribs right through the bolt paths and the fluid passage.</li>
+</ol>
+<p>You didn’t have to scrap a \$1,500 metal plate to spot those flaws. A short script caught both traps in under three seconds.</p>
+<h3 id="adding-keep-out-zones-and-a-45-bottom-up-overhang-filter">Adding Keep-Out Zones and a 45° Bottom-Up Overhang Filter</h3>
+<p>How do you teach a Python solver to obey both shop tools and powder-bed physics? You bake two firm limits right inside the loop instead of praying for luck at the end.</p>
+<p>The first limit is a <strong><a class="glossary-term" href="glossary.html#term-keep-out-zone" data-term="Keep-Out Zone" data-def="A protected CAD volume reserved from material placement during optimization to preserve bolt-wrench clearance, fluid flow paths, mating assemblies, or inspection tool access.">Keep-Out Zone</a></strong>. It’s a protected empty region locked near zero density (<code>1e-4</code>) so metal can’t grow into wrench paths, hardware, oil ducts, or drain ports. Next to those empty zones, we lock solid pads (<code>density = 1.0</code>) at both bolt feet and the top lug. That stops the solver from trimming bearing walls.</p>
+<p>The second limit turns Chapter 4’s <code>45°</code> self-supporting rule into square-grid math. On equal square cells (<code>dx = dy = 1 mm</code>), look at any cell on row <code>y</code>. Stepping one row down (<code>y + 1</code>) and one column left or right forms an exact <code>45°</code> slope. So a cell prints self-supporting only if at least one of the three cells below it (down-left, below, or down-right) is solid metal.</p>
+<p>Walking up from the build plate (<code>row nely - 1</code>) to the top lug (<code>row 0</code>), <code>overhang_project</code> caps each cell’s printable density <code>xi[y, :]</code> by its support below. Gradients need smooth curves rather than sharp corners. So the code uses smooth min/max helpers (<code>_smax2</code> and <code>_smin2</code> with <code>EPS_AM = 1e-6</code>).<sup class="fn-ref" id="fnref-ch05-topology-optimization-and-generative-6"><a href="#fn-ch05-topology-optimization-and-generative-6" role="doc-noteref">6</a></sup> Here’s the filter inside <code>ch05_simp_topology.py</code>:</p>
+<p><strong>Listing 5.2 — <code>ch05/ch05_simp_topology.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">overhang_project</span><span class="p">(</span><span class="n">rho2d</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Bottom-up 45-deg projection on square dx=dy cells."""</span>
+    <span class="n">nely</span><span class="p">,</span> <span class="n">nelx</span> <span class="o">=</span> <span class="n">rho2d</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">xi</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">rho2d</span><span class="p">)</span>
+    <span class="n">xi</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">rho2d</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>  <span class="err">①</span>
+    <span class="n">cache</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">y</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nely</span> <span class="o">-</span> <span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="n">below</span> <span class="o">=</span> <span class="n">xi</span><span class="p">[</span><span class="n">y</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
+        <span class="n">left</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(([</span><span class="mf">0.0</span><span class="p">],</span> <span class="n">below</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+        <span class="n">right</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">below</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]))</span>
+        <span class="n">m1</span><span class="p">,</span> <span class="n">d_l</span><span class="p">,</span> <span class="n">d_m</span> <span class="o">=</span> <span class="n">_smax2</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">below</span><span class="p">)</span>  <span class="err">②</span>
+        <span class="n">sup</span><span class="p">,</span> <span class="n">d_m1</span><span class="p">,</span> <span class="n">d_r</span> <span class="o">=</span> <span class="n">_smax2</span><span class="p">(</span><span class="n">m1</span><span class="p">,</span> <span class="n">right</span><span class="p">)</span>
+        <span class="n">xi</span><span class="p">[</span><span class="n">y</span><span class="p">,</span> <span class="p">:],</span> <span class="n">d_x</span><span class="p">,</span> <span class="n">d_sup</span> <span class="o">=</span> <span class="n">_smin2</span><span class="p">(</span><span class="n">rho2d</span><span class="p">[</span><span class="n">y</span><span class="p">,</span> <span class="p">:],</span> <span class="n">sup</span><span class="p">)</span>
+        <span class="n">cache</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">y</span><span class="p">,</span> <span class="n">d_x</span><span class="p">,</span> <span class="n">d_sup</span><span class="p">,</span> <span class="n">d_m1</span><span class="p">,</span> <span class="n">d_l</span><span class="p">,</span> <span class="n">d_m</span><span class="p">,</span> <span class="n">d_r</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">xi</span><span class="p">,</span> <span class="n">cache</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">1</span> Anchor the bottom row directly to the plate (<code>xi[-1, :] = rho2d[-1, :]</code>), since metal fused onto steel is always supported.</li>
+<li><span class="code-ann-badge">2</span> Sweep up layer by layer, merging the three supporting cells below (<code>left</code>, <code>below</code>, <code>right</code>) via smooth max <code>_smax2</code>, then capping the active cell via smooth min <code>_smin2</code> so bad overhangs vanish before FEA runs.</li>
+</ul>
+<p>Next, <code>kestrel_masks</code> locks Kestrel-1’s solid pads and empty tool corridors on the exact same grid:</p>
+<p><strong>Listing 5.3 — <code>ch05/ch05_simp_topology.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">kestrel_masks</span><span class="p">(</span>
+    <span class="n">nelx</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">nely</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">use_keepout</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return (keepout_void, solid_pad) 2D masks for Kestrel-1."""</span>
+    <span class="n">keepout</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">nely</span><span class="p">,</span> <span class="n">nelx</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="n">solid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">nely</span><span class="p">,</span> <span class="n">nelx</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="c1"># Non-design solid mounting feet (bottom) &amp; clevis lug (top)</span>
+    <span class="n">solid</span><span class="p">[</span><span class="n">nely</span> <span class="o">-</span> <span class="mi">3</span> <span class="p">:</span> <span class="n">nely</span><span class="p">,</span> <span class="mi">0</span><span class="p">:</span><span class="mi">8</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">solid</span><span class="p">[</span><span class="n">nely</span> <span class="o">-</span> <span class="mi">3</span> <span class="p">:</span> <span class="n">nely</span><span class="p">,</span> <span class="n">nelx</span> <span class="o">-</span> <span class="mi">8</span> <span class="p">:</span> <span class="n">nelx</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">mid</span> <span class="o">=</span> <span class="n">nelx</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">solid</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="mi">3</span><span class="p">,</span> <span class="n">mid</span> <span class="o">-</span> <span class="mi">4</span> <span class="p">:</span> <span class="n">mid</span> <span class="o">+</span> <span class="mi">4</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="n">use_keepout</span><span class="p">:</span>
+        <span class="c1"># Full-depth socket-wrench corridors down to bolt seats</span>
+        <span class="n">keepout</span><span class="p">[</span><span class="mi">0</span> <span class="p">:</span> <span class="n">nely</span> <span class="o">-</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">:</span><span class="mi">10</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>  <span class="err">③</span>
+        <span class="n">keepout</span><span class="p">[</span><span class="mi">0</span> <span class="p">:</span> <span class="n">nely</span> <span class="o">-</span> <span class="mi">3</span><span class="p">,</span> <span class="n">nelx</span> <span class="o">-</span> <span class="mi">10</span> <span class="p">:</span> <span class="n">nelx</span> <span class="o">-</span> <span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="c1"># Central hydraulic manifold bore keep-out zone</span>
+        <span class="n">yy</span><span class="p">,</span> <span class="n">xx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ogrid</span><span class="p">[:</span><span class="n">nely</span><span class="p">,</span> <span class="p">:</span><span class="n">nelx</span><span class="p">]</span>
+        <span class="n">dist</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">xx</span> <span class="o">-</span> <span class="p">(</span><span class="n">mid</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">yy</span> <span class="o">-</span> <span class="p">(</span><span class="n">nely</span> <span class="o">-</span> <span class="mf">11.0</span><span class="p">))</span>
+        <span class="n">keepout</span> <span class="o">|=</span> <span class="n">dist</span> <span class="o">&lt;=</span> <span class="mf">4.0</span>
+        <span class="n">keepout</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="n">solid</span>
+    <span class="k">return</span> <span class="n">keepout</span><span class="p">,</span> <span class="n">solid</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">3</span> Carve two full-depth wrench corridors (<code>cols 2:10</code> and <code>cols 62:70</code>) down to the bolt seats, plus a circular bore (<code>radius = 4.0 mm</code>) shielding Chapter 4’s central oil duct.</li>
+</ul>
+<p>Notice the key trick that keeps this solver honest. You can’t run raw SIMP and slice off overhanging cells afterward—chopping metal late snaps the load paths. Instead, <code>run_simp</code> runs the density filter, keep-out masks, and <code>45°</code> projection <em>inside every pass</em> before calling SciPy’s sparse solver (<code>spsolve</code>). Then <code>overhang_adjoint</code> sends exact gradients back down through every layer:</p>
+<p><strong>Listing 5.4 — <code>ch05/ch05_simp_topology.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code>    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_iter</span><span class="p">):</span>
+        <span class="n">x_phys</span><span class="p">,</span> <span class="n">am_cache</span> <span class="o">=</span> <span class="n">_eval_physical</span><span class="p">(</span>  <span class="err">④</span>
+            <span class="n">x</span><span class="p">,</span> <span class="n">h_mat</span><span class="p">,</span> <span class="n">hs</span><span class="p">,</span> <span class="n">keepout</span><span class="p">,</span> <span class="n">solid_pad</span><span class="p">,</span> <span class="n">use_overhang</span>
+        <span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">dc_vec</span> <span class="o">=</span> <span class="n">_solve_fea</span><span class="p">(</span>
+            <span class="n">x_phys</span><span class="p">,</span> <span class="n">ke</span><span class="p">,</span> <span class="n">edof</span><span class="p">,</span> <span class="n">ik</span><span class="p">,</span> <span class="n">jk</span><span class="p">,</span> <span class="n">free</span><span class="p">,</span> <span class="n">rhs_list</span><span class="p">,</span> <span class="n">ndof</span>
+        <span class="p">)</span>
+        <span class="n">dc_2d</span> <span class="o">=</span> <span class="n">dc_vec</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">nely</span><span class="p">,</span> <span class="n">nelx</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">)</span>
+        <span class="n">dv_2d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">nely</span><span class="p">,</span> <span class="n">nelx</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">use_overhang</span><span class="p">:</span>
+            <span class="n">dc_2d</span> <span class="o">=</span> <span class="n">overhang_adjoint</span><span class="p">(</span><span class="n">dc_2d</span><span class="p">,</span> <span class="n">am_cache</span><span class="p">)</span>
+            <span class="n">dv_2d</span> <span class="o">=</span> <span class="n">overhang_adjoint</span><span class="p">(</span><span class="n">dv_2d</span><span class="p">,</span> <span class="n">am_cache</span><span class="p">)</span>
+        <span class="n">dc_2d</span><span class="p">[</span><span class="n">passive</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">dv_2d</span><span class="p">[</span><span class="n">passive</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">dc_dx</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">ht_mat</span> <span class="o">@</span> <span class="p">(</span><span class="n">dc_2d</span><span class="o">.</span><span class="n">ravel</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">)</span> <span class="o">/</span> <span class="n">hs</span><span class="p">)</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">nely</span><span class="p">,</span> <span class="n">nelx</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">)</span>
+        <span class="n">dv_dx</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">ht_mat</span> <span class="o">@</span> <span class="p">(</span><span class="n">dv_2d</span><span class="o">.</span><span class="n">ravel</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">)</span> <span class="o">/</span> <span class="n">hs</span><span class="p">)</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">nely</span><span class="p">,</span> <span class="n">nelx</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">)</span>
+        <span class="n">dv_safe</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">1e-6</span><span class="p">,</span> <span class="n">dv_dx</span><span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><span class="code-ann-badge">4</span> Build the printable map <code>x_phys</code> on every pass, solve sparse FEA for both loads, push compliance (<code>dc_2d</code>) and volume (<code>dv_2d</code>) gradients down via <code>overhang_adjoint</code>, and freeze passive cells.<sup class="fn-ref" id="fnref-ch05-topology-optimization-and-generative-7"><a href="#fn-ch05-topology-optimization-and-generative-7" role="doc-noteref">7</a></sup></li>
+</ul>
+<p>Think of an “adjoint” pass as reverse cost tracking. Adding metal on layer 15 forces supporting metal down to layer 1 to hold a <code>45°</code> slope, so <code>overhang_adjoint</code> bills that whole leg back to layer 15. The solver steers naturally into steep, self-supporting arches.</p>
+<h3 id="reading-the-measured-trade-off-stiffness-versus-printability">Reading the Measured Trade-Off: Stiffness Versus Printability</h3>
+<p>Run <code>ch05_simp_topology.py</code> to test both setups side by side and save the density map:</p>
+<div class="codehilite"><pre><span></span><code>=== Kestrel-1 2D SIMP Topology Optimization ===
+Case                          Comp   Vol%  &lt;45d   KO   Gate
+Unconstrained (Wrong Way)    0.269  36.0%    15   16   FAIL
+45-deg AM + Keep-Out         0.351  36.0%     0    0   PASS
+
+Compliance penalty for printability: +30.2%
+Saved figure: simp_overhang_comparison.svg
+</code></pre></div>
+
+<figure class="image-figure"><img src="../assets/images/companion-ch05-simp_overhang_comparison.svg" alt="Two-panel grayscale 2D SIMP density map of Kestrel-1&#x27;s 72 by 20 mm mounting yoke. Left panel shows raw optimization with 15 red markers flagging under-45-degree overhangs and struts crossing dashed blue keep-out zones; right panel shows constrained optimization routing clean 45-degree legs around wrench corridors and the central bore with zero violations." /><figcaption>Figure 5.2: Kestrel-1 2D SIMP maps: raw math (left) triggers 15 &lt;45° overhangs and 16 keep-out hits; 45° overhang and keep-out filters (right) clear both to zero.</figcaption></figure>
+
+<p>Study both maps and the printed table. Both runs finish quickly on a laptop—roughly 2 to 3 seconds raw and about 7 seconds constrained, around 10 seconds combined—at the exact same <code>36.0%</code> mass. Yet the two shapes tell totally different shop stories.</p>
+<p>On the left, raw SIMP cuts right through both dashed wrench zones (<code>16</code> keep-out hits) and spans the top with flat chords (<code>15</code> <code>&lt;45°</code> overhangs). On the right, adding keep-out zones and <code>45°</code> projection drops both counts cleanly to <code>0</code>. Every leg rises at <code>45°</code> or steeper from the bolt feet, wraps smoothly around the central oil duct, and leaves open vertical paths for a socket wrench.</p>
+<p>Now check the final score: <strong><code>Compliance penalty for printability: +30.2%</code></strong> (<code>0.351</code> versus <code>0.269</code>). Notice that our constrained run turns on <em>both</em> <code>use_keepout=True</code> and <code>use_overhang=True</code> together. So that <code>+30.2%</code> penalty combines routing metal around wrench and oil-duct clearances with enforcing <code>45°</code> self-supporting slopes—not the overhang filter alone. Comparing an unprintable <code>0.269</code> mesh to a printable <code>0.351</code> shape isn’t a real contest, because the <code>0.269</code> part wrecks the wiper blade and blocks its own bolts.</p>
+<p>Keep two real-world limits in mind before trusting a 2D map too far. First, a 2D slice checks overhangs in the <code>X-Z</code> plane only. Moving to 3D solid parts still demands checks on side faces, Chapter 4’s ISO/ASTM 52911-1 wall floors, and Chapter 3’s layer grain. Even a full 3D <code>45°</code> overhang filter won’t guarantee powder drainage. Enclosed internal cavities can pass <code>&gt;=45°</code> everywhere while trapping loose dust unless paired with connectivity rules or human CAD review.</p>
+<p>Second, zoom in on the right-hand plot’s edges. Even with <code>0</code> overhangs and <code>0</code> keep-out hits, it’s still a stair-stepped grid of <code>1 mm</code> squares. It has fuzzy gray borders, sharp step corners, zero clamping pads, and no check on peak local stress.</p>
+<p>Smoothing that pixelated web by eye can silently cut your safety factor in half. Turning a rough density cloud into flight-ready metal takes a disciplined CAD rebuild backed by solid re-verification.</p>
+<h2 id="sec-recad-specification">5.4 From Density Cloud to Shop-Ready Specification: Human Interpretation and Re-Verification</h2>
+<p>How do you turn a pixelated density map into a shop-ready spec without snapping the load path the solver just found? Treat the density map like a redline sketch from a stress analyst. Keep every load corridor intact while rebuilding smooth, clean, machinable solid walls around it.</p>
+<p>Watch what breaks when teams skip that rebuild. The tempting shortcut in CAD tools is clicking “auto-smooth mesh” on a raw cloud. Smoothers pull sharp outside corners inward to hide stair-steps. That shrinkage quietly thins busy strut necks, pinches inside roots into crack starters, and dips clean <code>45°</code> ramps down into <code>38°</code> valleys. A part that looked safe on the grid can lose half its fatigue margin—or clip the wiper blade—with zero warnings.</p>
+<h3 id="what-the-airbus-a320-nacelle-bracket-proves-about-re-cad">What the Airbus A320 Nacelle Bracket Proves About Re-CAD</h3>
+<p>Aerospace case studies prove that real weight drops come from disciplined human rebuilding, not raw mesh exports. In a well-known R&amp;D demonstrator, Airbus/EADS redesigned the A320 nacelle hinge bracket with topology optimization and laser powder bed fusion. The redesigned part achieved <strong>up to 64% mass reduction</strong> while cutting raw buy-to-fly scrap and meeting stiffness and fatigue criteria.</p>
+<p>Keep one sharp materials check in mind when reading headline drops like 64%. Swapping steel (<code>~7.85 g/cm³</code>) for lighter Ti-6Al-4V (<code>~4.43 g/cm³</code>) cuts roughly 44 percentage points off baseline mass (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="1 - 4.43/7.85 \approx 43.6\%"><mrow><mn>1</mn><mo>−</mo><mn>4.43</mn><mo>/</mo><mn>7.85</mn><mo>≈</mo><mn>43.6</mn><mo>%</mo></mrow></math>). That density swap alone accounts for about two-thirds (<code>~68%</code>) of a 64% total weight drop.</p>
+<p>Topology optimization and careful human re-CAD must still cut solid volume to earn the remaining ~20 percentage points (about one-third of the total drop). They must also make up for titanium’s lower stiffness (<code>~114 GPa</code> versus <code>~200 GPa</code> for steel). Engineers never earn those savings by printing raw polygons. They trace the load paths, rebuild smooth filleted solid walls, and prove the final solid under full stress and fatigue tests.</p>
+<h3 id="why-powder-bed-cooling-turns-thin-to-thick-jumps-into-a-trap">Why Powder-Bed Cooling Turns Thin-to-Thick Jumps Into a Trap</h3>
+<p>That rebuild must also obey Chapter 3’s powder-bed cooling physics—which work <em>opposite</em> to sand casting. In LPBF, loose metal powder acts like a thermal blanket, conducting heat at roughly <code>1%</code> the rate of solid bulk metal. Join a slim <code>2 mm</code> strut to a chunky <code>12 mm</code> bolt boss, and heat flow splits sharply.</p>
+<p>Surrounded by insulating powder, thin <code>2 mm</code> struts trap heat and cool more slowly locally. That risk peaks on inclined or overhanging ribs with short laser scan-return times, leading to coarser microstructure or rough overheated dross. Meanwhile, the thick <code>12 mm</code> hub conducts heat rapidly down into solid metal below. Yet thousands of adjacent micron-scale laser tracks shrink cumulatively throughout that wide, rigidly constrained zone, generating far larger macroscopic residual-stress and warping forces.</p>
+<p>That sharp jump in wall thickness creates three shop headaches. Uneven shrinkage pulls locked-in warp into the strut-to-hub joint, bending nearby pin bores out of true. Abrupt thick-to-thin junctions also degrade X-ray contrast via uneven attenuation, detector dynamic-range limits, and beam hardening. That makes it harder to clear the <strong>7 to 17 times</strong> voxel size floor for 90% PoD on hidden pores <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>.</p>
+<p>Worse, rough as-built skins on thin struts cut cyclic life well below machined bar stock. Applying wrought billet limits directly to as-built printed struts is an <em>outdated practice</em>. Dr. Mei-Lin Zhou and Hannah will measure those exact fatigue drops and scan limits in Chapter 8.</p>
+<h3 id="the-human-in-the-loop-re-cad-workflow">The Human-in-the-Loop Re-CAD Workflow</h3>
+<p>Safe rebuilding works as a closed loop, never a one-way save. Every cleanup tweak—opening a wrench slot, adding a flat pad, or widening a <code>45°</code> underside—shifts stiffness and local stress. As <a class="xref" href="#fig-dfam-opt-cycle" title="Human-in-the-loop DfAM cycle from load envelopes and keep-out zones through overhang-checked re-CAD and mandatory solid re-FEA.">Figure 5.2</a> shows, your CAD spec isn’t done until the rebuilt solid passes a fresh FEA check under every load case.</p>
+<figure class="diagram-figure" id="fig-dfam-opt-cycle"><img src="../assets/diagrams/fig-ch05-topology-optimization-and-generative-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch05-topology-optimization-and-generative-01.svg" data-dark-src="../assets/diagrams/fig-ch05-topology-optimization-and-generative-01-dark.svg" alt="Five-node flowchart showing a closed loop: set loads and keep-out zones, run AM-filtered SIMP, rebuild CAD-agnostic solid with overhang and tool audit, run mandatory solid re-FEA, and either loop back on stress failure or freeze STEP and 3MF files on pass." /><figcaption>Figure 5.1: Human-in-the-loop DfAM cycle from load envelopes and keep-out zones through overhang-checked re-CAD and mandatory solid re-FEA.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Five-node flowchart showing a closed loop: set loads and keep-out zones, run AM-filtered SIMP, rebuild CAD-agnostic solid with overhang and tool audit, run mandatory solid re-FEA, and either loop back on stress failure or freeze STEP and 3MF files on pass.</p></details></figure>
+
+<p>Follow that feedback arrow leaving step 4. Solid re-FEA might flag a hot stress spot near a bolt hole or too much bend under side shear. Don’t slap random clay onto the CAD model. Update your keep-out zones, load weights, or wall floors and run the loop again.</p>
+<h3 id="the-five-step-cad-agnostic-re-cad-checklist-for-kestrel-1">The Five-Step CAD-Agnostic Re-CAD Checklist for Kestrel-1</h3>
+<p>You can run this same five-step spec check in any CAD package—no click-by-click menu recipe needed. Before Hannah sends Kestrel-1’s frame to Redwood Precision Works, she clears five gates around Chapter 4’s sweeping teardrop oil core:</p>
+<ol>
+<li><em>Keep load paths unbroken and junctions smooth:</em> Trace clean solid arms along the right-hand corridors from <a class="xref" href="#sec-python-simp" title="Building a Fast 2D SIMP Optimizer in Python—and Catching Unprintable Overhangs">Section 5.3</a> linking the clevis lug to both bolt feet. Blend every joint with generous fillets to blunt peak stress, and taper walls gently so thin legs never slam into chunky hubs.</li>
+<li><em>Obey Chapter 4’s overhang and thin-wall floors:</em> Check every downward slope along Kestrel-1’s locked build tilt so all undersides hit <code>&gt;=45°</code> (or wear clean <code>45°</code> chamfers). Keep rib widths above Redwood’s ISO/ASTM 52911-1 AlSi10Mg wall floor, and leave outer webs open so loose dust drops free.</li>
+<li><em>Protect Keep-Out Zones, wrench swing, and drain ports:</em> Cut full 3D tool clearances—socket diameters, extension bars, and bolt insertion paths—not just bare bolt holes. Check every arm against Chapter 4’s dual <code>&gt;=3–5 mm</code> drain and vent exits so no strut blocks powder cleanup.</li>
+<li><em>Add flat clamping pads, datums, and extra cutting stock:</em> Curved organic skins frustrate five-axis machinists. Build parallel flat vise pads (or removable datum ears) onto Kestrel-1’s frame, and leave extra cutting stock on every O-ring port, bolt foot, and clevis pin bore. We’ll lock down those hybrid datum rules in Chapter 7.</li>
+<li><em>Re-run FEA on the final clean solid:</em> Never assume your rebuilt solid matches the pixel map. Test the final parametric part under all lift, side-shear, and wrench loads for peak stress, buckling, and flex using real printed AlSi10Mg properties. Only then release STEP files for five-axis milling and ISO/IEC 25422:2025 (3MF) files for printing.</li>
+</ol>
+<p>Compare the shop-floor outcome of Hannah’s raw mesh from <a class="xref" href="#sec-one-click-trap" title="Why One-Click Organic Brackets Fail on the Shop Floor">Section 5.1</a> against the rebuilt Kestrel-1 spec side by side:</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Raw Organic SIMP Mesh</div><ul>
+<li>Jagged voxel steps and sharp unfilleted roots act as crack starters under cyclic load.</li>
+<li>Fifteen <code>&lt;45°</code> overhangs and tangled webs trap welded supports and risk wiper crashes.</li>
+<li>Sixteen keep-out hits block socket wrenches and crowd central oil passages.</li>
+<li>Wavy outer skins force costly custom soft jaws and leave zero repeatable five-axis datums.</li>
+<li>Unverified legacy STL handoff leaves high scrap risk and unclear X-ray scan geometry.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Reconstructed Shop-Ready Kestrel-1 Spec</div><ul>
+<li>Filleted load paths and smooth wall tapers pass multi-load solid re-FEA with steady fatigue margins.</li>
+<li>Zero internal supports and <code>&gt;=45°</code> slopes cut build scrap risk and eliminate blind hand grinding.</li>
+<li>Open 3D wrench and drain corridors speed bench assembly and depowdering on every unit.</li>
+<li>Integrated flat vise pads and extra cutting stock let Redwood clamp Kestrel-1 in a standard vise.</li>
+<li>Clean STEP (CNC) plus ISO/IEC 25422:2025 (3MF) packages deliver repeatable prints and clear XCT scans.</li>
+</ul></div></div>
+
+<p>That split captures computational DfAM in one view. Topology optimization shows where metal works hardest. Human engineering turns that map into a part a real shop can print, clean, clamp, mill, and inspect. Yet a single SIMP run still hands you just one shape. It leaves open which blend of mass, support work, and milling access gives Kestrel-1 its lowest finished cost.</p>
+<h2 id="sec-generative-tradeoffs">5.5 Generative Trade-Offs: Balancing Mass Against Manufacturability on Kestrel-1</h2>
+<p>When mass, overhangs, supports, and milling room pull against each other, how does Generative Design pick the best option? One SIMP run gives you one stiff shape for one weight cap. On a real hydraulic part like Kestrel-1, stiffness is never your only scorecard. You juggle mass, build risk, support grinding, vise setup, powder drainage, and X-ray scan limits all at once.</p>
+<p>Generative Design opens up the search space. Instead of solving one fixed volume cap, it sweeps many shifting rule sets. It varies wall floors, overhang angles, clamping pads, and load weights to build distinct shapes.</p>
+<p>Map those options by mass versus finished cost or support load, and a <strong>trade-off frontier</strong> appears. On that curve, shaving another gram of metal always carries a price. You pay for it elsewhere with extra support work or a custom fixture.</p>
+<h3 id="comparing-three-kestrel-1-mounting-arm-candidates">Comparing Three Kestrel-1 Mounting-Arm Candidates</h3>
+<p>Hannah, Rajesh, and cost engineer Carlos must freeze Kestrel-1’s outer frame around Chapter 4’s fluid core. They score three candidates from a generative trade study. All three wrap the same teardrop oil ducts and aim below Chapter 1’s <code>500.0 g</code> consolidated mass limit.</p>
+<ul>
+<li><em>Candidate A (Ultra-Light Math Winner):</em> Trims body mass down to <code>285.0 g</code> with slim <code>~1.5 mm</code> legs and tight arches. It chases raw compliance down to <code>0.269</code> on the 2D slice, yet leaves shallow <code>&lt;45°</code> roofs and cramps wrench room. A strut also crowds Chapter 4’s lower drain exit, and the outer skin lacks flat vise pads.</li>
+<li><em>Candidate B (Balanced Self-Supporting Yoke):</em> Adds <code>26.1 g</code> of AlSi10Mg (<code>311.1 g</code> target mass) to hold <code>&gt;=45°</code> overhangs on every arm. It keeps vertical wrench paths and both <code>&gt;=3–5 mm</code> drain ports wide open. Thicker legs even out cooling and XCT scans, while two parallel flat vise pads anchor five-axis clamping.</li>
+<li><em>Candidate C (Over-Braced Heavy Shell):</em> Replaces thin ribs with thick CNC-style walls (<code>415.0 g</code>). It prints with zero overhangs and clamps easily. However, it burns extra laser hours, crowds the plate, and wraps bulky metal around the oil ducts.</li>
+</ul>
+<p>Compare all three shapes across the five shop checks that govern total cost and sign-off:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: left;">Check</th>
+<th scope="col" style="text-align: left;">Candidate A (Ultra-Light)</th>
+<th scope="col" style="text-align: left;">Candidate B (Balanced Yoke)</th>
+<th scope="col" style="text-align: left;">Candidate C (Over-Braced)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Body mass (cap <code>500.0 g</code>)</td>
+<td style="text-align: left;"><code>285.0 g</code> (lightest)</td>
+<td style="text-align: left;"><code>311.1 g</code> (<code>+26.1 g</code> vs. A)</td>
+<td style="text-align: left;"><code>415.0 g</code> (<code>+130.0 g</code> vs. A)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Multi-load solid re-FEA</td>
+<td style="text-align: left;">Thin necks sensitive to side shear &amp; fatigue</td>
+<td style="text-align: left;">Passes lift + side shear with smooth fillets</td>
+<td style="text-align: left;">High static margin; uneven thick-hub warp</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>&lt;45°</code> overhangs &amp; supports</td>
+<td style="text-align: left;">Heavy outer &amp; tucked web supports; warp risk</td>
+<td style="text-align: left;"><code>0</code> internal supports; <code>&gt;=45°</code> arms need base anchors only</td>
+<td style="text-align: left;"><code>0</code> overhangs; low support load</td>
+</tr>
+<tr>
+<td style="text-align: left;">Wrench &amp; drain clearance</td>
+<td style="text-align: left;">Tight socket room; strut crowds lower drain</td>
+<td style="text-align: left;">Full wrench swing; dual <code>&gt;=3–5 mm</code> drains wide open</td>
+<td style="text-align: left;">Clear wrench path; thick walls blur XCT scans</td>
+</tr>
+<tr>
+<td style="text-align: left;">5-axis vise &amp; cleanup work</td>
+<td style="text-align: left;">Needs custom soft jaws + heavy hand grinding</td>
+<td style="text-align: left;">Clamps on built-in flat pads in standard vise</td>
+<td style="text-align: left;">Standard vise; highest laser time &amp; powder bill</td>
+</tr>
+<tr>
+<td style="text-align: left;">Shop verdict</td>
+<td style="text-align: left;"><em>Reject</em> — hidden cleanup cost &amp; scrap risk</td>
+<td style="text-align: left;"><em>Select</em> — lowest finished cost &amp; clean X-ray scans</td>
+<td style="text-align: left;"><em>Reject</em> — wastes mass &amp; hikes print cost</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="why-the-lightest-mathematical-candidate-rarely-wins-on-total-cost">Why the Lightest Mathematical Candidate Rarely Wins on Total Cost</h3>
+<p>Look at the spread between Candidate A and Candidate B. On a weight-only chart, Candidate A wins by <code>26.1 g</code>. On a real LPBF floor, picking Candidate A repeats two <em>outdated practices</em>. It trusts <em>“complexity is free”</em> and drops post-print bills from your trade study.</p>
+<p>Run the quick shop logic. Adding <code>26.1 g</code> of AlSi10Mg powder costs a few dollars and minutes of laser time. Custom soft jaws, hand-grinding tight webs, and extra wire-EDM cuts add up fast. Even a single crashed plate wastes hundreds to thousands of dollars. That’s why post-print steps eat <code>30%</code> to over <code>50%</code> of total metal AM unit cost.</p>
+<p>That cost reality shows up in the wider market. Wohlers Report 2026 tracks a \$24.2 billion industry where printing services hold 48% of global revenue <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Contract bureaus earn repeat orders by steering teams away from fragile weight trophies like Candidate A. Instead, they guide designs toward balanced parts like Candidate B.</p>
+<p>Candidate C shows the flip side. Over-building Kestrel-1 into a <code>415 g</code> boxy shell feels safe, yet it drops over <code>100 g</code> of mass savings. It also adds laser hours and wraps narrow ducts in thick metal that clouds X-ray scans. Additive manufacturing pays off only when you redesign for the whole workflow. Chasing pure weight blindly or falling back to billet bulk both miss the mark.</p>
+<h3 id="locking-kestrel-1s-structural-specification">Locking Kestrel-1’s Structural Specification</h3>
+<p>With Candidate B chosen, Hannah locks Kestrel-1’s load-path spec around Chapter 4’s hydraulic core. Every outer arm rises at <code>&gt;=45°</code> from bolt feet to clevis lug. Wrench paths and dual <code>&gt;=3–5 mm</code> drain ports stay wide open. Smooth fillets guard every joint, and flat pads speed Chapter 7’s five-axis setup. Solid re-FEA clears both vertical and side loads.</p>
+<p>Even on Candidate B, one bulky pocket still sits in the middle. Where the upper clevis block meets the central valve housing, solid aluminum stays too thick. It holds more metal than pure stress demands. Leaving it solid wastes weight, yet hollowing it into an unbraced shell invites risk. Cutting that inner weight cleanly calls for engineered cellular structure rather than crude carving.</p>
+<h3 id="practice-auditing-a-raw-bracket-plot-and-running-off-axis-simp">Practice: Auditing a Raw Bracket Plot and Running Off-Axis SIMP</h3>
+<p>Test your re-CAD eye and your Python constraint setup on two completion exercises that pull forward Chapters 3 and 4.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Auditing Raw Density Plots and Off-Axis SIMP Runs</div><div class="callout-body"><ol>
+<li><em>Raw 2D Clevis Bracket Re-CAD Audit (Apply / Completion — retrieves Chapter 4):</em> Look back at the left-hand unconstrained SIMP map in <a class="xref" href="#sec-python-simp" title="Building a Fast 2D SIMP Optimizer in Python—and Catching Unprintable Overhangs">Section 5.3</a> (<code>15</code> <code>&lt;45°</code> overhang cells, <code>16</code> keep-out hits, rippled outer ribs around the top lug and two bottom feet). Mark every shop defect across four groups—unprintable overhangs (<code>&lt;45°</code>), missing bolt-wrench keep-out zones, missing flat clamping pads, and trapped support pockets—then finish a 5-point CAD-agnostic re-CAD checklist that fixes each flaw without breaking the load path.</li>
+<li><em>Off-Axis Load &amp; Overhang Filter Setup in Python (Apply / Completion — retrieves Chapters 3 &amp; 4):</em> Open <code>companion/exercises/ch05/ch05_exercise_boundary.py</code>. Right now it runs one vertical pull <code>(0.0, 1.0)</code> with <code>use_overhang=False</code> and <code>use_keepout=False</code> (<code>volfrac=0.38</code>, <code>rmin=2.0</code>, <code>n_iter=36</code>). Finish <code>TODO 1</code> by adding the off-axis shear load <code>(-0.65, 0.75)</code> next to <code>(0.0, 1.0)</code>, and finish <code>TODO 2</code> by setting <code>use_overhang=True</code> and <code>use_keepout=True</code>. Run the file and confirm your printout matches <code>companion/solutions/ch05/ch05_solution_boundary.py</code> (<code>Load cases: 2</code>, <code>Compliance: 0.374</code>, <code>&lt;45-deg overhangs: 0</code>, <code>Keep-out hits: 0</code>, <code>Printability gate: PASS</code>; the reference solution also prints <code>Volume fraction: 38.0%</code>).</li>
+</ol></div></aside>
+
+<details class="hint-box"><summary>Show Worked Answer (Exercise 1)</summary><div class="hint-body"><p><em>Defect Audit on the Raw 2D Density Map:</em>
+- <em>Bad overhangs (<code>&lt;45°</code>):</em> Fifteen solid cells along the flat top arch and side spurs sit over open dust with no <code>45°</code> path below, risking rough dross and wiper crashes (Chapter 4).
+- <em>Missing wrench keep-out zones:</em> Sixteen solid cells cut across both vertical bolt-socket corridors (<code>cols 2:10</code> and <code>62:70</code>) and crowd the central oil bore (<code>radius = 4.0 mm</code>), blocking assembly and pinching the duct.
+- <em>Missing flat clamping pads:</em> Every outer edge curves in jagged steps, leaving zero flat vise faces or cutting stock to mill the bolt feet and clevis bore.
+- <em>Trapped support pockets:</em> Closed rib loops and low flat spans above the central bore trap welded supports where grinders and cutters can’t reach.</p>
+<p><em>5-Point CAD-Agnostic Re-CAD Checklist:</em>
+1. Rebuild smooth, filleted solid arms tracing the <code>&gt;=45°</code> load paths from lug to bolt feet, avoiding sharp step notches and sudden wall jumps.
+2. Check every downward face at the locked build tilt to confirm <code>&gt;=45°</code> slopes and ISO/ASTM 52911-1 wall floors with zero blind pockets.
+3. Cut full 3D socket-wrench rooms, bolt clearances, central bore margins, and dual <code>&gt;=3–5 mm</code> powder drain ports.
+4. Add parallel flat vise pads on the outer frame plus extra cutting stock on bolt feet, O-ring faces, and the clevis pin bore.
+5. Re-run multi-load solid FEA (vertical pull plus side shear) with real printed AlSi10Mg limits before releasing STEP and ISO/IEC 25422:2025 (3MF) files.</p></div></details>
+
+<aside class="callout callout-recap" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h9a1 1 0 0 1 1 1v11.5L8 11.3l-5.5 3.2V3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>Beyond the Organic Mesh</div><div class="callout-body"><ul>
+<li><strong>Topology Optimization</strong> trims one fixed box for one main goal (usually <strong>Compliance Minimization</strong> via <strong>SIMP</strong> with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="p = 3"><mrow><mi>p</mi><mo>=</mo><mn>3</mn></mrow></math> and spatial filtering to kill gray foam and checkerboards). Standard compliance math stays blind to peak local stress, buckling, unmodeled side loads, uneven hub-vs-strut cooling, and XCT scan limits (<code>7 to 17 times</code> voxel size for 90% PoD <a class="cite-ref" href="references.html#ref-19" role="doc-biblioref">[19]</a>).</li>
+<li>Running <code>ch05_wrong_way_unprintable_topo.py</code> (<code>Wrong-Way Demo #3</code>) against <code>ch05_simp_topology.py</code> measured the true cost of printability: adding <strong>Keep-Out Zones</strong> and <code>45°</code> overhang projection dropped all <code>15</code> overhang flaws and <code>16</code> clearance hits to <code>0</code> at <code>36.0%</code> mass for a <code>+30.2%</code> compliance trade-off (<code>0.351</code> vs. <code>0.269</code>).</li>
+<li><strong>Generative Design</strong> expands past one map to compare options across mass, support load, wrench room, powder drainage, and vise access—locking Kestrel-1’s balanced <code>311.1 g</code> Candidate B spec and debunking the myth that raw STL exports or lightest-on-paper meshes win in production.</li>
+</ul>
+<p><em>Interleaved Retrieval Check (Chapters 3 &amp; 4):</em> Why did turning on <code>use_overhang=True</code> in <code>ch05_simp_topology.py</code> protect Kestrel-1’s Chapter 3 strength better than tilting Hannah’s raw mesh <code>30°</code>? <em>(Self-check: Tilting the raw part breaks Chapter 3’s clevis-to-layer alignment and tips internal ceilings flat in Chapter 4’s oil core. Putting the <code>45°</code> filter inside SIMP reshapes the outer arms to print clean at the locked tilt.)</em></p>
+<p>Once topology optimization shapes Kestrel-1’s outer load-bearing arms, what should fill the remaining bulky pockets where solid metal wastes mass—and when does a cellular lattice beat a hollow shell?</p></div></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch05-topology-optimization-and-generative-1" role="doc-footnote">The 2026 Wohlers Report notes that service bureaus grew far faster than hardware sales. Factory demand rose across Asia-Pacific, the Americas, and EMEA [@src-10]. <a class="fn-back" href="#fnref-ch05-topology-optimization-and-generative-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-topology-optimization-and-generative-2" role="doc-footnote">In modified SIMP, $E_{\min} = 10^{-6}\text{ GPa}$ already keeps the stiffness matrix invertible even at $\rho_e = 0$. The solver still keeps a tiny floor ($\rho_{\min} = 0.0001$) so its multiplicative update rule doesn’t lock empty cells permanently at zero. <a class="fn-back" href="#fnref-ch05-topology-optimization-and-generative-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-topology-optimization-and-generative-3" role="doc-footnote">A <em>sensitivity filter</em> prevents checkerboards differently by smoothing sensitivities after FEA rather than blending densities beforehand. Without extra projection steps like Heaviside $\beta$-continuation, linear density filtering leaves soft gray boundary bands. It does not enforce a hard minimum feature floor. <a class="fn-back" href="#fnref-ch05-topology-optimization-and-generative-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-topology-optimization-and-generative-4" role="doc-footnote">Denser alloys—such as Ti-6Al-4V, steel, and Inconel—absorb more X-rays than aluminum. They amplify attenuation, beam hardening, and streak artifacts. Basic brightness cutoffs (like Otsu thresholding) also miss tiny flaws near the scan floor. That pushes shops toward adaptive tools and layer-by-layer build sensors [@src-29]. <a class="fn-back" href="#fnref-ch05-topology-optimization-and-generative-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-topology-optimization-and-generative-5" role="doc-footnote">Our 2D demo applies one-sided shear (<code>+x</code> here, <code>-x</code> in Exercise 2) to highlight load-path asymmetry. Symmetric brackets seeing reversible side loads need both <code>+x</code> and <code>-x</code> cases. Summing multi-load compliance ($\sum \mathbf{f}<em _text_new="\text{new">i^{\top}\mathbf{u}_i$) also weights each load quadratically by $|\mathbf{f}_i|^2$. Reported scores (<code>0.269</code>, <code>0.351</code>, <code>0.374</code>) are unit-scaled relative energy metrics (<code>1 mm</code> slice, $E_0 = 70\text{ GPa} = 70\text{ kN/mm}^2$, unit loads). Production solvers stop on a design-change tolerance ($\max|x</em> - x|$) rather than a fixed }<code>38</code> passes. <a class="fn-back" href="#fnref-ch05-topology-optimization-and-generative-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-topology-optimization-and-generative-6" role="doc-footnote">Two boundary caveats apply when scaling this 2D filter. First, the smoothing shift (<code>EPS_AM = 1e-6</code>) decays density by roughly <code>0.001</code> per layer. That’s tiny at <code>nely = 20</code>, but it erodes top layers on fine meshes (<code>nely &gt;= 200</code>) unless scaled or replaced with a P-norm filter. Second, applying <code>solid_pad</code> before <code>overhang_project</code> in <code>_eval_physical</code> will silently thin a solid pad placed over an unbridgeable keep-out void. <a class="fn-back" href="#fnref-ch05-topology-optimization-and-generative-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch05-topology-optimization-and-generative-7" role="doc-footnote">Our script uses a fast Optimality Criteria (OC) update because compliance with a monotone overhang filter keeps sensitivities non-positive (<code>dc_dx &lt;= 0</code>). Adding local peak-stress, buckling, or self-weight constraints creates sign-changing sensitivities that require a general optimizer such as MMA (Method of Moving Asymptotes). <a class="fn-back" href="#fnref-ch05-topology-optimization-and-generative-7" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch04.html">&larr; Geometry That Survives the Build Plate: Overhangs, Supports, and Trapped Powder</a><a href="ch06.html">Lattices and Metamaterials: Engineering Empty Space for Stiffness, Impact, and Heat &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

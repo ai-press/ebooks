@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diag-title diag-desc" viewBox="0 0 476 450" width="476" height="450">
+<title id="diag-title">Fast process-selection decision tree from load and thermal duty to the ISO/ASTM 52900 families.</title>
+<desc id="diag-desc">Flowchart branching from load and thermal duty into polymer routes (VPP, MJT, Polymer PBF, MEX) and metal routes (LPBF for fine internal channels versus BJT, DED, and SHL).</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+</marker>
+</defs>
+<rect x="2" y="2" width="472" height="446" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+<line x1="238" y1="94" x2="123" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="238" y1="94" x2="353" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="202" x2="123" y2="248" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="202" x2="353" y2="248" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="310" x2="123" y2="356" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="353" y1="310" x2="353" y2="356" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+<polygon points="238,28 333,63 238,98 143,63" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/><text x="238" y="67" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">High Load / Temp?</text>
+<rect x="32" y="140" width="182" height="62" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/><text x="123" y="168" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Polymer: PBF, MEX,</text><text x="123" y="183" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">VPP, MJT</text>
+<polygon points="353,136 448,171 353,206 258,171" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/><text x="353" y="175" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Ducts &lt; 6 mm?</text>
+<rect x="32" y="248" width="182" height="62" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/><text x="123" y="283" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Metal LPBF (Kestrel-1)</text>
+<polygon points="353,244 448,279 353,314 258,279" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/><text x="353" y="283" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Mid-Batch Small?</text>
+<rect x="32" y="356" width="182" height="62" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/><text x="123" y="391" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Metal BJT</text>
+<rect x="262" y="356" width="182" height="62" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/><text x="353" y="391" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">Metal DED / SHL</text>
+<rect x="142" y="107" width="76" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/><text x="180" y="120" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">Plastic OK</text>
+<rect x="272" y="107" width="46" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/><text x="295" y="120" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">Metal</text>
+<rect x="215" y="215" width="46" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/><text x="238" y="228" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">Yes</text>
+<rect x="330" y="215" width="46" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/><text x="353" y="228" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">No</text>
+<rect x="215" y="323" width="46" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/><text x="238" y="336" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">Yes</text>
+<rect x="330" y="323" width="46" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/><text x="353" y="336" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">No</text>
+</svg>
