@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diag-title diag-desc" viewBox="0 0 820 310" width="820" height="310">
+<title id="diag-title">Three-step Backdoor Roth IRA pipeline showing cash settlement, Roth conversion, and the mandatory December 31 pro-rata check gate on IRS Form 8606.</title>
+<desc id="diag-desc">Sequence diagram across four participants: Bank, Traditional IRA, Roth IRA, and IRS Form 8606. Step 1 transfers a nondeductible deposit from Bank to Traditional IRA settlement fund. After cash clears (often 5 to 10 business days on broker pull-ACH, faster via bank push-ACH), Step 2 converts the full Traditional IRA balance to the Roth IRA and invests it. Step 3 shows the December 31 pro-rata check gate with two branches: if total pre-tax Traditional, Rollover, SEP, and SIMPLE IRAs equal $0 on December 31, Form 8606 reports nearly 0% taxable conversion; if pre-tax IRA balances remain above $0, Form 8606 triggers proportional pro-rata taxation unless cleared into an employer 401(k) before December 31.</desc>
+<defs>
+<marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#CBD5E1"/>
+</marker>
+</defs>
+<rect x="2" y="2" width="816" height="306" rx="12" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+<line x1="132" y1="64" x2="132" y2="288" stroke="#475569" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="62" y="26" width="140" height="38" rx="8" fill="#172554" stroke="#60A5FA" stroke-width="2"/>
+<text x="132" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">Checking Account</text>
+<line x1="317" y1="64" x2="317" y2="288" stroke="#475569" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="247" y="26" width="140" height="38" rx="8" fill="#2E1065" stroke="#A78BFA" stroke-width="2"/>
+<text x="317" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">Traditional IRA</text>
+<line x1="502" y1="64" x2="502" y2="288" stroke="#475569" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="432" y="26" width="140" height="38" rx="8" fill="#064E3B" stroke="#34D399" stroke-width="2"/>
+<text x="502" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">Roth IRA</text>
+<line x1="687" y1="64" x2="687" y2="288" stroke="#475569" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="617" y="26" width="140" height="38" rx="8" fill="#451A03" stroke="#FBBF24" stroke-width="2"/>
+<text x="687" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">IRS Form 8606</text>
+<line x1="132" y1="98" x2="317" y2="98" stroke="#CBD5E1" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="224" y="90" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#E2E8F0">1. Nondeductible deposit (leave in c</text>
+<line x1="317" y1="144" x2="502" y2="144" stroke="#CBD5E1" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="409" y="136" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#E2E8F0">2. Convert full balance to Roth IRA</text>
+<line x1="502" y1="190" x2="687" y2="190" stroke="#CBD5E1" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="594" y="182" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#E2E8F0">3. File Form 8606 (Part I &amp; II) -&gt; C</text>
+<line x1="502" y1="236" x2="687" y2="236" stroke="#CBD5E1" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="594" y="228" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#E2E8F0">3. Pro-rata tax shock (roll to 401(k</text>
+</svg>

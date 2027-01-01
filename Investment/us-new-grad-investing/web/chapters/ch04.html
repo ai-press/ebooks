@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>How Investing Actually Works: Compounding, Inflation, and Risk — Paycheck to Portfolio</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Paycheck to Portfolio</a></div>
+<div class="book-subtitle">Practical Investing, Taxes, and Workplace Benefits for New U.S. College Graduates</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Paycheck Plumbing, Safety Nets, and Debt Math</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Reading Your First Pay Stub and Automating Cash Flow</a></li>
+<li><a href="../chapters/ch02.html">Building an Emergency Fund That Protects Your Investments</a></li>
+<li><a href="../chapters/ch03.html">Student Loans, High-Interest Debt, and the Investing Trade-Off</a></li>
+<li><a href="../chapters/ch04.html" class="active">How Investing Actually Works: Compounding, Inflation, and Risk</a></li>
+</ul>
+<div class="toc-part">Part 2: What You Own and How Long-Term Investing Works</div><ul class="toc-list">
+<li><a href="../chapters/ch05.html">Stocks, Bonds, and Fixed Income in Plain English</a></li>
+<li><a href="../chapters/ch06.html">Index Funds, Exchange-Traded Funds, Target-Date Funds, and the Silent Math of Fees</a></li>
+<li><a href="../chapters/ch07.html">Buy-and-Hold Strategy, Dollar-Cost Averaging, and Surviving Market Drops</a></li>
+<li><a href="../chapters/ch08.html">U.S. Investment Taxes, Workplace Retirement Plans, and Account Order of Operations</a></li>
+</ul>
+<div class="toc-part">Part 3: Healthcare Tax Wrappers, Education Accounts, and Advanced Roth Engineering</div><ul class="toc-list">
+<li><a href="../chapters/ch09.html">The Health Savings Account (HSA): Triple Tax Advantage and Long-Term Strategy</a></li>
+<li><a href="../chapters/ch10.html">Flexible Spending Accounts (FSAs) and Open-Enrollment Decision Math</a></li>
+<li><a href="../chapters/ch11.html">529 Plans, Tax Credits, and Coordinating Benefits as Your Income Evolves</a></li>
+<li><a href="../chapters/ch12.html">Advanced Roth Engineering: Backdoor Roth IRA and Mega Backdoor Roth</a></li>
+</ul>
+<div class="toc-part">Part 4: Running the Plan, Retirement Math, and Defending Your Wealth</div><ul class="toc-list">
+<li><a href="../chapters/ch13.html">Asset Allocation, Tax Location, and Rebalancing Without Guessing</a></li>
+<li><a href="../chapters/ch14.html">Retirement Planning Math, Social Security, and Pitfall Defense</a></li>
+<li><a href="../chapters/ch15.html">Capstone: Writing Your One-Page Investing Plan and Running It for Life</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~31 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/practical-beginner-investing-for-new-us-grads-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch04"><div class="chapter-kicker">Part 1 · Chapter 4<span class="part-progress" aria-label="Chapter 4 of 4 in this part"><span class="dot done"></span><span class="dot done"></span><span class="dot done"></span><span class="dot current"></span></span></div>
+<h1 id="how-investing-actually-works-compounding-inflation-and-risk">How Investing Actually Works: Compounding, Inflation, and Risk</h1>
+<div class="chapter-meta">Estimated reading time: ~31 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>Separate an <strong>account wrapper</strong> from the assets bought inside it so cash never sits idle.</li>
+<li>Trace how <strong>compounding</strong>, <strong>inflation</strong>, and <strong>real return</strong> shape what your money can buy decades from now.</li>
+<li>Measure the cost of waiting five to ten years using modest, hypothetical return ranges backed by Python code.</li>
+</ul></div></aside>
+
+<p>“I’ve moved $300 a month into my Roth IRA for two years,” Hannah says, sliding her laptop across the table. “Should I put my money in a Roth IRA or in the market?”</p>
+<p>“Wait—what did you buy inside that Roth IRA?” her colleague asks.</p>
+<p>“Nothing,” Hannah says. “I thought the Roth IRA <em>was</em> the investment. Why has my $7,200 barely moved?”</p>
+<p>“Because right now your money sits on the loading dock,” he says, pointing to a line labeled <em>Settlement Fund</em>. “You opened the container, moved cash in, and never loaded any cargo.”</p>
+<p>“So I can buy broad market funds <em>inside</em> my Roth IRA?”</p>
+<p>“Yes. Until you place that order, your retirement account just holds cash.”</p>
+<p>Hannah Morales is our illustrative 23-year-old W-2 operations analyst earning $62,000 a year. She’s far from alone in mixing up accounts and assets. Short social videos often tell new graduates to “put money in a Roth IRA” without mentioning Step 2.</p>
+<p>A FINRA Investor Education Foundation survey shows how wide that gap runs. Among investors aged 18 to 34, 60% use social media for market ideas, versus 9% of those 55 and older <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Meanwhile, 61% have acted on a finfluencer tip, versus 6% of older adults <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Those same findings link social-media reliance to high confidence paired with lower test scores on basic rules and higher fraud losses <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<h2 id="sec-wrapper-vs-cargo">4.1 The Container Is Not the Cargo: Avoiding the Uninvested Cash Trap</h2>
+<p>Why do so many careful savers fund an account for years only to see almost zero growth? Opening an account and buying an asset are two separate steps.</p>
+<p>An <strong><a class="glossary-term" href="glossary.html#term-account-wrapper" data-term="account wrapper" data-def="The legal account container—such as a 401(k), Roth IRA, HSA, or taxable brokerage account—that sets the IRS tax rules on contributions, growth, and withdrawals, distinct from the investments bought inside it.">account wrapper</a></strong> is the legal tax container—like a 401(k), Roth IRA, Traditional IRA, HSA, or standard brokerage account. It tells the IRS how your money gets taxed going in, while it grows, and coming out. The wrapper itself earns zero market growth. Growth comes only from the assets you buy <em>inside</em> it: broad equity funds (bundles of company shares, covered in Chapter 5) or fixed-income funds (bundles of government or corporate loans, also in Chapter 5).</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>Shipping Containers vs. Cargo</div><div class="callout-body"><p>Think of your accounts as shipping containers with tax stamps on the outside. Think of company shares, government debt, and broad market funds as the cargo loaded inside.</p>
+<ul>
+<li>The container (your account wrapper) sets the tax rules: pre-tax, tax-free Roth, medical tax-free, or standard taxable.</li>
+<li>The loading dock (the settlement fund) is the cash pen where bank transfers wait after clearing.</li>
+<li>Your cargo (the assets you buy) is what actually grows over decades.</li>
+</ul>
+<p>Unlike real freight boxes you can unpack at will, federal law caps what enters tax-favored accounts each year. It also taxes or penalizes early withdrawals.</p></div></aside>
+
+<p>That two-step split explains why a workplace plan and a personal IRA act so differently. In Chapters 1 and 3, Hannah routed 4% of her $62,000 pay into her employer’s 401(k) to collect her full $2,480 <a class="glossary-term" href="glossary.html#term-employer-match" data-term="employer match" data-def="Extra money your employer deposits into your workplace retirement plan when you contribute a required share of your paycheck (or make qualifying student-loan payments under plans that offer QSLP matching).">employer match</a>. She never had to place a buy order, yet her money went right to work.</p>
+<p>Most modern workplace plans invest payroll cash on autopilot. Large workplace 401(k) plans with automatic enrollment usually pick a qualified default investment—most often an all-in-one retirement-year fund. That way, payroll deductions start investing right away (we’ll unpack those funds in Chapter 6).</p>
+<p>Personal accounts work the opposite way. When Hannah opens a Roth IRA or an HSA investment menu (a medical wrapper covered in Part 3), the broker can’t guess her picks. The same happens when Caleb Nguyen moves cash from his $58,000 freelance business into a Solo 401(k). Incoming cash stops in a <strong>settlement fund</strong> (often labeled <em>core position</em> or <em>cash sweep</em>) until you place a buy order.</p>
+<figure class="diagram-figure" id="fig-wrapper-vs-cargo"><img src="../assets/diagrams/fig-ch04-how-investing-actually-works-compoun-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch04-how-investing-actually-works-compoun-01.svg" data-dark-src="../assets/diagrams/fig-ch04-how-investing-actually-works-compoun-01-dark.svg" alt="Flowchart showing paycheck or bank cash entering an account wrapper. Auto-enrolled 401(k) plans route directly to default funds, while IRAs, HSAs, and brokerages land in a settlement sweep dock that branches into idle cash if Step 2 is skipped or loaded market funds if a buy order is placed." /><figcaption>Figure 4.1: Cash entering a personal account wrapper stops on the settlement dock until Step 2 buys investments.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart showing paycheck or bank cash entering an account wrapper. Auto-enrolled 401(k) plans route directly to default funds, while IRAs, HSAs, and brokerages land in a settlement sweep dock that branches into idle cash if Step 2 is skipped or loaded market funds if a buy order is placed.</p></details></figure>
+
+<p>Follow the split in <a class="xref" href="#fig-wrapper-vs-cargo" title="Cash entering a personal account wrapper stops on the settlement dock until Step 2 buys investments.">Figure 4.1</a>. On the left path, an auto-enrolled 401(k) moves payroll cash straight into a default fund. On the right path, an IRA, HSA, or brokerage drops incoming money on the settlement dock until you act.</p>
+<p>Your market price exposure starts the day your order executes. For mutual funds, orders placed before 4:00 p.m. Eastern get that day’s closing price (Net Asset Value, or NAV), while later or weekend orders get the next business day’s close. Cash and legal title then finalize on the next business day—called <em>T+1 settlement</em>.</p>
+<p>What does skipping Step 2 cost in real dollars? Our Paycheck-to-Portfolio Financial Plumbing Toolkit includes an uninvested-cash check (<code>companion/ch04/ch04_wrong_uninvested_cash.py</code>). It models Hannah sending $300 a month in today’s constant dollars ($3,600 a year, well under the annual IRA cap) at each month’s end for 10 and 40 years. Using constant-real monthly deposits closely approximates raising your dollar deposit about 2.5% a year alongside pay raises.</p>
+<p>Every ending balance is <em>hypothetical</em> and <em>real (<a class="glossary-term" href="glossary.html#term-inflation" data-term="inflation" data-def="The steady rise in everyday prices over time that reduces how much a fixed dollar of uninvested cash can buy in the future.">inflation</a>-adjusted)</em>, assuming 2.5% yearly inflation. The script compares a 0.05% nominal bank-style cash sweep, a 4.25% nominal U.S. Treasury money market sweep, and a hypothetical 6% real equity return. Then it triggers an audit failure whenever idle cash exceeds 5% of a long-term account.</p>
+<p><strong>Listing 4.1 — <code>ch04/ch04_wrong_uninvested_cash.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">MONTHLY_DEPOSIT</span> <span class="o">=</span> <span class="mf">300.0</span>  <span class="c1"># Constant-real (inflation-indexed)</span>
+<span class="n">HYPOTHETICAL_INFLATION</span> <span class="o">=</span> <span class="mf">0.025</span>
+<span class="n">HYPOTHETICAL_EQUITY_REAL</span> <span class="o">=</span> <span class="mf">0.06</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">real_rate</span><span class="p">(</span><span class="n">nominal</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">inflation</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Convert a nominal annual rate into a real annual rate."""</span>
+    <span class="k">if</span> <span class="n">inflation</span> <span class="o">&lt;=</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"inflation must exceed -1.0"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">nominal</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">inflation</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>  <span class="err">①</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">future_value_monthly</span><span class="p">(</span>
+    <span class="n">monthly</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">annual_rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">years</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compound end-of-month (ordinary annuity) deposits."""</span>
+    <span class="k">if</span> <span class="n">annual_rate</span> <span class="o">&lt;=</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"annual_rate must exceed -1.0"</span><span class="p">)</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">annual_rate</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">12.0</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>
+    <span class="n">months</span> <span class="o">=</span> <span class="n">years</span> <span class="o">*</span> <span class="mi">12</span>
+    <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">monthly</span> <span class="o">*</span> <span class="n">months</span>
+    <span class="k">return</span> <span class="n">monthly</span> <span class="o">*</span> <span class="p">(((</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">r</span><span class="p">)</span> <span class="o">**</span> <span class="n">months</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">/</span> <span class="n">r</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">audit_account_holdings</span><span class="p">(</span>
+    <span class="n">settlement_cash</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">invested_assets</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">max_cash_share</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Fail loudly when long-term IRA cash sits uninvested."""</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="n">settlement_cash</span> <span class="o">+</span> <span class="n">invested_assets</span>
+    <span class="k">if</span> <span class="n">total</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="n">settlement_cash</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">invested_assets</span> <span class="o">==</span> <span class="mf">0.0</span>
+        <span class="ow">or</span> <span class="p">(</span><span class="n">settlement_cash</span> <span class="o">/</span> <span class="n">total</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_cash_share</span>
+    <span class="p">):</span>  <span class="err">②</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"Warning: Deposited IRA cash sitting in settlement "</span>
+            <span class="s2">"sweep misses equity compounding"</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">hannah</span> <span class="o">=</span> <span class="n">get_profile</span><span class="p">(</span><span class="s2">"hannah"</span><span class="p">)</span>
+    <span class="n">rates</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">r</span><span class="o">.</span><span class="n">instrument_id</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">annual_yield_pct</span> <span class="o">/</span> <span class="mf">100.0</span>
+        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">load_cash_and_fixed_income_rates</span><span class="p">()</span>
+    <span class="p">}</span>
+    <span class="n">low_real</span> <span class="o">=</span> <span class="n">real_rate</span><span class="p">(</span>
+        <span class="n">rates</span><span class="p">[</span><span class="s2">"big_bank_checking"</span><span class="p">],</span> <span class="n">HYPOTHETICAL_INFLATION</span>
+    <span class="p">)</span>
+    <span class="n">mmf_real</span> <span class="o">=</span> <span class="n">real_rate</span><span class="p">(</span>
+        <span class="n">rates</span><span class="p">[</span><span class="s2">"treasury_mmf"</span><span class="p">],</span> <span class="n">HYPOTHETICAL_INFLATION</span>
+    <span class="p">)</span>
+
+    <span class="n">out</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">stderr</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Profile: </span><span class="si">{</span><span class="n">hannah</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> ($300/mo indexed)"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">out</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Hypothetical real balances (2.5</span><span class="si">% i</span><span class="s2">nflation):"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">out</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="s2">"Years |  Deposits | 0.05% Cash | 4.25% MMF | 6% Real"</span><span class="p">,</span>
+        <span class="n">file</span><span class="o">=</span><span class="n">out</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">yrs</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">40</span><span class="p">):</span>
+        <span class="n">paid</span> <span class="o">=</span> <span class="n">MONTHLY_DEPOSIT</span> <span class="o">*</span> <span class="mi">12</span> <span class="o">*</span> <span class="n">yrs</span>
+        <span class="n">low_fv</span> <span class="o">=</span> <span class="n">future_value_monthly</span><span class="p">(</span>
+            <span class="n">MONTHLY_DEPOSIT</span><span class="p">,</span> <span class="n">low_real</span><span class="p">,</span> <span class="n">yrs</span>
+        <span class="p">)</span>
+        <span class="n">mmf_fv</span> <span class="o">=</span> <span class="n">future_value_monthly</span><span class="p">(</span>
+            <span class="n">MONTHLY_DEPOSIT</span><span class="p">,</span> <span class="n">mmf_real</span><span class="p">,</span> <span class="n">yrs</span>
+        <span class="p">)</span>
+        <span class="n">eq_fv</span> <span class="o">=</span> <span class="n">future_value_monthly</span><span class="p">(</span>
+            <span class="n">MONTHLY_DEPOSIT</span><span class="p">,</span> <span class="n">HYPOTHETICAL_EQUITY_REAL</span><span class="p">,</span> <span class="n">yrs</span>
+        <span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">yrs</span><span class="si">:</span><span class="s2">&gt;5</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="sa">f</span><span class="s1">'$</span><span class="si">{</span><span class="n">paid</span><span class="si">:</span><span class="s1">,.0f</span><span class="si">}</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;9</span><span class="si">}</span><span class="s2"> | "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="sa">f</span><span class="s1">'$</span><span class="si">{</span><span class="n">low_fv</span><span class="si">:</span><span class="s1">,.0f</span><span class="si">}</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;10</span><span class="si">}</span><span class="s2"> | "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="sa">f</span><span class="s1">'$</span><span class="si">{</span><span class="n">mmf_fv</span><span class="si">:</span><span class="s1">,.0f</span><span class="si">}</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;9</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="sa">f</span><span class="s1">'$</span><span class="si">{</span><span class="n">eq_fv</span><span class="si">:</span><span class="s1">,.0f</span><span class="si">}</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;7</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">file</span><span class="o">=</span><span class="n">out</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="c1"># Step 1 done ($3,600 deposited), Step 2 skipped ($0)</span>
+    <span class="n">audit_account_holdings</span><span class="p">(</span><span class="mf">3_600.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>  <span class="err">③</span>
+</code></pre></div>
+
+<ul>
+<li><code>&lt;1&gt;</code> Converts each nominal yield into a real (inflation-adjusted) rate so every ending balance shows today’s buying power.</li>
+<li><code>&lt;2&gt;</code> Raises a <code>ValueError</code> whenever retirement cash sits uninvested—either 100% idle or above a 5% cash-share threshold.</li>
+<li><code>&lt;3&gt;</code> Checks Hannah’s first year of $300 monthly transfers ($3,600 total) where Step 1 ran and Step 2 didn’t.</li>
+</ul>
+<p>Running the script prints the comparison and failure trace below:</p>
+<div class="codehilite"><pre><span></span><code>Profile: Hannah Morales ($300/mo indexed)
+Hypothetical real balances (2.5% inflation):
+Years |  Deposits | 0.05% Cash | 4.25% MMF | 6% Real
+   10 |   $36,000 |    $32,008 |   $39,199 | $48,742
+   40 |  $144,000 |    $92,359 |  $205,763 | $572,303
+Traceback (most recent call last):
+  File "ch04\ch04_wrong_uninvested_cash.py", line 102, in &lt;module&gt;
+    main()
+  File "ch04\ch04_wrong_uninvested_cash.py", line 98, in main
+    audit_account_holdings(3_600.0, 0.0)  ③
+  File "ch04\ch04_wrong_uninvested_cash.py", line 53, in audit_account_holdings
+    raise ValueError(
+ValueError: Warning: Deposited IRA cash sitting in settlement sweep misses equity compounding
+</code></pre></div>
+
+<p>Pause on the 10-year row first. Hannah puts in $36,000 of her own take-home pay. Left in a 0.05% sweep while prices climb 2.5% a year, her buying power <em>drops</em> to $32,008—nearly $4,000 less than she put in. Even a 4.25% Treasury money market sweep reaches $39,199, behind the $48,742 from a hypothetical 6% real equity return.</p>
+<p>Over 40 years, that single missed step reshapes her retirement. Hannah puts in $144,000 total. In a 0.05% sweep, her real buying power sinks to $92,359—wiping out over $51,600 of her own cash in today’s dollars.</p>
+<p>Even a 4.25% money market sweep reaches just $205,763 (and that assumes short-term yields stay high above rising prices for forty straight years). Loading the same $300 a month into broad equities at a hypothetical 6% <a class="glossary-term" href="glossary.html#term-real-return" data-term="real return" data-def="Your investment return after subtracting inflation, measuring the true growth in your future purchasing power rather than just the raw dollar balance.">real return</a> grows to $572,303 in today’s dollars. That $366,540 gap comes from one missed checkbox, not a bigger paycheck.</p>
+<p>Separating container from cargo also clears up two legal and tax rules that trip up beginners:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Layer</th>
+<th scope="col">Examples</th>
+<th scope="col">Safety Rules</th>
+<th scope="col">What Drives Growth</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Account Wrapper (Container)</td>
+<td>Brokerage IRA, Solo 401(k), taxable brokerage, brokerage HSA; private 401(k); 403(b)</td>
+<td>Member brokerages carry SIPC ($500,000 total / $250,000 cash) for broker failure; private 401(k) plans use ERISA trusts and fidelity bonds; 403(b) assets sit in separate custodial accounts or annuity contracts</td>
+<td>Nothing alone—wrappers set tax and access rules</td>
+</tr>
+<tr>
+<td>Settlement Dock (Idle Cash)</td>
+<td>Brokerage FDIC bank sweep, money market mutual fund sweep, bank/credit-union HSA cash</td>
+<td>FDIC or NCUA ($250,000 per depositor, per bank or credit union, per category) covers bank deposits and partner-bank sweeps <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>; brokerage money market funds are securities covered under SIPC’s $500,000 limit</td>
+<td>Short-term interest rates that shift and often lag prices</td>
+</tr>
+<tr>
+<td>Underlying Assets (Cargo)</td>
+<td>Broad equity funds, fixed-income funds, default retirement funds</td>
+<td>Never FDIC- or NCUA-insured <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>; protected from one-company wipeout by broad spread</td>
+<td>Business profits, payouts, debt interest, and time</td>
+</tr>
+</tbody>
+</table></div>
+<p>First, safety nets depend on <em>who</em> holds your cash and <em>what</em> goes wrong. Federal Deposit Insurance Corporation (FDIC) insurance—and National Credit Union Administration (NCUA) insurance for credit unions—protects deposits if a bank or credit union fails <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Many low-yield brokerage sweeps (like the 0.05% sweep in our trace) route idle cash into FDIC-insured partner banks, where FDIC coverage applies instead of brokerage protection.</p>
+<p>Once cash buys a money market mutual fund or broad market fund at a member brokerage, Securities Investor Protection Corporation (SIPC) steps in instead. Say your broker goes bankrupt and records go missing: SIPC protects up to $500,000 total per separate customer capacity (such as an individual brokerage, Roth IRA, Solo 401(k), or HSA), including a $250,000 sub-limit for broker-held cash, and counts money market mutual funds as securities toward that $500,000 total. If your fund simply drops 20% in a bad market, neither FDIC nor SIPC pays a cent.</p>
+<p>What if your employer goes bankrupt? Federal and state laws require workplace retirement plans—including private-sector 401(k) plans and public or nonprofit 403(b) and governmental 457(b) plans—to hold your money legally separate from company bank accounts so employer creditors cannot touch it.<sup class="fn-ref" id="fnref-ch04-how-investing-actually-works-compoun-1"><a href="#fn-ch04-how-investing-actually-works-compoun-1" role="doc-noteref">1</a></sup></p>
+<p>That’s why Chapter 2 keeps your emergency reserve in an insured bank or credit-union savings account or short-term Treasury cash. There, <strong><a class="glossary-term" href="glossary.html#term-liquidity" data-term="liquidity" data-def="How quickly and predictably you can turn an asset into spendable cash without paying steep penalties or accepting a steep price loss.">liquidity</a></strong> and steady value matter most. Inside a forty-year retirement wrapper, you trade insured price stability for growth that outruns rising prices.</p>
+<p>Second, IRS rules treat wrappers as strict legal walls. You can’t slide shares straight from a taxable brokerage into a Roth IRA. You must sell to cash first, stay under the annual cap, and remember that selling shares at a profit triggers federal taxes on the gain.</p>
+<p>Those rules can even reach across accounts. Suppose you sell a slumping fund in your taxable brokerage for a $400 tax write-off. Two weeks later, your automated Roth IRA transfer buys that exact same fund. Under federal wash-sale rules, that IRA buy permanently wipes out your $400 tax deduction <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>.<sup class="fn-ref" id="fnref-ch04-how-investing-actually-works-compoun-2"><a href="#fn-ch04-how-investing-actually-works-compoun-2" role="doc-noteref">2</a></sup></p>
+<p>Upgrade your Chapter 1 payday plumbing so every recurring transfer from <strong><a class="glossary-term" href="glossary.html#term-net-pay" data-term="net pay" data-def="The actual take-home cash that lands in your bank account after federal and state income tax withholding, FICA payroll taxes, and workplace benefit deductions are taken out.">net pay</a></strong> pairs both steps:</p>
+<div class="compare-grid"><div class="compare-col compare-left"><div class="compare-title">&#10007; Wrong Way: One-Step Plumbing</div><ol>
+<li>Schedule a $300 monthly transfer from checking to your Roth IRA.</li>
+<li>Close the browser and assume the broker invests it.</li>
+<li>Years later, find 100% of your balance stuck in a <em>Settlement Fund</em>.</li>
+</ol></div><div class="compare-col compare-right"><div class="compare-title">&#10003; Right Way: Two-Step Plumbing</div><ol>
+<li>Schedule a $300 monthly transfer from checking to your Roth IRA (within the annual IRS cap).</li>
+<li>Inside the Roth IRA, turn on a matching automatic buy into your chosen low-cost fund, and verify shares appear on your <em>Positions</em> tab once the order executes and settles (<code>T+1</code>).</li>
+<li>Check the cash sweep balance once a quarter to confirm $0 of long-term money sits idle.</li>
+</ol></div></div>
+
+<p>Caleb uses that exact two-step habit on uneven 1099 income. When a client pays an invoice, he moves a slice into his Solo 401(k) or Roth IRA. The job isn’t done until his buy order turns cash into shares.</p>
+<p>Spotting idle cash on a real brokerage screen takes less than two minutes. Ignore the big <em>Total Account Value</em> banner at the top of the page. That headline lumps cash and assets together so an empty account looks full.</p>
+<p>Instead, open the <em>Positions</em> or <em>Holdings</em> tab and scan two lines: <em>Cash Available to Trade</em> (sometimes called <em>Core Position</em> or <em>Settlement Fund</em>) and your actual fund holdings. Check your HSA’s cash rule too. Many workplace HSAs require a small cash floor (often $1,000) before you invest, while other low-cost HSA providers start at $0.</p>
+<p>One last habit keeps cash from piling back up later: turn on automatic dividend reinvestment (DRIP) in your retirement accounts. That toggle routes cash payouts straight back into new shares without manual chores.</p>
+<p>Keep one Part 3 detail in mind as your accounts grow. If you ever sell a fund at a loss in a taxable brokerage, pause IRA dividend reinvestment in that exact same fund to avoid a cross-account wash sale <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>. Once your dollars enter productive assets, time turns steady deposits into a snowball far bigger than paychecks alone.</p>
+<h2 id="sec-compounding-twenties">4.2 How Compounding Rewards Your Twenties More Than Any Other Decade</h2>
+<p>After fixing Step 2 in her Roth IRA, Hannah puts $300 a month on autopilot into a low-cost broad equity fund. Twelve months later, she has sent in $3,600 from her paychecks. At a modest hypothetical 6% real return, her Year 1 growth is just $98.</p>
+<p>Seeing $98 after a full year makes many new graduates shrug. Why bother starting small? That doubt fades once you see <strong><a class="glossary-term" href="glossary.html#term-compounding" data-term="compounding" data-def="The snowball effect that occurs when your investment earnings stay invested and generate their own earnings year after year.">compounding</a></strong> in action. Compounding happens when your gains stay in your account and start earning gains of their own.</p>
+<p>Early on, your own deposits do almost all the lifting. In Year 1, Hannah’s $3,600 makes up 97% of her $3,698 balance. In Year 2, she adds another $3,600, and her hypothetical 6% real growth climbs to $320 because last year’s $3,698 is working beside her new cash.</p>
+<p>By Year 5, her balance reaches $20,846 and annual growth passes $1,069. Look at how the balance of power flips over forty years (all figures hypothetical, measured in real inflation-adjusted dollars at 6% real):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" style="text-align: right;" class="num">Year</th>
+<th scope="col" style="text-align: right;" class="num">Starting Balance</th>
+<th scope="col" style="text-align: right;" class="num">Annual Deposits</th>
+<th scope="col" style="text-align: right;" class="num">Hypothetical Growth That Year</th>
+<th scope="col" style="text-align: right;" class="num">Ending Balance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;" class="num">1</td>
+<td style="text-align: right;" class="num">$0</td>
+<td style="text-align: right;" class="num">$3,600</td>
+<td style="text-align: right;" class="num">$98</td>
+<td style="text-align: right;" class="num">$3,698</td>
+</tr>
+<tr>
+<td style="text-align: right;" class="num">2</td>
+<td style="text-align: right;" class="num">$3,698</td>
+<td style="text-align: right;" class="num">$3,600</td>
+<td style="text-align: right;" class="num">$320</td>
+<td style="text-align: right;" class="num">$7,618</td>
+</tr>
+<tr>
+<td style="text-align: right;" class="num">3</td>
+<td style="text-align: right;" class="num">$7,618</td>
+<td style="text-align: right;" class="num">$3,600</td>
+<td style="text-align: right;" class="num">$555</td>
+<td style="text-align: right;" class="num">$11,773</td>
+</tr>
+<tr>
+<td style="text-align: right;" class="num">5</td>
+<td style="text-align: right;" class="num">$16,177</td>
+<td style="text-align: right;" class="num">$3,600</td>
+<td style="text-align: right;" class="num">$1,069</td>
+<td style="text-align: right;" class="num">$20,846</td>
+</tr>
+<tr>
+<td style="text-align: right;" class="num">10</td>
+<td style="text-align: right;" class="num">$42,494</td>
+<td style="text-align: right;" class="num">$3,600</td>
+<td style="text-align: right;" class="num">$2,648</td>
+<td style="text-align: right;" class="num">$48,742</td>
+</tr>
+<tr>
+<td style="text-align: right;" class="num">20</td>
+<td style="text-align: right;" class="num">$124,843</td>
+<td style="text-align: right;" class="num">$3,600</td>
+<td style="text-align: right;" class="num">$7,589</td>
+<td style="text-align: right;" class="num">$136,032</td>
+</tr>
+<tr>
+<td style="text-align: right;" class="num">30</td>
+<td style="text-align: right;" class="num">$272,317</td>
+<td style="text-align: right;" class="num">$3,600</td>
+<td style="text-align: right;" class="num">$16,437</td>
+<td style="text-align: right;" class="num">$292,354</td>
+</tr>
+<tr>
+<td style="text-align: right;" class="num">40</td>
+<td style="text-align: right;" class="num">$536,420</td>
+<td style="text-align: right;" class="num">$3,600</td>
+<td style="text-align: right;" class="num">$32,283</td>
+<td style="text-align: right;" class="num">$572,303</td>
+</tr>
+</tbody>
+</table></div>
+<p>Scan the third and fourth columns from top to bottom. For the first ten years, Hannah’s $3,600 yearly deposit beats her annual growth every time. Then the curve bends past a tipping point.</p>
+<p>By Year 20, her account earns $7,589 in real growth in one year—more than double what she puts in. By Year 40, her investments add $32,283 in a single year, nearly nine times her own yearly deposit. She didn’t work extra shifts; the calendar did the work.</p>
+<aside class="callout callout-pause-predict" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.2-1.7 1.4-1.7 2.6h1.3c0-.7 1.7-1.1 1.7-2.7a3 3 0 0 0-5.9-.6h1.2zm1.1 4.6h1.3v1.4H7.4v-1.4z" fill="currentColor"/></svg>Pause &amp; Predict</div><div class="callout-body"><p>Hannah puts in $300 a month from age 23 to age 63—a total of $144,000 of her own cash over forty years ($3,600 × 40). At a modest hypothetical 6% real return, she ends with $572,303 in today’s buying power. Before opening the hint, guess what share of that $572,303 came from her paychecks compared with growth.</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p>Subtract her deposits from the ending balance: $572,303 − $144,000 = $428,303 in growth. Divide $428,303 by $572,303 and you get <em>74.8%</em> from compounding, compared with just <em>25.2%</em> from her paychecks. Roughly three out of every four dollars at age 63 came from time in the market.</p></div></details>
+
+<p>Beginners often run retirement math on the back of a napkin with one rosy headline rate—like a flat 10% nominal return—and forget rising prices. A slightly better script divides an annual return by 12, yet that still drifts slightly high because monthly growth multiplies rather than adds.</p>
+<p>To keep every projection exact, <code>companion/ch04/ch04_compounding_real.py</code> models end-of-month deposits in <em>today’s constant dollars</em> (smoothly indexed to 2.5% inflation, closely approximating annual pay-raise step-ups). It tests a conservative planning band of <em>4% to 6% real</em> (6.600% to 8.650% nominal at 2.5% inflation), plus <em>7% real</em> (9.675% nominal) as an illustrative historical U.S. all-equity upper benchmark.<sup class="fn-ref" id="fnref-ch04-how-investing-actually-works-compoun-3"><a href="#fn-ch04-how-investing-actually-works-compoun-3" role="doc-noteref">3</a></sup></p>
+<p><strong>Listing 4.2 — <code>ch04/ch04_compounding_real.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">MONTHLY_BASE</span> <span class="o">=</span> <span class="mf">300.0</span>  <span class="c1"># Constant-real (inflation-indexed)</span>
+<span class="n">RETIRE_AGE</span> <span class="o">=</span> <span class="mi">63</span>
+<span class="n">HYPOTHETICAL_INFLATION</span> <span class="o">=</span> <span class="mf">0.025</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fv_monthly</span><span class="p">(</span>
+    <span class="n">monthly</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">annual_rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">years</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compound end-of-month (ordinary annuity) deposits."""</span>
+    <span class="k">if</span> <span class="n">annual_rate</span> <span class="o">&lt;=</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"annual_rate must exceed -1.0"</span><span class="p">)</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">annual_rate</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">12.0</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>  <span class="err">①</span>
+    <span class="n">months</span> <span class="o">=</span> <span class="n">years</span> <span class="o">*</span> <span class="mi">12</span>
+    <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">monthly</span> <span class="o">*</span> <span class="n">months</span>
+    <span class="k">return</span> <span class="n">monthly</span> <span class="o">*</span> <span class="p">(((</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">r</span><span class="p">)</span> <span class="o">**</span> <span class="n">months</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">/</span> <span class="n">r</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">nominal_from_real</span><span class="p">(</span><span class="n">real</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">inflation</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Combine a real rate and inflation into a nominal rate."""</span>
+    <span class="k">return</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">real</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">inflation</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>  <span class="err">②</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">inflate_to_nominal</span><span class="p">(</span>
+    <span class="n">real_balance</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">inflation</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">years</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Scale a real balance into future nominal dollars."""</span>
+    <span class="k">return</span> <span class="n">real_balance</span> <span class="o">*</span> <span class="p">((</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">inflation</span><span class="p">)</span> <span class="o">**</span> <span class="n">years</span><span class="p">)</span>  <span class="err">③</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">yearly_schedule</span><span class="p">(</span>
+    <span class="n">monthly</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">annual_rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">years</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Return (yr, start, added, growth, end) for each year."""</span>
+    <span class="k">if</span> <span class="n">annual_rate</span> <span class="o">&lt;=</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"annual_rate must exceed -1.0"</span><span class="p">)</span>
+    <span class="n">r_m</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">annual_rate</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">12.0</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>
+    <span class="n">bal</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">yr</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">years</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">bal</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">12</span><span class="p">):</span>
+            <span class="n">bal</span> <span class="o">=</span> <span class="n">bal</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">r_m</span><span class="p">)</span> <span class="o">+</span> <span class="n">monthly</span>
+        <span class="n">added</span> <span class="o">=</span> <span class="n">monthly</span> <span class="o">*</span> <span class="mf">12.0</span>
+        <span class="n">growth</span> <span class="o">=</span> <span class="n">bal</span> <span class="o">-</span> <span class="n">start</span> <span class="o">-</span> <span class="n">added</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">yr</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">added</span><span class="p">,</span> <span class="n">growth</span><span class="p">,</span> <span class="n">bal</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">rows</span>
+</code></pre></div>
+
+<ul>
+<li><code>&lt;1&gt;</code> Turns an annual return into its exact monthly rate via <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(1 + r)^{1/12} - 1"><mrow><mo>(</mo><mn>1</mn><mo>+</mo><mi>r</mi><msup><mo>)</mo><mrow><mn>1</mn><mo>/</mo><mn>12</mn></mrow></msup><mo>−</mo><mn>1</mn></mrow></math> instead of dividing by 12, avoiding drift over 480 months.</li>
+<li><code>&lt;2&gt;</code> Links real return and inflation multiplicatively via <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(1 + r_{\text{real}})(1 + i) - 1"><mrow><mo>(</mo><mn>1</mn><mo>+</mo><msub><mi>r</mi><mtext>real</mtext></msub><mo>)</mo><mo>(</mo><mn>1</mn><mo>+</mo><mi>i</mi><mo>)</mo><mo>−</mo><mn>1</mn></mrow></math>.</li>
+<li><code>&lt;3&gt;</code> Scales each real ending balance by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline" alttext="(1 + i)^{\text{years}}"><mrow><mo>(</mo><mn>1</mn><mo>+</mo><mi>i</mi><msup><mo>)</mo><mtext>years</mtext></msup></mrow></math> so the nominal and real columns describe the <em>exact same</em> inflation-indexed cash-flow stream.</li>
+</ul>
+<p>Running the simulator prints the milestones, conservative range, cost-of-waiting table, and 20-year fee-drag check:</p>
+<div class="codehilite"><pre><span></span><code>Profile: Hannah Morales ($300/mo indexed to age 63)
+Hypothetical 6% Real Year-by-Year Milestones:
+Year |     Start |   Added |   Growth |       End
+   1 |        $0 |  $3,600 |      $98 |    $3,698
+   2 |    $3,698 |  $3,600 |     $320 |    $7,618
+   3 |    $7,618 |  $3,600 |     $555 |   $11,773
+   5 |   $16,177 |  $3,600 |   $1,069 |   $20,846
+  10 |   $42,494 |  $3,600 |   $2,648 |   $48,742
+  20 |  $124,843 |  $3,600 |   $7,589 |  $136,032
+  30 |  $272,317 |  $3,600 |  $16,437 |  $292,354
+  40 |  $536,420 |  $3,600 |  $32,283 |  $572,303
+40-yr growth share (6% real): $428,303 of $572,303 (74.8%)
+
+Hypothetical Range (Indexed Deposits, Age 23 -&gt; 63):
+Real | Nominal* | Real Paid | Real End | Nominal End
+  4% |   6.600% |  $144,000 | $348,319 |    $935,259
+  5% |   7.625% |  $144,000 | $444,757 |  $1,194,202
+  6% |   8.650% |  $144,000 | $572,303 |  $1,536,671
+  7% |   9.675% |  $144,000 | $741,463 |  $1,990,874
+*2.5% inflation; 4%-6% conservative, 7% U.S. high.
+
+Cost of Waiting (Hypothetical 5% Real to Age 63):
+Plan (Start, Mo.) | Real Paid | Age-63 Real |  Growth
+Age 23, $300/mo   |  $144,000 |    $444,757 | $300,757
+Age 28, $300/mo   |  $126,000 |    $332,539 | $206,539
+Age 33, $300/mo   |  $108,000 |    $244,613 | $136,613
+Age 33, $600/mo   |  $216,000 |    $489,226 | $273,226
+
+Hypothetical 20-Yr Fee Drag ($100k at 4% Gross):
+  0.25% annual fee -&gt; $208,815
+  0.50% annual fee -&gt; $198,979
+  1.00% annual fee -&gt; $180,611
+  0.25% vs 1.00% fee drag: $28,204
+</code></pre></div>
+
+<p>Two lessons jump straight off that screen. First, we never bet on one magic rate. Across our conservative 4% to 6% hypothetical real range, Hannah’s $144,000 in constant-real deposits grows to between $348,319 and $572,303 in today’s buying power. In future nominal dollars (assuming 2.5% inflation), that exact same account spans $935,259 to $1,536,671—and reaches $741,463 real ($1,990,874 nominal) at the 7% historical U.S. high end.</p>
+<p>No one knows where the next forty years will land. Testing a conservative 4% to 6% real band keeps your plan sturdy even if future markets trail past U.S. peaks.</p>
+<p>Second, look at what happens when someone waits for a “real” salary before starting. Many new graduates promise themselves they’ll invest in five or ten years, once loans shrink and pay doubles. That sounds wise until you plot the curves.</p>
+<p>Look at the compounding chart below, built straight from <code>ch04_compounding_real.py</code>. It compares Hannah (age 23, $300 a month indexed) with a peer who waits until age 33 and saves either $300 or $600 a month.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch04-ch04_compounding_curves.svg" alt="Two-panel chart: left panel shows hypothetical 5% real balance trajectories from age 23 to 63 for starting at age 23 with $300/month compared with starting at age 33 with $600/month or $300/month; right panel compares age-63 real balances across 4%, 5%, 6%, and 7% (marked with asterisk as U.S. historical high) hypothetical real returns." /><figcaption>Figure 4.2: Hypothetical real growth from age 23 ($300/mo indexed) compared with waiting to age 33 ($300/mo or $600/mo); 4%-6% conservative, *7% U.S. historical high.</figcaption></figure>
+
+<p>In the left panel of the chart above, the blue age-23 line glides ahead for decades at a conservative 5% real return. The dashed amber age-33 line sprints just to catch up near the finish. Put those exact 5% real figures into a cost-of-waiting table (all deposits constant-real to age 63):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Starting Plan (to Age 63)</th>
+<th scope="col" style="text-align: right;" class="num">Years Invested</th>
+<th scope="col" style="text-align: right;" class="num">Real Paid In</th>
+<th scope="col" style="text-align: right;" class="num">Age-63 Real Balance (5% Real)</th>
+<th scope="col" style="text-align: right;" class="num">Compounding Growth</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start at Age 23 ($300/mo)</td>
+<td style="text-align: right;" class="num">40</td>
+<td style="text-align: right;" class="num">$144,000</td>
+<td style="text-align: right;" class="num">$444,757</td>
+<td style="text-align: right;" class="num">$300,757</td>
+</tr>
+<tr>
+<td>Wait 5 Years to Age 28 ($300/mo)</td>
+<td style="text-align: right;" class="num">35</td>
+<td style="text-align: right;" class="num">$126,000</td>
+<td style="text-align: right;" class="num">$332,539</td>
+<td style="text-align: right;" class="num">$206,539</td>
+</tr>
+<tr>
+<td>Wait 10 Years to Age 33 ($300/mo)</td>
+<td style="text-align: right;" class="num">30</td>
+<td style="text-align: right;" class="num">$108,000</td>
+<td style="text-align: right;" class="num">$244,613</td>
+<td style="text-align: right;" class="num">$136,613</td>
+</tr>
+<tr>
+<td>Wait 10 Years, Double Up ($600/mo)</td>
+<td style="text-align: right;" class="num">30</td>
+<td style="text-align: right;" class="num">$216,000</td>
+<td style="text-align: right;" class="num">$489,226</td>
+<td style="text-align: right;" class="num">$273,226</td>
+</tr>
+</tbody>
+</table></div>
+<p>Check row two first. Waiting five years—from age 23 to 28—keeps $18,000 in checking early on. Yet it cuts your age-63 real balance by $112,218. Wait ten years at $300 a month, and your ending wealth drops by $200,144 to $244,613.</p>
+<p>Now compare row one and row four. Suppose a late starter saves <em>twice as much</em> ($600 a month) for thirty years. They put in $216,000 real—$72,000 more out of pocket than Hannah. Yet at 5% real they finish at $489,226, only $44,469 ahead of Hannah’s $444,757.</p>
+<p>Check the right panel of the compounding chart across higher returns. At 6% real, Hannah’s $572,303 nearly ties the double-saver’s $584,708. At the 7% U.S. historical high end, Hannah’s $741,463 beats the age-33 double-saver’s $701,672 outright while costing her $72,000 less.</p>
+<p>Why is a ten-year wait so hard to beat later? Waiting doesn’t skip the slow early years where growth adds $98 to $555. Everyone walks through those slow first years whenever they start. Waiting deletes <em>Years 31 through 40</em>, when a mature balance adds tens of thousands of dollars on its own.</p>
+<p>A quick mental rule—the Rule of 72—makes that gap easy to picture. Divide 72 by an annual return to estimate how many years it takes your money to double. At a conservative 5% real return, buying power doubles roughly every 14 years (<code>72 ÷ 5 = 14.4</code>). At 6% real, it doubles every 12 years—giving age-23 dollars over three full doubling cycles by age 63, against two and a half for age-33 dollars.</p>
+<h3 id="sec-starting-small">Why Starting Small Beats Waiting for a Bigger Paycheck</h3>
+<p>That math frees you from waiting for a “perfect” salary. Hannah doesn’t need six-figure pay or zero loans before starting. She grabs her 4% workplace match and automates $300 a month from net pay. That buys those back-end doubling cycles right now.</p>
+<p>Brianna Brooks is our 24-year-old public-health coordinator at a public university health system earning $54,000 with a 3% workplace match. She captures her full 3% match today, then splits each future raise. Half goes to higher take-home pay, and half bumps up her automated savings rate. Her lifestyle improves every year while her savings climb quietly in the background.</p>
+<p>Caleb deals with uneven 1099 invoices across his $58,000 net profit, yet the same rule applies. Sweeping a fixed slice of each paid invoice at age 24 beats waiting until age 34. Build a steady automated habit early, and let decades of math do the heavy lifting.</p>
+<p>Two real-world edge cases keep these models honest. First, <em>fees compound in reverse</em>. Every fraction of a percent lost to annual fees shrinks the base that earns future growth.</p>
+<p>Look at the final four lines printed by <code>ch04_compounding_real.py</code> above. On a hypothetical $100,000 portfolio earning 4% gross over 20 years, a 0.25% annual fee leaves $208,815, and a 0.50% fee leaves $198,979. Paying a 1.00% annual fee leaves just $180,611—a $28,204 drag caused solely by higher fees. Keeping fund fees tiny (our focus in Chapter 6) protects every decade of growth.</p>
+<p>Second, real markets never rise in a smooth straight line like the compounding chart. Some years surge higher; other years plunge sharply before recovering. Notice too that Hannah’s 6% real balance ($572,303) sits nearly a million dollars below her matching 8.65% nominal balance ($1,536,671). Telling those numbers apart—and sorting normal swings from true danger—starts with rising prices and the three kinds of risk.</p>
+<h2 id="sec-inflation-and-risk">4.3 Inflation, Real Returns, Three Kinds of Risk—and Checking Your Accounts Today</h2>
+<p>If holding cash feels completely safe, why can leaving long-term retirement money in a savings account quietly make you poorer?</p>
+<p>Walk into a grocery store or sign a lease thirty years from now. Say your weekly groceries cost $150 today and a starter apartment rents for $1,600 a month. Now apply <strong>inflation</strong>—the steady climb in everyday prices that shrinks what each dollar can buy.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Everyday Item (Today’s Price)</th>
+<th scope="col" style="text-align: right;">After 30 Years at 2.5% Inflation</th>
+<th scope="col" style="text-align: right;">After 30 Years at 3.0% Inflation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Weekly Groceries ($150)</td>
+<td style="text-align: right;">$315</td>
+<td style="text-align: right;">$364</td>
+</tr>
+<tr>
+<td>Monthly Rent ($1,600)</td>
+<td style="text-align: right;">$3,356</td>
+<td style="text-align: right;">$3,884</td>
+</tr>
+<tr>
+<td>Buying Power of $10,000 Idle Cash</td>
+<td style="text-align: right;">$4,767 ($0.48 per $1)</td>
+<td style="text-align: right;">$4,120 ($0.41 per $1)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at that bottom row. Under a hypothetical 3.0% inflation path, $10,000 in zero-interest cash still prints “$10,000” thirty years later. Yet it buys only $4,120 of today’s goods—41 cents on the dollar. Even at 2.5% inflation, idle cash keeps just $4,767 of buying power. The number on your screen froze while its value shrank in half.</p>
+<p>That’s why long-term planners look past headline (nominal) gains and track <strong>real return</strong>. Your real return is what your money earns <em>after</em> taking out inflation. It measures how much extra food, housing, and freedom your account can truly buy.</p>
+<p>A quick shortcut simply subtracts inflation from the nominal rate. Taking 2.50% away from Hannah’s hypothetical 8.65% nominal return gives 6.15%. That works for rough math, yet it runs slightly high because inflation trims both your cash and its gains. The exact formula—used in <code>real_rate()</code> in <code>companion/ch04/ch04_wrong_uninvested_cash.py</code>—divides the nominal growth factor by the inflation factor:</p>
+
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="r_{\text{real}} = \frac{1 + r_{\text{nominal}}}{1 + i} - 1"><mrow><msub><mi>r</mi><mtext>real</mtext></msub><mo>=</mo><mfrac><mrow><mn>1</mn><mo>+</mo><msub><mi>r</mi><mtext>nominal</mtext></msub></mrow><mrow><mn>1</mn><mo>+</mo><mi>i</mi></mrow></mfrac><mo>−</mo><mn>1</mn></mrow></math></div>
+
+<p>Plug in Hannah’s hypothetical 8.65% nominal return and 2.50% inflation and you get 6.00% real (<code>1.0865 / 1.025 - 1 = 0.0600</code>). Look back at Section 2 with that lens. Hannah’s $1,536,671 nominal balance and her $572,303 real balance describe the <em>exact same</em> inflation-indexed account (<code>$572,303 × 1.025^40 = $1,536,671</code>).</p>
+<p>The extra $964,368 isn’t bonus wealth. It’s just the higher price tags waiting forty years from now. Planning in real dollars keeps your goals honest because $572,303 matches prices you already know.</p>
+<p>Inflation also sharpens the Chapter 2 line between emergency cash and retirement money. Keep three to six months of bills in an FDIC-insured <a class="glossary-term" href="glossary.html#term-high-yield-savings-account" data-term="high-yield savings account" data-def="An FDIC- or NCUA-insured bank or credit union savings account that pays a competitive market interest rate while keeping emergency cash fully liquid.">high-yield savings account</a> or short-term U.S. Treasury bills. FDIC rules cover up to $250,000 per depositor, per bank, per ownership category <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>.</p>
+<p>There, you accept mild inflation drag on purpose so <strong>liquidity</strong> stays rock-solid during a layoff or car repair. Leaving forty-year retirement money in cash flips that trade-off upside down. You pay for short-term calm you don’t need today and give up the growth you need later.</p>
+<h3 id="sec-three-risks">Three Different Risks Beginners Mix Up</h3>
+<p>Seeing inflation clearly also untangles the word <em>risk</em>. Beginners often treat risk as one scary red chart and assume markets are risky while cash is safe. In practice, three distinct risks threaten your money. Hiding from one can push you straight into another.</p>
+<p>First is <strong><a class="glossary-term" href="glossary.html#term-volatility" data-term="volatility" data-def="The normal day-to-day and year-to-year up-and-down movement in an investment&#x27;s market price, distinct from the permanent loss of money from a failed company or panic sale.">volatility</a></strong>—the normal, temporary up-and-down swing in asset prices over days, months, or years. Broad equity funds routinely dip 10% to 20% during ordinary pullbacks. In severe recessions, broad equity markets can drop 30% to 50% or more before recovering.<sup class="fn-ref" id="fnref-ch04-how-investing-actually-works-compoun-4"><a href="#fn-ch04-how-investing-actually-works-compoun-4" role="doc-noteref">4</a></sup></p>
+<p>Those steep swings make equity funds the wrong home for money you need in one to five years, like a house down payment. Across a multi-decade career, though, temporary drops are a normal toll rather than a permanent wipeout.</p>
+<p>Second is <em>inflation risk</em>—the quiet loss of buying power when money earns less than rising prices. Because checking balances never flash red, inflation risk feels invisible. Over forty years, though, keeping retirement money in a 0.05% cash sweep turns calm into near-certain loss—just like Hannah’s $92,359 trace in Section 1.</p>
+<p>Third is <em>permanent capital loss</em>—money that disappears for good. It rarely comes from holding a broad fund through a recession. It comes from betting big on one failing company, chasing viral tips, falling for a scam, or panic-selling at a market bottom.</p>
+<p>Recall the FINRA Investor Education Foundation survey from the start of this chapter. Young investors who act on finfluencer tips report high confidence alongside lower financial literacy and higher fraud losses <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Chasing viral shortcuts trades normal swings for permanent loss.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Risk Type</th>
+<th scope="col">What It Looks Like</th>
+<th scope="col">Long-Term Impact</th>
+<th scope="col">How Your System Handles It</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Short-Term Volatility</td>
+<td>Broad funds swing 10%–20% often, and 30%–50%+ in severe recessions</td>
+<td>Recoverable over 10+ year horizons if you stay invested; risky for 1–5 year goals</td>
+<td>Hold near-term and emergency cash separately (Ch 2) so you never sell in a dip</td>
+</tr>
+<tr>
+<td>Inflation Risk</td>
+<td>Cash earns 0.05%–4% while rent and groceries climb</td>
+<td>Quietly drains real buying power decade after decade</td>
+<td>Invest multi-decade retirement cash in broad growth assets</td>
+</tr>
+<tr>
+<td>Permanent Capital Loss</td>
+<td>Single-company collapse, viral scams, hype bets, or panic-selling</td>
+<td>Money is gone for good and can never compound again</td>
+<td>Broad fund spread (Ch 5–6), zero hype chasing, and automated rules</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keeping those three risks straight doesn’t require a 1% annual advisor fee or a commission broker. Most new graduates can open starter wrappers, buy low-cost broad funds, and automate saving on their own. When life gets complex—like multi-state equity awards, business taxes, or a large inheritance—hire a Certified Public Accountant (CPA) for taxes. You can also hire an hourly, independent fiduciary planner (legally bound to put your interest first, earning zero commissions—covered in Chapter 14).</p>
+<h3 id="sec-portal-check">A Five-Minute Check Before You Move to Part 2</h3>
+<p>Before learning which funds to buy in Part 2, take five minutes to inspect any accounts you already hold. Log into your workplace retirement portal or brokerage app and check three simple details:</p>
+<ol>
+<li>Open your <em>Positions</em> or <em>Holdings</em> tab and confirm your settlement cash balance is near $0 for long-term retirement money.</li>
+<li>Look at the exact name of each fund you currently own—many new hires discover they hold an automatic default fund they didn’t know they had.</li>
+<li>Check whether recurring transfers are paired with an automatic buy instruction, and verify cash payouts are set to reinvest.</li>
+</ol>
+<p>If you haven’t opened a personal IRA or brokerage yet, you’re in an even cleaner spot. Write down your current 401(k) or 403(b) election if you have one. Then wait for Part 2 so you can pick simple, low-cost holdings with confidence on day one.</p>
+<h3 id="sec-part1-bridge">Completing Part 1: Your Financial Foundation Is Now Built</h3>
+<p>Step back and check the four-part system you’ve built across Part 1. You’ve put Chapter 3’s rule—patching a leaking boat hull before hoisting bigger sails—into practice. Chapter 1 decoded <a class="glossary-term" href="glossary.html#term-gross-pay" data-term="gross pay" data-def="Your total stated earnings—salary, hourly wages, or freelance revenue—before any taxes, insurance premiums, or workplace retirement deductions are subtracted.">gross pay</a>, FICA taxes, and <strong>net pay</strong>, then set up automatic paycheck routing. Next, Chapter 2 parked a liquid emergency buffer in safe cash so surprise bills won’t derail your accounts.</p>
+<p>Chapter 3 grabbed every free employer-match dollar first, tackled high-interest debt, and aligned federal student loans under post-2025 rules. Finally, Chapter 4 separated your account wrapper from the assets in it, measured the cost of waiting, and sorted temporary swings from inflation and permanent loss.</p>
+<p>Early-career investing is a cash-flow and tax-wrapper engineering problem, not a picking contest. Hannah routes her pay through her matched 401(k) and automated Roth IRA. Meanwhile, Caleb sweeps a fixed slice of paid 1099 invoices into invested shares in his Solo 401(k).</p>
+<p>With those pipes running, time and tax math do the heavy lifting while they live their lives. Now that you know how the wrapper differs from what it holds, Part 2 turns to the exact building blocks you’ll buy next.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Worked Practice: Wrappers, Assets, and Hannah&#x27;s Full Pipeline</div><div class="callout-body"><p><em>Exercise 1 (Recall — Revisiting Chapter 2):</em> Sort six items into <em>Account Wrappers</em>, <em>Cash &amp; Settlement Vehicles</em>, or <em>Underlying Assets</em>: (a) Roth IRA, (b) broad U.S. equity market fund, (c) brokerage core money market sweep, (d) employer 401(k), (e) all-in-one retirement-year default fund, and (f) FDIC-insured high-yield savings account. Explain what happens if retirement dollars stop at (c). Then note why (f) stays in cash while (a) shouldn’t.</p>
+<p><em>Exercise 2 (Apply — Revisiting Chapters 1 &amp; 3):</em> Open <code>companion/exercises/ch04/ch04_ex_starter.py</code> and finish <code>fv_monthly()</code> and <code>inflate_to_nominal()</code>. The script links Hannah’s indexed $300/month post-tax Roth IRA deposit (automated using Chapter 1’s payday-transfer plumbing) with her Chapter 3 401(k) saving ($206.67/month) and match ($206.67/month, both pre-tax), totaling $713.33/month.</p>
+<p>Run your script to compare age-63 real and Year-40 nominal balances for starting at age 23 against age 33 across conservative 4%, 5%, and 6% hypothetical real returns (2.5% inflation). Check your run against <code>companion/solutions/ch04/ch04_ex_solution.py</code>.</p></div></aside>
+
+<details class="hint-box"><summary>Worked Solutions &amp; Verified Output</summary><div class="hint-body"><p><em>Exercise 1 Solution:</em> Account wrappers are (a) Roth IRA and (d) employer 401(k). Underlying assets are (b) broad U.S. equity market fund and (e) all-in-one retirement-year default fund. Cash &amp; settlement vehicles are (c) core money market sweep and (f) FDIC-insured high-yield savings account. If Roth IRA cash stops at (c), it misses decades of compounding and loses ground to inflation; by contrast, (f) stays in FDIC-insured bank cash to protect Chapter 2 emergency liquidity.</p>
+<p><em>Exercise 2 Verified Output (<code>companion/solutions/ch04/ch04_ex_solution.py</code>):</em></p>
+<div class="codehilite"><pre><span></span><code>Profile: Hannah Morales (Indexed Ch 1 + Ch 3 Pipeline)
+Monthly: $713.33 ($300 Roth + $206.67 401k + $206.67 match)
+Hypothetical age-63 balances (Year-40 nominal, 2.5%):
+Real | Start |   Real End | Nominal End | Delay Cost
+  4% | Age23 |   $828,225 |  $2,223,838 |         --
+  4% | Age33 |   $488,826 |  $1,312,530 |  -$339,399
+  5% | Age23 | $1,057,534 |  $2,839,547 |         --
+  5% | Age33 |   $581,635 |  $1,561,727 |  -$475,899
+  6% | Age23 | $1,360,810 |  $3,653,862 |         --
+  6% | Age33 |   $695,153 |  $1,866,529 |  -$665,658
+Note: 401(k)/match owes ordinary tax at withdrawal.
+</code></pre></div>
+
+<p>At a conservative hypothetical 5% real return (7.625% nominal), starting Hannah’s $713.33/month indexed pipeline at age 23 reaches $1,057,534 in today’s buying power ($2,839,547 in Year-40 nominal dollars). Waiting ten years cuts her real balance to $581,635 ($1,561,727 in Year-40 nominal dollars)—a $475,899 real cost (and $665,658 at 6% real).</p>
+<p>Keep two real-world details in mind. First, qualified withdrawals from her Roth IRA slice ($300/month) are tax-free, while her pre-tax 401(k) and match slice ($413.33/month) will owe ordinary income tax at withdrawal. Second, projecting her $206.67/month match from age 23 to 63 assumes she meets her employer’s 3-year <a class="glossary-term" href="glossary.html#term-vesting-schedule" data-term="vesting schedule" data-def="The workplace timeline that determines when employer retirement match contributions legally belong to you permanently; your own paycheck deferrals are always 100% vested immediately.">vesting schedule</a> from Chapter 3 (or earns equivalent vested matches across her career).</p></div></details>
+
+<aside class="callout callout-recap" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h9a1 1 0 0 1 1 1v11.5L8 11.3l-5.5 3.2V3a1 1 0 0 1 1-1z" fill="currentColor"/></svg>Chapter Recap &amp; This Week&#x27;s Action Step</div><div class="callout-body"><ul>
+<li>An account wrapper (401(k), Roth IRA, HSA, brokerage) only sets IRS tax rules. Market exposure begins when a Step 2 buy order executes (with cash and title finalizing on <code>T+1</code>).</li>
+<li>Under conservative hypothetical 4%–6% real returns, starting small in your twenties captures the high-dollar back end of compounding. It can rival saving twice as much a decade later.</li>
+<li>Plan in real (inflation-adjusted) dollars and hold cash for 1–5 year goals and emergencies. Ride out normal volatility on 10+ year horizons, and avoid permanent loss from single-company bets or scams.</li>
+<li><em>Interleaved check (Chapter 3):</em> Before funding an individual IRA or brokerage, which workplace benefit pays an instant guaranteed return? <em>(Answer: Your employer’s 401(k), 403(b), or TSP match—always grab the full match first.)</em></li>
+<li><em>This week’s 15-minute action step:</em> Log into every workplace plan or brokerage account you hold today. Open the <em>Positions</em> or <em>Holdings</em> tab and confirm $0 of long-term retirement cash sits idle in a settlement sweep. Write down your current fund names so you’re ready to review those holdings in Chapter 5.</li>
+</ul></div></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch04-how-investing-actually-works-compoun-1" role="doc-footnote">Private-sector 401(k) plans and most matched private-nonprofit 403(b) plans fall under the Employee Retirement Income Security Act (ERISA), holding assets in separate trusts or custodial accounts backed by fidelity bonds. Public-sector plans—such as governmental 457(b) plans, public-school/university 403(b) plans, and dual-status 501(c)(3) public hospital 403(b) plans—along with church plans are ERISA-exempt but still segregate participant assets under federal tax law and state law. <a class="fn-back" href="#fnref-ch04-how-investing-actually-works-compoun-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-how-investing-actually-works-compoun-2" role="doc-footnote">Under IRS Publication 550 and Revenue Ruling 2008-5, buying a <em>substantially identical</em> fund in a Traditional or Roth IRA within 30 days before or after a taxable loss sale (a 61-day window) permanently erases that tax loss [@src-47]. Both manual buys and automatic dividend reinvestments (DRIP) trigger the rule, and tax law bars adding the disallowed loss to your IRA’s tax cost. Note that brokers only have to track wash sales on Form 1099-B for identical holdings within the same taxable account—they won’t flag a taxable-to-IRA (or spousal-account) wash sale, leaving you responsible for adjusting Form 8949. <a class="fn-back" href="#fnref-ch04-how-investing-actually-works-compoun-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-how-investing-actually-works-compoun-3" role="doc-footnote">Forward-looking planners use a conservative 4% to 6% <em>compound (geometric)</em> real return band—before fund fees and taxes—rather than simple arithmetic averages (since market swings create volatility drag) or a 7% real assumption. Long-term global equity averages sit near 5% real, and even the historic U.S. equity average sits slightly under 7% real. <a class="fn-back" href="#fnref-ch04-how-investing-actually-works-compoun-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch04-how-investing-actually-works-compoun-4" role="doc-footnote">Historically, severe U.S. equity downturns have occasionally cut broad market values by a third to more than half before eventually recovering. Steep drops right as retirement withdrawals begin also create extra timing danger—a challenge we unpack in Chapter 14. <a class="fn-back" href="#fnref-ch04-how-investing-actually-works-compoun-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch03.html">&larr; Student Loans, High-Interest Debt, and the Investing Trade-Off</a><a href="ch05.html">Stocks, Bonds, and Fixed Income in Plain English &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>

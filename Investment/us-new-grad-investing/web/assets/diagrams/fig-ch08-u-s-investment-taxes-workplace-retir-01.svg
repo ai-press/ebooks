@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diag-title diag-desc" viewBox="0 0 820 402" width="820" height="402">
+<title id="diag-title">A direct rollover moves 100% of your balance with $0 withheld, whereas an indirect check withholds 20% and starts a 60-day replacement clock.</title>
+<desc id="diag-desc">Sequence diagram with four participants (Old 401k Custodian, You, IRS, and New Plan or IRA) contrasting a Direct Rollover moving $10,000 FBO straight to the new plan with $0 withheld against an Indirect Rollover sending $2,000 to the IRS, mailing an $8,000 check to you, and requiring $2,000 out of pocket within 60 days to avoid taxes and a 10% penalty.</desc>
+<defs>
+<marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+</marker>
+</defs>
+<rect x="2" y="2" width="816" height="398" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+<line x1="132" y1="64" x2="132" y2="380" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="62" y="26" width="140" height="38" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+<text x="132" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Old 401(k) Plan</text>
+<line x1="317" y1="64" x2="317" y2="380" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="247" y="26" width="140" height="38" rx="8" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2"/>
+<text x="317" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">You (Worker)</text>
+<line x1="502" y1="64" x2="502" y2="380" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="432" y="26" width="140" height="38" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+<text x="502" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">IRS</text>
+<line x1="687" y1="64" x2="687" y2="380" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+<rect x="617" y="26" width="140" height="38" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+<text x="687" y="50" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">New Plan or IRA</text>
+<line x1="317" y1="98" x2="132" y2="98" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="224" y="90" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Request direct rollover to New Custo</text>
+<line x1="132" y1="144" x2="687" y2="144" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="409" y="136" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Transfer full $10,000 (electronic or</text>
+<line x1="317" y1="190" x2="132" y2="190" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="224" y="182" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Request check payable to yourself</text>
+<line x1="132" y1="236" x2="502" y2="236" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="317" y="228" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Mandatory 20% withholding ($2,000)</text>
+<line x1="132" y1="282" x2="317" y2="282" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="224" y="274" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Mail remaining 80% check ($8,000)</text>
+<line x1="317" y1="328" x2="687" y2="328" stroke="#334155" stroke-width="2" marker-end="url(#seq-arrow)"/>
+<text x="502" y="320" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="11.5" fill="#1E293B">Must deposit $8,000 + $2,000 cash in</text>
+</svg>

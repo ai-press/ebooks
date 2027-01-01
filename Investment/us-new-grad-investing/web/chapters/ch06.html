@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Index Funds, Exchange-Traded Funds, Target-Date Funds, and the Silent Math of Fees — Paycheck to Portfolio</title>
+  <link rel="stylesheet" href="../assets/book.css"/>
+</head>
+<body>
+  <div id="progress-bar" class="progress-bar"></div>
+  <div class="book-shell">
+    <aside class="book-sidebar"><div class="book-brand"><a href="../index.html">Paycheck to Portfolio</a></div>
+<div class="book-subtitle">Practical Investing, Taxes, and Workplace Benefits for New U.S. College Graduates</div>
+<button id="toc-toggle" class="toc-toggle-btn" type="button" aria-expanded="false">Table of Contents &#9662;</button>
+<div id="toc-drawer" class="toc-drawer">
+<div class="toc-part">Frontmatter</div><ul class="toc-list">
+<li><a href="../chapters/preface.html">Preface</a></li>
+<li><a href="../chapters/get-the-code.html">Get the Code</a></li>
+</ul>
+<div class="toc-part">Part 1: Paycheck Plumbing, Safety Nets, and Debt Math</div><ul class="toc-list">
+<li><a href="../chapters/ch01.html">Reading Your First Pay Stub and Automating Cash Flow</a></li>
+<li><a href="../chapters/ch02.html">Building an Emergency Fund That Protects Your Investments</a></li>
+<li><a href="../chapters/ch03.html">Student Loans, High-Interest Debt, and the Investing Trade-Off</a></li>
+<li><a href="../chapters/ch04.html">How Investing Actually Works: Compounding, Inflation, and Risk</a></li>
+</ul>
+<div class="toc-part">Part 2: What You Own and How Long-Term Investing Works</div><ul class="toc-list">
+<li><a href="../chapters/ch05.html">Stocks, Bonds, and Fixed Income in Plain English</a></li>
+<li><a href="../chapters/ch06.html" class="active">Index Funds, Exchange-Traded Funds, Target-Date Funds, and the Silent Math of Fees</a></li>
+<li><a href="../chapters/ch07.html">Buy-and-Hold Strategy, Dollar-Cost Averaging, and Surviving Market Drops</a></li>
+<li><a href="../chapters/ch08.html">U.S. Investment Taxes, Workplace Retirement Plans, and Account Order of Operations</a></li>
+</ul>
+<div class="toc-part">Part 3: Healthcare Tax Wrappers, Education Accounts, and Advanced Roth Engineering</div><ul class="toc-list">
+<li><a href="../chapters/ch09.html">The Health Savings Account (HSA): Triple Tax Advantage and Long-Term Strategy</a></li>
+<li><a href="../chapters/ch10.html">Flexible Spending Accounts (FSAs) and Open-Enrollment Decision Math</a></li>
+<li><a href="../chapters/ch11.html">529 Plans, Tax Credits, and Coordinating Benefits as Your Income Evolves</a></li>
+<li><a href="../chapters/ch12.html">Advanced Roth Engineering: Backdoor Roth IRA and Mega Backdoor Roth</a></li>
+</ul>
+<div class="toc-part">Part 4: Running the Plan, Retirement Math, and Defending Your Wealth</div><ul class="toc-list">
+<li><a href="../chapters/ch13.html">Asset Allocation, Tax Location, and Rebalancing Without Guessing</a></li>
+<li><a href="../chapters/ch14.html">Retirement Planning Math, Social Security, and Pitfall Defense</a></li>
+<li><a href="../chapters/ch15.html">Capstone: Writing Your One-Page Investing Plan and Running It for Life</a></li>
+</ul>
+<div class="toc-part">Backmatter</div><ul class="toc-list">
+<li><a href="../chapters/answers.html">Answers &amp; Reference Solutions</a></li>
+<li><a href="../chapters/glossary.html">Glossary</a></li>
+<li><a href="../chapters/references.html">Further Reading &amp; References</a></li>
+</ul>
+<ul class="toc-list"><li><a href="../chapters/book-index.html">Index</a></li></ul>
+</div></aside>
+    <main class="book-main">
+      <div class="topbar"><span>Estimated reading time: ~36 min</span><div><button id="search-open" class="search-btn" type="button" aria-label="Search book">Search (/)</button><a class="code-download-btn" href="../assets/practical-beginner-investing-for-new-us-grads-companion.zip" download>Download Code (.zip)</a><button id="theme-toggle" class="theme-btn" type="button">Toggle Theme</button></div></div>
+      <article id="ch-ch06"><div class="chapter-kicker">Part 2 · Chapter 6<span class="part-progress" aria-label="Chapter 2 of 4 in this part"><span class="dot done"></span><span class="dot current"></span><span class="dot "></span><span class="dot "></span></span></div>
+<h1 id="index-funds-exchange-traded-funds-target-date-funds-and-the-silent-math-of-fees">Index Funds, Exchange-Traded Funds, Target-Date Funds, and the Silent Math of Fees</h1>
+<div class="chapter-meta">Estimated reading time: ~36 min</div>
+<aside class="callout callout-objectives" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/></svg>Chapter Roadmap</div><div class="callout-body"><ul>
+<li>See why broad <strong>index funds</strong> deliver instant <strong>diversification</strong> and beat most active stock-picking funds after fees.</li>
+<li>Compare index mutual funds, <strong>exchange-traded funds</strong>, and <strong>target-date funds</strong> across workplace plans and personal accounts.</li>
+<li>Measure how a small <strong>expense ratio</strong>, sales load, or annual advisory fee shrinks your balance over decades with Python code.</li>
+</ul></div></aside>
+
+<p>Hannah Morales logs into her employer’s 401(k) portal on a Tuesday night and stops cold. She already sends 4% of her $62,000 pay into her plan to grab her full $2,480 <a class="glossary-term" href="glossary.html#term-employer-match" data-term="employer match" data-def="Extra money your employer deposits into your workplace retirement plan when you contribute a required share of your paycheck (or make qualifying student-loan payments under plans that offer QSLP matching).">employer match</a>. Now she clicks the <em>Investments</em> tab to see what her money buys.</p>
+<p>Twenty-five fund names fill her screen. <em>Premier Large-Cap Dynamic Opportunities Class R2</em>. <em>Mid-Cap Tactical Growth Select</em>. <em>Global Strategic Alpha Fund</em>.</p>
+<p>Half the titles sound like corporate buzzwords. Beside each name sits a tiny decimal percentage she’s never seen before.</p>
+<p>Near the bottom sits one plain line: <em>U.S. Total Stock Market <a class="glossary-term" href="glossary.html#term-index-fund" data-term="index fund" data-def="A mutual fund or ETF that automatically holds a broad market benchmark of stocks or bonds at very low cost rather than paying managers to guess which individual securities will outperform.">Index Fund</a></em>. Next to it sits a row of retirement-year funds sorted by decade. Hannah wonders if the flashy funds with Wall Street teams earn their extra cost. Or is the plain index option actually the smarter core choice?</p>
+<p>As our illustrative 23-year-old W-2 operations analyst, Hannah faces the exact menu millions of new graduates see at their first job. Picking the right <a class="glossary-term" href="glossary.html#term-account-wrapper" data-term="account wrapper" data-def="The legal account container—such as a 401(k), Roth IRA, HSA, or taxable brokerage account—that sets the IRS tax rules on contributions, growth, and withdrawals, distinct from the investments bought inside it.">account wrapper</a> in Chapter 4 solves only half the puzzle. Next, you choose the cargo inside it and keep hidden fees from draining your balance while you work.</p>
+<h2 id="sec-haystack-beats-needles">6.1 Why Buying the Haystack Beats Hunting for Needles</h2>
+<p>Why do most active Wall Street managers trail a simple market index over time—nearly eight out of ten U.S. large-cap funds in 2025 alone?</p>
+<p>Think back to the neighborhood bakery from Chapter 5. Buying one company’s <a class="glossary-term" href="glossary.html#term-stock" data-term="stock" data-def="A fractional share of ownership in a corporation, giving shareholders a claim on long-term business profits through share-price growth and potential dividends.">stock</a> makes you a part-owner of one bakery. If that shop builds a loyal crowd and opens ten more stores, your share grows fast. If a rival opens across the street or rent spikes, that one shop can fail and wipe out your stake.</p>
+<p><strong><a class="glossary-term" href="glossary.html#term-diversification" data-term="diversification" data-def="Spreading your money across hundreds or thousands of businesses, industries, and asset types so no single company failure can derail your financial plan.">Diversification</a></strong> means spreading your money across hundreds or thousands of firms so no single failure can wreck your plan. Instead of betting your paycheck on one bakery, you own a tiny slice of bakeries, grocers, hospitals, and utilities across the economy. When one firm stumbles, thriving firms carry the load.</p>
+<p>You don’t need a large fortune or hours of spare time to build that spread yourself. You can buy it in one trade through an <strong>index fund</strong>. An index fund is a pooled fund that holds every stock or <a class="glossary-term" href="glossary.html#term-bond" data-term="bond" data-def="A formal loan you make to a government or corporation in exchange for scheduled interest payments and the return of your principal at a stated maturity date.">bond</a> in a broad market list (called an <em>index</em>) at tiny cost. It skips paying human managers to guess which individual firms will win next.</p>
+<p>Most broad stock index funds use <em>market-cap weighting</em>. The idea is simple. A firm’s market cap is its total market value: its share price times all of its shares. A market-cap index fund splits your deposit across every firm on the list based on its size.</p>
+<p>Say you put $100 into a U.S. total stock market index fund. A few dollars buy tiny slices of the country’s biggest firms. Smaller slices buy midsize firms, and pennies buy thousands of smaller companies.</p>
+<p>You’ll often see two broad U.S. stock indexes on workplace menus. An <em>S&amp;P 500 index fund</em> tracks roughly 500 of the largest U.S. public companies. A <em>U.S. total stock market index fund</em> holds those same giant firms plus thousands of midsize and small U.S. businesses. Because giant firms make up most of U.S. market value, both move almost identically over long stretches and give you instant breadth.</p>
+<p>Better yet, the mix updates on its own with zero guesswork. When a strong business grows and earns higher profits, its slice of the index grows too. When a struggling firm loses customers, its slice fades quietly toward zero.</p>
+<p>That sounds almost too plain. Shouldn’t a full-time Wall Street team easily beat a simple list that owns both winners and duds?</p>
+<p>Real scorecards show the opposite. Each year, S&amp;P Dow Jones Indices publishes the SPIVA (S&amp;P Indices Versus Active) Scorecard, testing active U.S. stock funds against plain market indexes. In the SPIVA U.S. Year-End 2025 Scorecard, 79% of active U.S. large-cap stock funds trailed the S&amp;P 500 index.</p>
+<p>That jumped from 65% in 2024. It also marked the fourth-worst year for active large-cap managers in the scorecard’s 25-year history.<sup class="fn-ref" id="fnref-ch06-index-funds-exchange-traded-funds-ta-1"><a href="#fn-ch06-index-funds-exchange-traded-funds-ta-1" role="doc-noteref">1</a></sup></p>
+<p>Those numbers aren’t a fluke. Active managers aren’t lazy or foolish. They lose because of two stubborn math facts: market arithmetic after costs and lopsided stock winners.</p>
+<p>Look at market math first. Every investor combined—index funds, pensions, hedge funds, and individuals—<em>is</em> the market. Before costs, the average active dollar must earn the market average. For one active manager to beat the market by $1, another investor on the opposite side must lag by $1.</p>
+<p>Now subtract real costs. Active funds pay salaries for managers, analysts, traders, and sales teams. They also pay trading friction and taxes when they buy and sell often. A broad index fund skips that research staff and rarely trades. Once you subtract those extra bills, the average active dollar <em>must</em> lag the index.</p>
+<p>Second, stock market winners are lopsided. Over any decade, most firms post modest gains or slowly fade. Meanwhile, a small handful of breakout companies drive a huge share of total wealth.</p>
+<p>An active manager picking 40 or 50 stocks has to spot those rare winners early. Miss just a few, and the fund trails for years. An index fund stops hunting for needles and buys the whole haystack, so every future winner is already inside.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Feature</th>
+<th scope="col">Active Stock-Picking Fund</th>
+<th scope="col">Broad Market-Cap Index Fund</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Main goal</td>
+<td>Beat an index by picking winners</td>
+<td>Match the index minus tiny operating costs</td>
+</tr>
+<tr>
+<td>Typical holdings</td>
+<td>Narrow list (often 30–100 firms)</td>
+<td>Hundreds or thousands of firms across every sector</td>
+</tr>
+<tr>
+<td>Trading pace</td>
+<td>Frequent buys and sells on news</td>
+<td>Very low; adjusts as firms grow or shrink</td>
+</tr>
+<tr>
+<td>Cost drag</td>
+<td>Higher annual fees, trading costs, and taxes</td>
+<td>Tiny annual fees and minimal internal trades</td>
+</tr>
+<tr>
+<td>Real-world record</td>
+<td>79% of active U.S. large-cap funds trailed the S&amp;P 500 in 2025</td>
+<td>Captures market return minus a tiny fee</td>
+</tr>
+</tbody>
+</table></div>
+<p>Why do glossy ads and brokerage apps still showcase active funds with bright five-year charts? One big culprit is <em>survivorship bias</em>.</p>
+<aside class="callout callout-pitfall" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.8 13.8H1.2L8 1.5zm-.7 4.3v3.8h1.4V5.8H7.3zm0 5v1.4h1.4v-1.4H7.3z" fill="currentColor"/></svg>Common Pitfall: Trusting Five-Star Past-Performance Ads</div><div class="callout-body"><p>Say a fund firm launches ten active stock funds. Three might get lucky over five years while seven lag badly. Fund firms often close or merge those seven losers into stronger funds, then advertise the three survivors on retirement portals. A primary scorecard like SPIVA tracks every fund from day one—dead or alive—which reveals the true odds real savers faced.</p></div></aside>
+
+<p>Those odds put viral social-media stock tips in calm focus. In the FINRA Investor Education Foundation’s NFCS Investor Survey, 60% of investors aged 18 to 34 use social media for market ideas, versus 9% of those 55 and older <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Meanwhile, 61% have acted on a finfluencer tip, versus 6% of older adults <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>. Those findings link social-media picking to high confidence, lower literacy scores, and higher fraud losses <a class="cite-ref" href="references.html#ref-01" role="doc-biblioref">[1]</a>.</p>
+<p>It’s natural to feel curious about brands you love. Still, nearly four out of five active U.S. large-cap funds lagged the S&amp;P 500 in 2025. You don’t need to outguess Wall Street pros from short video clips. Your real edge comes from steady saving, smart tax wrappers, tiny fees, and patience.</p>
+<p>Be clear, too, about what diversification can and cannot do. Owning thousands of firms wipes out <em>single-company wipeout risk</em>. One bankruptcy or scandal can’t sink your future. It does <em>not</em> remove <em>economy-wide market risk</em>. When a recession hits, almost every stock in a total-market fund drops together before bouncing back.</p>
+<p>Keep Chapter 2’s safety-net line clear too. Federal Deposit Insurance Corporation (FDIC) insurance covers bank deposits up to $250,000 per depositor, per insured bank, per category <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. It never covers stocks, bonds, or mutual funds <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Diversification guards against one-firm blowups, while your <a class="glossary-term" href="glossary.html#term-emergency-fund" data-term="emergency fund" data-def="A dedicated reserve of safe, immediately accessible cash held separately from everyday checking and market investments to absorb unexpected bills or job loss without high-interest debt.">emergency fund</a> keeps you from selling in a slump.</p>
+<p>Market-cap indexing carries two honest trade-offs. First, you give up the lottery ticket of beating the market; your cap is the market return minus a tiny fee. Second, when giant firms surge, a cap-weighted index holds a larger slice of them until others catch up.</p>
+<p>For Hannah—and most new graduates—that trade-off is a bargain. Accepting the market return at tiny cost puts you ahead of most active funds without tracking earnings calls. Closing the flashy brochures, Hannah checks the three plain index options left on her screen.</p>
+<h2 id="sec-fund-vehicles-compared">6.2 Index Mutual Funds, Exchange-Traded Funds, and Target-Date Funds Compared</h2>
+<p>Once you decide to buy the haystack, one practical choice remains. The exact same U.S. stock index comes in three wrappers: an index mutual fund, an <a class="glossary-term" href="glossary.html#term-exchange-traded-fund" data-term="exchange-traded fund" data-def="A pooled investment fund—often tracking a broad market index—whose shares trade on a stock exchange throughout the day and settle on a T+1 cycle.">exchange-traded fund</a>, or a target-date fund.</p>
+<p>Remember the container-and-cargo rule from Chapter 4. Your account wrapper—401(k), Roth IRA, HSA, or taxable brokerage—sets the tax rules and limits your shelf choices. An employer 401(k) locks you into 15 to 30 HR-chosen funds. A personal Roth IRA or taxable brokerage opens the full supermarket of low-cost index funds.</p>
+<p>Start with the two core building blocks: index mutual funds and exchange-traded funds.</p>
+<p>An index mutual fund pools cash from many savers and sets one share price per business day right after U.S. markets close at 4:00 p.m. Eastern time. That daily price is called <em>Net Asset Value (NAV)</em>. When you schedule an automatic $300 payday transfer, your broker buys exact dollar fractions with zero manual clicks.</p>
+<p>An <strong>exchange-traded fund</strong> (called an <em>ETF</em>) is a pooled fund whose shares trade on a stock exchange all day. Most popular ETFs track a broad market index, just like index mutual funds. They differ in how orders trade (live exchange price versus once-daily 4:00 p.m. Eastern NAV), how automated buying works, and how taxes behave inside a taxable brokerage.</p>
+<p>When you buy an ETF at 10:15 a.m., you pay a live market price. Every live quote has a small gap between the top buyer price (<em>bid</em>) and lowest seller price (<em>ask</em>), called the <em>bid-ask spread</em>. For huge broad-market index ETFs, that spread is often just a penny or two per share. Even so, a plain <em>limit order</em> caps the price you’ll pay on whole-share trades and avoids brief bumps near the 9:30 a.m. open or 4:00 p.m. close.</p>
+<p>Settlement speed is where older guides often trip up newcomers. Standard U.S. stocks, index ETFs, and open-end index mutual funds all settle on a <em>T+1</em> cycle: cash and ownership finalize the next business day. Older blog posts still cite T+2 (two business days) for stocks and ETFs, which the SEC retired on May 28, 2024. Most open-end mutual funds already settled T+1 before 2024. Sell on Tuesday, and settled cash is ready Wednesday.</p>
+<p>ETFs once required buying whole shares, leaving spare cash behind when one share cost $180. Many modern U.S. brokerages now allow <em>fractional-share</em> ETF buys and automated recurring ETF orders. Keep one practical caveat in mind. Many brokers run fractional or recurring ETF buys as batched market orders during trading hours and don’t allow limit orders on them.</p>
+<p>Still, ETFs keep one structural edge inside a taxable brokerage account: tax efficiency. When savers pull cash from a traditional mutual fund, the fund may sell winning stocks to raise cash. Federal rules force it to pass those capital gains to shareholders on record at payout time, even if you didn’t sell. ETFs mostly avoid those payouts via <em>in-kind</em> swaps, where large contracted trading firms called <em>Authorized Participants (APs)</em> trade stock baskets directly with the fund.<sup class="fn-ref" id="fnref-ch06-index-funds-exchange-traded-funds-ta-2"><a href="#fn-ch06-index-funds-exchange-traded-funds-ta-2" role="doc-noteref">2</a></sup></p>
+<div class="compare-grid compare-neutral"><div class="compare-col compare-left"><div class="compare-title">A · Index Mutual Funds</div><ul>
+<li><em>Once-daily NAV pricing:</em> Trades at the 4:00 p.m. ET close (T+1 settlement) with no intraday bid-ask spread.</li>
+<li><em>Native dollar automation:</em> Smooth payday and bank auto-investing across 401(k)s and IRAs.</li>
+<li><em>Cleanest wrapper fit:</em> Tax-sheltered retirement accounts where internal gain payouts trigger zero tax.</li>
+</ul></div><div class="compare-col compare-right"><div class="compare-title">B · Index ETFs</div><ul>
+<li><em>Live exchange trading:</em> Tiny bid-ask spread; standard U.S. trades also settle next business day (T+1).</li>
+<li><em>Fractional flexibility:</em> Start with $1 fractional shares or one share price; recurring buys often run as batched market orders.</li>
+<li><em>Cleanest wrapper fit:</em> Taxable brokerage accounts (superior tax efficiency) and personal IRAs.</li>
+</ul></div></div>
+
+<p>Index mutual funds and index ETFs aren’t just for stocks. Recall Chapter 5’s oven-loan model for bonds. Instead of buying one loan at a time, a <em>U.S. total bond market index fund</em> pools thousands of U.S. Treasuries, investment-grade corporate bonds, and agency mortgage-backed securities inside one basket.</p>
+<p>Those agency home-loan bundles make up roughly a quarter of the broad U.S. bond index. In one click, you get instant borrower breadth and steady interest-rate exposure.</p>
+<p>That brings us to the third option sitting on Hannah’s 401(k) screen: the retirement-year series.</p>
+<p>A <strong><a class="glossary-term" href="glossary.html#term-target-date-fund" data-term="target-date fund" data-def="An all-in-one diversified fund that automatically holds stocks and bonds and gradually shifts toward more conservative bonds as its target retirement year approaches.">target-date fund</a></strong> is an all-in-one diversified fund holding stocks and bonds together. It slowly shifts toward bonds as its target retirement year nears. Instead of picking separate U.S. stock, global stock, and bond funds, you buy one fund matched to the year you’ll turn 65. For a 23-year-old graduate in 2026, that’s usually a <em>2065</em> or <em>2070</em> fund.</p>
+<p>Odds are high that your employer’s 401(k) picked one of these for you on day one, just like Hannah’s portal did. In Vanguard’s 25th edition <em>How America Saves 2026</em> report, 98% of plans with a legally approved default used a target-date fund. Overall, 84% of participants used one when offered.<sup class="fn-ref" id="fnref-ch06-index-funds-exchange-traded-funds-ta-3"><a href="#fn-ch06-index-funds-exchange-traded-funds-ta-3" role="doc-noteref">3</a></sup></p>
+<p>The engine inside a target-date fund is its <em>glide path</em>—the preset schedule shifting your stock-to-bond mix over decades. In Hannah’s twenties, a low-cost 2065 target-date index fund holds roughly 90% global stocks and 10% bonds. By her fifties and sixties, it automatically trims stocks and adds bonds to soften swings near retirement.<sup class="fn-ref" id="fnref-ch06-index-funds-exchange-traded-funds-ta-4"><a href="#fn-ch06-index-funds-exchange-traded-funds-ta-4" role="doc-noteref">4</a></sup></p>
+<p>Here is where careful beginners often stumble. They spot “Target Retirement 2065” on a 401(k) menu, assume every target-date fund is cheap and passive, and click save.</p>
+<p>That assumption hides a costly trap: <em>not every target-date fund is an index fund</em>. Many employer plans offer <em>actively managed</em> or hybrid target-date funds stuffed with pricey active stock and bond funds. Those active versions often charge 0.50% to 0.75% or more each year, while a pure target-date index fund sits under 0.15%.</p>
+<p>Run a quick three-step inspection before keeping any target-date fund:</p>
+<ol>
+<li><em>Check the title and holdings tab.</em> Look for the word <em>Index</em> (or <em>Passive</em>) in the title, then check the underlying holdings. A clean target-date index fund owns just three to five broad index funds underneath (U.S. stocks, international stocks, and broad bonds). Fifteen active specialty funds signal an expensive active version.</li>
+<li><em>Check the stock-bond split.</em> A 2065 fund should sit near 85% to 90% stocks. If HR placed you into a conservative <em>Income</em> fund by mistake, fix it right away.</li>
+<li><em>Keep mutual-fund target-date funds out of taxable brokerage accounts.</em> Auto-adjusting the stock-and-bond mix along the glide path—or heavy withdrawals by other owners—can trigger surprise year-end taxable capital gains. Keep target-date funds inside tax-sheltered wrappers like a 401(k), 403(b), or IRA.</li>
+</ol>
+<p>Skip mixing a target-date fund with extra random funds “just to spread out more.” A target-date index fund already owns virtually the whole global market. Adding a separate U.S. stock fund simply duplicates firms you already own and pulls your glide path off course.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Feature</th>
+<th scope="col">Index Mutual Fund</th>
+<th scope="col">Index ETF</th>
+<th scope="col">Target-Date Index Fund</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Typical minimum</td>
+<td>$0 to $3,000 (varies by broker)</td>
+<td>$1 (fractional) or 1 share price</td>
+<td>$0 in most 401(k)s; $0–$1,000 in IRAs</td>
+</tr>
+<tr>
+<td>Pricing &amp; settlement</td>
+<td>Daily 4:00 p.m. ET NAV; T+1 settlement</td>
+<td>Live exchange price; T+1 settlement</td>
+<td>Daily 4:00 p.m. ET NAV; T+1 settlement</td>
+</tr>
+<tr>
+<td>Auto-investing</td>
+<td>Seamless dollar payroll &amp; bank buys</td>
+<td>Easy with fractional ETF brokers</td>
+<td>Full automation plus auto-adjusted mix</td>
+</tr>
+<tr>
+<td>Taxable efficiency</td>
+<td>Moderate (can pay capital gains)</td>
+<td>High (in-kind swap curbs gain payouts)</td>
+<td>Low to moderate (glide-path trades)</td>
+</tr>
+<tr>
+<td>Cleanest wrapper</td>
+<td>401(k), 403(b), IRA, HSA</td>
+<td>Taxable brokerage, IRA, HSA</td>
+<td>401(k), 403(b), IRA (one-fund core)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at how this plays out for two graduates in our running cast.</p>
+<p>Hannah Morales wants simple, hands-off plumbing inside her 401(k). She checks her default <em>2065 Target-Date Index Fund</em>, confirms the word <em>Index</em> sits in the title, and spots four broad index funds inside. Every two weeks, her 4% deferral and $2,480 annual match buy shares and keep her 90% stock / 10% bond mix aligned—she doesn’t lift a finger.</p>
+<p>Toby Chen—our illustrative 25-year-old California software engineer earning $175,000—sets up a different pipe. After maxing out his retirement wrappers, Toby invests extra cash in a standard taxable brokerage. He doesn’t put a target-date mutual fund there. Instead, he buys broad U.S. and international stock index ETFs.</p>
+<p>That captures ETF tax efficiency and avoids surprise capital-gains bills. He also avoids selling shares at a loss in his taxable account while buying the same or a substantially identical fund in his IRA within 30 days before or after. Automatic dividend reinvestments trigger that 61-day <em>wash sale</em> window too, permanently erasing the tax deduction (Chapter 8) <a class="cite-ref" href="references.html#ref-07" role="doc-biblioref">[7]</a>.</p>
+<p>Notice what unites Hannah’s target-date index fund and Toby’s broad index ETFs. Neither chases hot tickers or brand hype. Both matched a clean low-cost vehicle to the right tax wrapper, leaving one decisive force that shapes long-term wealth: annual fees.</p>
+<h2 id="sec-silent-math-fee-drag">6.3 The Silent Math of Fee Drag: Expense Ratios, Loads, and Advisory Fees</h2>
+<p>How can a fee smaller than one percent wipe out tens of thousands of dollars from a beginner’s retirement account?</p>
+<p>Most fund fees never arrive as an invoice. You don’t swipe a card or mail a check. Instead, every mutual fund and ETF quietly deducts an <strong><a class="glossary-term" href="glossary.html#term-expense-ratio" data-term="expense ratio" data-def="The annual percentage fee a mutual fund or ETF deducts automatically from fund assets to cover management and operating costs, quietly compounding against your balance every year.">expense ratio</a></strong>—the annual percentage fee shaved straight out of fund assets every day to pay management and operating bills.</p>
+<p>Because that charge runs silently in the background, 1.00% looks close to 0.05% on a 401(k) table. Both look tiny on day one. Over a working lifetime, though, that small gap turns Chapter 4’s <a class="glossary-term" href="glossary.html#term-compounding" data-term="compounding" data-def="The snowball effect that occurs when your investment earnings stay invested and generate their own earnings year after year.">compounding</a> engine against you.</p>
+<aside class="callout callout-mental-model" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L14 5.5 8 9 2 5.5 8 2zm-6 6.2L8 11.7l6-3.5v1.7L8 13.4 2 9.9V8.2z" fill="currentColor"/></svg>A Pinhole Leak in a 40-Year Garden Hose</div><div class="callout-body"><p>A tiny pinhole leak in a garden hose stretched across a long yard looks barely damp at the spigot. Run that hose for forty years, though, and tens of thousands of gallons vanish before reaching the plants. Investment fees bite even harder than a physical hose leak because they compound geometrically: every dollar shaved off today also erases every future dollar of compounding growth it would have earned for decades.</p></div></aside>
+
+<p>U.S. regulators warn savers about this exact math. In its Investor Bulletin <em>How Fees and Expenses Affect Your Investment Portfolio</em>, the SEC models a hypothetical $100,000 portfolio growing at 4% a year for 20 years. A 0.25% annual fee leaves roughly $208,000, a 0.50% fee leaves roughly $198,000, and a 1.00% fee leaves roughly $179,000—nearly $29,000 lost purely to higher fees.</p>
+<p>Modern U.S. markets let you pay far less than 0.25%. According to the Investment Company Institute’s (ICI) March 2026 <em>Trends in the Expenses and Fees of Funds</em> report, asset-weighted equity mutual fund fees fell 62% from 1996 to 2025 (reaching 0.40% overall). Index equity ETFs averaged 0.14%, while index equity mutual funds sat near historic lows around 0.04%.</p>
+<p>Put those percentages into everyday dollars. At 0.04%, a fund charges $4 a year per $10,000 invested. At 1.00%, it charges $100 a year per $10,000—twenty-five times more for an active fund that usually trails its index.</p>
+<p>Let’s measure that silent drag on Hannah Morales’s career timeline. Our Paycheck-to-Portfolio Financial Plumbing Toolkit adds a fee-drag model (<code>companion/ch06/ch06_fee_drag_sim.py</code>). It tracks Hannah’s Chapter 4 monthly pipeline: $300/month to her Roth IRA plus her 4% 401(k) deferral ($206.67) and 4% employer match ($206.67), totaling $713.33 per month in constant-real (<a class="glossary-term" href="glossary.html#term-inflation" data-term="inflation" data-def="The steady rise in everyday prices over time that reduces how much a fixed dollar of uninvested cash can buy in the future.">inflation</a>-indexed) dollars.</p>
+<p>All growth rates below are <em>hypothetical</em> and stated in <em>real (inflation-adjusted)</em> terms so every dollar shows today’s buying power. Inspect the core functions in <code>ch06_fee_drag_sim.py</code> first:</p>
+<p><strong>Listing 6.1 — <code>ch06/ch06_fee_drag_sim.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">net_annual_rate</span><span class="p">(</span>
+    <span class="n">gross_rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">annual_fee</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Apply an annual percentage fee to a gross return."""</span>
+    <span class="k">if</span> <span class="n">gross_rate</span> <span class="o">&lt;=</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"gross_rate must exceed -1.0"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">annual_fee</span> <span class="o">&lt;</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">annual_fee</span> <span class="o">&gt;=</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"annual_fee must lie in [0.0, 1.0)"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">gross_rate</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">annual_fee</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>  <span class="err">①</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fv_lump_sum</span><span class="p">(</span>
+    <span class="n">principal</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">gross_rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">annual_fee</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">years</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">front_load</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Grow a single deposit net of load and annual fee."""</span>
+    <span class="k">if</span> <span class="n">principal</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"principal must be non-negative"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">front_load</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"front_load must lie in [0.0, 1.0)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">years</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"years must be non-negative"</span><span class="p">)</span>
+    <span class="n">invested</span> <span class="o">=</span> <span class="n">principal</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">front_load</span><span class="p">)</span>
+    <span class="n">r_net</span> <span class="o">=</span> <span class="n">net_annual_rate</span><span class="p">(</span><span class="n">gross_rate</span><span class="p">,</span> <span class="n">annual_fee</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">invested</span> <span class="o">*</span> <span class="p">((</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">r_net</span><span class="p">)</span> <span class="o">**</span> <span class="n">years</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fv_monthly_net</span><span class="p">(</span>
+    <span class="n">monthly</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">gross_rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">annual_fee</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">years</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">front_load</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compound monthly deposits after load and annual fee."""</span>
+    <span class="k">if</span> <span class="n">monthly</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"monthly must be non-negative"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">front_load</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"front_load must lie in [0.0, 1.0)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">years</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"years must be non-negative"</span><span class="p">)</span>
+    <span class="n">invested_mo</span> <span class="o">=</span> <span class="n">monthly</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">front_load</span><span class="p">)</span>  <span class="err">②</span>
+    <span class="n">r_net</span> <span class="o">=</span> <span class="n">net_annual_rate</span><span class="p">(</span><span class="n">gross_rate</span><span class="p">,</span> <span class="n">annual_fee</span><span class="p">)</span>
+    <span class="n">r_m</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">r_net</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">12.0</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>
+    <span class="n">months</span> <span class="o">=</span> <span class="n">years</span> <span class="o">*</span> <span class="mi">12</span>
+    <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">r_m</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">invested_mo</span> <span class="o">*</span> <span class="n">months</span>
+    <span class="k">return</span> <span class="n">invested_mo</span> <span class="o">*</span> <span class="p">(((</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">r_m</span><span class="p">)</span> <span class="o">**</span> <span class="n">months</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">/</span> <span class="n">r_m</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">screen_fund_menu</span><span class="p">(</span>
+    <span class="n">menu</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
+    <span class="n">max_er</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.20</span><span class="p">,</span>
+    <span class="n">max_waiver_gap</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.10</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Keep low-cost, no-load, zero-12b-1 index funds."""</span>
+    <span class="n">keepers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">fund</span> <span class="ow">in</span> <span class="n">menu</span><span class="p">:</span>
+        <span class="n">net_er</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">fund</span><span class="p">[</span><span class="s2">"expense_ratio_pct"</span><span class="p">])</span>
+        <span class="n">gross_er</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+            <span class="n">fund</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"gross_expense_ratio_pct"</span><span class="p">,</span> <span class="n">net_er</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">front</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">fund</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"front_load_pct"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+        <span class="n">back</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">fund</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"back_load_pct"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+        <span class="n">fee_12b1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">fund</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fee_12b1_pct"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+        <span class="n">is_index</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">fund</span><span class="p">[</span><span class="s2">"is_index"</span><span class="p">])</span>
+        <span class="n">waiver_gap</span> <span class="o">=</span> <span class="n">gross_er</span> <span class="o">-</span> <span class="n">net_er</span>
+        <span class="k">if</span> <span class="p">(</span>  <span class="err">③</span>
+            <span class="n">is_index</span>
+            <span class="ow">and</span> <span class="n">front</span> <span class="o">==</span> <span class="mf">0.0</span>
+            <span class="ow">and</span> <span class="n">back</span> <span class="o">==</span> <span class="mf">0.0</span>
+            <span class="ow">and</span> <span class="n">fee_12b1</span> <span class="o">==</span> <span class="mf">0.0</span>
+            <span class="ow">and</span> <span class="n">net_er</span> <span class="o">&lt;=</span> <span class="n">max_er</span> <span class="o">+</span> <span class="mf">1e-9</span>
+            <span class="ow">and</span> <span class="n">waiver_gap</span> <span class="o">&lt;=</span> <span class="n">max_waiver_gap</span> <span class="o">+</span> <span class="mf">1e-9</span>
+        <span class="p">):</span>
+            <span class="n">keepers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">fund</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="n">keepers</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s2">"expense_ratio_pct"</span><span class="p">])</span>
+    <span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><code>&lt;1&gt;</code> Validates inputs and applies the annual fee multiplicatively because funds deduct expenses from the growing asset balance, not just original deposits.</li>
+<li><code>&lt;2&gt;</code> Checks load and horizon bounds, then subtracts any upfront front-end sales load before your monthly deposit enters the market.</li>
+<li><code>&lt;3&gt;</code> Screens a fund menu by keeping only no-load index funds with zero 12b-1 fees, net expense ratios at or below 0.20%, and no steep temporary waiver gap.</li>
+</ul>
+<p>Running the script checks the SEC 20-year bulletin, tests eight fee tiers across Hannah’s 20-year and 35-year horizons, and sweeps a conservative 4% to 6% <a class="glossary-term" href="glossary.html#term-real-return" data-term="real return" data-def="Your investment return after subtracting inflation, measuring the true growth in your future purchasing power rather than just the raw dollar balance.">real return</a> range:</p>
+<div class="codehilite"><pre><span></span><code>SEC Bulletin ($100k, 4% Hypothetical, 20 Yrs):
+  0.25% fee -&gt;  $208,413
+  0.50% fee -&gt;  $198,211
+  1.00% fee -&gt;  $179,213
+  0.25% vs 1.00% drag: $29,200
+
+Hannah Morales ($713.33/mo, 5% Hypothetical Real):
+Fee Tier           |   20-Yr End |   35-Yr End | 35-Yr Drag
+0.04% Index Mutual |    $288,139 |    $783,713 |    +$1,737
+0.05% Core Index   |    $287,806 |    $781,977 |   Baseline
+0.14% Index ETF    |    $284,833 |    $766,543 |   -$15,434
+0.25% Mod. Fee     |    $281,246 |    $748,149 |   -$33,828
+0.50% Active TDF   |    $273,287 |    $708,186 |   -$73,791
+1.00% Active/AUM   |    $258,141 |    $635,392 |  -$146,585
+1.50% AUM+0.50%    |    $243,965 |    $571,129 |  -$210,848
+0.75%+5.0% Load    |    $252,309 |    $637,119 |  -$144,858
+
+35-Yr Range (0.05% vs 1.00% Fee, Real Dollars):
+  4% real: $635,132 vs $520,492 | Drag: -$114,640
+  5% real: $781,977 vs $635,392 | Drag: -$146,585
+  6% real: $968,626 vs $780,739 | Drag: -$187,887
+
+Fund Menu Screen (No-Load Index &lt;= 0.20%, 0% 12b-1):
+  PASS: U.S. Total Stock Market Index (0.04%)
+  PASS: 2065 Target-Date Index Fund (0.08%)
+</code></pre></div>
+
+<p>Check the top four lines first. Our multiplicative formula matches the SEC Investor Bulletin to the exact thousand: $208,413 at 0.25%, $198,211 at 0.50%, and $179,213 at 1.00% ($29,200 lost over 20 years).</p>
+<p>Now read Hannah’s 35-year career table at a hypothetical 5% real gross return. Every month, Hannah and her employer deposit the exact same $713.33 in today’s dollars ($299,600 total). Only the annual fee changes:</p>
+<p>At a 0.05% core index fee, Hannah finishes with $781,977 in today’s buying power (and $783,713 at ICI’s 0.04% index mutual fund average). Moving up to a 0.50% active target-date fund cuts her balance to $708,186—erasing $73,791.</p>
+<p>Jump to a 1.00% active fund or advisory fee, and her ending balance falls to $635,392, losing $146,585. Stack a 1.00% advisory fee onto a 0.50% active fund (modeled as 1.50% combined annual drag), and she finishes with $571,129. That surrenders $210,848 of retirement wealth.</p>
+<p>The drag stays steep across the whole conservative 4% to 6% real return range. Paying 1.00% instead of 0.05% over 35 years costs Hannah $114,640 at 4% real, $146,585 at 5% real, and $187,887 at 6% real.</p>
+<figure class="image-figure"><img src="../assets/images/companion-ch06-ch06_fee_drag_curves.svg" alt="Two-panel chart showing 35-year portfolio growth curves on the left and 20-year versus 35-year ending real balances on the right across 0.05%, 0.25%, 0.50%, 1.00%, and 1.50% annual fee tiers." /><figcaption>Figure 6.2: Hannah Morales&#x27;s 35-year hypothetical real balance ($713.33/mo, 5% gross real) shrinks sharply as annual fees climb from 0.05% to 1.50%.</figcaption></figure>
+
+<p>Look closely at the two panels above. For the first ten years, all five curves sit nearly on top of each other, which is why high fees look harmless in your twenties. Between years 20 and 35, the gap splits wide open as your biggest account balances pay the biggest annual fee bills.</p>
+<p>What happens if a graduate shrugs off a 1.00% fund as “good enough”? Our Wrong-Way check (<code>companion/ch06/ch06_wrong_high_fee_fund.py</code>) enforces a strict rule: avoidable fee drag must never wipe out more than 5% of ending 30-year wealth.</p>
+<p><strong>Listing 6.2 — <code>ch06/ch06_wrong_high_fee_fund.py</code></strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">verify_fee_discipline</span><span class="p">(</span>
+    <span class="n">low_fee_balance</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">chosen_balance</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">max_drag_ratio</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Fail when fee drag exceeds 5% of ending wealth."""</span>
+    <span class="k">if</span> <span class="n">low_fee_balance</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"low_fee_balance must be positive"</span><span class="p">)</span>
+    <span class="n">drag</span> <span class="o">=</span> <span class="p">(</span><span class="n">low_fee_balance</span> <span class="o">-</span> <span class="n">chosen_balance</span><span class="p">)</span> <span class="o">/</span> <span class="n">low_fee_balance</span>
+    <span class="k">assert</span> <span class="n">drag</span> <span class="o">&lt;=</span> <span class="n">max_drag_ratio</span><span class="p">,</span> <span class="p">(</span>  <span class="err">①</span>
+        <span class="s2">"High-fee 1.00</span><span class="si">% f</span><span class="s2">und trails low-cost 0.05</span><span class="si">% i</span><span class="s2">ndex fund "</span>
+        <span class="s2">"substantially over 30 years"</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">hannah</span> <span class="o">=</span> <span class="n">get_profile</span><span class="p">(</span><span class="s2">"hannah"</span><span class="p">)</span>
+    <span class="n">emp_mo</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">hannah</span><span class="o">.</span><span class="n">gross_or_net_income</span>
+        <span class="o">*</span> <span class="p">(</span><span class="n">hannah</span><span class="o">.</span><span class="n">employer_match_pct</span> <span class="o">/</span> <span class="mf">100.0</span><span class="p">)</span>
+        <span class="o">/</span> <span class="mf">12.0</span>
+    <span class="p">)</span>
+    <span class="n">total_mo</span> <span class="o">=</span> <span class="n">HANNAH_MONTHLY_IRA</span> <span class="o">+</span> <span class="n">emp_mo</span> <span class="o">+</span> <span class="n">emp_mo</span>
+
+    <span class="n">low_bal</span> <span class="o">=</span> <span class="n">fv_monthly_net</span><span class="p">(</span>
+        <span class="n">total_mo</span><span class="p">,</span> <span class="n">HYPOTHETICAL_REAL</span><span class="p">,</span> <span class="mf">0.0005</span><span class="p">,</span> <span class="n">HORIZON_YEARS</span>
+    <span class="p">)</span>
+    <span class="n">high_bal</span> <span class="o">=</span> <span class="n">fv_monthly_net</span><span class="p">(</span>
+        <span class="n">total_mo</span><span class="p">,</span> <span class="n">HYPOTHETICAL_REAL</span><span class="p">,</span> <span class="mf">0.0100</span><span class="p">,</span> <span class="n">HORIZON_YEARS</span>
+    <span class="p">)</span>
+    <span class="n">drag</span> <span class="o">=</span> <span class="n">low_bal</span> <span class="o">-</span> <span class="n">high_bal</span>
+    <span class="n">pct_lost</span> <span class="o">=</span> <span class="p">(</span><span class="n">drag</span> <span class="o">/</span> <span class="n">low_bal</span><span class="p">)</span> <span class="o">*</span> <span class="mf">100.0</span>
+
+    <span class="n">err</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">stderr</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hannah</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> ($</span><span class="si">{</span><span class="n">total_mo</span><span class="si">:</span><span class="s2">,.2f</span><span class="si">}</span><span class="s2">/mo, 30 yrs, 5% real):"</span><span class="p">,</span>
+        <span class="n">file</span><span class="o">=</span><span class="n">err</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"  0.05% low-cost index: </span><span class="si">{</span><span class="sa">f</span><span class="s1">'$</span><span class="si">{</span><span class="n">low_bal</span><span class="si">:</span><span class="s1">,.0f</span><span class="si">}</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;9</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">file</span><span class="o">=</span><span class="n">err</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"  1.00% high-fee fund:  </span><span class="si">{</span><span class="sa">f</span><span class="s1">'$</span><span class="si">{</span><span class="n">high_bal</span><span class="si">:</span><span class="s1">,.0f</span><span class="si">}</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;9</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">file</span><span class="o">=</span><span class="n">err</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"  30-year fee drag:    -</span><span class="si">{</span><span class="sa">f</span><span class="s1">'$</span><span class="si">{</span><span class="n">drag</span><span class="si">:</span><span class="s1">,.0f</span><span class="si">}</span><span class="s1">'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">pct_lost</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">% lost)"</span><span class="p">,</span>
+        <span class="n">file</span><span class="o">=</span><span class="n">err</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">verify_fee_discipline</span><span class="p">(</span><span class="n">low_bal</span><span class="p">,</span> <span class="n">high_bal</span><span class="p">)</span>  <span class="err">②</span>
+</code></pre></div>
+
+<ul>
+<li><code>&lt;1&gt;</code> Measures the share of 30-year ending wealth lost to higher fees and trips an <code>AssertionError</code> above 5%.</li>
+<li><code>&lt;2&gt;</code> Compares Hannah’s 30-year balance in a 0.05% index fund versus a 1.00% fund at 5% hypothetical real return.</li>
+</ul>
+<p>Running that Wrong-Way script exposes the quiet cost right away:</p>
+<div class="codehilite"><pre><span></span><code>Hannah Morales ($713.33/mo, 30 yrs, 5% real):
+  0.05% low-cost index:  $576,285
+  1.00% high-fee fund:   $484,656
+  30-year fee drag:    - $91,629 (15.9% lost)
+Traceback (most recent call last):
+  File "ch06\ch06_wrong_high_fee_fund.py", line 101, in &lt;module&gt;
+    main()
+  File "ch06\ch06_wrong_high_fee_fund.py", line 97, in main
+    verify_fee_discipline(low_bal, high_bal)  ②
+  File "ch06\ch06_wrong_high_fee_fund.py", line 54, in verify_fee_discipline
+    assert drag &lt;= max_drag_ratio, (  ①
+AssertionError: High-fee 1.00% fund trails low-cost 0.05% index fund substantially over 30 years
+</code></pre></div>
+
+<p>Even over 30 years instead of 35, a 1.00% fund drops Hannah from $576,285 to $484,656. That erases $91,629—15.9% of her ending balance—and triggers the <code>AssertionError</code>. She’s taking 100% of the stock market’s swings either way, yet the pricier fund skims nearly a sixth of her final wealth.</p>
+<h3 id="sec-beyond-expense-ratios">Beyond Expense Ratios: Sales Loads, Marketing Fees, and Advisors</h3>
+<p>Expense ratios aren’t the only charge hiding on fund menus. Three other fees deserve a firm “no” for a starter portfolio.</p>
+<p>First, reject <em>sales loads</em>. A <em>front-end sales load</em> is a one-time commission—often 3% to 5.75%—sliced off before your deposit buys shares. It usually hits broker-sold retail <em>Class A</em> shares in IRAs, SIMPLE IRAs, some public-school or nonprofit 403(b)s, or taxable accounts.</p>
+<p>Look back at our simulator’s bottom line: a 5.0% load plus a 0.75% fee leaves Hannah with $637,119, losing $144,858 over 35 years. A <em>back-end sales load</em> penalizes early sales. Employer 401(k) plans usually waive upfront Class A loads so you buy at full net asset value, yet they still tuck hidden drag into Retirement (“R”) share classes.</p>
+<p>Second, reject <em>12b-1 fees</em>. Authorized under SEC Rule 12b-1, this ongoing sales-and-marketing charge is baked inside a fund’s expense ratio. FINRA Rule 2341 caps it at 1.00% a year (up to 0.75% for distribution plus 0.25% for shareholder service). You won’t get extra growth for paying a broker’s bill. Because those same FINRA rules still let <em>“no-load”</em> funds charge up to 0.25% in 12b-1 or service fees, always verify the actual net expense ratio.<sup class="fn-ref" id="fnref-ch06-index-funds-exchange-traded-funds-ta-5"><a href="#fn-ch06-index-funds-exchange-traded-funds-ta-5" role="doc-noteref">5</a></sup></p>
+<p>Third, think hard before paying an <em>assets-under-management (AUM) advisory fee</em>. Many advisory firms bill around 1.00% of your entire portfolio every year, rain or shine. Layering a 1.00% AUM charge onto a 0.50% active fund hit 1.50% total drag in our simulation, costing Hannah $210,848.</p>
+<p>That doesn’t mean professional advice isn’t worth paying for when life turns complex. Multi-state freelance taxes, startup equity or employer stock grants (restricted stock units, or RSUs), marriage planning, or business ownership can easily justify expert guidance.</p>
+<p>When you need help, pick the billing model wisely. For tax filing, business structure, or equity taxes, hire a Certified Public Accountant (CPA) for a clear flat or hourly fee. For broad planning, seek an independent fiduciary planner who bills hourly or by flat project, earns zero commissions, and puts your interest first (covered in Chapter 14).</p>
+<p>Most new graduates with a paycheck, student loans, an emergency fund, and a 401(k) don’t need a 1% AUM advisor or a loaded fund. You’ll get further with a ten-minute routine to audit the menu already in front of you.</p>
+<h2 id="sec-auditing-workplace-menu">6.4 Auditing Your Workplace Fund Menu in Ten Minutes</h2>
+<p>You don’t need a finance degree—or hours of dense legal reading—to grade a 25-option 401(k) menu. Federal SEC rules (Form N-1A) cover open-end U.S. mutual funds and open-end ETFs—the vast majority of funds you’ll ever buy. They must open their full prospectus with a standardized summary section and a plain fee table near the top. Under SEC Rule 498, most fund firms also publish that front section as a standalone four-to-eight-page <em>Summary Prospectus</em>.</p>
+<p>Open your workplace portal or brokerage screen, click the <em>Summary Prospectus</em> or <em>Fact Sheet</em> beside a fund, and check four lines. You can screen a whole retirement menu in ten minutes.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col">Prospectus Line</th>
+<th scope="col">What to Look For</th>
+<th scope="col">Red Flag to Reject</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Net vs. Gross Expense Ratio</td>
+<td>Net fee at or below 0.20% (often 0.03%–0.10% for broad U.S. stock index funds); gross fee close to net</td>
+<td>Net fee above 0.40%, or a tiny temporary net fee masking a steep gross fee with an expiring waiver</td>
+</tr>
+<tr>
+<td>Shareholder Fees &amp; 12b-1</td>
+<td>0.00% front-end load, 0.00% deferred exit load, and 0.00% 12b-1 marketing fee</td>
+<td>Any upfront sales load, exit fee, or ongoing 12b-1 distribution charge</td>
+</tr>
+<tr>
+<td>Strategy &amp; Benchmark</td>
+<td>Aims to <em>track</em> a broad index (total U.S. stock, S&amp;P 500, total international, or total U.S. bond)</td>
+<td>Aims to “outperform” through active stock picking, tactical timing, or narrow sector bets</td>
+</tr>
+<tr>
+<td>Portfolio Turnover (share of holdings bought and sold each year)</td>
+<td>Low annual turnover (often 2%–10% for broad U.S. stock index funds)</td>
+<td>High turnover (50%–100%+) pointing to heavy trading friction and taxable churn</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pause on that top row because temporary fee waivers fool careful savers. A fund’s <em>gross expense ratio</em> is its full operating cost before temporary subsidies, while its <em>net expense ratio</em> is what you pay today. If a fund lists 0.12% net alongside 0.58% gross, check the footnote below the table for the waiver’s end date. Solid broad index funds rarely need steep temporary waivers to stay cheap.</p>
+<p>Inside a private-sector 401(k), scan your plan’s mandatory participant fee disclosure too. Under the Employee Retirement Income Security Act (ERISA), Department of Labor Regulation 404a-5 requires plans to share this fee sheet at least once every 14 months alongside quarterly fee statements. (Public-school 403(b)s, governmental 457(b)s, and Solo 401(k)s follow separate disclosure rules.)</p>
+<p>Some small-company plans add a separate recordkeeping fee—often $40 to $80 a year or a small percentage wrap. Knowing that fee helps you decide how much to put in your 401(k) past the match versus your IRA.</p>
+<p>Now face the real headache many graduates hit at smaller firms: what if most of your 401(k) menu is pricey?</p>
+<p>Say your portal lists an active target-date fund at 0.85%, an active international fund at 0.92%, and an active bond fund at 0.78%. Sitting beside them is one bright spot: a <em>U.S. Large-Cap S&amp;P 500 Index Fund</em> at 0.05%.</p>
+<figure class="diagram-figure" id="fig-menu-audit-flow"><img src="../assets/diagrams/fig-ch06-index-funds-exchange-traded-funds-ta-01.svg" class="theme-svg" data-light-src="../assets/diagrams/fig-ch06-index-funds-exchange-traded-funds-ta-01.svg" data-dark-src="../assets/diagrams/fig-ch06-index-funds-exchange-traded-funds-ta-01-dark.svg" alt="Flowchart starting at inspecting a workplace retirement menu. If a low-cost target-date index fund under 0.20% exists, choose it for one-fund simplicity. Otherwise, if at least one cheap U.S. stock index fund exists, hold it in the workplace plan and build international and bond slices inside an IRA. If every fund is pricey, still capture the employer match first and fund an IRA next." /><figcaption>Figure 6.1: A ten-minute decision path for screening any workplace 401(k) menu without sacrificing your employer match.</figcaption><details class="ext-desc"><summary>Extended description</summary><p>Flowchart starting at inspecting a workplace retirement menu. If a low-cost target-date index fund under 0.20% exists, choose it for one-fund simplicity. Otherwise, if at least one cheap U.S. stock index fund exists, hold it in the workplace plan and build international and bond slices inside an IRA. If every fund is pricey, still capture the employer match first and fund an IRA next.</p></details></figure>
+
+<p>Follow the branches in <a class="xref" href="#fig-menu-audit-flow" title="A ten-minute decision path for screening any workplace 401(k) menu without sacrificing your employer match.">Figure 6.2</a>. Two naive reactions both hurt you. Skipping the 401(k) altogether forfeits your Chapter 3 employer match, throwing away a guaranteed 50% to 100% instant return. On the flip side, spreading your 401(k) across 0.85%–0.92% funds just to feel balanced inside one account locks in decades of extra fees.</p>
+<p>Use the <em>“build around the menu”</em> fix instead. View all your accounts—401(k), Roth IRA, HSA, and taxable brokerage—as <em>one combined household portfolio</em>. Put 100% of your 401(k) payroll deferrals and match into that lone 0.05% U.S. stock index fund. Then open your personal Roth IRA, where you control the whole shelf, and hold your low-cost international stock and U.S. bond index funds there.</p>
+<p>Even the worst-case menu has a clean fix. Suppose <em>every</em> fund in a small employer’s 401(k) charges 0.75% to 1.10%. You’ll still want to grab 100% of your employer match in the cheapest broad stock fund offered—an instant match crushes a 1% annual fee.</p>
+<p>Send every retirement dollar above the match into your low-cost Roth IRA (and eligible HSA) first. When you change jobs later, ask your old plan to roll your balance directly to a low-cost IRA or better new-employer plan. The IRS tracks that custodian-to-custodian rollover on Form 1099-R with 0% withholding (Code G for pre-tax funds; Code H for Roth 401(k)-to-Roth IRA), freeing your savings from the pricey menu (Chapter 8).<sup class="fn-ref" id="fnref-ch06-index-funds-exchange-traded-funds-ta-6"><a href="#fn-ch06-index-funds-exchange-traded-funds-ta-6" role="doc-noteref">6</a></sup></p>
+<p>Before finishing this chapter, test both your ten-minute menu audit and our Python fee-drag model on the two completion exercises below.</p>
+<aside class="callout callout-try-it" role="note"><div class="callout-title"><svg class="callout-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 3.6a3.4 3.4 0 0 1-4.3 4.3L4.4 12.7a1.1 1.1 0 1 1-1.6-1.6l4.8-4.8a3.4 3.4 0 0 1 4.3-4.3L10.2 3.7l1.6 1.6 1.7-1.7z" fill="currentColor"/></svg>Try It Yourself: Menu Screening &amp; 35-Year Fee Drag</div><div class="callout-body"><p><em>Exercise 1 (Apply — Revisiting Chapters 3 &amp; 5):</em> Inspect the six generic retirement options below. Five come from a mock workplace 401(k) menu, and one is a broker-sold retail IRA pitch. (Remember: employer 401(k)s usually waive upfront Class A loads so you buy at full net asset value, while broker-sold IRAs can still charge them.)</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th scope="col" class="num">#</th>
+<th scope="col">Generic Fund Description</th>
+<th scope="col">Net / Gross ER</th>
+<th scope="col">Load / 12b-1</th>
+<th scope="col">Style &amp; Holdings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="num">1</td>
+<td>2065 Active Target-Date Fund (Class R3)</td>
+<td>0.74% / 0.74%</td>
+<td>0.00% load / 0.25% 12b-1</td>
+<td>Active blend (stocks &amp; bonds)</td>
+</tr>
+<tr>
+<td class="num">2</td>
+<td>Broker-Sold IRA Growth Fund (Class A)</td>
+<td>0.92% / 0.92%</td>
+<td>5.00% front load / 0.25% 12b-1</td>
+<td>Active U.S. large-cap stocks</td>
+</tr>
+<tr>
+<td class="num">3</td>
+<td>2065 Target-Date Index Fund (Class R6)</td>
+<td>0.08% / 0.08%</td>
+<td>0.00% / 0.00%</td>
+<td>Index blend (90% global stocks / 10% bonds)</td>
+</tr>
+<tr>
+<td class="num">4</td>
+<td>U.S. Total Stock Market Index Fund</td>
+<td>0.04% / 0.04%</td>
+<td>0.00% / 0.00%</td>
+<td>Index U.S. total stock market</td>
+</tr>
+<tr>
+<td class="num">5</td>
+<td>International Active Equity (Class R2)</td>
+<td>0.88% / 0.88%</td>
+<td>0.00% load / 0.50% 12b-1</td>
+<td>Active international stocks</td>
+</tr>
+<tr>
+<td class="num">6</td>
+<td>U.S. Total Bond Market Index Fund</td>
+<td>0.05% / 0.05%</td>
+<td>0.00% / 0.00%</td>
+<td>Index U.S. investment-grade bonds</td>
+</tr>
+</tbody>
+</table></div>
+<p>(a) Which funds fail your screen right away, and why? (b) Which single fund wins for hands-off simplicity? If you’d rather set your own Chapter 5 stock-bond mix (and add international stocks in your Roth IRA), which two funds win? (c) Suppose a plan offered only Funds #1 and #5 with a 100% match up to 4%. Should you still contribute 4%?</p>
+<p><em>Exercise 2 (Apply — Revisiting Chapter 4):</em> Open <code>companion/exercises/ch06/ch06_ex_starter.py</code> and finish <code>net_annual_rate()</code> and <code>fv_monthly_after_fees()</code>. Compare a 0.04% index fund, a 0.75% active fund, and a 1.50% layered fee (1.00% AUM plus 0.50% fund) over 35 years. Use Hannah’s $713.33/month pipeline across 4%, 5%, and 6% hypothetical real returns (plus 2.5% inflation), then check <code>companion/solutions/ch06/ch06_ex_solution.py</code>.</p></div></aside>
+
+<details class="hint-box"><summary>Show Hint &amp; Check</summary><div class="hint-body"><p><em>Exercise 1 Check:</em> (a) Reject Fund #2 first. As a broker-sold retail Class A fund, it pairs a 0.92% fee (including 0.25% 12b-1) with a 5.00% front-end load slicing 5% off every deposit. Also reject Funds #1 (0.74%, 0.25% 12b-1) and #5 (0.88%, 0.50% 12b-1) as pricey active R-class funds well above 0.20%.</p>
+<p>(b) For one-fund simplicity, Fund #3 (2065 Target-Date Index Fund at 0.08%) wins with global stocks, bonds, and an automatic glide path. If you’d rather manage your Chapter 5 stock-bond split yourself, pick Fund #4 (0.04%) and Fund #6 (0.05%), then buy an international index fund in your Roth IRA.</p>
+<p>(c) Yes—still put in 4% to grab your full Chapter 3 match in Fund #1, then route extra savings beyond the match to your Roth IRA.</p>
+<p><em>Exercise 2 Verified Output (<code>companion/solutions/ch06/ch06_ex_solution.py</code>):</em></p>
+<div class="codehilite"><pre><span></span><code>Hannah Morales ($713.33/mo, 35 yrs)
+Nominal column assumes 2.5% annual inflation.
+
+Hypothetical 4% Real Gross:
+  0.04% Index    | Real $636,487 | Nom $1,510,513 | -      $0 ( 0.0%)
+  0.75% Active   | Real $548,121 | Nom $1,300,804 | - $88,365 (13.9%)
+  1.50% AUM+Fund | Real $470,035 | Nom $1,115,489 | -$166,452 (26.2%)
+
+Hypothetical 5% Real Gross:
+  0.04% Index    | Real $783,713 | Nom $1,859,913 | -      $0 ( 0.0%)
+  0.75% Active   | Real $670,652 | Nom $1,591,595 | -$113,062 (14.4%)
+  1.50% AUM+Fund | Real $571,129 | Nom $1,355,406 | -$212,585 (27.1%)
+
+Hypothetical 6% Real Gross:
+  0.04% Index    | Real $970,857 | Nom $2,304,043 | -      $0 ( 0.0%)
+  0.75% Active   | Real $825,853 | Nom $1,959,918 | -$145,004 (14.9%)
+  1.50% AUM+Fund | Real $698,672 | Nom $1,658,092 | -$272,185 (28.0%)
+</code></pre></div>
+
+<p>At a hypothetical 5% real return, moving from a 0.04% index fund ($783,713 real; $1,859,913 nominal) to a 0.75% active fund ($670,652 real) erases $113,062 (14.4% of ending wealth). Stacking a 1.00% AUM advisor fee onto a 0.50% fund ($571,129 real; $1,355,406 nominal) erases $212,585 in today’s buying power—27.1% of Hannah’s ending balance.</p></div></details>
+
+<aside class="takeaway" role="doc-pullquote"><div class="takeaway-label">Key Takeaways &amp; This Week&#x27;s Ten-Minute Fee Audit</div><p>Own the haystack at near-zero cost. In the S&amp;P SPIVA Year-End 2025 Scorecard, 79% of active U.S. large-cap stock funds trailed the S&amp;P 500, making broad market-cap index funds the cleanest core engine for long-term savers.</p>
+<p>Match each fund vehicle to the right wrapper. Standard U.S. index mutual funds, index ETFs, and target-date funds all settle on T+1. Index mutual funds and pure target-date index funds (verify <em>Index</em> and underlying holdings) shine in retirement plans. Broad index ETFs maximize tax efficiency inside taxable brokerages.</p>
+<p>Reject avoidable fee drag across decades. Skip front-end and back-end sales loads, 12b-1 marketing fees, and 1% AUM charges on starter portfolios. If a 401(k) menu looks weak, grab your employer match in its cheapest stock index fund and build around it in your IRA.</p>
+<p><em>Interleaved check (Chapters 2 &amp; 4):</em> Why doesn’t a broad stock index fund inside a Roth IRA carry <a class="glossary-term" href="glossary.html#term-fdic-insurance" data-term="FDIC insurance" data-def="Federal Deposit Insurance Corporation protection covering eligible bank deposits up to $250,000 per depositor, per insured bank, per ownership category if the bank fails—never covering investment market losses.">FDIC insurance</a> or dodge a 30% recession drop? <em>(FDIC insurance covers only bank deposits up to $250,000 per depositor, per bank, per category <a class="cite-ref" href="references.html#ref-02" role="doc-biblioref">[2]</a>. Diversification removes single-firm wipeout risk, not economy-wide market drops.)</em></p>
+<p><em>This week’s 10-minute action step:</em> Log into your 401(k), 403(b), or brokerage portal today. Write down the net expense ratio and share class of every fund you hold (or every core option on your workplace menu). Flag anything above 0.20% for review or replacement with a low-cost index option.</p>
+<p>With low-cost index funds picked and fee leaks sealed, Chapter 7 shows how to buy them steadily across highs, dips, and payday routines.</p></aside>
+<section class="footnotes" role="doc-endnotes"><h2>Notes</h2><ol>
+<li id="fn-ch06-index-funds-exchange-traded-funds-ta-1" role="doc-footnote">Retail star-rating charts usually display only currently open funds. By contrast, the S&amp;P Dow Jones Indices SPIVA U.S. Scorecard tracks every active fund open at the start of the window, including losers that later shut down or merged. That stops fund firms from hiding dead funds behind survivors. <a class="fn-back" href="#fnref-ch06-index-funds-exchange-traded-funds-ta-1" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-index-funds-exchange-traded-funds-ta-2" role="doc-footnote">Inside tax-sheltered wrappers like a 401(k), 403(b), Traditional IRA, or Roth IRA, fund capital-gains payouts trigger zero current tax. Inside a taxable brokerage, watch two extra details. Buying a mutual fund right before its December record date triggers tax on embedded gains even if you held shares for days. Meanwhile, a small set of dual-share-class index mutual funds—sharing a single portfolio with an ETF share class—can match ETF tax efficiency. <a class="fn-back" href="#fnref-ch06-index-funds-exchange-traded-funds-ta-2" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-index-funds-exchange-traded-funds-ta-3" role="doc-footnote">Vanguard’s <em>How America Saves 2026</em> analyzes 2025 data across Vanguard-administered workplace plans, which skew toward larger corporate employers (small-company adoption nationwide is lower). Within that dataset, auto-enrolled plans hit a 94% participation rate versus 64% for voluntary plans (86% overall). <a class="fn-back" href="#fnref-ch06-index-funds-exchange-traded-funds-ta-3" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-index-funds-exchange-traded-funds-ta-4" role="doc-footnote">Glide paths come in two styles. <em>“To retirement”</em> funds stop shifting at the target year, while <em>“through retirement”</em> funds keep trimming stocks for 10 to 30 years past it. Check the fact sheet so you know your stock share near age 65. <a class="fn-back" href="#fnref-ch06-index-funds-exchange-traded-funds-ta-4" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-index-funds-exchange-traded-funds-ta-5" role="doc-footnote">Share-class letters offer quick fee clues. In retail broker-sold accounts, <em>Class A</em> shares often carry front-end loads, <em>Class B</em> shares carry back-end loads, and <em>Class C</em> shares carry high annual 12b-1 fees. Inside employer 401(k) plans, upfront Class A loads are usually waived so you buy at full net asset value. Ongoing distribution and recordkeeping drag hides instead in Retirement share classes (<em>R1</em>–<em>R4</em>), compared with clean <em>Institutional</em>, <em>R6</em>, or plain <em>Index</em> shares carrying zero loads and tiny expense ratios. <a class="fn-back" href="#fnref-ch06-index-funds-exchange-traded-funds-ta-5" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+<li id="fn-ch06-index-funds-exchange-traded-funds-ta-6" role="doc-footnote">Ask for a rollover paid directly to the new custodian: Form 1099-R Code G for pre-tax funds, or Code H for Designated Roth 401(k)-to-Roth IRA. (Rolling pre-tax 401(k) money into a Roth IRA is a taxable conversion.) That avoids the 20% withholding and 60-day trap of checks paid to you (Chapter 8). Moving money between two IRAs is a <em>trustee-to-trustee transfer</em>. High earners planning advanced Roth conversions should think before rolling pre-tax 401(k) money into a Traditional IRA (Chapters 8 and 12). Finally, some pricey 401(k)s offer a <em>self-directed brokerage window</em> for outside ETFs, often costing $50 to $100 a year. Weigh that option only if the core menu is uniformly pricey and you save well past the match. <a class="fn-back" href="#fnref-ch06-index-funds-exchange-traded-funds-ta-6" role="doc-backlink" aria-label="Back to text">&#8617;</a></li>
+</ol></section>
+
+<nav class="chapter-nav"><a href="ch05.html">&larr; Stocks, Bonds, and Fixed Income in Plain English</a><a href="ch07.html">Buy-and-Hold Strategy, Dollar-Cost Averaging, and Surviving Market Drops &rarr;</a></nav></article>
+    </main>
+  </div>
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search book" data-prefix="../" hidden="hidden">
+    <div class="search-panel">
+      <div class="search-header"><input id="search-input" type="search" placeholder="Search chapters, concepts, terms..." autocomplete="off"/></div>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+  </div>
+  <script src="../assets/book.js"></script>
+</body>
+</html>
